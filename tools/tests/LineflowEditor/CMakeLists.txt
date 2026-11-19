@@ -32,6 +32,7 @@ target_link_libraries(TerminalProcessingTests PRIVATE
 )
 add_test(NAME TerminalProcessingTests COMMAND TerminalProcessingTests)
 set_tests_properties(TerminalProcessingTests PROPERTIES
+    TIMEOUT 60
     ENVIRONMENT "QT_QPA_PLATFORM=offscreen;QT_FORCE_STDERR_LOGGING=1"
 )
 
