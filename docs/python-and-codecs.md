@@ -451,3 +451,19 @@ is claimed. Release and Debug applications build with Embedded enabled. Native
 [acceptance record](benchmarks/PythonExecution/Acceptance.json),
 [editor capture](images/source-editor/CodeflowEditor-100.png) and
 [Embedded settings](images/source-editor/CodeflowEditor-Embedded-100.png).
+
+
+### FLOW-35: Left-aligned command header
+
+Editor commands occupy the left edge of the header, followed by a compact Name
+field. Font-relative width bounds keep names readable without stretching the
+field across the window; remaining width is trailing space. Inline occurrence
+names retain read-only selection but omit the input frame. Standard Qt layouts
+preserve scaling and the existing editor/inspector/test splitters.
+
+Release and final Debug applications built successfully. The two affected Release
+editor suites passed (7.20 s). Native captures were
+inspected at 100% and 200%, including the inline occurrence header. See the
+[editable header](images/source-editor/SourceEditorHeader-100.png),
+[200% header](images/source-editor/SourceEditorHeader-200.png) and
+[inline header](images/source-editor/InlineSourceHeader-100.png).
