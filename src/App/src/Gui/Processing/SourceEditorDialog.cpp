@@ -449,11 +449,16 @@ SourceEditorDialog::SourceEditorDialog(QVariantMap                              
     auto* heading = new QHBoxLayout;
     layout->addLayout(heading);
     toolbar->setIconSize(QSize(20, 20));
-    heading->addWidget(new QLabel(tr("Name:"), this));
-    d.name = new QLineEdit(definition.value("name", d.tools->title).toString(), this);
-    heading->addWidget(d.name, 1);
-    heading->addSpacing(8);
     heading->addWidget(toolbar);
+    heading->addSpacing(12);
+    heading->addWidget(new QLabel(tr("Name:"), this));
+    d.name                    = new QLineEdit(definition.value("name", d.tools->title).toString(), this);
+    const auto characterWidth = d.name->fontMetrics().horizontalAdvance(QLatin1Char('M'));
+    d.name->setMinimumWidth(characterWidth * 20);
+    d.name->setMaximumWidth(characterWidth * 32);
+    d.name->setSizePolicy(QSizePolicy::Preferred, QSizePolicy::Fixed);
+    heading->addWidget(d.name);
+    heading->addStretch();
     const auto action = [this, toolbar](const QString&        title,
                                         const QString&        icon,
                                         const QKeySequence&   shortcut,
@@ -864,6 +869,7 @@ void SourceEditorDialog::setInlineMode(int channels)
     }
     d.fields->setRowVisible(d.file->parentWidget(), false);
     d.name->setReadOnly(true);
+    d.name->setFrame(false);
     d.restart->setVisible(false);
     d.checkedDigest.clear();
     d.status->setText(tr("Inline %1 — changes apply to the diagram draft.").arg(d.tools->inlineTitle));

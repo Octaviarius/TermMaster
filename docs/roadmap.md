@@ -803,3 +803,12 @@ Feedback recorded; implementation is deferred.
 - [ ] Preserve raw typing/pasting and choose the appropriate standard file/directory dialog for the context.
 - [ ] Replace custom path rows and large textual Browse buttons, including Source file and Python executable in the source editor.
 - [ ] Audit settings forms, dialogs and plugin-owned forms for consistent size, alignment and behavior.
+
+
+## FLOW-35: Compact left-aligned editor commands
+
+- [x] Keep source editor commands at the left edge, followed by a bounded-width Name field.
+- [x] Avoid presenting read-only inline names with an editable input frame.
+- [x] Preserve source editing and execution behavior using standard Qt layouts.
+- [x] Pass both affected Release suites and inspect native 100%/200% editable and inline headers.
+- [x] Build the final Debug application.
