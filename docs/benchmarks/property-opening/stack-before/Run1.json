@@ -1,0 +1,89 @@
+{
+  "measurements": [
+    {
+      "ok": true,
+      "stage": "app.construct",
+      "wallMs": 101.7423,
+      "error": ""
+    },
+    {
+      "ok": true,
+      "stage": "app.start.to.eventloop",
+      "wallMs": 489.7502,
+      "error": ""
+    },
+    {
+      "cpuMs": 62.5,
+      "error": "",
+      "fromProcessMainMs": 541.7284,
+      "ok": true,
+      "paintEvents": 3,
+      "privateMiB": 42.94921875,
+      "stage": "app.restored.first.presentation",
+      "wallMs": 51.9256
+    },
+    {
+      "cpuMs": 0,
+      "error": "",
+      "ok": true,
+      "privateMiB": 42.9765625,
+      "stage": "workspace.open.restore",
+      "wallMs": 670.7001
+    },
+    {
+      "ok": true,
+      "stage": "fixture",
+      "terminalCount": 6,
+      "error": ""
+    },
+    {
+      "cpuMs": 0,
+      "error": "",
+      "ok": true,
+      "privateMiB": 43.015625,
+      "stage": "properties.com3.connected",
+      "wallMs": 0.0007
+    },
+    {
+      "cpuMs": 93.75,
+      "error": "",
+      "ok": true,
+      "privateMiB": 43.9609375,
+      "stage": "properties.1.0.1000",
+      "wallMs": 80.4533
+    },
+    {
+      "cpuMs": 15.625,
+      "error": "",
+      "ok": true,
+      "privateMiB": 43.18359375,
+      "stage": "properties.1.0.600",
+      "wallMs": 34.8068
+    },
+    {
+      "cpuMs": 15.625,
+      "error": "",
+      "ok": true,
+      "privateMiB": 43.18359375,
+      "stage": "properties.1.0.480",
+      "wallMs": 23.9421
+    },
+    {
+      "cpuMs": 31.25,
+      "error": "",
+      "ok": true,
+      "privateMiB": 44.58984375,
+      "stage": "properties.1.0.1200",
+      "wallMs": 30.9088
+    },
+    {
+      "cpuMs": 31.25,
+      "error": "",
+      "ok": true,
+      "privateMiB": 44.05859375,
+      "stage": "properties.1.1.1000",
+      "wallMs": 35.3236
+    }
+  ],
+  "platform": "Windows MSVC Qt6 Release"
+}

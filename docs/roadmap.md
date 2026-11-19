@@ -861,3 +861,15 @@ Implemented and verified; see docs/terminal-processing.md.
 - [x] Preserve nested slash paths, section folds, drafts and parameter bindings without visual indentation.
 - [x] Resolve native editor dimensions before installing view cells, including first opening in a visible host.
 - [x] Complete affected Release checks, native 100%/200% review and final Debug build.
+
+## FLOW-38: Responsive property folding with native accessibility
+
+- [x] Reproduce the Release property-opening/folding hang on isolated real-workspace copies and capture external watchdog stacks.
+- [x] Project logical section ancestry into real flat table rows while retaining headers, nested folds, conditional fields, drafts and synchronous editor release.
+- [x] Keep standard Qt accessibility enabled and complete repeated Release property/folding checks, including forced accessibility at 200% scale.
+- [x] Pass Release AppTests, LineflowEditorTests, TerminalProcessingTests, InlinePythonCodeTests, CodeflowAppTests and CodeflowEditorTests.
+- [x] Inspect native copied-workspace presentation at 200% with COM3 connected.
+- [x] Complete the final Debug build.
+
+Evidence and scope are recorded in [terminal processing](terminal-processing.md#flow-38-property-opening-hang)
+and [property-opening records](benchmarks/property-opening/README.md).

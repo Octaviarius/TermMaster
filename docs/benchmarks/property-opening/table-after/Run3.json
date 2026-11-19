@@ -1,0 +1,645 @@
+{
+  "measurements": [
+    {
+      "ok": true,
+      "stage": "app.construct",
+      "wallMs": 99.9567,
+      "error": ""
+    },
+    {
+      "ok": true,
+      "stage": "app.start.to.eventloop",
+      "wallMs": 438.4086,
+      "error": ""
+    },
+    {
+      "cpuMs": 46.875,
+      "error": "",
+      "fromProcessMainMs": 476.3243,
+      "ok": true,
+      "paintEvents": 2,
+      "privateMiB": 43.30859375,
+      "stage": "app.restored.first.presentation",
+      "wallMs": 37.8823
+    },
+    {
+      "cpuMs": 0,
+      "error": "",
+      "ok": true,
+      "privateMiB": 43.30859375,
+      "stage": "workspace.open.restore",
+      "wallMs": 28.2962
+    },
+    {
+      "ok": true,
+      "stage": "fixture",
+      "terminalCount": 6,
+      "error": ""
+    },
+    {
+      "cpuMs": 0,
+      "error": "",
+      "ok": true,
+      "privateMiB": 43.30859375,
+      "stage": "properties.com3.connected",
+      "wallMs": 0.0004
+    },
+    {
+      "cpuMs": 46.875,
+      "error": "",
+      "ok": true,
+      "privateMiB": 43.515625,
+      "stage": "properties.1.0.1000",
+      "wallMs": 93.6139
+    },
+    {
+      "cpuMs": 46.875,
+      "error": "",
+      "ok": true,
+      "privateMiB": 43.19921875,
+      "stage": "properties.1.0.600",
+      "wallMs": 47.7738
+    },
+    {
+      "cpuMs": 15.625,
+      "error": "",
+      "ok": true,
+      "privateMiB": 43.19921875,
+      "stage": "properties.1.0.480",
+      "wallMs": 35.4444
+    },
+    {
+      "cpuMs": 31.25,
+      "error": "",
+      "ok": true,
+      "privateMiB": 44.609375,
+      "stage": "properties.1.0.1200",
+      "wallMs": 44.9517
+    },
+    {
+      "cpuMs": 62.5,
+      "error": "",
+      "ok": true,
+      "privateMiB": 44.06640625,
+      "stage": "properties.1.1.1000",
+      "wallMs": 53.3727
+    },
+    {
+      "cpuMs": 31.25,
+      "error": "",
+      "ok": true,
+      "privateMiB": 43.203125,
+      "stage": "properties.1.1.600",
+      "wallMs": 53.1287
+    },
+    {
+      "cpuMs": 31.25,
+      "error": "",
+      "ok": true,
+      "privateMiB": 43.20703125,
+      "stage": "properties.1.1.480",
+      "wallMs": 34.8538
+    },
+    {
+      "cpuMs": 46.875,
+      "error": "",
+      "ok": true,
+      "privateMiB": 44.61328125,
+      "stage": "properties.1.1.1200",
+      "wallMs": 43.1585
+    },
+    {
+      "cpuMs": 62.5,
+      "error": "",
+      "ok": true,
+      "privateMiB": 44.0703125,
+      "stage": "properties.1.2.1000",
+      "wallMs": 41.5403
+    },
+    {
+      "cpuMs": 46.875,
+      "error": "",
+      "ok": true,
+      "privateMiB": 43.20703125,
+      "stage": "properties.1.2.600",
+      "wallMs": 48.3753
+    },
+    {
+      "cpuMs": 15.625,
+      "error": "",
+      "ok": true,
+      "privateMiB": 43.20703125,
+      "stage": "properties.1.2.480",
+      "wallMs": 38.3595
+    },
+    {
+      "cpuMs": 93.75,
+      "error": "",
+      "ok": true,
+      "privateMiB": 44.61328125,
+      "stage": "properties.1.2.1200",
+      "wallMs": 42.0643
+    },
+    {
+      "cpuMs": 0,
+      "error": "",
+      "ok": true,
+      "privateMiB": 44.0703125,
+      "stage": "properties.2.0.1000",
+      "wallMs": 20.396
+    },
+    {
+      "cpuMs": 0,
+      "error": "",
+      "ok": true,
+      "privateMiB": 43.0078125,
+      "stage": "properties.2.0.600",
+      "wallMs": 13.9117
+    },
+    {
+      "cpuMs": 0,
+      "error": "",
+      "ok": true,
+      "privateMiB": 42.68359375,
+      "stage": "properties.2.0.480",
+      "wallMs": 14.4252
+    },
+    {
+      "cpuMs": 0,
+      "error": "",
+      "ok": true,
+      "privateMiB": 44.61328125,
+      "stage": "properties.2.0.1200",
+      "wallMs": 14.4465
+    },
+    {
+      "cpuMs": 0,
+      "error": "",
+      "ok": true,
+      "privateMiB": 44.0703125,
+      "stage": "properties.2.1.1000",
+      "wallMs": 18.5276
+    },
+    {
+      "cpuMs": 15.625,
+      "error": "",
+      "ok": true,
+      "privateMiB": 43.0078125,
+      "stage": "properties.2.1.600",
+      "wallMs": 17.0164
+    },
+    {
+      "cpuMs": 15.625,
+      "error": "",
+      "ok": true,
+      "privateMiB": 42.68359375,
+      "stage": "properties.2.1.480",
+      "wallMs": 16.2886
+    },
+    {
+      "cpuMs": 15.625,
+      "error": "",
+      "ok": true,
+      "privateMiB": 44.61328125,
+      "stage": "properties.2.1.1200",
+      "wallMs": 17.4111
+    },
+    {
+      "cpuMs": 15.625,
+      "error": "",
+      "ok": true,
+      "privateMiB": 44.0703125,
+      "stage": "properties.2.2.1000",
+      "wallMs": 19.7995
+    },
+    {
+      "cpuMs": 15.625,
+      "error": "",
+      "ok": true,
+      "privateMiB": 43.0078125,
+      "stage": "properties.2.2.600",
+      "wallMs": 18.9075
+    },
+    {
+      "cpuMs": 15.625,
+      "error": "",
+      "ok": true,
+      "privateMiB": 42.68359375,
+      "stage": "properties.2.2.480",
+      "wallMs": 12.2706
+    },
+    {
+      "cpuMs": 0,
+      "error": "",
+      "ok": true,
+      "privateMiB": 44.61328125,
+      "stage": "properties.2.2.1200",
+      "wallMs": 16.5308
+    },
+    {
+      "cpuMs": 15.625,
+      "error": "",
+      "ok": true,
+      "privateMiB": 44.0703125,
+      "stage": "properties.3.0.1000",
+      "wallMs": 22.1333
+    },
+    {
+      "cpuMs": 0,
+      "error": "",
+      "ok": true,
+      "privateMiB": 43.0078125,
+      "stage": "properties.3.0.600",
+      "wallMs": 18.9661
+    },
+    {
+      "cpuMs": 15.625,
+      "error": "",
+      "ok": true,
+      "privateMiB": 42.68359375,
+      "stage": "properties.3.0.480",
+      "wallMs": 18.6844
+    },
+    {
+      "cpuMs": 31.25,
+      "error": "",
+      "ok": true,
+      "privateMiB": 44.61328125,
+      "stage": "properties.3.0.1200",
+      "wallMs": 18.1197
+    },
+    {
+      "cpuMs": 15.625,
+      "error": "",
+      "ok": true,
+      "privateMiB": 44.0703125,
+      "stage": "properties.3.1.1000",
+      "wallMs": 20.8752
+    },
+    {
+      "cpuMs": 15.625,
+      "error": "",
+      "ok": true,
+      "privateMiB": 43.0078125,
+      "stage": "properties.3.1.600",
+      "wallMs": 22.4056
+    },
+    {
+      "cpuMs": 15.625,
+      "error": "",
+      "ok": true,
+      "privateMiB": 42.68359375,
+      "stage": "properties.3.1.480",
+      "wallMs": 20.1014
+    },
+    {
+      "cpuMs": 0,
+      "error": "",
+      "ok": true,
+      "privateMiB": 44.61328125,
+      "stage": "properties.3.1.1200",
+      "wallMs": 22.7809
+    },
+    {
+      "cpuMs": 31.25,
+      "error": "",
+      "ok": true,
+      "privateMiB": 44.0703125,
+      "stage": "properties.3.2.1000",
+      "wallMs": 26.0465
+    },
+    {
+      "cpuMs": 15.625,
+      "error": "",
+      "ok": true,
+      "privateMiB": 43.0078125,
+      "stage": "properties.3.2.600",
+      "wallMs": 21.1344
+    },
+    {
+      "cpuMs": 15.625,
+      "error": "",
+      "ok": true,
+      "privateMiB": 42.68359375,
+      "stage": "properties.3.2.480",
+      "wallMs": 18.951
+    },
+    {
+      "cpuMs": 0,
+      "error": "",
+      "ok": true,
+      "privateMiB": 44.61328125,
+      "stage": "properties.3.2.1200",
+      "wallMs": 23.2942
+    },
+    {
+      "cpuMs": 46.875,
+      "error": "",
+      "ok": true,
+      "privateMiB": 44.63671875,
+      "stage": "properties.4.0.1000",
+      "wallMs": 66.6637
+    },
+    {
+      "cpuMs": 31.25,
+      "error": "",
+      "ok": true,
+      "privateMiB": 43.78125,
+      "stage": "properties.4.0.600",
+      "wallMs": 37.7839
+    },
+    {
+      "cpuMs": 31.25,
+      "error": "",
+      "ok": true,
+      "privateMiB": 43.78125,
+      "stage": "properties.4.0.480",
+      "wallMs": 37.1723
+    },
+    {
+      "cpuMs": 15.625,
+      "error": "",
+      "ok": true,
+      "privateMiB": 45.1875,
+      "stage": "properties.4.0.1200",
+      "wallMs": 51.6049
+    },
+    {
+      "cpuMs": 46.875,
+      "error": "",
+      "ok": true,
+      "privateMiB": 44.64453125,
+      "stage": "properties.4.1.1000",
+      "wallMs": 37.9226
+    },
+    {
+      "cpuMs": 15.625,
+      "error": "",
+      "ok": true,
+      "privateMiB": 43.78125,
+      "stage": "properties.4.1.600",
+      "wallMs": 37.6224
+    },
+    {
+      "cpuMs": 31.25,
+      "error": "",
+      "ok": true,
+      "privateMiB": 43.78125,
+      "stage": "properties.4.1.480",
+      "wallMs": 29.7225
+    },
+    {
+      "cpuMs": 46.875,
+      "error": "",
+      "ok": true,
+      "privateMiB": 45.1875,
+      "stage": "properties.4.1.1200",
+      "wallMs": 38.3587
+    },
+    {
+      "cpuMs": 46.875,
+      "error": "",
+      "ok": true,
+      "privateMiB": 44.64453125,
+      "stage": "properties.4.2.1000",
+      "wallMs": 48.3852
+    },
+    {
+      "cpuMs": 31.25,
+      "error": "",
+      "ok": true,
+      "privateMiB": 43.78125,
+      "stage": "properties.4.2.600",
+      "wallMs": 38.3924
+    },
+    {
+      "cpuMs": 15.625,
+      "error": "",
+      "ok": true,
+      "privateMiB": 43.78125,
+      "stage": "properties.4.2.480",
+      "wallMs": 30.1986
+    },
+    {
+      "cpuMs": 46.875,
+      "error": "",
+      "ok": true,
+      "privateMiB": 45.1875,
+      "stage": "properties.4.2.1200",
+      "wallMs": 36.5588
+    },
+    {
+      "cpuMs": 15.625,
+      "error": "",
+      "ok": true,
+      "privateMiB": 45.16796875,
+      "stage": "properties.5.0.1000",
+      "wallMs": 15.3278
+    },
+    {
+      "cpuMs": 15.625,
+      "error": "",
+      "ok": true,
+      "privateMiB": 44.10546875,
+      "stage": "properties.5.0.600",
+      "wallMs": 13.7137
+    },
+    {
+      "cpuMs": 15.625,
+      "error": "",
+      "ok": true,
+      "privateMiB": 43.78125,
+      "stage": "properties.5.0.480",
+      "wallMs": 13.6304
+    },
+    {
+      "cpuMs": 15.625,
+      "error": "",
+      "ok": true,
+      "privateMiB": 45.7109375,
+      "stage": "properties.5.0.1200",
+      "wallMs": 15.6155
+    },
+    {
+      "cpuMs": 15.625,
+      "error": "",
+      "ok": true,
+      "privateMiB": 45.16796875,
+      "stage": "properties.5.1.1000",
+      "wallMs": 15.2789
+    },
+    {
+      "cpuMs": 0,
+      "error": "",
+      "ok": true,
+      "privateMiB": 44.10546875,
+      "stage": "properties.5.1.600",
+      "wallMs": 15.0953
+    },
+    {
+      "cpuMs": 15.625,
+      "error": "",
+      "ok": true,
+      "privateMiB": 43.78125,
+      "stage": "properties.5.1.480",
+      "wallMs": 15.0212
+    },
+    {
+      "cpuMs": 15.625,
+      "error": "",
+      "ok": true,
+      "privateMiB": 45.7109375,
+      "stage": "properties.5.1.1200",
+      "wallMs": 15.1644
+    },
+    {
+      "cpuMs": 15.625,
+      "error": "",
+      "ok": true,
+      "privateMiB": 45.16796875,
+      "stage": "properties.5.2.1000",
+      "wallMs": 14.8363
+    },
+    {
+      "cpuMs": 0,
+      "error": "",
+      "ok": true,
+      "privateMiB": 44.10546875,
+      "stage": "properties.5.2.600",
+      "wallMs": 12.0775
+    },
+    {
+      "cpuMs": 15.625,
+      "error": "",
+      "ok": true,
+      "privateMiB": 43.78125,
+      "stage": "properties.5.2.480",
+      "wallMs": 13.4276
+    },
+    {
+      "cpuMs": 15.625,
+      "error": "",
+      "ok": true,
+      "privateMiB": 45.7109375,
+      "stage": "properties.5.2.1200",
+      "wallMs": 16.1241
+    },
+    {
+      "cpuMs": 15.625,
+      "error": "",
+      "ok": true,
+      "privateMiB": 45.16796875,
+      "stage": "properties.6.0.1000",
+      "wallMs": 16.7707
+    },
+    {
+      "cpuMs": 15.625,
+      "error": "",
+      "ok": true,
+      "privateMiB": 44.10546875,
+      "stage": "properties.6.0.600",
+      "wallMs": 13.1633
+    },
+    {
+      "cpuMs": 0,
+      "error": "",
+      "ok": true,
+      "privateMiB": 43.78125,
+      "stage": "properties.6.0.480",
+      "wallMs": 13.5189
+    },
+    {
+      "cpuMs": 0,
+      "error": "",
+      "ok": true,
+      "privateMiB": 45.7109375,
+      "stage": "properties.6.0.1200",
+      "wallMs": 15.2404
+    },
+    {
+      "cpuMs": 0,
+      "error": "",
+      "ok": true,
+      "privateMiB": 45.16796875,
+      "stage": "properties.6.1.1000",
+      "wallMs": 17.0743
+    },
+    {
+      "cpuMs": 0,
+      "error": "",
+      "ok": true,
+      "privateMiB": 44.10546875,
+      "stage": "properties.6.1.600",
+      "wallMs": 18.1082
+    },
+    {
+      "cpuMs": 15.625,
+      "error": "",
+      "ok": true,
+      "privateMiB": 43.78125,
+      "stage": "properties.6.1.480",
+      "wallMs": 15.8331
+    },
+    {
+      "cpuMs": 0,
+      "error": "",
+      "ok": true,
+      "privateMiB": 45.7109375,
+      "stage": "properties.6.1.1200",
+      "wallMs": 19.0016
+    },
+    {
+      "cpuMs": 15.625,
+      "error": "",
+      "ok": true,
+      "privateMiB": 45.16796875,
+      "stage": "properties.6.2.1000",
+      "wallMs": 15.1173
+    },
+    {
+      "cpuMs": 31.25,
+      "error": "",
+      "ok": true,
+      "privateMiB": 44.10546875,
+      "stage": "properties.6.2.600",
+      "wallMs": 16.0603
+    },
+    {
+      "cpuMs": 31.25,
+      "error": "",
+      "ok": true,
+      "privateMiB": 43.78125,
+      "stage": "properties.6.2.480",
+      "wallMs": 15.1477
+    },
+    {
+      "cpuMs": 15.625,
+      "error": "",
+      "ok": true,
+      "privateMiB": 45.7109375,
+      "stage": "properties.6.2.1200",
+      "wallMs": 15.2803
+    },
+    {
+      "ok": true,
+      "stage": "properties.fixture",
+      "terminalCount": 6,
+      "error": ""
+    },
+    {
+      "cpuMs": 31.25,
+      "error": "",
+      "ok": true,
+      "privateMiB": 46.1953125,
+      "stage": "window.close.loaded",
+      "wallMs": 892.1674
+    },
+    {
+      "ok": true,
+      "stage": "app.destruct",
+      "wallMs": 168.4954,
+      "error": ""
+    }
+  ],
+  "platform": "Windows MSVC Qt6 Release"
+}

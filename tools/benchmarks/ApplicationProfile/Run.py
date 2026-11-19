@@ -1,4 +1,4 @@
-"""Profile isolated copies of a local workspace without connecting restored terminals."""
+"""Profile isolated workspace copies; restored transports stay disconnected unless opted in."""
 import argparse
 import hashlib
 import json

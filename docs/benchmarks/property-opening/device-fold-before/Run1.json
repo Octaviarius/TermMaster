@@ -1,0 +1,97 @@
+{
+  "measurements": [
+    {
+      "ok": true,
+      "stage": "app.construct",
+      "wallMs": 100.7,
+      "error": ""
+    },
+    {
+      "ok": true,
+      "stage": "app.start.to.eventloop",
+      "wallMs": 1869.8948,
+      "error": ""
+    },
+    {
+      "cpuMs": 31.25,
+      "error": "",
+      "fromProcessMainMs": 1913.4117,
+      "ok": true,
+      "paintEvents": 3,
+      "privateMiB": 42.8984375,
+      "stage": "app.restored.first.presentation",
+      "wallMs": 43.4842
+    },
+    {
+      "cpuMs": 31.25,
+      "error": "",
+      "ok": true,
+      "privateMiB": 42.92578125,
+      "stage": "workspace.open.restore",
+      "wallMs": 576.8981
+    },
+    {
+      "ok": true,
+      "stage": "fixture",
+      "terminalCount": 6,
+      "error": ""
+    },
+    {
+      "cpuMs": 0,
+      "error": "",
+      "ok": true,
+      "privateMiB": 43.09765625,
+      "stage": "properties.com3.connected",
+      "wallMs": 0.0005
+    },
+    {
+      "cpuMs": 62.5,
+      "error": "",
+      "ok": true,
+      "privateMiB": 43.703125,
+      "stage": "properties.1.0.1000",
+      "wallMs": 75.0873
+    },
+    {
+      "cpuMs": 31.25,
+      "error": "",
+      "ok": true,
+      "privateMiB": 43.2890625,
+      "stage": "properties.1.0.600",
+      "wallMs": 32.758
+    },
+    {
+      "cpuMs": 31.25,
+      "error": "",
+      "ok": true,
+      "privateMiB": 43.2890625,
+      "stage": "properties.1.0.480",
+      "wallMs": 24.5506
+    },
+    {
+      "cpuMs": 31.25,
+      "error": "",
+      "ok": true,
+      "privateMiB": 44.7890625,
+      "stage": "properties.1.0.1200",
+      "wallMs": 29.5922
+    },
+    {
+      "cpuMs": 31.25,
+      "error": "",
+      "ok": true,
+      "privateMiB": 44.25390625,
+      "stage": "properties.1.1.1000",
+      "wallMs": 28.0157
+    },
+    {
+      "cpuMs": 15.625,
+      "error": "",
+      "ok": true,
+      "privateMiB": 43.44921875,
+      "stage": "properties.1.1.600",
+      "wallMs": 33.0585
+    }
+  ],
+  "platform": "Windows MSVC Qt6 Release"
+}
