@@ -29,6 +29,7 @@
 #include <QWheelEvent>
 #include <QtWidgets/qdrawutil.h>
 #include <Termaster/Core/Gui/Icons.h>
+#include <Termaster/Core/Gui/Terminal/TerminalDisplay.h>
 #include <algorithm>
 
 #ifdef Q_OS_WIN
@@ -163,6 +164,18 @@ TerminalTabGroup::TerminalTabGroup(QString id, QWidget* parent) :
     _statusBar = new QStatusBar(this);
     _statusBar->setObjectName("terminalGroupStatusBar");
     _statusBar->setSizeGripEnabled(false);
+    _metrics = new QLabel(_statusBar);
+    _metrics->setObjectName("terminalScreenMetrics");
+    _metrics->setAccessibleName(tr("Terminal cursor and screen size"));
+    _metrics->setTextFormat(Qt::PlainText);
+    _metrics->setSizePolicy(QSizePolicy::Ignored, QSizePolicy::Preferred);
+    _metrics->setMinimumWidth(0);
+    _metrics->setMaximumWidth(260);
+    _statusBar->addPermanentWidget(_metrics, 1);
+    _metrics->hide();
+    _metricsTimer.setSingleShot(true);
+    _metricsTimer.setInterval(50);
+    connect(&_metricsTimer, &QTimer::timeout, this, &TerminalTabGroup::_refreshMetrics);
 
     auto* layout = new QVBoxLayout(this);
     layout->setContentsMargins(0, 0, 0, 0);
@@ -195,7 +208,10 @@ TerminalTabGroup::TerminalTabGroup(QString id, QWidget* parent) :
     _previewCaption->setFrameStyle(QFrame::StyledPanel);
     _previewCaption->hide();
 
-    connect(_tabs, &QTabWidget::currentChanged, this, [this] { emit activated(); });
+    connect(_tabs, &QTabWidget::currentChanged, this, [this] {
+        bindDisplay(nullptr);
+        emit activated();
+    });
     connect(_tabs, &QTabWidget::tabCloseRequested, this, [this](int index) {
         emit closeRequested(_terminalId(index));
     });
@@ -212,6 +228,8 @@ TerminalTabGroup::TerminalTabGroup(QString id, QWidget* parent) :
 
 TerminalTabGroup::~TerminalTabGroup()
 {
+    bindDisplay(nullptr);
+    disconnect(_tabs, nullptr, this, nullptr);
     qApp->removeEventFilter(this);
 }
 
@@ -342,13 +360,42 @@ void TerminalTabGroup::setTabPresentation(int            index,
     }
 }
 
+void TerminalTabGroup::bindDisplay(TerminalDisplay* display)
+{
+    if (display && _display == display)
+    {
+        return;
+    }
+    _metricsTimer.stop();
+    for (const auto& connection : _displayConnections)
+    {
+        disconnect(connection);
+    }
+    _displayConnections.clear();
+    _display = display;
+    if (display)
+    {
+        _displayConnections.append(
+            connect(display, &TerminalDisplay::textChanged, this, &TerminalTabGroup::_scheduleMetrics));
+        _displayConnections.append(
+            connect(display, &TerminalDisplay::terminalSizeChanged, this, &TerminalTabGroup::_scheduleMetrics));
+        _displayConnections.append(connect(display, &QObject::destroyed, this, [this] { bindDisplay(nullptr); }));
+    }
+    _refreshMetrics();
+}
+
 void TerminalTabGroup::clearControls()
 {
+    bindDisplay(nullptr);
     _toolbar->clear();
     _statusBar->clearMessage();
     const auto widgets = _statusBar->findChildren<QWidget*>(QString(), Qt::FindDirectChildrenOnly);
     for (auto* widget : widgets)
     {
+        if (widget == _metrics)
+        {
+            continue;
+        }
         _statusBar->removeWidget(widget);
         widget->hide();
         widget->deleteLater();
@@ -532,6 +579,52 @@ void TerminalTabGroup::paintEvent(QPaintEvent*)
                         (background.blue() + mid.blue()) / 2);
     QPainter     painter(this);
     qDrawPlainRoundedRect(&painter, rect(), 4, 4, border, lineWidth());
+}
+
+void TerminalTabGroup::_scheduleMetrics()
+{
+    if (!_metricsTimer.isActive())
+    {
+        _metricsTimer.start();
+    }
+}
+
+void TerminalTabGroup::_refreshMetrics()
+{
+    if (!_display)
+    {
+        _metrics->clear();
+        _metrics->setToolTip({});
+        _metrics->hide();
+        return;
+    }
+    const auto& screen = _display->screen();
+    const auto  size   = _display->terminalSize();
+    const int   row    = screen.cursorLine() - screen.historyLineCount() + 1;
+    const int   column = screen.cursorColumn() + 1;
+    const auto  text   = tr("Ln %1, Col %2 · %3×%4%5")
+                             .arg(row)
+                             .arg(column)
+                             .arg(size.width())
+                             .arg(size.height())
+                             .arg(screen.alternateScreen() ? tr(" · ALT") : QString());
+    const auto  tooltip
+        = tr("Cursor: line %1, column %2\nScreen: %3 columns × %4 rows\nHistory: %5 lines\nAlternate screen: %6")
+              .arg(row)
+              .arg(column)
+              .arg(size.width())
+              .arg(size.height())
+              .arg(_display->historyLineCount())
+              .arg(screen.alternateScreen() ? tr("active") : tr("inactive"));
+    if (_metrics->text() != text)
+    {
+        _metrics->setText(text);
+    }
+    if (_metrics->toolTip() != tooltip)
+    {
+        _metrics->setToolTip(tooltip);
+    }
+    _metrics->show();
 }
 
 void TerminalTabGroup::_refreshHiddenTabs()

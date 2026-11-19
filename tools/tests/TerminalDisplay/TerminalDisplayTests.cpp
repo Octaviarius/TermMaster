@@ -410,6 +410,137 @@ private:
         }
     }
 
+    Q_SLOT void repeatedDoubleClickSelectsLogicalLine()
+    {
+        TerminalDisplay display;
+        display.resize(803, 353);
+        display.show();
+        display.receive(QString::fromUtf8("alpha café élan 😀 next\r\nsecond line").toUtf8());
+        const qreal  cell = QFontMetricsF(display.font(), display.viewport()).horizontalAdvance(QLatin1Char('M'));
+        const QPoint point(qFloor(7.25 * cell), 2);
+        const auto   twice = [&] {
+            QTest::mouseDClick(display.viewport(), Qt::LeftButton, Qt::NoModifier, point);
+            QTest::mouseRelease(display.viewport(), Qt::LeftButton, Qt::NoModifier, point);
+            display.copy();
+        };
+        twice();
+        QCOMPARE(QApplication::clipboard()->text(), QString::fromUtf8("café"));
+        // Native second double-click starts with a regular press/release.
+        QTest::mouseClick(display.viewport(), Qt::LeftButton, Qt::NoModifier, point);
+        twice();
+        QCOMPARE(QApplication::clipboard()->text(), QString::fromUtf8("alpha café élan 😀 next"));
+        const auto capture = qEnvironmentVariable("TERMASTER_LINE_SELECTION_CAPTURE");
+        if (!capture.isEmpty())
+        {
+            QVERIFY(display.grab().save(capture));
+        }
+        QTest::mouseClick(display.viewport(), Qt::LeftButton, Qt::NoModifier, point);
+        twice();
+        QCOMPARE(QApplication::clipboard()->text(), QString::fromUtf8("café"));
+        display.selectAll();
+        twice();
+        QCOMPARE(QApplication::clipboard()->text(), QString::fromUtf8("café"));
+        display.receive("\x1b[2;1Hupdated live output");
+        twice();
+        QCOMPARE(QApplication::clipboard()->text(), QString::fromUtf8("alpha café élan 😀 next"));
+    }
+
+    Q_SLOT void repeatedDoubleClickJoinsWrapsAndIgnoresOtherWords()
+    {
+        TerminalDisplay display;
+        display.resize(803, 353);
+        display.show();
+        const qreal cell = QFontMetricsF(display.font(), display.viewport()).horizontalAdvance(QLatin1Char('M'));
+        display.resize(qCeil(cell * 15), 353);
+        QCoreApplication::processEvents();
+        const QByteArray line = "first " + QByteArray(35, 'w') + " last";
+        display.receive(line + "\r\nsecond");
+        const QPoint point(qFloor(2.25 * cell), 2);
+        const auto   select = [&](const QPoint& at) {
+            QTest::mouseDClick(display.viewport(), Qt::LeftButton, Qt::NoModifier, at);
+            QTest::mouseRelease(display.viewport(), Qt::LeftButton, Qt::NoModifier, at);
+            display.copy();
+        };
+        select(point);
+        QCOMPARE(QApplication::clipboard()->text(), QString("first"));
+        select(QPoint(qFloor(8.25 * cell), 2));
+        QCOMPARE(QApplication::clipboard()->text(), QString(35, 'w'));
+        select(QPoint(qFloor(8.25 * cell), 2));
+        QCOMPARE(QApplication::clipboard()->text(), QString::fromLatin1(line));
+        display.clear();
+        display.receive("replacement");
+        select(point);
+        QCOMPARE(QApplication::clipboard()->text(), QString("replacement"));
+    }
+
+    Q_SLOT void cursorShapeChangesOnlyPresentation()
+    {
+        TerminalDisplay display;
+        QVariantMap     appearance {
+            {"fontFamily", "Consolas"},
+            {  "fontSize",         12},
+            {"foreground",  "#ffffff"},
+            {"background",  "#000000"}
+        };
+        display.setAppearance(appearance);
+        display.resize(803, 353);
+        display.show();
+        display.activateWindow();
+        display.setFocus();
+        QCoreApplication::processEvents();
+        QVERIFY(display.hasFocus());
+        display.receive("word\x1b[6 q");
+        QCOMPARE(display.screen().cursorShape(), 6);
+        display.selectAll();
+        const auto             original = display.text();
+        QSignalSpy             sizeChanges(&display, &TerminalDisplay::terminalSizeChanged);
+        QSignalSpy             selections(&display, &TerminalDisplay::selectionChanged);
+        QInputMethodQueryEvent query(Qt::ImCursorRectangle);
+        QApplication::sendEvent(&display, &query);
+        const auto cursor = query.value(Qt::ImCursorRectangle).toRectF().toAlignedRect();
+        const auto image  = [&] {
+            const auto  snapshot = display.viewport()->grab().toImage();
+            const auto  scale    = snapshot.devicePixelRatio();
+            const QRect pixels(qFloor(cursor.x() * scale),
+                               qFloor(cursor.y() * scale),
+                               qCeil(cursor.width() * scale),
+                               qCeil(cursor.height() * scale));
+            return snapshot.copy(pixels);
+        };
+        const auto automatic = image();
+        appearance.insert("cursorShape", "underline");
+        display.setAppearance(appearance);
+        const auto underline = image();
+        appearance.insert("cursorShape", "block");
+        display.setAppearance(appearance);
+        const auto block = image();
+        appearance.insert("cursorShape", "bar");
+        display.setAppearance(appearance);
+        const auto bar = image();
+        QVERIFY(block != underline);
+        QVERIFY(bar != underline);
+        QVERIFY(bar != block);
+        QCOMPARE(bar, automatic);
+        appearance.insert("cursorShape", "invalid");
+        display.setAppearance(appearance);
+        QCOMPARE(image(), automatic);
+        QCOMPARE(display.screen().cursorShape(), 6);
+        QCOMPARE(display.text(), original);
+        QVERIFY(display.hasSelection());
+        QCOMPARE(sizeChanges.count(), 0);
+        QCOMPARE(selections.count(), 0);
+        const auto capture = qEnvironmentVariable("TERMASTER_CURSOR_CAPTURE");
+        if (!capture.isEmpty())
+        {
+            for (const auto& shape : {QString("block"), QString("underline"), QString("bar")})
+            {
+                appearance.insert("cursorShape", shape);
+                display.setAppearance(appearance);
+                QVERIFY(display.grab().save(capture + "-" + shape + ".png"));
+            }
+        }
+    }
+
     Q_SLOT void doubleClickWhitespaceClearsSelection()
     {
         TerminalDisplay display;

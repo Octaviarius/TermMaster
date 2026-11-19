@@ -3,6 +3,7 @@
 #include <QFrame>
 #include <QHash>
 #include <QPointer>
+#include <QTimer>
 
 class QAction;
 class QIcon;
@@ -14,6 +15,7 @@ class QStatusBar;
 class QTabWidget;
 class QToolBar;
 class QToolButton;
+class TerminalDisplay;
 
 /** GUI-thread presentation group. Terminal pages and actions remain controller-owned. */
 class TerminalTabGroup final : public QFrame
@@ -32,9 +34,11 @@ public:
                                    const QString& detail,
                                    const QIcon&   typeIcon,
                                    const QIcon&   statusIcon);
-    void        clearControls();
-    QAction*    action(const QString& id) const;
-    void        setAction(const QString& id, QAction* action);
+    /** Borrows the selected display on the GUI thread; null clears the indicator. */
+    void     bindDisplay(TerminalDisplay* display);
+    void     clearControls();
+    QAction* action(const QString& id) const;
+    void     setAction(const QString& id, QAction* action);
 
     Q_SIGNAL void groupTransferRequested(TerminalTabGroup* source, TerminalTabGroup* target, Qt::Edge edge);
     Q_SIGNAL void groupDetachRequested(TerminalTabGroup* source, const QPoint& globalPosition);
@@ -60,6 +64,10 @@ private:
     QTabWidget*                       _tabs             = nullptr;
     QToolBar*                         _toolbar          = nullptr;
     QStatusBar*                       _statusBar        = nullptr;
+    QLabel*                           _metrics          = nullptr;
+    QPointer<TerminalDisplay>         _display;
+    QTimer                            _metricsTimer;
+    QList<QMetaObject::Connection>    _displayConnections;
     QHash<QString, QPointer<QAction>> _actions;
     QRubberBand*                      _preview        = nullptr;
     QLabel*                           _previewCaption = nullptr;
@@ -72,6 +80,8 @@ private:
     Qt::Edge                          _dropEdge  = Qt::Edge(0);
     int                               _dropIndex = -1;
 
+    void              _refreshMetrics();
+    void              _scheduleMetrics();
     void              _refreshHiddenTabs();
     QString           _terminalId(int index) const;
     QString           _mimeId(const QMimeData* mime, QObject* source) const;

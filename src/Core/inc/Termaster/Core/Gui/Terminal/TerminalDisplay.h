@@ -1,6 +1,7 @@
 #pragma once
 #include <QAbstractScrollArea>
 #include <QCache>
+#include <QElapsedTimer>
 #include <QGlyphRun>
 #include <QTextLayout>
 #include <QTimer>
@@ -74,6 +75,12 @@ protected:
     QVariant inputMethodQuery(Qt::InputMethodQuery query) const override;
 
 private:
+    enum class SelectionUnit
+    {
+        Character,
+        Word,
+        Line
+    };
     struct ShapeKey
     {
         QString         text;
@@ -174,6 +181,12 @@ private:
     qreal                                    _cellWidth  = 8;
     QPoint                                   _anchor {-1, -1};
     QPoint                                   _selection {-1, -1};
+    SelectionUnit                            _selectionUnit       = SelectionUnit::Character;
+    bool                                     _repeatWordSelection = false;
+    QPoint                                   _repeatWordAnchor {-1, -1};
+    QPoint                                   _repeatWordEnd {-1, -1};
+    QElapsedTimer                            _repeatWordTimer;
+    QString                                  _cursorShape {QStringLiteral("terminal")};
     bool                                     _selecting    = false;
     bool                                     _blinkVisible = true;
     bool                                     _syncLatched  = false;
@@ -195,6 +208,7 @@ private:
     void        _drawImages(QPainter& painter, int first, bool behind);
     QPoint      _position(const QPoint& point, bool snapToCell = true) const;
     void        _selectWord(const QPoint& position);
+    void        _selectLine(const QPoint& position);
     QRectF      _cursorRect() const;
     void        _emit(const QByteArray& bytes, OutputKind kind, const QByteArray& echo = {});
     bool        _sendMouse(int                   kind,
