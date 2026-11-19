@@ -126,7 +126,8 @@ public:
     bool validateConfiguration(const QString& id, const QVariantMap& configuration, QString* error = nullptr) const;
     /** Metadata-only occurrence expansion, in input-to-output order. Root native/provider
      * entries use an empty path. Inherited values omit the supplied terminal overrides.
-     * Does not invoke providers or factories, require provider availability, or acquire leases.
+     * Calls inline source metadata tools under a temporary provider lease; never invokes
+     * execution providers or factories. Saved descriptors do not require provider availability.
      * Expansion is limited to 256 nodes, depth 16 and 4 MiB of property metadata.
      */
     std::optional<QList<PropertyNode>> properties(const QString&     id,
