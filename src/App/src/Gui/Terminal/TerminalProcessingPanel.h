@@ -17,7 +17,7 @@ class SourceEditorDialog;
 class QComboBox;
 class ProcessorSelector;
 class ProcessorFavorites;
-class QTreeWidget;
+class ProcessingPropertyTable;
 class QLabel;
 class QPushButton;
 class QToolButton;
@@ -64,7 +64,7 @@ private:
     QToolButton*                            _inplaceButton;
     QPointer<LineflowEditorDialog>          _inplaceEditor;
     QPointer<QWidget>                       _properties;
-    QTreeWidget*                            _table;
+    ProcessingPropertyTable*                _table;
     QLabel*                                 _error;
     QLabel*                                 _status;
     QPushButton*                            _applyButton;

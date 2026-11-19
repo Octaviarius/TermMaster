@@ -14,6 +14,7 @@
 #include <QPointer>
 #include <QPushButton>
 #include <QScopeGuard>
+#include <QTableWidget>
 #include <QTemporaryDir>
 #include <QTest>
 #include <QTextEdit>
@@ -198,20 +199,21 @@ private slots:
                                           });
             panel.propertiesWidget()->show();
             panel.findChild<QToolButton*>("processingPropertiesToggle")->setChecked(true);
-            auto* tree = panel.propertiesWidget()->findChild<QTreeWidget*>("processingPropertyTable");
+            auto* tree = panel.propertiesWidget()->findChild<QTableWidget*>("processingPropertyTable");
             QVERIFY(tree);
-            QTreeWidgetItem* countItem = nullptr;
-            for (QTreeWidgetItemIterator it(tree); *it; ++it)
+            QTableWidgetItem* countItem = nullptr;
+            for (int row = 0; row < tree->rowCount(); ++row)
             {
-                if ((*it)->text(0) == "Block 69")
+                if (tree->item(row, 0)->text() == "Block 69")
                 {
-                    countItem = *it;
+                    countItem = tree->item(row, 0);
                     break;
                 }
             }
             QVERIFY(countItem);
-            QCOMPARE(countItem->parent()->data(0, Qt::AccessibleTextRole).toString(), QString("MoreData"));
-            QCOMPARE(countItem->parent()->parent()->data(0, Qt::AccessibleTextRole).toString(), QString("CustomProto"));
+            QVERIFY(countItem->row() > 0);
+            const auto caption = tree->item(countItem->row() - 1, 0)->data(Qt::AccessibleTextRole).toString();
+            QVERIFY2(caption.endsWith(" / CustomProto / MoreData"), qPrintable(caption));
             auto* count = panel.propertiesWidget()->findChild<SettingsFieldEditor*>(first + "/count");
             QVERIFY(count);
             QCOMPARE(count->value().toInt(), 13);
@@ -228,8 +230,8 @@ private slots:
 
             count->setValue(19);
             emit count->valueChanged();
-            tree->collapseAll();
-            tree->expandAll();
+            panel.propertiesWidget()->findChild<QToolButton*>("processingCollapseAll")->click();
+            panel.propertiesWidget()->findChild<QToolButton*>("processingExpandAll")->click();
             QVERIFY2(panel.applyDraft(&error), qPrintable(error));
             QCOMPARE(applied.value("lineflow")
                          .toMap()

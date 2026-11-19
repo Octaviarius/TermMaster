@@ -5,6 +5,7 @@
 #include "../Processing/LineflowEditorDialog.h"
 #include "../Processing/ProcessorSelector.h"
 #include "../Processing/SourceEditorDialog.h"
+#include "ProcessingPropertyTable.h"
 
 #include <QComboBox>
 #include <QEvent>
@@ -15,8 +16,6 @@
 #include <QSignalBlocker>
 #include <QTimer>
 #include <QToolButton>
-#include <QTreeWidget>
-#include <QTreeWidgetItemIterator>
 #include <QVBoxLayout>
 #include <Termaster/Core/Gui/Icons.h>
 #include <Termaster/Core/Gui/Settings/SettingsFieldEditor.h>
@@ -154,19 +153,8 @@ TerminalProcessingPanel::TerminalProcessingPanel(ProcessorRegistry&      registr
     _properties->setMinimumWidth(300);
     auto* layout = new QVBoxLayout(_properties);
     layout->setContentsMargins(6, 4, 6, 4);
-    _table = new QTreeWidget(_properties);
+    _table = new ProcessingPropertyTable(_properties);
     _table->setObjectName("processingPropertyTable");
-    _table->setHeaderLabels({tr("Parameter"), tr("Value")});
-    _table->header()->setSectionResizeMode(0, QHeaderView::ResizeToContents);
-    _table->setIndentation(0);
-    _table->setItemsExpandable(false);
-    _table->setExpandsOnDoubleClick(false);
-    _table->header()->setSectionResizeMode(1, QHeaderView::Stretch);
-    _table->setColumnCount(2);
-    _table->setSortingEnabled(false);
-    _table->setRootIsDecorated(false);
-    _table->setSelectionMode(QAbstractItemView::NoSelection);
-    _table->setEditTriggers(QAbstractItemView::NoEditTriggers);
     auto* folds = new QHBoxLayout;
     folds->addStretch();
     for (const bool expand : {false, true})
@@ -177,16 +165,7 @@ TerminalProcessingPanel::TerminalProcessingPanel(ProcessorRegistry&      registr
         button->setToolButtonStyle(Qt::ToolButtonIconOnly);
         button->setToolTip(expand ? tr("Expand all properties") : tr("Collapse all properties"));
         folds->addWidget(button);
-        connect(button, &QToolButton::clicked, _table, [this, expand] {
-            if (expand)
-            {
-                _table->expandAll();
-            }
-            else
-            {
-                _table->collapseAll();
-            }
-        });
+        connect(button, &QToolButton::clicked, _table, [this, expand] { _table->setSectionsExpanded(expand); });
     }
     layout->addLayout(folds);
     layout->addWidget(_table, 1);
@@ -430,28 +409,16 @@ bool TerminalProcessingPanel::eventFilter(QObject* watched, QEvent* event)
 void TerminalProcessingPanel::_clearRows()
 {
     _resetControls.clear();
-    for (QTreeWidgetItemIterator it(_table); *it; ++it)
+    for (auto* child : _table->findChildren<QObject*>())
     {
-        auto*      item = *it;
-        const auto key  = item->data(0, Qt::UserRole).toString();
-        if (!key.isEmpty())
-        {
-            _expansion.insert(key, item->isExpanded());
-        }
-        for (int column = 0; column < _table->columnCount(); ++column)
-        {
-            if (auto* widget = _table->itemWidget(item, column))
-            {
-                for (auto* child : widget->findChildren<QObject*>())
-                {
-                    QObject::disconnect(child, nullptr, this, nullptr);
-                }
-                _table->removeItemWidget(item, column);
-                delete widget;
-            }
-        }
+        QObject::disconnect(child, nullptr, this, nullptr);
     }
-    _table->clear();
+    const auto states = _table->sectionStates();
+    for (auto it = states.cbegin(); it != states.cend(); ++it)
+    {
+        _expansion.insert(it.key(), it.value());
+    }
+    _table->clearRows();
 }
 
 void TerminalProcessingPanel::_mode(const QString& mode)
@@ -678,66 +645,20 @@ void TerminalProcessingPanel::_showProperties()
     }
     try
     {
-        QHash<QString, QTreeWidgetItem*> branches;
-        const auto                       metadata     = registry->type(id);
-        const auto                       selectionKey = selection.value("type").toString();
-        auto branch = [&](QTreeWidgetItem* parent, const QString& key, const QString& title) {
-            if (auto* existing = branches.value(key))
+        QHash<QString, int> branches;
+        const auto          metadata     = registry->type(id);
+        const auto          selectionKey = selection.value("type").toString();
+        auto                branch       = [&](int parent, const QString& key, const QString& title) {
+            if (branches.contains(key))
             {
-                return existing;
+                return branches.value(key);
             }
-            auto* item = new QTreeWidgetItem(parent);
-            item->setData(0, Qt::AccessibleTextRole, title);
             const auto stableKey = selectionKey + "/" + key;
-            item->setData(0, Qt::UserRole, stableKey);
-            item->setExpanded(_expansion.value(stableKey, true));
-            item->setFirstColumnSpanned(true);
-            auto* headerCell    = new QWidget(_table);
-            auto  headerPalette = headerCell->palette();
-            headerPalette.setBrush(QPalette::Window, palette().alternateBase());
-            headerCell->setPalette(headerPalette);
-            headerCell->setBackgroundRole(QPalette::Window);
-            headerCell->setAutoFillBackground(true);
-            item->setBackground(0, palette().alternateBase());
-            auto* headerLayout = new QHBoxLayout(headerCell);
-            headerLayout->setContentsMargins(0, 0, 0, 0);
-            auto* section = new QToolButton(headerCell);
-            headerLayout->addWidget(section, 0, Qt::AlignLeft);
-            headerLayout->addStretch();
-            section->setAutoRaise(true);
-            section->setObjectName("processingSection_" + key);
-            QStringList captions {title};
-            for (auto* ancestor = parent; ancestor && ancestor != _table->invisibleRootItem();
-                 ancestor       = ancestor->parent())
-            {
-                captions.prepend(ancestor->data(0, Qt::AccessibleTextRole).toString());
-            }
-            section->setText(captions.join(" / "));
-            section->setToolTip(section->text());
-            section->setToolButtonStyle(Qt::ToolButtonTextBesideIcon);
-            section->setSizePolicy(QSizePolicy::Maximum, QSizePolicy::Fixed);
-            section->setArrowType(item->isExpanded() ? Qt::DownArrow : Qt::RightArrow);
-            auto font = section->font();
-            font.setBold(true);
-            section->setFont(font);
-            headerCell->ensurePolished();
-            section->ensurePolished();
-            headerLayout->activate();
-            item->setSizeHint(0, headerCell->sizeHint());
-            _table->setItemWidget(item, 0, headerCell);
-            connect(section, &QToolButton::clicked, _table, [item] { item->setExpanded(!item->isExpanded()); });
-            const auto update = [section, item](QTreeWidgetItem* changed) {
-                if (changed == item)
-                {
-                    section->setArrowType(item->isExpanded() ? Qt::DownArrow : Qt::RightArrow);
-                }
-            };
-            connect(_table, &QTreeWidget::itemExpanded, section, update);
-            connect(_table, &QTreeWidget::itemCollapsed, section, update);
-            branches.insert(key, item);
-            return item;
+            const int  entry     = _table->addSection(parent, stableKey, title, _expansion.value(stableKey, true));
+            branches.insert(key, entry);
+            return entry;
         };
-        auto* root = _table->invisibleRootItem();
+        int root = ProcessingPropertyTable::NoSection;
         if (properties->size() == 1 && properties->first().path.isEmpty())
         {
             root = branch(root, "block:", metadata ? metadata->title : id);
@@ -745,7 +666,7 @@ void TerminalProcessingPanel::_showProperties()
         branches.insert("block:", root);
         for (const auto& property : *properties)
         {
-            auto*      header = root;
+            int        header = root;
             QString    path;
             const auto segments = property.path.split('/', Qt::SkipEmptyParts);
             for (const auto& segment : segments)
@@ -754,7 +675,6 @@ void TerminalProcessingPanel::_showProperties()
                 const auto title = segment == "@initial" || segment == "@final" ? property.title : segment;
                 header           = branch(header, "block:" + path, title);
             }
-            header->setToolTip(0, property.path + "\n" + property.type);
             if (property.settingsSchema.isEmpty())
             {
                 continue;
@@ -786,13 +706,11 @@ void TerminalProcessingPanel::_showProperties()
             {
                 const auto metadata = registry->type(property.type);
                 const int  channels = metadata ? metadata->inputCount : 1;
-                auto*      editItem = new QTreeWidgetItem(header);
+                const int  editRow  = _table->addField(header, {});
                 auto*      edit     = new QPushButton(tr("Edit source\u2026"), _table);
                 edit->setObjectName("editSourceCode_" + property.path);
                 edit->ensurePolished();
-                editItem->setFirstColumnSpanned(true);
-                editItem->setSizeHint(0, edit->sizeHint());
-                _table->setItemWidget(editItem, 0, edit);
+                _table->setRowWidget(editRow, 0, edit);
                 connect(edit,
                         &QPushButton::clicked,
                         this,
@@ -805,10 +723,10 @@ void TerminalProcessingPanel::_showProperties()
                             _editInline(path, type, title, channels, configuration);
                         });
             }
-            QHash<QString, QTreeWidgetItem*> groups;
+            QHash<QString, int> groups;
             groups.insert({}, header);
             auto groupBranch = [&](const QString& id, const QString& title) {
-                auto*      parent   = header;
+                int        parent   = header;
                 const auto ids      = id.split('/', Qt::SkipEmptyParts);
                 auto       captions = title.split('/', Qt::SkipEmptyParts);
                 if (captions.size() <= 1)
@@ -826,10 +744,6 @@ void TerminalProcessingPanel::_showProperties()
                     groupPath          = groupPath.isEmpty() ? segment : groupPath + "/" + segment;
                     parent             = branch(parent, "group:" + property.path + ":" + groupPath, captions[index]);
                 }
-                if (!captions.isEmpty())
-                {
-                    parent->setData(0, Qt::AccessibleTextRole, captions.last());
-                }
                 groups.insert(id, parent);
                 return parent;
             };
@@ -839,7 +753,7 @@ void TerminalProcessingPanel::_showProperties()
             }
             for (const auto& field : schema->fields())
             {
-                auto*      parent   = groups.contains(field.group) ? groups.value(field.group) :
+                int        parent   = groups.contains(field.group) ? groups.value(field.group) :
                                                                      groupBranch(field.group, field.group);
                 const auto captions = (field.title.isEmpty() ? field.key : field.title).split('/', Qt::SkipEmptyParts);
                 QString    captionPath;
@@ -850,11 +764,11 @@ void TerminalProcessingPanel::_showProperties()
                                           "caption:" + property.path + ":" + field.group + ":" + captionPath,
                                           captions[index]);
                 }
-                auto* fieldItem = new QTreeWidgetItem(parent, {captions.isEmpty() ? field.key : captions.last()});
-                fieldItem->setTextAlignment(0, Qt::AlignRight | Qt::AlignVCenter);
-                fieldItem->setToolTip(0, field.description);
-                auto* cell   = new QWidget(_table);
-                auto* layout = new QHBoxLayout(cell);
+                const int fieldRow = _table->addField(parent,
+                                                      captions.isEmpty() ? field.key : captions.last(),
+                                                      field.description);
+                auto*     cell     = new QWidget(_table);
+                auto*     layout   = new QHBoxLayout(cell);
                 layout->setContentsMargins(2, 1, 2, 1);
                 auto* editor = _editors.create(field, cell);
                 editor->setObjectName(property.path + "/" + field.key);
@@ -888,15 +802,14 @@ void TerminalProcessingPanel::_showProperties()
                 layout->activate();
                 const auto preferred = cell->sizeHint().expandedTo(cell->minimumSizeHint());
                 cell->setMinimumHeight(preferred.height());
-                fieldItem->setSizeHint(0,
-                                       QSize(_table->fontMetrics().horizontalAdvance(fieldItem->text(0)) + 8,
-                                             preferred.height()));
-                fieldItem->setSizeHint(1, preferred);
-                _table->setItemWidget(fieldItem, 1, cell);
-                fieldItem->setHidden(!model->isActive(field.key));
-                connect(model, &SettingsFormModel::validationChanged, cell, [model, fieldItem, key = field.key] {
-                    fieldItem->setHidden(!model->isActive(key));
-                });
+                _table->setRowWidget(fieldRow, 1, cell);
+                _table->setFieldActive(fieldRow, model->isActive(field.key));
+                connect(model,
+                        &SettingsFormModel::validationChanged,
+                        cell,
+                        [table = _table, model, fieldRow, key = field.key] {
+                            table->setFieldActive(fieldRow, model->isActive(key));
+                        });
                 connect(editor, &SettingsFieldEditor::valueChanged, this, [this, editor, model, field, reset] {
                     if (_updating)
                     {
@@ -923,7 +836,7 @@ void TerminalProcessingPanel::_showProperties()
                 });
             }
         }
-        _table->doItemsLayout();
+        _table->populate();
     }
     catch (const std::exception& exception)
     {

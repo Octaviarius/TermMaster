@@ -11,6 +11,7 @@
 #include "Terminal/ProcessingRouter.h"
 #include "Terminal/TerminalLineRecorder.h"
 
+#include <QAccessible>
 #include <QAction>
 #include <QComboBox>
 #include <QDir>
@@ -23,11 +24,11 @@
 #include <QPushButton>
 #include <QSignalSpy>
 #include <QSplitter>
+#include <QTableWidget>
 #include <QTemporaryDir>
 #include <QTest>
 #include <QToolButton>
 #include <QTreeWidget>
-#include <QTreeWidgetItemIterator>
 #include <QVBoxLayout>
 #include <Termaster/Core/Gui/Settings/SettingsFieldEditor.h>
 #include <Termaster/Core/Gui/Settings/SettingsWidgetRegistry.h>
@@ -38,6 +39,35 @@
 
 namespace
 {
+int sectionRow(QTableWidget* table, const QString& caption)
+{
+    for (int row = 0; row < table->rowCount(); ++row)
+    {
+        if (table->item(row, 0)->data(Qt::AccessibleTextRole).toString() == caption)
+        {
+            return row;
+        }
+    }
+    return -1;
+}
+QToolButton* sectionButton(QWidget* widget, const QString& caption)
+{
+    for (auto* button : widget->findChildren<QToolButton*>())
+    {
+        if (button->text() == caption)
+        {
+            return button;
+        }
+    }
+    return nullptr;
+}
+void paintProperties(QWidget* widget)
+{
+    QCoreApplication::sendPostedEvents();
+    QCoreApplication::processEvents();
+    widget->repaint();
+    QTest::qWait(20);
+}
 void select(QComboBox* combo, const QString& id)
 {
     QVERIFY(combo);
@@ -573,33 +603,40 @@ private:
         },
                                       [](const QVariantMap&, const QVariantMap&, QString*) { return true; });
         panel.propertiesWidget()->show();
-        auto* tree = panel.propertiesWidget()->findChild<QTreeWidget*>("processingPropertyTable");
-        QVERIFY(tree);
-        auto* root = tree->invisibleRootItem();
-        QCOMPARE(root->childCount(), 3);
-        QCOMPARE(root->child(0)->data(0, Qt::AccessibleTextRole).toString(), QString("Device"));
-        QCOMPARE(root->child(1)->data(0, Qt::AccessibleTextRole).toString(), QString("Nested"));
-        QCOMPARE(root->child(2)->data(0, Qt::AccessibleTextRole).toString(), QString("Terminal"));
-        auto* nested = root->child(1);
-        QCOMPARE(nested->child(0)->data(0, Qt::AccessibleTextRole).toString(), QString("Input"));
-        QCOMPARE(nested->child(1)->data(0, Qt::AccessibleTextRole).toString(), QString("Traffic gate"));
-        QCOMPARE(nested->child(2)->data(0, Qt::AccessibleTextRole).toString(), QString("Hex encoding"));
-        QCOMPARE(nested->child(3)->data(0, Qt::AccessibleTextRole).toString(), QString("Output"));
-        QVERIFY(panel.propertiesWidget()->findChild<SettingsFieldEditor*>("Nested/Traffic gate/enabled"));
-        QList<QTreeWidgetItem*> hidden;
-        for (QTreeWidgetItemIterator it(tree); *it; ++it)
+        auto* table = panel.propertiesWidget()->findChild<QTableWidget*>("processingPropertyTable");
+        QVERIFY(table);
+        QStringList captions;
+        QList<int>  hidden;
+        for (int row = 0; row < table->rowCount(); ++row)
         {
-            if ((*it)->isHidden())
+            const auto caption = table->item(row, 0)->data(Qt::AccessibleTextRole).toString();
+            if (!caption.isEmpty())
             {
-                hidden.append(*it);
+                captions.append(caption);
+            }
+            if (table->isRowHidden(row))
+            {
+                hidden.append(row);
             }
         }
+        QCOMPARE(captions,
+                 QStringList({"Device",
+                              "Nested",
+                              "Nested / Input",
+                              "Nested / Traffic gate",
+                              "Nested / Traffic gate / Traffic",
+                              "Nested / Hex encoding",
+                              "Nested / Output",
+                              "Terminal"}));
+        QVERIFY(panel.propertiesWidget()->findChild<SettingsFieldEditor*>("Nested/Traffic gate/enabled"));
         QVERIFY(!hidden.isEmpty());
         panel.propertiesWidget()->findChild<QToolButton*>("processingCollapseAll")->click();
+        paintProperties(panel.propertiesWidget());
         panel.propertiesWidget()->findChild<QToolButton*>("processingExpandAll")->click();
-        for (auto* item : hidden)
+        paintProperties(panel.propertiesWidget());
+        for (const auto row : hidden)
         {
-            QVERIFY(item->isHidden());
+            QVERIFY(table->isRowHidden(row));
         }
     }
 
@@ -629,24 +666,37 @@ private:
         window.show();
         QTest::qWait(20);
         panel.findChild<QToolButton*>("processingPropertiesToggle")->setChecked(true);
-        auto* table = panel.propertiesWidget()->findChild<QTreeWidget*>("processingPropertyTable");
+        auto* table = panel.propertiesWidget()->findChild<QTableWidget*>("processingPropertyTable");
         QVERIFY(table);
-        QCOMPARE(table->indentation(), 0);
-        QVERIFY(!table->rootIsDecorated());
-        QCOMPARE(table->topLevelItem(0)->data(0, Qt::AccessibleTextRole).toString(), QString("Device"));
-        QVERIFY(table->topLevelItem(0)->isFirstColumnSpanned());
-        auto* section = panel.propertiesWidget()->findChild<QToolButton*>("processingSection_block:@initial");
+        QCOMPARE(table->item(0, 0)->data(Qt::AccessibleTextRole).toString(), QString("Device"));
+        QCOMPARE(table->columnSpan(0, 0), 2);
+        auto* section = sectionButton(panel.propertiesWidget(), "Device");
         QVERIFY(section);
+        QVERIFY(section->autoRaise());
+        QVERIFY(!section->isCheckable());
+        auto* accessible = QAccessible::queryAccessibleInterface(table);
+        QVERIFY(accessible);
+        QCOMPARE(accessible->role(), QAccessible::Table);
+        auto* nativeTable = accessible->tableInterface();
+        QVERIFY(nativeTable);
+        QCOMPARE(nativeTable->rowCount(), table->rowCount());
+        QVERIFY(nativeTable->cellAt(0, 0));
+        QCOMPARE(nativeTable->cellAt(0, 0)->text(QAccessible::Name), QString("Device"));
         auto* field = panel.propertiesWidget()->findChild<SettingsFieldEditor*>("@initial/format");
         QVERIFY(field);
         auto* control = field->primaryControl();
         QTRY_VERIFY(control->height() >= control->minimumSizeHint().height());
-        const auto row = table->visualItemRect(table->topLevelItem(0)->child(0));
+        const auto row = table->visualRect(table->model()->index(1, 0));
         QVERIFY(row.height() >= table->fontMetrics().height());
         section->click();
-        QVERIFY(!table->topLevelItem(0)->isExpanded());
+        paintProperties(panel.propertiesWidget());
+        QVERIFY(table->isRowHidden(1));
+        QCOMPARE(panel.propertiesWidget()->findChild<SettingsFieldEditor*>("@initial/format"), field);
+        QCOMPARE(section->arrowType(), Qt::RightArrow);
         section->click();
-        QVERIFY(table->topLevelItem(0)->isExpanded());
+        paintProperties(panel.propertiesWidget());
+        QVERIFY(!table->isRowHidden(1));
+        QCOMPARE(section->arrowType(), Qt::DownArrow);
         QTRY_VERIFY(control->height() >= control->minimumSizeHint().height());
         panel.findChild<QToolButton*>("processingPropertiesToggle")->setChecked(false);
         panel.findChild<QToolButton*>("processingPropertiesToggle")->setChecked(true);
@@ -696,25 +746,23 @@ content:
                                           return true;
                                       });
         panel.propertiesWidget()->show();
-        auto* tree = panel.propertiesWidget()->findChild<QTreeWidget*>("processingPropertyTable");
+        auto* tree = panel.propertiesWidget()->findChild<QTableWidget*>("processingPropertyTable");
         QVERIFY(tree);
-        QCOMPARE(tree->topLevelItemCount(), 1);
-        auto* root = tree->topLevelItem(0);
-        QCOMPARE(root->data(0, Qt::AccessibleTextRole).toString(), QString("CustomProto"));
-        QCOMPARE(root->child(0)->data(0, Qt::AccessibleTextRole).toString(), QString("Primary"));
-        QCOMPARE(root->child(1)->data(0, Qt::AccessibleTextRole).toString(), QString("CustomProto"));
-        QCOMPARE(root->child(1)->child(0)->data(0, Qt::AccessibleTextRole).toString(), QString("MoreData"));
-        QCOMPARE(root->child(1)->child(0)->child(0)->text(0), QString("Value"));
-        QCOMPARE(root->child(2)->data(0, Qt::AccessibleTextRole).toString(), QString("Extra"));
-        QCOMPARE(root->child(2)->child(0)->data(0, Qt::AccessibleTextRole).toString(), QString("Secondary"));
-        QCOMPARE(root->child(2)->child(0)->child(0)->text(0), QString("Last"));
+        const QString nestedCaption  = "CustomProto / Primary / Nested";
+        const QString detailsCaption = nestedCaption + " / Details";
+        const auto    root           = sectionRow(tree, "CustomProto");
+        const auto    primary        = sectionRow(tree, "CustomProto / Primary");
+        const auto    nested         = sectionRow(tree, nestedCaption);
+        const auto    details        = sectionRow(tree, detailsCaption);
+        const auto    moreData       = sectionRow(tree, "CustomProto / CustomProto / MoreData");
+        const auto    secondary      = sectionRow(tree, "CustomProto / Extra / Secondary");
+        QVERIFY(root == 0 && primary > root && nested > primary && details > nested);
+        QVERIFY(moreData > details && secondary > moreData);
+        QCOMPARE(tree->item(details + 1, 0)->text(), QString("First"));
+        QCOMPARE(tree->item(details + 2, 0)->text(), QString("Second"));
+        QCOMPARE(tree->item(moreData + 1, 0)->text(), QString("Value"));
+        QCOMPARE(tree->item(secondary + 1, 0)->text(), QString("Last"));
         QVERIFY(panel.propertiesWidget()->findChild<SettingsFieldEditor*>("/implicit"));
-        auto* nested = root->child(0)->child(0);
-        QCOMPARE(nested->data(0, Qt::AccessibleTextRole).toString(), QString("Nested"));
-        auto* details = nested->child(0);
-        QCOMPARE(details->data(0, Qt::AccessibleTextRole).toString(), QString("Details"));
-        QCOMPARE(details->child(0)->text(0), QString("First"));
-        QCOMPARE(details->child(1)->text(0), QString("Second"));
         QPointer<SettingsFieldEditor> editor = panel.propertiesWidget()->findChild<SettingsFieldEditor*>("/first");
         QVERIFY(editor);
         editor->setValue("draft");
@@ -734,7 +782,8 @@ content:
         }
 
         collapse->click();
-        QVERIFY(!root->isExpanded());
+        paintProperties(panel.propertiesWidget());
+        QVERIFY(tree->isRowHidden(primary));
         if (!capture.isEmpty())
         {
             QTest::qWait(50);
@@ -743,23 +792,36 @@ content:
         QVERIFY(editor);
         QCOMPARE(editor->value().toString(), QString("draft"));
         expand->click();
-        QVERIFY(root->isExpanded());
-        nested->setExpanded(false);
+        paintProperties(panel.propertiesWidget());
+        QVERIFY(!tree->isRowHidden(primary));
+        QCOMPARE(panel.propertiesWidget()->findChild<SettingsFieldEditor*>("/first"), editor.data());
+        auto* nestedButton = sectionButton(panel.propertiesWidget(), nestedCaption);
+        QVERIFY(nestedButton);
+        nestedButton->click();
+        paintProperties(panel.propertiesWidget());
+        QVERIFY(tree->isRowHidden(details));
+        auto* rootButton = sectionButton(panel.propertiesWidget(), "CustomProto");
+        QVERIFY(rootButton);
+        rootButton->click();
+        paintProperties(panel.propertiesWidget());
+        rootButton->click();
+        paintProperties(panel.propertiesWidget());
+        QVERIFY(!tree->isRowHidden(nested));
+        QVERIFY(tree->isRowHidden(details));
+        QCOMPARE(editor->value().toString(), QString("draft"));
         QString error;
         QVERIFY2(panel.applyDraft(&error), qPrintable(error));
         QCOMPARE(applied.value("lineflow").toMap().value("overrides").toMap().value("first").toString(),
                  QString("draft"));
         QVERIFY(editor.isNull());
-        root   = tree->topLevelItem(0);
-        nested = root->child(0)->child(0);
-        QVERIFY(!nested->isExpanded());
+        QVERIFY(tree->isRowHidden(sectionRow(tree, detailsCaption)));
         auto* reset = panel.propertiesWidget()->findChild<QToolButton*>("reset_/first");
         QVERIFY(reset);
         reset->click();
         QVERIFY2(panel.applyDraft(&error), qPrintable(error));
         QVERIFY(!applied.value("lineflow").toMap().value("overrides").toMap().contains("first"));
         panel.propertiesWidget()->findChild<QPushButton*>("revertProcessing")->click();
-        QVERIFY(!tree->topLevelItem(0)->child(0)->child(0)->isExpanded());
+        QVERIFY(tree->isRowHidden(sectionRow(tree, detailsCaption)));
     }
 
     Q_SLOT void editorsAreReleasedSynchronously()

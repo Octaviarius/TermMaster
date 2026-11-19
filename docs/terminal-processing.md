@@ -43,7 +43,11 @@ sections contain their child occurrences; property groups appear beneath the
 responsible occurrence. Endpoint recording settings remain in their own sections.
 Presentation stays flat: full-width shaded section headers collapse their fields,
 with no tree indentation. Nested section captions use `/` paths. The selected
-composition does not add a redundant root section. Native editor size hints are
+composition does not add a redundant root section. A native `QTableWidget` projects
+logical section ancestry into flat rows through the private `ProcessingPropertyTable`
+view helper. Section expansion and conditional-field activity determine row
+visibility independently; folding a parent retains each child section's expansion
+state. Native editor size hints are
 resolved after polish/layout, before installing a cell into the view, so opening
 properties in an already visible terminal does not compress controls.
 
@@ -117,6 +121,39 @@ full-width shaded headers, slash captions, normal field heights, source buttons
 and retained drafts/reset controls. Release and final Debug application builds
 passed. Changed C++ files were clang-formatted; `git diff --check` passed.
 No data-format changes or device/network verification were introduced.
+
+### FLOW-38 property-opening hang
+
+The Release application reproduced a hang twice while individually folding the
+Device section and painting the intermediate state with other sections visible.
+The copied real-workspace probe mixed widths of 1000, 600, 480 and 1200 pixels.
+External watchdog captures placed the GUI thread in Windows UI Automation
+structure-change delivery, with `qwindows`, `UIAutomationCore`,
+`UiaRaiseStructureChangedEvent` and COM callbacks on the stack. This evidence does
+not establish a particular Qt internal defect or a cyclic accessible parent.
+
+The view now uses real flat table rows rather than a visually flattened tree.
+The private helper owns only presentation and section ancestry. It retains neutral
+full-width headers, slash captions, nested expansion, typed conditional fields,
+drafts and reset controls. Folding keeps editor instances alive. Clearing rows
+synchronously destroys all editor widgets before the caller releases their draft
+models. Standard Qt accessibility remains enabled.
+
+Six post-change Release runs completed 432 terminal property operations across
+six restored terminals and twelve passes per copy. Three runs additionally forced
+accessibility active at 200% scale and traversed the native accessible table;
+their failed-measurement counts were zero. AppTests, LineflowEditorTests,
+TerminalProcessingTests, InlinePythonCodeTests, CodeflowAppTests and
+CodeflowEditorTests passed in Release. The copied-workspace native presentation
+was inspected at 200% with COM3 connected: table grid and neutral section headers
+remained intact. The final Debug application build passed.
+
+All runs used isolated copies of `G:/TMP/Tmaster` and verified unchanged source
+hashes. Explicit hardware opt-in restored only the authorized COM3 connection;
+other transports remained disconnected. No test packets or commands were sent.
+These are GUI responsiveness checks, not transport-throughput acceptance. Raw
+records and the before/after limits are described in the
+[property-opening evidence](benchmarks/property-opening/README.md).
 
 ## Shared duplex selection
 

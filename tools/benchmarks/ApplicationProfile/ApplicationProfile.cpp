@@ -1,8 +1,10 @@
 #include "Gui/Terminal/DetachedTerminalWindow.h"
 #include "Gui/Terminal/TerminalController.h"
+#include "Gui/Terminal/TerminalProcessingPanel.h"
 #include "Gui/Terminal/TerminalTabGroup.h"
 #include "ProfileTrace.h"
 
+#include <QAccessible>
 #include <QCoreApplication>
 #include <QCryptographicHash>
 #include <QDir>
@@ -22,9 +24,11 @@
 #include <QScrollBar>
 #include <QSerialPort>
 #include <QTabWidget>
+#include <QTableWidget>
 #include <QTemporaryDir>
 #include <QThread>
 #include <QTimer>
+#include <QToolButton>
 #include <QWheelEvent>
 #include <Termaster/App/App.h>
 #include <Termaster/Core/CommandRegistry.h>
@@ -226,8 +230,12 @@ int prepareFixture(int argc, char** argv)
         auto objects = session.value("objects").toMap();
         for (auto it = objects.begin(); it != objects.end(); ++it)
         {
-            auto object = it.value().toMap();
-            object.insert("connected", false);
+            auto       object = it.value().toMap();
+            const bool com3   = application.arguments().contains("--properties-com3")
+                             && object.value("type").toString() == "serial"
+                             && object.value("settings").toMap().value("transport").toMap().value("portName").toString()
+                                    == "COM3";
+            object.insert("connected", com3);
             it.value() = object;
         }
         if (!session.setValue("objects", objects, &error) || !session.sync(&error))
@@ -236,7 +244,7 @@ int prepareFixture(int argc, char** argv)
             return 4;
         }
     }
-    if (argc > 4 && QByteArray(argv[4]) == "--restored-startup")
+    if (application.arguments().contains("--restored-startup"))
     {
         if (!QDir().mkpath(data))
         {
@@ -1188,6 +1196,132 @@ int main(int argc, char** argv)
                 {"terminalCount", app.terminalIds().size()},
                 {           "ok",     !sessionId.isEmpty()}
             });
+            if (qEnvironmentVariableIsSet("TERMASTER_PROFILE_PROPERTIES_ONLY"))
+            {
+                if (qEnvironmentVariableIsSet("TERMASTER_PROFILE_PROPERTIES_ACCESSIBLE"))
+                {
+                    QAccessible::setActive(true);
+                }
+                int terminal = 0;
+                app.mainWindow().raise();
+                app.mainWindow().activateWindow();
+                finishPresentation();
+                for (auto* group : app.mainWindow().findChildren<TerminalTabGroup*>())
+                {
+                    for (int tab = 0; tab < group->tabs().count(); ++tab)
+                    {
+                        group->tabs().setCurrentIndex(tab);
+                        auto* page  = group->tabs().currentWidget();
+                        auto* panel = page ? page->findChild<TerminalProcessingPanel*>() : nullptr;
+                        if (!panel)
+                        {
+                            continue;
+                        }
+                        ++terminal;
+                        if (auto* display = page->findChild<TerminalDisplay*>())
+                        {
+                            display->setFocus();
+                        }
+                        finishPresentation();
+                        if (qEnvironmentVariableIsSet("TERMASTER_PROFILE_PROPERTIES_COM3")
+                            && static_cast<TerminalController&>(app.pluginHost())
+                                       .selectedSettings()
+                                       .value("transport/portName")
+                                       .toString()
+                                   == "COM3")
+                        {
+                            auto* device = static_cast<TerminalController&>(app.pluginHost()).selectedDevice("serial");
+                            measure("properties.com3.connected", [&](QString&) {
+                                QElapsedTimer wait;
+                                wait.start();
+                                while (device && device->state() != SerialDevice::State::Open && wait.elapsed() < 2000)
+                                {
+                                    finishPresentation();
+                                    QThread::msleep(1);
+                                }
+                                return device && device->state() == SerialDevice::State::Open;
+                            });
+                        }
+                        panel->show();
+                        auto* toggle = panel->findChild<QToolButton*>("processingPropertiesToggle");
+                        for (int cycle = 0; cycle < 3; ++cycle)
+                        {
+                            for (const int width : {1000, 600, 480, 1200})
+                            {
+                                const auto stage = QString("properties.%1.%2.%3").arg(terminal).arg(cycle).arg(width);
+                                fprintf(stderr, "Beginning %s\n", qPrintable(stage));
+                                fflush(stderr);
+                                measure(stage, [&](QString&) {
+                                    app.mainWindow().resize(width, 700);
+                                    toggle->setFocus();
+                                    toggle->click();
+                                    finishPresentation();
+                                    if (qEnvironmentVariableIsSet("TERMASTER_PROFILE_PROPERTIES_ACCESSIBLE"))
+                                    {
+                                        auto* tree = panel->propertiesWidget()->findChild<QTableWidget*>(
+                                            "processingPropertyTable");
+                                        auto* accessible = QAccessible::queryAccessibleInterface(tree);
+                                        auto* table      = accessible ? accessible->tableInterface() : nullptr;
+                                        if (table)
+                                        {
+                                            for (int row = 0; row < table->rowCount(); ++row)
+                                            {
+                                                for (int column = 0; column < table->columnCount(); ++column)
+                                                {
+                                                    if (auto* cell = table->cellAt(row, column))
+                                                    {
+                                                        cell->text(QAccessible::Name);
+                                                        cell->rect();
+                                                        cell->childCount();
+                                                    }
+                                                }
+                                            }
+                                        }
+                                    }
+
+                                    const auto capture = qEnvironmentVariable("TERMASTER_PROFILE_PROPERTIES_CAPTURE");
+                                    if (!capture.isEmpty() && cycle == 0 && width == 1000)
+                                    {
+                                        app.mainWindow().grab().save(capture + QString("-%1.png").arg(terminal));
+                                    }
+                                    QToolButton* deviceHeader = nullptr;
+                                    for (auto* button : panel->propertiesWidget()->findChildren<QToolButton*>())
+                                    {
+                                        if (button->text() == "Device")
+                                        {
+                                            deviceHeader = button;
+                                            break;
+                                        }
+                                    }
+                                    if (deviceHeader)
+                                    {
+                                        deviceHeader->setFocus();
+                                        deviceHeader->click();
+                                        finishPresentation();
+                                    }
+                                    panel->propertiesWidget()
+                                        ->findChild<QToolButton*>("processingCollapseAll")
+                                        ->click();
+                                    finishPresentation();
+                                    panel->propertiesWidget()->findChild<QToolButton*>("processingExpandAll")->click();
+                                    finishPresentation();
+                                    toggle->setChecked(false);
+                                    finishPresentation();
+                                    return true;
+                                });
+                            }
+                        }
+                    }
+                }
+                measurements.append(QJsonObject {
+                    {        "stage", "properties.fixture"},
+                    {"terminalCount",             terminal},
+                    {           "ok",         terminal > 0}
+                });
+                saveReport();
+                measure("window.close.loaded", [&](QString&) { return app.mainWindow().close(); });
+                return;
+            }
             if (qEnvironmentVariableIsSet("TERMASTER_PROFILE_DOCK_ONLY"))
             {
                 dockProbe(app);

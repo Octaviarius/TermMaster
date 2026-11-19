@@ -1,7 +1,8 @@
 # Application performance probes
 
 These tools measure the real App class and project plugins against isolated
-workspace copies. They never connect restored terminals. See
+workspace copies. Restored terminals stay disconnected by default; the separate
+property-only COM3 opt-in below is the sole restored-connection exception. See
 [results and remediation](../../../docs/application-performance.md).
 Windows/MSVC is required for the CPU/memory counters and local CDB integration.
 
@@ -48,6 +49,11 @@ The following environment variables select additional controls:
 - `TERMASTER_PROFILE_SKIP_TERMINAL=1`: lifecycle-only attribution without screen/paint microbenchmarks.
 - `TERMASTER_PROFILE_CLOSE_ONLY=1`: open the workspace and close its loaded window
   through App's normal queued close path. No explicit quit is injected.
+- `TERMASTER_PROFILE_PROPERTIES_ONLY=1`: exercise restored terminal property
+  panes, individually fold/unfold Device while painting intermediate states,
+  and repeat at mixed window widths. Skip unrelated performance probes.
+- `TERMASTER_PROFILE_PROPERTIES_ACCESSIBLE=1`: with property-only mode, activate
+  Qt accessibility and traverse the native accessible table during the probe.
 
 For Debug, configure/build the matching Debug preset and use its plugin directory
 through `--build`. Clear flags between different scenarios; `Runs.json` records
@@ -83,7 +89,8 @@ provide complete thread/process stacks or allocator attribution. Snapshots are
 printed before final teardown as well as at process exit.
 
 `--capture-stacks` invokes the installed CDB on a timed-out probe with a bounded
-non-invasive main-thread stack command and local symbol path only. Logs stay in
+non-invasive main-thread stack command and local symbol path only. Property-only
+mode captures a longer main-thread stack and short stacks for all threads. Logs stay in
 scratch. MSVC writes `ApplicationProfile.map` for matching project-frame lookup;
 retain the exact map alongside its captured binary until addresses are resolved.
 No network symbol server, downloads, elevation or policy changes are involved.
@@ -112,10 +119,11 @@ exercise long source rows, automatic-wrap joins, selection and width changes.
 ## Docking and restored startup
 
 `Run.py` now always prepares each marked scratch copy in a separate bounded
-`--prepare-fixture` process before timed startup. It writes `connected: false` on
+`--prepare-fixture` process before timed startup. By default it writes `connected: false` on
 all objects in copied `session.yaml` documents through the existing Settings
 owner. A pending workspace processing journal is rejected. Originals are hashed
 and never edited. Preparation and fixture copying are outside recorded startup.
+Restored-startup preparation is independent of preparation-option order.
 
 Use `--restored-startup` to seed the isolated `application.yaml` last-workspace
 reference. `app.construct` and `app.start.to.eventloop` then include normal
@@ -192,3 +200,39 @@ mode metadata. Debug docking with 32 populated tabs can require `--timeout 420`.
 Set `TERMASTER_PROFILE_CONFIGURED_ONLY=1` with `--dock` for a bounded diagnostic
 that measures only restored configured panels and exits normally. This omits
 synthetic 1/8/32-tab construction and is useful for expensive Debug instrumentation.
+
+## Property-opening and folding acceptance
+
+Use fresh scratch/output paths and set `TERMASTER_PROFILE_PROPERTIES_ONLY=1`.
+Add `--properties-com3` only with explicit authorization to restore the physical
+COM3 device. This option requires property-only mode, restores COM3 alone and
+keeps every other transport disconnected. Unlike `--serial`, this probe sends no
+test packets or commands and does not perform a loopback throughput test.
+
+```powershell
+$env:TERMASTER_PROFILE_PROPERTIES_ONLY = '1'
+try {
+    python tools/benchmarks/ApplicationProfile/Run.py `
+        --source G:/TMP/Tmaster --scratch G:/TMP/TermasterProperties-Fresh `
+        --build build/Desktop_Qt_6_12_0_MSVC2022_64bit-Release `
+        --output docs/benchmarks/property-opening/new-release `
+        --restored-startup --existing-preferences --repetitions 3 --capture-stacks
+} finally {
+    Remove-Item Env:TERMASTER_PROFILE_PROPERTIES_ONLY -ErrorAction SilentlyContinue
+}
+```
+
+The example leaves all transports disconnected. Append `--properties-com3` only
+for the separately authorized connected scenario. For accessible-table coverage,
+also set `TERMASTER_PROFILE_PROPERTIES_ACCESSIBLE=1` and clear it after the run;
+configure the intended Qt display scale before launching. The optional
+`TERMASTER_PROFILE_PROPERTIES_CAPTURE` prefix keeps native snapshots in private
+scratch output. Public records contain
+measurements rather than terminal contents or debugger logs.
+
+The runner fails on process timeout, nonzero exit or failed measurements. A
+timeout may follow successful startup and property construction, so inspect the
+last checkpoint and stacks before identifying the failed operation. See
+[FLOW-38 evidence](../../../docs/benchmarks/property-opening/README.md) for the
+reproduced baseline and repeated post-change checks. Report these as GUI
+responsiveness acceptance, not transport throughput.
