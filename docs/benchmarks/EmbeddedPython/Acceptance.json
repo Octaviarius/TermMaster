@@ -1,0 +1,69 @@
+{
+  "feature": "FLOW-33",
+  "date": "2026-11-19",
+  "toolchain": "Windows x64 / Qt 6.12.0 / MSVC2022 / C++20",
+  "release": {
+    "ctestSuites": 72,
+    "passed": 72,
+    "failed": 0,
+    "seconds": 119.42,
+    "affectedFinalSuites": 10,
+    "affectedFinalPassed": 10,
+    "coverage": [
+      "actual PythonProcessor DLL enable/disable/re-enable and SourceTools lease preventing unload",
+      "Codeflow workspace publication and help routing",
+      "inline Python Code 1x1 and 2x2 persistence and binary packets",
+      "non-Python source editor metadata, compiler key, indentation/comment rules, fake highlighter lifecycle and provider exceptions",
+      "partial factory failure retirement before fixture worker exit",
+      "embedded binary/empty/multiple packets, typed properties, sync/async handlers and lifecycle"
+    ]
+  },
+  "builds": {
+    "releaseApplication": "passed",
+    "debugApplicationWithoutBundledPythonPlugin": "passed",
+    "finalDebugApplicationWithPythonPlugin": "passed",
+    "embeddedPrototype": "Release only"
+  },
+  "nativeEditor": {
+    "platform": "windows",
+    "scaleFactors": [
+      1,
+      2
+    ],
+    "captureSizes": [
+      [
+        1180,
+        800
+      ],
+      [
+        2360,
+        1180
+      ]
+    ],
+    "result": "inspected: syntax colors, fields, generated properties, toolbar and responsive splitters retained",
+    "captureTest": "CodeflowEditorTests nativeCapture"
+  },
+  "linkage": {
+    "Termaster": "no PythonProcessor or CPython DLL import",
+    "PythonProcessor": "Qt Core/Gui and SDK only, no Core static copy or CPython import",
+    "prototype": "matching python313.dll copied only beside optional benchmark/test executables"
+  },
+  "benchmark": {
+    "report": "Comparison.json",
+    "successfulFreshRuns": 3,
+    "caseRuns": 54,
+    "allOutputsVerified": true,
+    "allWorkersJoinedBeforeFinalization": true,
+    "projectBuildsOrTestsDuringMeasurements": false,
+    "python": "3.13.16 (main, Oct 14 2026, 01:05:56) [MSC v.1944 64 bit (AMD64)]",
+    "bytesPolicy": "owned PyBytes input and copied QByteArray output"
+  },
+  "production": "Python stays in a diagram-owned external process; embedded remains an optional cooperative prototype",
+  "prototypeLimits": [
+    "shared interpreter/GIL and module cache",
+    "no declared Node RPC",
+    "no forced interruption, crash isolation or memory quota"
+  ],
+  "devices": "synthetic packets and local fixtures only; no real serial or external network commands",
+  "formatting": "clang-format on changed C++ files; git diff --check passed"
+}

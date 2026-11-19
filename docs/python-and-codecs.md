@@ -10,7 +10,7 @@ scripting is separate from the processing SDK.
 
 The Lineflow palette contains **Native / General / Python Code (1×1)** and
 **Python Code (2×2)**. Drag either into a compatible lane. Double-click the node,
-use its small editor button, or select **Edit Python Code…** in its properties.
+use its small editor button, or select **Edit source…** in its properties.
 The editor stores checked source and typed parameters in that occurrence's
 configuration, without creating a workspace catalog definition or a `.py` file.
 
@@ -36,9 +36,10 @@ applications were built. See [acceptance record](benchmarks/inline-python/Accept
 ## Ownership and execution
 
 Codeflow is a Python-authored Processor in the existing registry. It can occur in
-Lineflow and Tap, including a terminal-compatible paired interface. Diagrams without Python Code or Codeflow never start Python. Core owns the asynchronous Processor adapter and
-protocol; App owns the editor, workspace publication and environment actions;
-`src/Python/Runtime/termaster` owns the SDK. CPython is an external executable,
+Lineflow and Tap, including a terminal-compatible paired interface. Diagrams without Python Code or Codeflow never start Python. The PythonProcessor plugin owns the asynchronous Python adapter, protocol,
+SDK (`src/PythonProcessor/Runtime/termaster`), Python highlighter, environment
+commands and compiled help. Core owns the generic Processor contract and leases;
+App owns the generic source editor and workspace publication. CPython is an external executable,
 not an embedded Core dependency or a persistent service.
 
 Each independent instantiated processing diagram owns a separate helper process.
@@ -52,7 +53,8 @@ normally. This does not guarantee compatibility with every wheel or Python ABI.
 flowchart LR
     UI[App editor and workspace] --> Registry[Core registry and metadata]
     Registry --> Worker[Processing worker and native children]
-    Worker <-->|Bounded JSON headers and raw byte packets| Host[Diagram-owned CPython process]
+    Worker --> Plugin[PythonProcessor plugin]
+    Plugin <-->|Bounded JSON headers and raw byte packets| Host[Diagram-owned CPython process]
     Host --> A[Codeflow instance A]
     Host --> B[Codeflow instance B]
     Host <-->|Declared asynchronous child RPC| Worker
@@ -292,3 +294,99 @@ Codeflow currently consumes whole byte packets through the processing contract.
 Existing native framing and codec nodes can be declared as children or composed
 in Lineflow. The separate P8 command-input codec selector and general stream-codec
 integration remain planned; this implementation does not add that input UI.
+
+## Embedded prototype and plugin separation
+
+FLOW-33 isolates Python-specific discovery, execution, SDK, syntax highlighting,
+environment commands and help in the PythonProcessor plugin. Core retains generic
+processor contracts, provider leases and synthetic invocation infrastructure. App
+owns one language-neutral source editor; language services supply templates,
+diagnostics, syntax highlighting and runtime/environment descriptions. This allows
+future compiled C++ providers to reuse the same editor.
+
+The Embedded prototype uses the same declarative node SDK and measured payloads
+as the process backend. Performance comparisons must distinguish direct calls from
+normal graph-worker delivery, use the same CPython build, verify outputs, and record
+cold startup separately from steady-state packet latency. Production execution
+continues using the process backend while the prototype is evaluated.
+
+
+Python support is an optional build (`TERMASTER_BUILD_PYTHON_PLUGIN=OFF` removes it)
+and an ordinary runtime plugin. Bundled PythonProcessor is enabled on first discovery;
+an explicit disabled preference is respected. Disabling it removes its commands and
+palette entries. Definitions remain stored and become unavailable. Editors, prepared
+snapshots and active executions pin plugin code until their resources are released.
+The plugin links the header-only SDK and Qt, without importing a static Core copy.
+
+`ProcessorCatalog::SourceTools` supplies editor metadata and callbacks. This includes
+a runtime field key/title, file filter/default name, class/template source, indentation
+and comment rules, syntax highlighter factory, inspection, definition construction,
+inline configuration and environment commands. The common `SourceEditorDialog`
+contains no Python-specific code. A non-Python fake provider verifies reuse without
+registering the Python provider; actual C++ compilation is outside this milestone.
+
+Build the optional Release comparison with
+`-DTERMASTER_BUILD_EMBEDDED_PYTHON_PROTOTYPE=ON`. It requires an installed matching
+CPython development SDK. Run `ctest -R EmbeddedTests --output-on-failure` from that
+build directory, then `python -B tools/benchmarks/CodeflowEmbedded/RunComparison.py
+<build>/benchmarks/CodeflowEmbedded/CodeflowEmbeddedProfile.exe --output <report.json>`
+with Qt DLLs on PATH. No dependency downloads occur during configuration.
+
+The embedded adapter lives under the Python plugin module and is linked only into
+the prototype/test executables. It uses owned `bytes` and copies output into
+`QByteArray`, preserves empty/binary/multiple packets, typed properties, paired ports
+and cooperative async lifecycle. A single interpreter and GIL are shared; instances
+have separate state/event loops. Imports/modules are cached within a process. This
+prototype does not implement declared child Node RPC, forced interruption, crash
+isolation or memory quotas. A blocked extension or infinite Python loop can block its
+worker; finalize is permitted only after all instances and workers have been drained.
+The ordinary application continues using pipes, with its existing isolation/deadlines.
+Neither the application nor the default PythonProcessor DLL imports CPython.
+
+
+### Embedded comparison results (2026-11-19)
+
+The [raw comparison report](benchmarks/EmbeddedPython/Comparison.json) contains
+three fresh processes with rotated backend order, CPython 3.13.16 x64, Qt 6.12
+and MSVC2022 Release. No project build or test job ran during the final measurements.
+Each backend processes the same packet-preserving script/parameters and 16/64/1024/
+65536-byte payloads; native Bypass provides the framework floor. Warmup is excluded.
+Small cases use 1000 serial invocations and 64 KiB cases use 100. All 54 case-runs
+verify packet bytes/counts/ports, with empty/NUL/high-byte fixtures, one/two nodes
+and paired Rx/Tx. These are processing-only synthetic measurements, not rendering
+or real-device acceptance.
+
+| Single-node path | 1 KiB p50 / p95 | 64 KiB throughput |
+| --- | --- | --- |
+| Direct / Native | 0.0019 / 0.0031 ms | 4719.1 MiB/s |
+| Direct / Pipe | 0.2708 / 0.3343 ms | 179.9 MiB/s |
+| Direct / Embedded | 0.0496 / 0.0556 ms | 914.4 MiB/s |
+| Threaded / Native | 0.1217 / 0.1920 ms | 357.2 MiB/s |
+| Threaded / Pipe | 0.4163 / 0.5181 ms | 120.6 MiB/s |
+| Threaded / Embedded | 0.2171 / 0.2906 ms | 254.5 MiB/s |
+
+Embedded reduces 1 KiB p50 latency by 5.46x for direct invocation and 1.92x through
+the normal threaded facade. Two-node 1 KiB p50 is 0.3443 ms embedded versus
+0.7938 ms pipes through that facade (2.31x). Paired threaded 1 KiB processing reaches
+about 6415 packets/s versus 3038, with 250 verified packets in each direction.
+Worker delivery and the existing graph contract remain a material share of total
+latency even after IPC is removed. These ratios describe this cooperative no-op
+script and scheduling pattern; heavier scripts and different traffic change them.
+
+Interpreter initialization is a separate once-per-process median of 89.32 ms.
+Subsequent single-node embedded startup is 4.44 ms direct or 22.54 ms threaded;
+the first use must add interpreter initialization. Pipes starts a fresh helper:
+138.88 ms direct or 134.91 ms threaded in this run. Imports/modules are reused by
+the embedded prototype, so these startup figures are not equivalent cold starts.
+Cancellation acknowledgement is also separate from deferred destruction/reaping;
+all runs verify final interpreter finalization after joined workers and drained
+instances. Production adoption requires an explicit decision about shared GIL,
+module-state sharing and loss of process isolation, beyond this performance prototype.
+
+
+Final FLOW-33 acceptance passed all 72 Release CTest suites (119.42 s), the ten
+affected suites after the final lifecycle adjustment, and native editor captures at
+100%/200%. Debug Termaster builds both without the bundled Python plugin and with
+it enabled; the final build includes the plugin. No Debug runtime tests were used.
+See the [acceptance record](benchmarks/EmbeddedPython/Acceptance.json). Plugin
+metadata API 2 requires rebuilding older third-party binaries before loading.
