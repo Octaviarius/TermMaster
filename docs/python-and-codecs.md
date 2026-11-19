@@ -1,7 +1,8 @@
 # Python processors and Codeflow
 
-Status: the declarative SDK, external-process runtime, workspace publication,
-Codeflow editor, isolated packet tests and declared child RPC are implemented.
+Status: the declarative SDK, selectable Separate process/Embedded execution,
+workspace publication, common source editor, isolated packet tests and declared
+child RPC (Separate process) are implemented. Embedded is experimental.
 Release acceptance results and measured limits are recorded below and in
 [FLOW-6](roadmap.md#flow-6-python-processors-and-codeflow). General application
 scripting is separate from the processing SDK.
@@ -39,10 +40,10 @@ Codeflow is a Python-authored Processor in the existing registry. It can occur i
 Lineflow and Tap, including a terminal-compatible paired interface. Diagrams without Python Code or Codeflow never start Python. The PythonProcessor plugin owns the asynchronous Python adapter, protocol,
 SDK (`src/PythonProcessor/Runtime/termaster`), Python highlighter, environment
 commands and compiled help. Core owns the generic Processor contract and leases;
-App owns the generic source editor and workspace publication. CPython is an external executable,
-not an embedded Core dependency or a persistent service.
+App owns the generic source editor and workspace publication. Separate process execution uses an external CPython executable. Embedded uses a
+lazily loaded optional PythonProcessor helper, never a Core/App link dependency.
 
-Each independent instantiated processing diagram owns a separate helper process.
+In Separate process mode, each independent instantiated processing diagram owns a separate helper process.
 Codeflow occurrences within that diagram share one interpreter/environment and
 own independent instances. Creating the same prepared diagram twice creates two
 helpers. Mixing Python executables within one diagram is rejected. Compatible
@@ -307,8 +308,8 @@ future compiled C++ providers to reuse the same editor.
 The Embedded prototype uses the same declarative node SDK and measured payloads
 as the process backend. Performance comparisons must distinguish direct calls from
 normal graph-worker delivery, use the same CPython build, verify outputs, and record
-cold startup separately from steady-state packet latency. Production execution
-continues using the process backend while the prototype is evaluated.
+cold startup separately from steady-state packet latency. FLOW-33 kept the process backend as the application default; FLOW-34 below adds
+an explicit experimental Embedded choice without changing that default.
 
 
 Python support is an optional build (`TERMASTER_BUILD_PYTHON_PLUGIN=OFF` removes it)
@@ -332,16 +333,16 @@ build directory, then `python -B tools/benchmarks/CodeflowEmbedded/RunComparison
 <build>/benchmarks/CodeflowEmbedded/CodeflowEmbeddedProfile.exe --output <report.json>`
 with Qt DLLs on PATH. No dependency downloads occur during configuration.
 
-The embedded adapter lives under the Python plugin module and is linked only into
-the prototype/test executables. It uses owned `bytes` and copies output into
+The embedded adapter lives under the Python plugin module. FLOW-34 packages it
+as an optional lazily loaded helper; the comparison/tests reuse that helper. It uses owned `bytes` and copies output into
 `QByteArray`, preserves empty/binary/multiple packets, typed properties, paired ports
 and cooperative async lifecycle. A single interpreter and GIL are shared; instances
 have separate state/event loops. Imports/modules are cached within a process. This
 prototype does not implement declared child Node RPC, forced interruption, crash
 isolation or memory quotas. A blocked extension or infinite Python loop can block its
 worker; finalize is permitted only after all instances and workers have been drained.
-The ordinary application continues using pipes, with its existing isolation/deadlines.
-Neither the application nor the default PythonProcessor DLL imports CPython.
+Separate process remains the default, with its existing isolation/deadlines.
+Neither the application nor the PythonProcessor DLL imports CPython directly.
 
 
 ### Embedded comparison results (2026-11-19)
@@ -390,3 +391,63 @@ affected suites after the final lifecycle adjustment, and native editor captures
 it enabled; the final build includes the plugin. No Debug runtime tests were used.
 See the [acceptance record](benchmarks/EmbeddedPython/Acceptance.json). Plugin
 metadata API 2 requires rebuilding older third-party binaries before loading.
+
+
+## FLOW-34: Selectable execution and compact editor
+
+Open a Python Code node or reusable Codeflow, then choose **Execution** in the
+right sidebar. **Execution → Separate process / Embedded** is saved as
+`source.executionMode` for that occurrence/definition. The default is `process`;
+`embedded` is explicit. Changing a draft does not replace an active graph until its
+ordinary Apply/restart flow. Check/Test use the chosen mode and never silently
+fall back. Unknown modes, unavailable runtimes and unsupported configurations
+produce concrete errors while retaining the draft.
+
+The editor keeps code in its main pane, with Properties, Ports and Execution in
+a resizable side inspector. Source/runtime/class/environment commands and limits
+are grouped in Execution. A compact monochrome toolbar shares the Name header;
+Input/Output/Diagnostics occupy a lower splitter pane that can be collapsed. Find
+and replace open with Ctrl+F/Ctrl+H. The editor remains language-neutral: providers
+supply execution-mode IDs, captions, explanations and deadline capability metadata.
+
+| Mode | Runtime and modules | Cancellation and limits |
+| --- | --- | --- |
+| Separate process | Configurable interpreter/virtual environment; one helper per instantiated diagram; declared Node children supported | Process deadlines and owned process-tree cleanup |
+| Embedded (experimental) | The base CPython installation selected at build configuration, shared interpreter/GIL/module cache; independent node state and asyncio loops on diagram workers | Cooperative cancellation; no enforced Python/native-call timeout, crash isolation or memory quota |
+
+Embedded currently accepts only the configured base interpreter path. Other
+installations and virtual environments require Separate process. Declared Node
+children are rejected for Embedded during Check and provider validation. Existing
+Python port/property/handler APIs, binary packet boundaries, local imports and
+cooperative asynchronous lifecycle remain shared between modes. Deadline fields
+are disabled for Embedded; their inactive saved values are retained.
+
+`TERMASTER_EMBEDDED_PYTHON=ON` builds the optional `EmbeddedPythonRuntime` helper
+when matching CPython development headers/import libraries are installed. The
+backend loads the installed CPython library by absolute path only when Embedded
+is first instantiated; it does not redistribute the interpreter or standard
+library. Missing support leaves Separate process usable and reports an explicit
+Embedded error. CPython initialization/finalization runs on one dedicated owner
+thread. Packet handling stays on existing graph workers. Processor/factory leases
+retain helper code until cancellation, executor/background work and deferred
+retirements finish; interpreter finalization precedes helper unload. Ordinary
+support DLLs without Qt plugin metadata are excluded from the plugin catalog.
+Native extension compatibility and repeated interpreter initialization remain
+subject to the selected Python module's own constraints.
+
+The optional Release benchmark remains available through
+`TERMASTER_BUILD_EMBEDDED_PYTHON_PROTOTYPE`; it uses the same shared helper rather
+than a second static interpreter implementation. FLOW-33 figures above are the
+historical comparison, not a new measurement of this UI integration. CPython's
+full offline license and attribution are included in Third-party components.
+
+
+FLOW-34 acceptance passed all 72 Release suites (127.67 s), including actual
+plugin/application routing, startup error subscription, mixed embedded shapes,
+async worker drain and unload/reload after retirement. The 18-case shared-helper
+benchmark smoke verifies linkage/output/lifecycle only; no new performance result
+is claimed. Release and Debug applications build with Embedded enabled. Native
+100%/200% captures were inspected. See the
+[acceptance record](benchmarks/PythonExecution/Acceptance.json),
+[editor capture](images/source-editor/CodeflowEditor-100.png) and
+[Embedded settings](images/source-editor/CodeflowEditor-Embedded-100.png).

@@ -782,3 +782,14 @@ Priorities are ordered by dependency; reusable one-line compositions remain supp
 - [x] Compare native/pipes/embedded direct and threaded execution in three clean Release runs, recording cold initialization and limitations.
 - [x] Verify real plugin enable/disable, partial factory retirement and native 100%/200% editor presentation.
 - [x] Complete the final Release suite and Debug builds with and without the bundled Python plugin.
+
+
+## FLOW-34: Python execution choice and compact source editor
+
+- [x] Persist Separate process/Embedded execution per inline Python Code or saved Codeflow definition.
+- [x] Lazily load optional embedded support with one interpreter owner and retained worker/helper lifetimes.
+- [x] Preserve byte packets, paired ports, parameters, async cancellation and transport continuity in both modes.
+- [x] Keep unsupported environments/Node children explicit and disable unenforced Embedded deadline controls.
+- [x] Reorganize the common editor around code, a side inspector and a compact test pane with monochrome actions.
+- [x] Keep private support DLLs out of the plugin catalog and include CPython attribution.
+- [x] Complete Release lifecycle/full-suite checks, native 100%/200% captures and final Debug build.

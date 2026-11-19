@@ -166,7 +166,7 @@ Embedded metadata uses this schema, under interface IID
 
 ```json
 {
-    "api": 2,
+    "api": 3,
     "id": "example.consumer",
     "name": "Example consumer",
     "version": "1.0.0",
@@ -414,8 +414,8 @@ environment values must not be exposed in labels. The host owns copied label tex
 Rebuild hosted plugins against the current SDK; its IID is
 `org.octaviarius.Termaster.HostedPlugin/12.0`.
 
-The current processor SDK uses metadata API 2. Plugins must be rebuilt against
-this SDK; older API-1 binaries are rejected before loading. Source-language
+The current processor SDK uses metadata API 3. Plugins must be rebuilt against
+this SDK; older API-1/API-2 binaries are rejected before loading. Source-language
 services and execution contexts are part of this revision. The plugin root
 lifecycle IID remains unchanged because its root interface is unchanged.
 
@@ -445,3 +445,16 @@ to coordinate diagram-owned resources without accessing Core registry internals.
 The host-only `ProcessorFixture` invokes a prepared graph with owned byte packets,
 bounds returned data and drains cancellation/partial factory retirements before its
 worker exits. Diagnostic text is optional via `Processor::diagnostics()`.
+
+
+SourceTools metadata API 3 adds optional `executionModes` and
+`defaultExecutionMode`. Each mode supplies an ID, title, explanation and
+`supportsDeadlines`; the common editor persists `source.executionMode` and disables
+deadline controls for cooperative modes. Backend selection remains provider-owned.
+
+
+Plugin directories may contain ordinary private runtime libraries. Discovery skips
+libraries without Qt plugin metadata; malformed/unsupported Qt plugin metadata
+continues to create an invalid catalog entry with a concrete error. Python's
+optional EmbeddedPythonRuntime helper is a private library, not an activatable
+plugin. Its executable code remains retained by the owning PythonProcessor runtime.

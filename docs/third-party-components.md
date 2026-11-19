@@ -102,3 +102,10 @@ this change; the requested execution scope is compilation only.
 
 The separate About Qt menu action is omitted; Qt information and full notices
 are available through Third-party components.
+
+
+The optional embedded Python adapter uses the CPython C API. A reviewed copy of
+CPython 3.13.16's complete installed `LICENSE.txt` is included as a CPython entry,
+with Python Software Foundation attribution and the upstream website. The notice
+collector retains this checked-in text and records its hash. The interpreter and
+standard library remain an externally installed runtime rather than vendored source.

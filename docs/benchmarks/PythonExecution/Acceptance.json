@@ -1,0 +1,92 @@
+{
+  "feature": "FLOW-34",
+  "date": "2026-11-19",
+  "toolchain": "Qt 6.12.0 / MSVC2022 / Windows x64 / C++20",
+  "tests": {
+    "configuration": "Release",
+    "suites": 72,
+    "passed": 72,
+    "failed": 0,
+    "seconds": 127.67,
+    "actualFactoryCoverage": [
+      "process/embedded x saved/inline x 1x1/2x2",
+      "mixed inline shapes sharing one embedded owner",
+      "binary and empty packets, typed properties, cancel/recreate",
+      "startup exception delivered after factory subscription",
+      "async native executor drain before cancellation acknowledgement"
+    ],
+    "actualApplicationCoverage": [
+      "both modes: binary Rx/Tx through local TCP fixture",
+      "Stop/fault/Restart preserves connected transport and persisted mode",
+      "private helper is not a plugin catalog entry",
+      "retired worker leases drain before plugin unload/reload"
+    ],
+    "editorCoverage": [
+      "non-Python generic mode metadata, inspect/apply/reopen",
+      "cooperative-mode timeout fields disabled with inactive values retained",
+      "native 100%/200% code and Embedded inspector captures"
+    ]
+  },
+  "builds": {
+    "Release": "passed",
+    "DebugWithEmbedded": "passed",
+    "debugTests": "not run"
+  },
+  "benchmarkSmoke": {
+    "iterations": 10,
+    "cases": 18,
+    "result": "all outputs verified and finalized after joined workers",
+    "newPerformanceClaim": false
+  },
+  "binaryDependencies": {
+    "PythonProcessor": "does not import CPython or EmbeddedPythonRuntime",
+    "EmbeddedPythonRuntime": "imports installed python313.dll; loaded only for explicit Embedded mode",
+    "CPythonRedistributedWithApplication": false
+  },
+  "screenshots": [
+    {
+      "file": "docs/images/source-editor/CodeflowEditor-100.png",
+      "scalePercent": 100,
+      "pixels": [
+        1180,
+        800
+      ]
+    },
+    {
+      "file": "docs/images/source-editor/CodeflowEditor-200.png",
+      "scalePercent": 200,
+      "pixels": [
+        2360,
+        1062
+      ]
+    },
+    {
+      "file": "docs/images/source-editor/CodeflowEditor-Embedded-100.png",
+      "scalePercent": 100,
+      "pixels": [
+        1180,
+        800
+      ]
+    },
+    {
+      "file": "docs/images/source-editor/CodeflowEditor-Embedded-200.png",
+      "scalePercent": 200,
+      "pixels": [
+        2360,
+        1062
+      ]
+    }
+  ],
+  "limits": [
+    "Embedded uses configured base interpreter only; virtual environments and other installations require Separate process",
+    "Embedded has shared GIL/module cache, cooperative cancellation, no forced timeout/isolation or memory quotas",
+    "Declared Node children require Separate process"
+  ],
+  "devices": "synthetic packets and local loopback only; no physical devices or external network commands",
+  "checks": [
+    "clang-format on changed C++ files",
+    "changed documentation links validated",
+    "git diff --check on authored files; upstream CPython license whitespace preserved verbatim",
+    "Codegraph sync"
+  ]
+}
