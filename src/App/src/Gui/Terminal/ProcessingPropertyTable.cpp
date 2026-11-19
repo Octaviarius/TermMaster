@@ -10,8 +10,9 @@ ProcessingPropertyTable::ProcessingPropertyTable(QWidget* parent) : QTableWidget
 {
     setColumnCount(2);
     setHorizontalHeaderLabels({tr("Parameter"), tr("Value")});
-    horizontalHeader()->setStyleSheet("QHeaderView::section { background-color: #dbeafe; color: #17375e; "
-                                      "border: 1px solid #9abce2; padding: 4px 6px; font-weight: bold; }");
+    horizontalHeader()->setStyleSheet(
+        "QHeaderView::section { background-color: palette(highlight); color: palette(highlighted-text); "
+        "border: 1px solid palette(highlight); padding: 4px 6px; font-weight: bold; }");
     horizontalHeader()->setSectionResizeMode(0, QHeaderView::ResizeToContents);
     horizontalHeader()->setSectionResizeMode(1, QHeaderView::Stretch);
     verticalHeader()->hide();
