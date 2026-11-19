@@ -797,13 +797,15 @@ Priorities are ordered by dependency; reusable one-line compositions remain supp
 
 ## SET-39: One shared path editor everywhere
 
-Feedback recorded; implementation is deferred.
+Implemented; final verification is recorded in docs/settings-forms.md.
 
-- [ ] Use the same reusable path widget everywhere a file, directory or executable path is edited: an editable text field plus a small icon-only selection button.
-- [ ] Preserve raw typing/pasting and choose the appropriate standard file/directory dialog for the context.
-- [ ] Replace custom path rows and large textual Browse buttons, including Source file and Python executable in the source editor.
-- [ ] Audit settings forms, dialogs and plugin-owned forms for consistent size, alignment and behavior.
+- [x] Use the same reusable path widget everywhere a file, directory or executable path is edited: an editable text field plus a small icon-only selection button.
+- [x] Preserve raw typing/pasting and choose the appropriate standard file/directory dialog for the context.
+- [x] Replace custom path rows and large textual Browse buttons, including Source file and Python executable in the source editor.
+- [x] Audit settings forms, dialogs and plugin-owned forms for consistent size, alignment and behavior.
 
+
+- [x] Complete final Release suites, native 100%/200% acceptance and Debug build.
 
 ## FLOW-35: Compact left-aligned editor commands
 

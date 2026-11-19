@@ -205,7 +205,8 @@ are presentation hints; JSON Schema remains authoritative for validation. The ol
 nested `x-ui` annotations are rejected and are not aliases for the flat names.
 
 File and directory paths use `x-widget: filePath` or `x-widget: directoryPath`.
-Both retain a plain editable string beside a browse button. File widgets accept
+Both use the shared Core `PathInput`: a plain editable string and a small icon-only
+selection button, also used by manually assembled application forms. File widgets accept
 `x-widget-options: {mode: open}` (default, existing input file) or `{mode: save}`
 (output path, including a new filename). Optional `title` and Qt `filter` strings
 customize the chooser. Directory widgets select existing directories. The chooser
@@ -680,3 +681,43 @@ forms, console plugin, Lineflow editor and terminal processing). Follow-up form
 and console tests passed with open/save/directory selection, cancellation and
 editor destruction covered using temporary files. Native recording and shell
 captures passed and were inspected at 100%/200%. Release and Debug builds passed.
+
+
+## Shared path input (SET-39)
+
+`Termaster/Core/Gui/Path/PathInput.h` exposes the common QWidget independently of
+settings persistence. `Options::mode` selects OpenFile, SaveFile or Directory;
+`title`, `filter` and `baseDirectory` configure its owned nonmodal QFileDialog.
+`lineEdit()` is a borrowed Qt child for ordinary field constraints/object names.
+`path()`/`setPath()` and `pathChanged` use the raw string. `pathSelected` reports an
+explicit chooser selection; `updateOnSelection=false` lets an owner validate or
+load the candidate before adopting it, as the source editor does.
+
+The chooser resolves relative starting locations against its base directory only.
+It does not rewrite raw input, expand substitutions, create directories or write
+files. Cancellation preserves the draft. Repeated clicks reuse the owned dialog;
+read-only state disables selection and rejects an already open dialog. The icon
+button follows the line control's visual height across font/style/DPI changes.
+
+The generated `PathEditor` is a thin adapter retaining untouched QVariant values
+for schema validation, including invalid loaded values. Root settings forms retain
+their existing atomic Apply, inherited/reset behavior and unknown-field contract.
+Widget options additionally accept `placeholder`, `baseDirectory` and `suggestions`.
+Suggestions can be a list or a mapping with `windows`/`unix` lists; they populate
+case-insensitive completion without replacing raw editing or asserting installation.
+The console's program and working directory now use these same built-in widgets;
+its separate plugin-owned ShellSelector and registrations were removed.
+
+The path-field audit covers generated recording/working-directory forms and the
+source editor's source/runtime fields. One-shot Open/Save/Send-file/environment
+commands retain their standard file dialogs; they do not contain custom persistent
+path-input rows. Plugins supply descriptor metadata without linking another Core
+copy or requiring a new plugin ABI.
+
+
+SET-39 acceptance passed all 72 Release suites (130.33 s). Release and Debug
+applications built successfully. Native source/runtime and console path rows were
+inspected at 100% and 200%. See the
+[acceptance record](benchmarks/SharedPathInput/Acceptance.json),
+[source/runtime capture](images/path-input/SourceEditor-100.png) and
+[console capture](images/path-input/Console-100.png).

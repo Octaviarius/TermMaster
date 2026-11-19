@@ -1,0 +1,78 @@
+{
+  "feature": "SET-39",
+  "date": "2026-11-19",
+  "toolchain": "Windows x64, Qt 6.12.0, MSVC2022, C++20",
+  "sharedWidget": "Termaster/Core/Gui/Path/PathInput.h",
+  "consumers": [
+    "generated filePath/directoryPath fields (recording files and working directories included)",
+    "common source editor source/runtime fields",
+    "console executable (platform-specific completion)"
+  ],
+  "tests": {
+    "configuration": "Release",
+    "suites": 72,
+    "passed": 72,
+    "failed": 0,
+    "seconds": 130.33,
+    "coverage": [
+      "raw relative paths, Unicode, spaces and substitution tokens",
+      "cancel, chooser reuse and owned-dialog destruction",
+      "file open/save/directory modes; save selection does not create/write files",
+      "deferred selection adoption and rejected source discard preserve drafts and disk",
+      "read-only/maxLength and invalid untouched QVariant preservation",
+      "shared line control reset alignment and icon-button height",
+      "platform suggestions; console NUL validation; live app settings/terminal lifecycle"
+    ]
+  },
+  "builds": {
+    "Release": "passed",
+    "Debug": "passed",
+    "debugTests": "not run"
+  },
+  "visual": {
+    "platform": "windows",
+    "scales": [
+      1,
+      2
+    ],
+    "result": "inspected source/runtime and console program/directory fields; compact icon-only buttons align with line controls",
+    "screenshots": [
+      {
+        "file": "docs/images/path-input/SourceEditor-100.png",
+        "pixels": [
+          1180,
+          800
+        ]
+      },
+      {
+        "file": "docs/images/path-input/SourceEditor-200.png",
+        "pixels": [
+          2360,
+          1062
+        ]
+      },
+      {
+        "file": "docs/images/path-input/Console-100.png",
+        "pixels": [
+          1280,
+          800
+        ]
+      },
+      {
+        "file": "docs/images/path-input/Console-200.png",
+        "pixels": [
+          2560,
+          1062
+        ]
+      }
+    ]
+  },
+  "audit": "Removed duplicate SourceEditor browse rows and obsolete plugin-owned ShellSelector. Native one-shot file-operation dialogs remain standard Qt pickers. No plugin ABI extension or Core copy linked into plugins.",
+  "devices": "Synthetic fixtures/local console/loopback only; no physical devices or external network commands",
+  "checks": [
+    "clang-format for changed C++ files",
+    "Codegraph sync",
+    "changed documentation links",
+    "git diff --check"
+  ]
+}
