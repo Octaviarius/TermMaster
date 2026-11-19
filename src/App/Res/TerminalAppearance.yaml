@@ -14,6 +14,7 @@ content:
   - foreground
   - background
   - scrollback
+  - cursorShape
   - localEcho
   x-groups:
   - id: text
@@ -83,6 +84,22 @@ content:
       x-settings-path: appearance/wrapLines
       x-group: screen
       x-order: 5
+    cursorShape:
+      type: string
+      title: Cursor shape
+      description: Automatic follows the terminal cursor-style sequences. Fixed shapes override cursor geometry while preserving terminal-requested blinking.
+      enum: [terminal, block, underline, bar]
+      default: terminal
+      x-widget: enumCombo
+      x-widget-options:
+        variantTitles:
+          terminal: Automatic (terminal)
+          block: Block outline
+          underline: Underline
+          bar: Vertical bar
+      x-settings-path: appearance/cursorShape
+      x-group: screen
+      x-order: 6
     localEcho:
       type: boolean
       title: Local echo

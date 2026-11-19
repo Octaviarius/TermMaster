@@ -8,9 +8,7 @@ during CMake configuration. Qt Svg renders the vectors.
 ## Presentation
 
 Core's `Icons::icon()` creates a palette-aware QIcon engine. It resolves color at
-paint time from the current QApplication palette: active ButtonText for normal
-and hover, and HighlightedText for
-the Selected icon mode. Disabled icons retain the normal glyph and active color
+paint time from the current QApplication palette: active ButtonText for normal, hover and Selected icon modes. Disabled icons retain the normal glyph and active color
 with 15% painter opacity (85% fading), without an added background or frame. Native menu styles choose their own icon mode. Existing icon instances follow palette changes without
 rebuilding commands. Device-independent rendering preserves stroke weight at
 fractional and integer device pixel ratios.
@@ -84,9 +82,7 @@ external-network acceptance was performed.
 The two-level preferences tree uses distinct Lucide symbols: `app-window` for the
 application category, `keyboard` for shortcuts, `panels-top-left` for interface,
 `square-terminal` for terminals, `text-cursor` for text and screen, `cable` for
-serial, `network` for sockets and `terminal` for local consoles. The selected row
-uses the palette highlight and highlighted-text pair, so selected icon strokes
-remain readable. The five additional SVGs are unchanged files from the existing
+serial, `network` for sockets and `terminal` for local consoles. Selected rows keep their normal icon stroke color; Qt controls the row highlight and text. The five additional SVGs are unchanged files from the existing
 pinned revision in [source metadata](../components/lucide/SOURCE.md).
 Native scale-1 and scale-2 acceptance is recorded in
 [settings forms](settings-forms.md#p3-verification).

@@ -177,3 +177,41 @@ Optional visual fixtures and unavailable symlink cases retain their existing ski
 No hardware or external transport acceptance was performed.
 
 ![Own terminal widget, 1280 × 800](images/terminal/OwnTerminal.png)
+
+
+## TERM-46: Cursor appearance and repeated word selection
+
+The generated terminal appearance descriptor binds `appearance/cursorShape` to
+terminal/block/underline/bar. The default terminal value preserves DECSCUSR cursor
+geometry; fixed choices override geometry in the display, leaving emulation and
+requested blinking intact. Cursor-only updates repaint the cursor and retain
+selection/caches/geometry rather than reflowing the screen.
+
+A second double-click within an existing word selection upgrades to the complete
+logical line across source soft wraps. The first press of the second native
+click sequence retains a bounded candidate until Qt's double-click interval.
+Normal selection, screen/history resets, dragging and changed geometry invalidate that candidate. Output elsewhere on the screen preserves the selected-word gesture.
+Unicode cell boundaries and mouse-reporting/Shift precedence remain unchanged.
+
+Terminal groups own a compact cursor/grid indicator and a 50 ms coalescing timer.
+They borrow only their active TerminalDisplay on the GUI thread. Screen changes
+schedule at most one update; indicators update text only when values change.
+History count and alternate-screen details are available in its tooltip. Bindings
+are disconnected before group children are destroyed, and group/tab transfers
+rebind the existing display without replacing its model or transport.
+
+
+TERM-46 acceptance: all 73 Release CTest suites pass. Native Windows checks at
+100% and 200% verify distinct cursor geometry with physical-pixel capture bounds,
+unchanged terminal contents/selection/grid on cursor-only changes, Unicode word
+to logical-line selection, soft wraps, live output elsewhere and mouse-reporting
+precedence. Settings Apply/Cancel and persisted cursor values are covered.
+Group checks cover coalescing, alternate-screen/history coordinates, active-tab
+switching, resize/reparenting and pending destruction. Selected icons retain
+normal/explicit-tint pixels at fractional and integer device scales; disabled
+opacity remains covered. Reference captures are under
+`docs/images/terminal-interaction/100` and `200`.
+
+Final Release and Debug applications build successfully. Existing host bitmap
+font fallback warnings occur during 200% font enumeration. No real serial device
+or external network acceptance was performed.

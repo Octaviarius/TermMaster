@@ -55,11 +55,8 @@ public:
 
     QPixmap scaledPixmap(const QSize& size, QIcon::Mode mode, QIcon::State, qreal scale) override
     {
-        const auto color = _color.isValid() ?
-                               _color :
-                               QApplication::palette().color(QPalette::Active,
-                                                             mode == QIcon::Selected ? QPalette::HighlightedText :
-                                                                                       QPalette::ButtonText);
+        const auto color = _color.isValid() ? _color :
+                                              QApplication::palette().color(QPalette::Active, QPalette::ButtonText);
         const auto key   = _cacheKey
                          + QString(".%1.%2x%3.%4.%5")
                                .arg(color.name(QColor::HexRgb))
@@ -91,9 +88,8 @@ private:
     void _paintVector(QPainter* painter, const QRect& rect, QIcon::Mode mode)
     {
         const auto palette = QApplication::palette();
-        const auto role    = mode == QIcon::Selected ? QPalette::HighlightedText : QPalette::ButtonText;
         auto       svg     = _svg;
-        const auto color   = _color.isValid() ? _color : palette.color(QPalette::Active, role);
+        const auto color   = _color.isValid() ? _color : palette.color(QPalette::Active, QPalette::ButtonText);
         svg.replace("currentColor", color.name(QColor::HexRgb).toUtf8());
         QSvgRenderer renderer(svg);
         const auto   side = qMin(rect.width(), rect.height());

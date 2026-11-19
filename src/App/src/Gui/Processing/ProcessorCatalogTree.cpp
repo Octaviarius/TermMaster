@@ -4,10 +4,10 @@
 
 #include <QMenu>
 #include <QPainter>
+#include <QStyledItemDelegate>
 #include <QToolTip>
 #include <QTreeWidgetItemIterator>
 #include <Termaster/Core/Gui/Icons.h>
-#include <Termaster/Core/Gui/SelectionIconDelegate.h>
 
 namespace
 {
@@ -19,7 +19,7 @@ public:
     {
         if (!index.data(ProcessorCatalogTree::SeparatorRole).toBool())
         {
-            _icons.paint(painter, option, index);
+            QStyledItemDelegate::paint(painter, option, index);
             return;
         }
         painter->save();
@@ -35,9 +35,6 @@ public:
         return index.data(ProcessorCatalogTree::SeparatorRole).toBool() ? QSize(1, 10) :
                                                                           QStyledItemDelegate::sizeHint(option, index);
     }
-
-private:
-    SelectionIconDelegate _icons;
 };
 } // namespace
 

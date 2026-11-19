@@ -695,6 +695,87 @@ private:
         QCOMPARE(window.message(), QString("Workspace recovery"));
     }
 
+    Q_SLOT void terminalGroupMetricsFollowBoundDisplayAndLifetime()
+    {
+        QWidget host;
+        auto*   group  = new TerminalTabGroup({}, &host);
+        auto*   first  = new TerminalDisplay;
+        auto*   second = new TerminalDisplay;
+        group->tabs().addTab(first, "First");
+        group->tabs().addTab(second, "Second");
+        connect(&group->tabs(), &QTabWidget::currentChanged, group, [group] {
+            group->bindDisplay(qobject_cast<TerminalDisplay*>(group->tabs().currentWidget()));
+        });
+        group->bindDisplay(first);
+        auto* metrics = group->statusBar().findChild<QLabel*>("terminalScreenMetrics");
+        QVERIFY(metrics);
+        QVERIFY(!metrics->accessibleName().isEmpty());
+        QVERIFY(metrics->text().startsWith("Ln 1, Col 1"));
+        group->statusBar().showMessage("Connection diagnostic");
+        first->receive("\x1b[3;12H");
+        QTRY_VERIFY(metrics->text().startsWith("Ln 3, Col 12"));
+        QCOMPARE(group->statusBar().currentMessage(), QString("Connection diagnostic"));
+
+        // A burst is coalesced; the visible value changes only when its timer fires.
+        first->receive("\x1b[4;5H");
+        first->receive("\x1b[5;6H");
+        QVERIFY(metrics->text().startsWith("Ln 3, Col 12"));
+        QTRY_VERIFY(metrics->text().startsWith("Ln 5, Col 6"));
+        first->receive("\x1b[?1049h");
+        QTRY_VERIFY(metrics->text().endsWith("ALT"));
+        QVERIFY(metrics->toolTip().contains("Alternate screen: active"));
+        first->receive("\x1b[?1049l");
+        QTRY_VERIFY(!metrics->text().endsWith("ALT"));
+        first->receive(QByteArray(100, '\n'));
+        QTRY_VERIFY(metrics->toolTip().contains(QString("History: %1 lines").arg(first->historyLineCount())));
+        QVERIFY(first->historyLineCount() > 0);
+        QVERIFY(metrics->text().startsWith(
+            QString("Ln %1, Col ").arg(first->screen().cursorLine() - first->screen().historyLineCount() + 1)));
+
+        second->receive("\x1b[2;8H");
+        first->receive("\x1b[6;7H");
+        group->tabs().setCurrentWidget(second);
+        QVERIFY(metrics->text().startsWith("Ln 2, Col 8"));
+        const auto activeText = metrics->text();
+        first->receive("\x1b[1;1H");
+        QTest::qWait(80);
+        QCOMPARE(metrics->text(), activeText);
+
+        // Reparenting a whole group preserves the bound display and pending update.
+        QWidget detachedHost;
+        second->receive("\x1b[4;9H");
+        group->setParent(&detachedHost);
+        QTRY_VERIFY(metrics->text().startsWith("Ln 4, Col 9"));
+        group->resize(650, 420);
+        group->show();
+        detachedHost.show();
+        QTRY_VERIFY(metrics->text().contains(
+            QString("%1×%2").arg(second->terminalSize().width()).arg(second->terminalSize().height())));
+        const auto previousSize = second->terminalSize();
+        group->resize(850, 520);
+        QTRY_VERIFY(second->terminalSize() != previousSize);
+        QTRY_VERIFY(metrics->text().contains(
+            QString("%1×%2").arg(second->terminalSize().width()).arg(second->terminalSize().height())));
+
+        const auto capture = qEnvironmentVariable("TERMASTER_TERMINAL_OPTIONS_CAPTURE");
+        if (!capture.isEmpty())
+        {
+            QVERIFY(QDir().mkpath(capture));
+            QVERIFY(group->grab().save(QDir(capture).filePath("GroupScreenMetrics.png")));
+        }
+        second->receive("pending");
+        group->tabs().removeTab(group->tabs().indexOf(second));
+        delete second;
+        QVERIFY(metrics->text().startsWith("Ln 1, Col 1"));
+        group->clearControls();
+        QCOMPARE(group->statusBar().findChild<QLabel*>("terminalScreenMetrics"), metrics);
+        QVERIFY(metrics->text().isEmpty());
+        group->bindDisplay(first);
+        first->receive("pending");
+        delete group;
+        QTest::qWait(80);
+    }
+
     Q_SLOT void terminalGroupFrameAndOverflowNavigation()
     {
         TerminalWorkspace workspace;
@@ -2810,6 +2891,75 @@ content:
         QVERIFY(QDir().rmdir(file));
         QVERIFY(QFile::rename(backup, file));
         QVERIFY(_app.closeWorkspace(&error));
+    }
+
+    Q_SLOT void cursorShapeSettingsPersistAndCancel()
+    {
+        const QString            path     = "settings/appearance/cursorShape";
+        const bool               had      = _app.settings().contains(path);
+        const auto               original = _app.settings().value(path);
+        QPointer<SettingsDialog> dialog;
+        const auto               restore = qScopeGuard([&] {
+            delete dialog.data();
+            if (had)
+            {
+                _app.settings().setValue(path, original);
+            }
+            else
+            {
+                _app.settings().remove(path);
+            }
+            _app.settings().sync();
+        });
+        _app.commands().find("Application.Settings")->actions().first()->trigger();
+        dialog = _app.mainWindow().findChild<SettingsDialog*>("settingsDialog");
+        QVERIFY(dialog);
+        QVERIFY(dialog->selectPage("application.terminal"));
+        auto* model = dialog->pageModel("application.terminal");
+        QVERIFY(model);
+        SettingsFieldEditor* editor = nullptr;
+        for (auto* form : dialog->findChildren<SettingsFormWidget*>())
+        {
+            if (auto* candidate = form->editor("cursorShape"))
+            {
+                editor = candidate;
+                break;
+            }
+        }
+        QVERIFY(editor);
+        auto* combo = editor->findChild<QComboBox*>();
+        QVERIFY(combo);
+        QCOMPARE(combo->count(), 4);
+        QVERIFY(combo->findData("terminal") >= 0);
+        QVERIFY(combo->findData("block") >= 0);
+        QVERIFY(combo->findData("underline") >= 0);
+        combo->setCurrentIndex(combo->findData("bar"));
+        QCOMPARE(model->value("cursorShape").toString(), QString("bar"));
+        QVERIFY(model->isValid());
+        dialog->findChild<QDialogButtonBox*>()->button(QDialogButtonBox::Apply)->click();
+        QCOMPARE(_app.settings().value(path).toString(), QString("bar"));
+        Settings persisted(_app.settings().filePath(), {"termaster.application", "Termaster application settings"});
+        QString  error;
+        QVERIFY2(persisted.load(&error), qPrintable(error));
+        QCOMPARE(persisted.value(path).toString(), QString("bar"));
+        const auto capture = qEnvironmentVariable("TERMASTER_TERMINAL_OPTIONS_CAPTURE");
+        if (!capture.isEmpty())
+        {
+            QVERIFY(QDir().mkpath(capture));
+            for (auto* scroll : dialog->findChildren<QScrollArea*>())
+            {
+                if (scroll->widget() && scroll->widget()->isAncestorOf(editor))
+                {
+                    scroll->ensureWidgetVisible(editor);
+                }
+            }
+            QApplication::processEvents();
+            QVERIFY(dialog->grab().save(QDir(capture).filePath("CursorSettings.png")));
+        }
+        combo->setCurrentIndex(combo->findData("underline"));
+        dialog->reject();
+        QTRY_VERIFY(dialog.isNull());
+        QCOMPARE(_app.settings().value(path).toString(), QString("bar"));
     }
 
     Q_SLOT void globalShortcutDraftPersistence()

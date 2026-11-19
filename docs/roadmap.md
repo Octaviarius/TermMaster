@@ -832,3 +832,12 @@ Implemented; final verification is recorded in docs/settings-forms.md.
 - [x] Share lexical highlighting and a scalable monospace font between article and example pane.
 - [x] Preserve blank lines, indentation, clipboard copying and history across presentation changes.
 - [x] Complete Release formatting/context checks, native 100%/200% review and final Debug build.
+
+
+## TERM-46: Cursor, line selection and group screen indicators
+
+- [x] Add scoped cursor shape settings with lightweight rendering updates.
+- [x] Add repeated-double-click logical line selection after word selection.
+- [x] Add coalesced active-terminal cursor/grid/history/alternate-screen indicators per group.
+- [x] Preserve selected icon colors and remove obsolete selection tinting.
+- [x] Complete Release regression/visual checks and final Debug build.

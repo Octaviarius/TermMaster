@@ -9,16 +9,14 @@
 #include <QStandardItemModel>
 #include <QStyle>
 #include <QStyleFactory>
+#include <QStyledItemDelegate>
 #include <QSvgRenderer>
 #include <QTest>
 #include <QToolBar>
 #include <QTreeView>
 #include <QTreeWidget>
 #include <QVBoxLayout>
-#include <QtMath>
 #include <Termaster/Core/Gui/Icons.h>
-#include <Termaster/Core/Gui/SelectionIconDelegate.h>
-#include <cmath>
 #include <memory>
 
 namespace
@@ -38,36 +36,6 @@ QImage renderRow(const QStyledItemDelegate&  delegate,
     result.fill(option.palette.color(QPalette::Base));
     QPainter painter(&result);
     delegate.paint(&painter, option, index);
-    return result;
-}
-qreal iconLuminance(const QColor& color)
-{
-    const auto channel = [](qreal value) {
-        return value <= 0.04045 ? value / 12.92 : std::pow((value + 0.055) / 1.055, 2.4);
-    };
-    return 0.2126 * channel(color.redF()) + 0.7152 * channel(color.greenF()) + 0.0722 * channel(color.blueF());
-}
-int contrastingIconPixels(const QImage& image, const QRect& decoration, qreal dpr)
-{
-    const auto  background          = image.pixelColor(image.width() - 5, image.height() / 2);
-    const auto  backgroundLuminance = iconLuminance(background);
-    int         result              = 0;
-    const QRect pixels(qRound(decoration.x() * dpr),
-                       qRound(decoration.y() * dpr),
-                       qRound(decoration.width() * dpr),
-                       qRound(decoration.height() * dpr));
-    for (int y = pixels.top(); y <= pixels.bottom(); ++y)
-    {
-        for (int x = pixels.left(); x <= pixels.right(); ++x)
-        {
-            const auto value = iconLuminance(image.pixelColor(x, y));
-            const auto ratio = (qMax(value, backgroundLuminance) + 0.05) / (qMin(value, backgroundLuminance) + 0.05);
-            if (ratio >= 3.0)
-            {
-                ++result;
-            }
-        }
-    }
     return result;
 }
 } // namespace
@@ -128,7 +96,7 @@ private:
             QApplication::setPalette(palette);
             for (const auto mode : {QIcon::Normal, QIcon::Active, QIcon::Disabled, QIcon::Selected})
             {
-                const auto expected = mode == QIcon::Selected ? QColor("#fefefe") : color;
+                const auto expected = color;
                 for (const auto dpr : {1.0, 1.5, 2.0})
                 {
                     for (const auto size : {16, 24})
@@ -155,6 +123,49 @@ private:
                         }
                         QVERIFY(found);
                         QCOMPARE(image.pixelColor(0, 0).alpha(), 0);
+                    }
+                }
+            }
+        }
+    }
+
+    Q_SLOT void selectionPreservesNormalPixels()
+    {
+        const auto original = QApplication::palette();
+        const auto restore  = qScopeGuard([&] { QApplication::setPalette(original); });
+        for (const auto foreground : {QColor("#263245"), QColor("#e1e9f7")})
+        {
+            auto palette = original;
+            palette.setColor(QPalette::Active, QPalette::ButtonText, foreground);
+            palette.setColor(QPalette::Active, QPalette::HighlightedText, Qt::magenta);
+            QApplication::setPalette(palette);
+            for (const auto tint : {QColor(), QColor("#c53425")})
+            {
+                const auto icon   = Icons::processorBlock(false, false);
+                const auto tinted = Icons::icon("square-terminal", tint);
+                for (const auto& candidate : {icon, tinted})
+                {
+                    for (const auto dpr : {1.0, 1.25, 2.0})
+                    {
+                        for (const auto state : {QIcon::Off, QIcon::On})
+                        {
+                            QCOMPARE(candidate.pixmap(QSize(24, 24), dpr, QIcon::Selected, state).toImage(),
+                                     candidate.pixmap(QSize(24, 24), dpr, QIcon::Normal, state).toImage());
+                            for (const auto shift : {0.0, 0.5})
+                            {
+                                QImage normal(QSize(40, 40) * dpr, QImage::Format_ARGB32_Premultiplied);
+                                normal.setDevicePixelRatio(dpr);
+                                normal.fill(Qt::transparent);
+                                auto selected = normal;
+                                for (const auto mode : {QIcon::Normal, QIcon::Selected})
+                                {
+                                    QPainter painter(mode == QIcon::Normal ? &normal : &selected);
+                                    painter.translate(shift, shift);
+                                    candidate.paint(&painter, QRect(5, 7, 24, 24), Qt::AlignCenter, mode, state);
+                                }
+                                QCOMPARE(selected, normal);
+                            }
+                        }
                     }
                 }
             }
@@ -219,24 +230,17 @@ private:
         }
     }
 
-    Q_SLOT void selectedItemIconsUseActualRowContrast()
+    Q_SLOT void selectedItemIconsPreserveTint()
     {
-        const auto original           = QApplication::palette();
-        const auto restore            = qScopeGuard([&] { QApplication::setPalette(original); });
-        auto       applicationPalette = original;
-        applicationPalette.setColor(QPalette::Active, QPalette::HighlightedText, Qt::white);
-        QApplication::setPalette(applicationPalette);
         auto style = std::unique_ptr<QStyle>(QStyleFactory::create("Fusion"));
         QVERIFY(style);
         QStandardItemModel model;
-        auto*              item = new QStandardItem(Icons::icon("square-terminal"), "Processor text");
-        model.appendRow(item);
+        model.appendRow(new QStandardItem(Icons::icon("square-terminal", QColor("#c53425")), "Processor"));
         QTreeView view;
         view.setStyle(style.get());
         view.setModel(&model);
-        IconProbeDelegate     baseline;
-        SelectionIconDelegate corrected;
-        for (int state = 0; state < 3; ++state)
+        IconProbeDelegate delegate;
+        for (const auto active : {false, true})
         {
             QStyleOptionViewItem option;
             option.initFrom(&view);
@@ -245,52 +249,31 @@ private:
             option.decorationSize         = QSize(20, 20);
             option.showDecorationSelected = true;
             option.state                  = QStyle::State_Enabled | QStyle::State_Selected;
-            if (state == 1)
+            if (active)
             {
                 option.state |= QStyle::State_Active | QStyle::State_HasFocus;
             }
-            if (state == 2)
-            {
-                option.state |= QStyle::State_Active;
-            }
-            const bool dark = state == 1;
-            option.palette.setColor(QPalette::Base, dark ? QColor("#202733") : QColor("#ffffff"));
-            option.palette.setColor(QPalette::Text, dark ? QColor("#e2e8f1") : QColor("#172333"));
-            option.palette.setColor(QPalette::Highlight, dark ? QColor("#354c69") : QColor("#dedede"));
-            option.palette.setColor(QPalette::HighlightedText, state == 0 ? QColor("#172333") : QColor(Qt::white));
+            option.palette.setColor(QPalette::Highlight, QColor("#dedede"));
+            option.palette.setColor(QPalette::HighlightedText, Qt::white);
             auto initialized = option;
-            baseline.initStyleOption(&initialized, model.index(0, 0));
+            delegate.initStyleOption(&initialized, model.index(0, 0));
             const auto decoration = style->subElementRect(QStyle::SE_ItemViewItemDecoration, &initialized, &view);
             QVERIFY(!decoration.isEmpty());
             for (const auto dpr : {1.0, 2.0})
             {
-                const auto before = renderRow(baseline, option, model.index(0, 0), dpr);
-                const auto after  = renderRow(corrected, option, model.index(0, 0), dpr);
-                QVERIFY(contrastingIconPixels(after, decoration, dpr) > 10);
-                if (!dark)
+                const auto image        = renderRow(delegate, option, model.index(0, 0), dpr);
+                int        tintedPixels = 0;
+                for (int y = qRound(decoration.top() * dpr); y < qRound((decoration.bottom() + 1) * dpr); ++y)
                 {
-                    QVERIFY(contrastingIconPixels(after, decoration, dpr)
-                            > contrastingIconPixels(before, decoration, dpr));
-                }
-                // The regular Qt style still renders every text/background/focus pixel.
-                const auto excluded = decoration.adjusted(-2, -2, 2, 2);
-                for (int y = 0; y < before.height(); ++y)
-                {
-                    for (int x = 0; x < before.width(); ++x)
+                    for (int x = qRound(decoration.left() * dpr); x < qRound((decoration.right() + 1) * dpr); ++x)
                     {
-                        if (!excluded.contains(QPoint(qFloor(x / dpr), qFloor(y / dpr))))
+                        if (image.pixelColor(x, y) == QColor("#c53425"))
                         {
-                            QCOMPARE(after.pixel(x, y), before.pixel(x, y));
+                            ++tintedPixels;
                         }
                     }
                 }
-                for (const auto flags : {QStyle::State_Enabled, QStyle::State_Selected, QStyle::State_None})
-                {
-                    auto unchanged  = option;
-                    unchanged.state = flags;
-                    QCOMPARE(renderRow(corrected, unchanged, model.index(0, 0), dpr),
-                             renderRow(baseline, unchanged, model.index(0, 0), dpr));
-                }
+                QVERIFY(tintedPixels > 10);
             }
         }
     }
@@ -309,7 +292,6 @@ private:
         auto* tree   = new QTreeWidget(&window);
         tree->setHeaderHidden(true);
         tree->setIconSize(QSize(20, 20));
-        tree->setItemDelegate(new SelectionIconDelegate(tree));
         auto* first = new QTreeWidgetItem(tree, QStringList {"Selected processor"});
         first->setIcon(0, Icons::icon("square-terminal"));
         auto* second = new QTreeWidgetItem(tree, QStringList {"Another processor"});

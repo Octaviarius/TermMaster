@@ -39,6 +39,22 @@ QTextCharFormat formatFor(const TerminalScreen::Cell& cell, QColor foreground)
     }
     return format;
 }
+bool containsPosition(QPoint anchor, QPoint end, const QPoint& point)
+{
+    if (anchor.y() < 0 || end.y() < 0)
+    {
+        return false;
+    }
+    const auto less = [](const QPoint& a, const QPoint& b) {
+        return a.y() < b.y() || (a.y() == b.y() && a.x() < b.x());
+    };
+    if (less(end, anchor))
+    {
+        std::swap(anchor, end);
+    }
+    return !less(point, anchor) && less(point, end);
+}
+
 } // namespace
 
 TerminalDisplay::TerminalDisplay(QWidget* parent) : QAbstractScrollArea(parent)
@@ -157,20 +173,33 @@ void TerminalDisplay::setAppearance(const QVariantMap& appearance)
     background                 = background.isValid() ? background : QColor("#15191f");
     const int requestedHistory = appearance.value("scrollbackLines", 10000).toInt(&ok);
     const int history          = ok ? std::clamp(requestedHistory, 1, 100000) : 10000;
+    QString   cursorShape      = appearance.value("cursorShape", "terminal").toString();
+    if (cursorShape != "terminal" && cursorShape != "block" && cursorShape != "underline" && cursorShape != "bar")
+    {
+        cursorShape = "terminal";
+    }
     if (_appearanceInitialized && selected == font() && foreground == _foreground && background == _background
         && history == _history && appearance.value("wrapLines", true).toBool() == _wrapLines)
     {
+        if (_cursorShape != cursorShape)
+        {
+            _cursorShape = cursorShape;
+            viewport()->update(_cursorRect().toAlignedRect().adjusted(-1, -1, 1, 1));
+        }
         return;
     }
 
+    _selectionUnit         = SelectionUnit::Character;
+    _repeatWordSelection   = false;
     const bool wrapOnly    = _appearanceInitialized && selected == font() && foreground == _foreground
                           && background == _background && history == _history;
     _appearanceInitialized = true;
     setFont(selected);
-    _foreground = foreground;
-    _background = background;
-    _history    = history;
-    _wrapLines  = appearance.value("wrapLines", true).toBool();
+    _foreground  = foreground;
+    _background  = background;
+    _history     = history;
+    _wrapLines   = appearance.value("wrapLines", true).toBool();
+    _cursorShape = cursorShape;
     _screen.setColors(_foreground, _background);
     _updateOpacity();
     if (!wrapOnly)
@@ -188,6 +217,8 @@ void TerminalDisplay::setAppearance(const QVariantMap& appearance)
 void TerminalDisplay::clear()
 {
     _screen.clear();
+    _selectionUnit       = SelectionUnit::Character;
+    _repeatWordSelection = false;
     _pendingReplies.clear();
     _seenReset = _graphicsReset = _screen.resetRevision();
     _graphics.clear();
@@ -321,9 +352,11 @@ void TerminalDisplay::paste()
 
 void TerminalDisplay::selectAll()
 {
-    _anchor       = QPoint(0, 0);
-    const int row = static_cast<int>(_screen.lines().size()) - 1;
-    _selection    = QPoint(_screen.lines()[row].cells.size(), row);
+    _selectionUnit       = SelectionUnit::Character;
+    _repeatWordSelection = false;
+    _anchor              = QPoint(0, 0);
+    const int row        = static_cast<int>(_screen.lines().size()) - 1;
+    _selection           = QPoint(_screen.lines()[row].cells.size(), row);
     emit selectionChanged();
     viewport()->update();
 }
@@ -423,9 +456,13 @@ void TerminalDisplay::paintEvent(QPaintEvent*)
         }
     }
     _drawImages(painter, first, false);
-    const QRectF cursor = _cursorRect();
-    const int    shape  = _screen.cursorShape();
-    const bool   blink  = shape == 0 || shape == 1 || shape == 3 || shape == 5;
+    const QRectF cursor    = _cursorRect();
+    const int    requested = _screen.cursorShape();
+    const int    shape     = _cursorShape == "block"     ? 0 :
+                             _cursorShape == "underline" ? 3 :
+                             _cursorShape == "bar"       ? 5 :
+                                                           requested;
+    const bool   blink     = requested == 0 || requested == 1 || requested == 3 || requested == 5;
     if (hasFocus() && _screen.cursorVisible() && (!blink || _blinkVisible) && cursor.intersects(viewport()->rect()))
     {
         if (shape == 3 || shape == 4)
@@ -453,6 +490,8 @@ void TerminalDisplay::paintEvent(QPaintEvent*)
 
 void TerminalDisplay::resizeEvent(QResizeEvent* event)
 {
+    _selectionUnit       = SelectionUnit::Character;
+    _repeatWordSelection = false;
     QAbstractScrollArea::resizeEvent(event);
     _updateGeometry();
 }
@@ -538,6 +577,14 @@ void TerminalDisplay::mousePressEvent(QMouseEvent* event)
                 return;
             }
         }
+        _repeatWordSelection = _selectionUnit == SelectionUnit::Word && containsPosition(_anchor, _selection, position);
+        if (_repeatWordSelection)
+        {
+            _repeatWordAnchor = _anchor;
+            _repeatWordEnd    = _selection;
+            _repeatWordTimer.start();
+        }
+        _selectionUnit = SelectionUnit::Character;
         _anchor = _selection = position;
         emit selectionChanged();
         _selecting = true;
@@ -563,13 +610,31 @@ void TerminalDisplay::mouseDoubleClickEvent(QMouseEvent* event)
         return;
     }
 
-    _anchor = _selection   = QPoint(-1, -1);
-    _selecting             = true;
-    const QPoint position  = _position(event->position().toPoint());
-    const int    visualRow = verticalScrollBar()->value() + int(std::floor(event->position().y() / _lineHeight));
+    const QPoint position = _position(event->position().toPoint());
+    const bool   repeat   = (_selectionUnit == SelectionUnit::Word && containsPosition(_anchor, _selection, position))
+                         || (_repeatWordSelection && _repeatWordTimer.isValid()
+                             && _repeatWordTimer.elapsed() <= QApplication::doubleClickInterval()
+                             && containsPosition(_repeatWordAnchor, _repeatWordEnd, position));
+    _repeatWordSelection  = false;
+    _selectionUnit        = SelectionUnit::Character;
+    _anchor = _selection = QPoint(-1, -1);
+    _selecting           = true;
+    const int visualRow  = verticalScrollBar()->value() + int(std::floor(event->position().y() / _lineHeight));
     if (_visualPosition(position).y() == visualRow)
     {
-        _selectWord(position);
+        if (repeat)
+        {
+            _selectLine(position);
+            _selectionUnit = SelectionUnit::Line;
+        }
+        else
+        {
+            _selectWord(position);
+            if (hasSelection())
+            {
+                _selectionUnit = SelectionUnit::Word;
+            }
+        }
     }
     emit selectionChanged();
     viewport()->update();
@@ -589,7 +654,13 @@ void TerminalDisplay::mouseMoveEvent(QMouseEvent* event)
     }
     if (_selecting)
     {
-        _selection = _position(event->position().toPoint());
+        const auto position = _position(event->position().toPoint());
+        if (_selection != position)
+        {
+            _selectionUnit       = SelectionUnit::Character;
+            _repeatWordSelection = false;
+        }
+        _selection = position;
         emit selectionChanged();
         viewport()->update();
     }
@@ -757,6 +828,8 @@ void TerminalDisplay::_afterInput(quint64 discarded, bool alternate, bool revers
     }
     if (reset || removed || alternate != _screen.alternateScreen() || reverse != _screen.mode(5) || now < discarded)
     {
+        _selectionUnit       = SelectionUnit::Character;
+        _repeatWordSelection = false;
         _cache.clear();
         _anchor = _selection = QPoint(-1, -1);
         _selecting           = false;
@@ -1176,6 +1249,27 @@ void TerminalDisplay::_selectWord(const QPoint& position)
     }
     _anchor    = first->begin;
     _selection = last->end;
+}
+
+void TerminalDisplay::_selectLine(const QPoint& position)
+{
+    const auto& lines = _screen.lines();
+    if (position.y() < 0 || position.y() >= lines.size())
+    {
+        return;
+    }
+    int first = position.y();
+    int last  = first;
+    while (first > 0 && lines[first - 1].softWrapped)
+    {
+        --first;
+    }
+    while (last + 1 < lines.size() && lines[last].softWrapped)
+    {
+        ++last;
+    }
+    _anchor    = QPoint(0, first);
+    _selection = QPoint(lines[last].cells.size(), last);
 }
 
 QPoint TerminalDisplay::_visualPosition(const QPoint& source) const

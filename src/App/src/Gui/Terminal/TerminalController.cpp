@@ -3270,6 +3270,9 @@ void TerminalController::_refreshGroupControls(TerminalTabGroup* group)
     }
     auto*      panel    = group->tabs().currentWidget();
     const auto id       = panel ? panel->property("terminalId").toString() : QString();
+    const auto terminal = _terminals.find(id);
+    group->bindDisplay(
+        terminal != _terminals.end() && terminal->second->group == group ? terminal->second->display.data() : nullptr);
     const auto previous = _commandTarget;
     _commandTarget      = id;
     const QPointer<TerminalController> self(this);

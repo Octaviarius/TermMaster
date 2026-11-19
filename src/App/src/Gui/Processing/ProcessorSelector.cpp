@@ -15,7 +15,6 @@
 #include <QTreeWidgetItemIterator>
 #include <QVBoxLayout>
 #include <Termaster/Core/Gui/Icons.h>
-#include <Termaster/Core/Gui/SelectionIconDelegate.h>
 #include <algorithm>
 
 ProcessorSelector::ProcessorSelector(QWidget* parent, ProcessorFavorites* favorites) : QComboBox(parent)
