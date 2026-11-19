@@ -3121,6 +3121,15 @@ content:
         QVERIFY(text->toPlainText().contains("Keyboard shortcuts"));
         QVERIFY(!text->toPlainText().contains("Help topic unavailable"));
         QVERIFY(capture("MainHelp"));
+        QVERIFY(helpDialog()->windowFlags().testFlag(Qt::WindowMaximizeButtonHint));
+        QVERIFY(helpDialog()->windowFlags().testFlag(Qt::WindowMinimizeButtonHint));
+        auto* fullscreen = helpDialog()->findChild<QAction*>("helpFullScreen");
+        QVERIFY(fullscreen);
+        QCOMPARE(fullscreen->shortcut(), QKeySequence(Qt::Key_F11));
+        fullscreen->trigger();
+        QTRY_VERIFY(helpDialog()->isFullScreen());
+        fullscreen->trigger();
+        QTRY_VERIFY(!helpDialog()->isFullScreen());
         helpDialog()->close();
         QTRY_VERIFY(!helpDialog());
 

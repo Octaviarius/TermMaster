@@ -1,28 +1,53 @@
+#include <QApplication>
+#include <QBuffer>
+#include <QClipboard>
 #include <QDir>
 #include <QFile>
 #include <QFileInfo>
+#include <QFontDatabase>
+#include <QFrame>
 #include <QHBoxLayout>
+#include <QHelpContentItem>
 #include <QHelpContentWidget>
 #include <QHelpEngine>
 #include <QHelpLink>
 #include <QHelpSearchEngine>
 #include <QHelpSearchQueryWidget>
 #include <QHelpSearchResultWidget>
+#include <QImageReader>
+#include <QJsonArray>
+#include <QJsonDocument>
+#include <QJsonObject>
 #include <QLabel>
 #include <QLineEdit>
 #include <QMap>
+#include <QPlainTextEdit>
+#include <QRegularExpression>
+#include <QResizeEvent>
 #include <QSaveFile>
+#include <QSet>
 #include <QShortcut>
+#include <QSignalBlocker>
 #include <QSplitter>
 #include <QStyle>
 #include <QTabWidget>
 #include <QTemporaryDir>
+#include <QTextBlock>
 #include <QTextBrowser>
 #include <QTextDocument>
+#include <QTextFragment>
+#include <QTextImageFormat>
 #include <QToolButton>
+#include <QTreeWidget>
 #include <QUuid>
 #include <QVBoxLayout>
 #include <Termaster/Core/Gui/Help/HelpBrowser.h>
+#include <Termaster/Core/Gui/Icons.h>
+#include <Termaster/Core/Gui/Settings/SettingsFormModel.h>
+#include <Termaster/Core/Gui/Settings/SettingsFormWidget.h>
+#include <Termaster/Core/Gui/Settings/SettingsWidgetRegistry.h>
+#include <functional>
+#include <stdexcept>
 
 namespace
 {
@@ -111,13 +136,77 @@ protected:
         {
             return;
         }
+        _imageSizes.clear();
         QTextBrowser::doSetSource(url, type);
+        _fitImages();
+    }
+
+    void resizeEvent(QResizeEvent* event) override
+    {
+        QTextBrowser::resizeEvent(event);
+        _fitImages();
     }
 
 private:
+    QMap<QString, QSizeF>  _imageSizes;
+    bool                   _fittingImages = false;
     QHelpEngine&           _engine;
     QMap<QUrl, QByteArray> _generated;
     QList<QUrl>            _order;
+
+    void _fitImages()
+    {
+        if (_fittingImages)
+        {
+            return;
+        }
+        _fittingImages       = true;
+        const auto available = qMax(1.0, viewport()->width() - 2 * document()->documentMargin() - 8);
+        for (auto block = document()->begin(); block.isValid(); block = block.next())
+        {
+            for (auto it = block.begin(); !it.atEnd(); ++it)
+            {
+                const auto fragment = it.fragment();
+                if (!fragment.isValid() || !fragment.charFormat().isImageFormat())
+                {
+                    continue;
+                }
+                auto       format = fragment.charFormat().toImageFormat();
+                const auto name   = format.name();
+                if (!_imageSizes.contains(name))
+                {
+                    auto    bytes = loadResource(QTextDocument::ImageResource, source().resolved(QUrl(name)))
+                                        .toByteArray();
+                    QBuffer buffer(&bytes);
+                    buffer.open(QIODevice::ReadOnly);
+                    QImageReader image(&buffer);
+                    const auto   intrinsic = image.size();
+                    if (!intrinsic.isValid())
+                    {
+                        continue;
+                    }
+                    const auto width  = format.width() > 0 ? format.width() : intrinsic.width();
+                    const auto height = format.height() > 0 ? format.height() :
+                                                              width * intrinsic.height() / intrinsic.width();
+                    _imageSizes.insert(name, QSizeF(width, height));
+                }
+                const auto size   = _imageSizes.value(name);
+                const auto ratio  = qMin(1.0, available / size.width());
+                const auto width  = size.width() * ratio;
+                const auto height = size.height() * ratio;
+                if (!qFuzzyCompare(format.width(), width) || !qFuzzyCompare(format.height(), height))
+                {
+                    format.setWidth(width);
+                    format.setHeight(height);
+                    QTextCursor cursor(document());
+                    cursor.setPosition(fragment.position());
+                    cursor.setPosition(fragment.position() + fragment.length(), QTextCursor::KeepAnchor);
+                    cursor.setCharFormat(format);
+                }
+            }
+        }
+        _fittingImages = false;
+    }
 };
 
 bool fail(QString* error, const QString& message)
@@ -178,15 +267,34 @@ struct HelpBrowser::Data
     QTemporaryDir                directory;
     std::unique_ptr<QHelpEngine> engine;
     HelpText*                    text       = nullptr;
+    QLabel*                      location   = nullptr;
     QTabWidget*                  navigation = nullptr;
     QLabel*                      status     = nullptr;
-    QMap<QUrl, QString>          topicIds;
-    QMap<QString, QString>       originalPaths;
-    QMap<QString, QString>       snapshotPaths;
-    QStringList                  retiredSnapshots;
-    QString                      currentTopic;
-    QString                      error;
-    bool                         indexing = false;
+    struct Topic
+    {
+        QString     id;
+        QString     title;
+        QString     parent;
+        QString     category;
+        QUrl        url;
+        QJsonObject preview;
+    };
+    QTreeWidget*              contents      = nullptr;
+    QWidget*                  inspector     = nullptr;
+    QVBoxLayout*              previewLayout = nullptr;
+    QPlainTextEdit*           code          = nullptr;
+    QWidget*                  previewWidget = nullptr;
+    SettingsFormModel*        previewModel  = nullptr;
+    SettingsWidgetRegistry    registry;
+    std::unique_ptr<Settings> previewSettings;
+    QMap<QUrl, Topic>         topics;
+    QMap<QUrl, QString>       topicIds;
+    QMap<QString, QString>    originalPaths;
+    QMap<QString, QString>    snapshotPaths;
+    QStringList               retiredSnapshots;
+    QString                   currentTopic;
+    QString                   error;
+    bool                      indexing = false;
 
     void _cleanupRetiredSnapshots()
     {
@@ -219,12 +327,12 @@ HelpBrowser::HelpBrowser(QWidget* parent) : QWidget(parent), _data(std::make_uni
     auto* toolbar = new QHBoxLayout;
     auto* back    = new QToolButton(this);
     back->setObjectName(QStringLiteral("helpBack"));
-    back->setIcon(style()->standardIcon(QStyle::SP_ArrowBack));
+    back->setIcon(Icons::icon(QStringLiteral("undo-2")));
     back->setToolTip(tr("Back"));
     back->setEnabled(false);
     auto* forward = new QToolButton(this);
     forward->setObjectName(QStringLiteral("helpForward"));
-    forward->setIcon(style()->standardIcon(QStyle::SP_ArrowForward));
+    forward->setIcon(Icons::icon(QStringLiteral("redo-2")));
     forward->setToolTip(tr("Forward"));
     forward->setEnabled(false);
     auto* find = new QLineEdit(this);
@@ -241,8 +349,13 @@ HelpBrowser::HelpBrowser(QWidget* parent) : QWidget(parent), _data(std::make_uni
     auto* splitter    = new QSplitter(this);
     _data->navigation = new QTabWidget(splitter);
     _data->navigation->setObjectName(QStringLiteral("helpNavigation"));
-    auto* contents = _data->engine->contentWidget();
-    _data->navigation->addTab(contents, tr("Contents"));
+    _data->contents = new QTreeWidget(_data->navigation);
+    _data->contents->setObjectName(QStringLiteral("helpContents"));
+    _data->contents->setHeaderHidden(true);
+    _data->contents->setIndentation(16);
+    _data->contents->setUniformRowHeights(true);
+    _data->contents->setMinimumWidth(210);
+    _data->navigation->addTab(_data->contents, tr("Contents"));
     auto* searchPage   = new QWidget(_data->navigation);
     auto* searchLayout = new QVBoxLayout(searchPage);
     searchLayout->setContentsMargins(0, 0, 0, 0);
@@ -252,11 +365,100 @@ HelpBrowser::HelpBrowser(QWidget* parent) : QWidget(parent), _data(std::make_uni
     searchLayout->addWidget(query);
     searchLayout->addWidget(results, 1);
     _data->navigation->addTab(searchPage, tr("Search"));
-    _data->text = new HelpText(*_data->engine, splitter);
+    auto* article       = new QWidget(splitter);
+    auto* articleLayout = new QVBoxLayout(article);
+    articleLayout->setContentsMargins(0, 0, 0, 0);
+    articleLayout->setSpacing(0);
+    _data->location = new QLabel(tr("Reference"), article);
+    _data->location->setObjectName("helpLocation");
+    _data->location->setMargin(10);
+    articleLayout->addWidget(_data->location);
+    _data->text = new HelpText(*_data->engine, article);
+    articleLayout->addWidget(_data->text, 1);
     _data->text->setObjectName(QStringLiteral("helpText"));
+    auto articleFont = _data->text->font();
+    articleFont.setPointSizeF(qMax(10.5, articleFont.pointSizeF()));
+    _data->text->setFont(articleFont);
+    _data->text->document()->setDocumentMargin(28);
+    const bool dark           = palette().color(QPalette::Base).lightnessF() < 0.5;
+    const auto paper          = dark ? "#18212d" : "#ffffff";
+    const auto ink            = dark ? "#dde8f5" : "#263b52";
+    const auto accent         = dark ? "#8cc9ff" : "#235d99";
+    const auto secondary      = dark ? "#79d5cf" : "#137d82";
+    const auto codeBackground = dark ? "#243449" : "#edf4fc";
+    _data->text->setStyleSheet(QString("QTextBrowser#helpText { background: %1; color: %2; border: 1px solid %3; }")
+                                   .arg(paper, ink, dark ? "#37485d" : "#d6e2ef"));
+    _data->text->document()->setDefaultStyleSheet(
+        QStringLiteral(
+            "body { line-height: 140%; color: %1; } "
+            "h1 { color: %2; font-size: 185%; margin-top: 12px; margin-bottom: 22px; } "
+            "h2 { color: %3; font-size: 140%; margin-top: 24px; margin-bottom: 12px; } "
+            "h3 { color: %2; margin-top: 20px; } p, li { margin-top: 8px; margin-bottom: 10px; } "
+            "pre { background-color: %4; color: %1; margin-top: 12px; margin-bottom: 12px; white-space: pre-wrap; } "
+            "code { background-color: %4; color: %2; font-family: Consolas; } "
+            "th { background-color: %4; color: %2; } td, th { padding: 8px; } "
+            "a { color: %2; text-decoration: none; } hr { background-color: %3; height: 1px; } ")
+            .arg(ink, accent, secondary, codeBackground));
+    _data->contents->setStyleSheet(
+        QString("QTreeWidget#helpContents { background: %1; border: 1px solid %2; padding: 6px; } "
+                "QTreeWidget#helpContents::item { padding: 4px 2px; } "
+                "QTreeWidget#helpContents::item:selected { background: %3; color: %4; }")
+            .arg(dark ? "#1d2937" : "#f7faff", dark ? "#37485d" : "#d6e2ef", codeBackground, accent));
+    _data->location->setStyleSheet(
+        QString("background: %1; color: %2; border-top: 3px solid %2; font-weight: 600;").arg(codeBackground, accent));
+    _data->inspector = new QWidget(splitter);
+    _data->inspector->setObjectName(QStringLiteral("helpInspector"));
+    _data->inspector->setMinimumWidth(280);
+    _data->inspector->setStyleSheet(
+        QString("QWidget#helpInspector { background: %1; border: 1px solid %2; border-top: 3px solid %3; }")
+            .arg(dark ? "#1d2937" : "#f3f7fc", dark ? "#37485d" : "#d6e2ef", secondary));
+    auto* inspectorLayout = new QVBoxLayout(_data->inspector);
+    inspectorLayout->setContentsMargins(12, 4, 4, 4);
+    auto* exampleHeading = new QHBoxLayout;
+    auto* exampleLabel   = new QLabel(tr("Example"), _data->inspector);
+    auto  headingFont    = exampleLabel->font();
+    headingFont.setBold(true);
+    exampleLabel->setFont(headingFont);
+    exampleHeading->addWidget(exampleLabel);
+    exampleHeading->addStretch();
+    auto* copy = new QToolButton(_data->inspector);
+    copy->setObjectName(QStringLiteral("helpCopyExample"));
+    copy->setIcon(Icons::icon(QStringLiteral("copy")));
+    copy->setToolTip(tr("Copy example"));
+    exampleHeading->addWidget(copy);
+    inspectorLayout->addLayout(exampleHeading);
+    _data->code = new QPlainTextEdit(_data->inspector);
+    _data->code->setObjectName(QStringLiteral("helpExample"));
+    _data->code->setReadOnly(true);
+    _data->code->setStyleSheet(
+        QString("QPlainTextEdit { background: %1; color: %2; border: 1px solid %3; border-radius: 5px; padding: 8px; }")
+            .arg(codeBackground, ink, dark ? "#37485d" : "#d6e2ef"));
+    _data->code->setFont(QFontDatabase::systemFont(QFontDatabase::FixedFont));
+    _data->code->setLineWrapMode(QPlainTextEdit::NoWrap);
+    inspectorLayout->addWidget(_data->code, 1);
+    auto* previewLabel = new QLabel(tr("Live preview"), _data->inspector);
+    previewLabel->setFont(headingFont);
+    inspectorLayout->addWidget(previewLabel);
+    auto* explanation = new QLabel(
+        tr("Try the controls. Changes stay in this example and never affect application settings. Code is not executed."),
+        _data->inspector);
+    explanation->setWordWrap(true);
+    inspectorLayout->addWidget(explanation);
+    _data->previewLayout = new QVBoxLayout;
+    inspectorLayout->addLayout(_data->previewLayout, 2);
+    _data->inspector->hide();
+    connect(copy, &QToolButton::clicked, this, [this] {
+        QApplication::clipboard()->setText(_data->code->toPlainText());
+    });
+    auto* zoomIn  = new QShortcut(QKeySequence::ZoomIn, this);
+    auto* zoomOut = new QShortcut(QKeySequence::ZoomOut, this);
+    connect(zoomIn, &QShortcut::activated, this, [this] { _data->text->zoomIn(); });
+    connect(zoomOut, &QShortcut::activated, this, [this] { _data->text->zoomOut(); });
+    splitter->setChildrenCollapsible(false);
     splitter->setStretchFactor(0, 0);
     splitter->setStretchFactor(1, 1);
-    splitter->setSizes({260, 700});
+    splitter->setStretchFactor(2, 0);
+    splitter->setSizes({240, 720, 370});
     layout->addWidget(splitter, 1);
     _data->status = new QLabel(this);
     _data->status->setObjectName(QStringLiteral("helpStatus"));
@@ -268,7 +470,12 @@ HelpBrowser::HelpBrowser(QWidget* parent) : QWidget(parent), _data(std::make_uni
     connect(_data->text, &QTextBrowser::backwardAvailable, back, &QToolButton::setEnabled);
     connect(_data->text, &QTextBrowser::forwardAvailable, forward, &QToolButton::setEnabled);
     connect(_data->text, &QTextBrowser::anchorClicked, this, &HelpBrowser::_openUrl);
-    connect(contents, &QHelpContentWidget::linkActivated, this, &HelpBrowser::_openUrl);
+    connect(_data->contents, &QTreeWidget::currentItemChanged, this, [this](QTreeWidgetItem* item) {
+        if (item && item->data(0, Qt::UserRole).canConvert<QUrl>())
+        {
+            _openUrl(item->data(0, Qt::UserRole).toUrl());
+        }
+    });
     connect(results, &QHelpSearchResultWidget::requestShowLink, this, &HelpBrowser::_openUrl);
     connect(query, &QHelpSearchQueryWidget::search, this, [search, query] {
         search->search(query->searchInput().left(256));
@@ -285,6 +492,7 @@ HelpBrowser::HelpBrowser(QWidget* parent) : QWidget(parent), _data(std::make_uni
     connect(search, &QHelpSearchEngine::searchingFinished, this, [this] { _data->_cleanupRetiredSnapshots(); });
     connect(_data->text, &QTextBrowser::sourceChanged, this, [this](const QUrl& url) {
         _data->currentTopic = _data->topicIds.value(documentUrl(url), url.toString());
+        _updatePreview(url);
         _updateStatus();
     });
     connect(find, &QLineEdit::returnPressed, this, [this, find] {
@@ -305,11 +513,13 @@ HelpBrowser::HelpBrowser(QWidget* parent) : QWidget(parent), _data(std::make_uni
         find->setFocus();
         find->selectAll();
     });
+    connect(_data->engine->contentModel(), &QHelpContentModel::contentsCreated, this, &HelpBrowser::_rebuildNavigation);
     _updateStatus();
 }
 
 HelpBrowser::~HelpBrowser()
 {
+    _clearPreview();
     auto* search = _data->engine->searchEngine();
     search->cancelSearching();
     search->cancelIndexing();
@@ -379,6 +589,7 @@ bool HelpBrowser::addDocumentation(const QString& qch, QString* error)
     }
     _data->originalPaths.insert(namespaceName, originalPath);
     _data->snapshotPaths.insert(namespaceName, snapshot);
+    _rebuildNavigation();
     _data->engine->contentModel()->createContentsForCurrentFilter();
     _data->engine->searchEngine()->scheduleIndexDocumentation();
     if (error)
@@ -391,6 +602,7 @@ bool HelpBrowser::addDocumentation(const QString& qch, QString* error)
 
 bool HelpBrowser::removeDocumentation(const QString& namespaceName, QString* error)
 {
+    _clearPreview();
     if (!_data->engine->unregisterDocumentation(namespaceName))
     {
         return fail(error, _data->engine->error());
@@ -398,6 +610,7 @@ bool HelpBrowser::removeDocumentation(const QString& namespaceName, QString* err
     _data->engine->searchEngine()->cancelSearching();
     _data->engine->searchEngine()->cancelIndexing();
     _data->originalPaths.remove(namespaceName);
+    _rebuildNavigation();
     const auto snapshot = _data->snapshotPaths.take(namespaceName);
     if (!snapshot.isEmpty())
     {
@@ -519,7 +732,10 @@ void HelpBrowser::_openUrl(const QUrl& requested)
             openGenerated(url.toString(), tr("Help page unavailable"), tr("The requested help page is unavailable."));
             return;
         }
-        _data->text->setSource(url, QTextDocument::HtmlResource);
+        if (_data->text->source() != url)
+        {
+            _data->text->setSource(url, QTextDocument::HtmlResource);
+        }
         return;
     }
     if (url.scheme() == QStringLiteral("help-generated"))
@@ -542,8 +758,234 @@ void HelpBrowser::_updateStatus()
         {
             message += QLatin1Char(' ');
         }
-        message += tr("Updating help search index…");
+        message += tr("Updating help search index...");
     }
     _data->status->setText(message);
     _data->status->setVisible(!message.isEmpty());
+}
+
+void HelpBrowser::_clearPreview()
+{
+    delete _data->previewWidget;
+    _data->previewWidget = nullptr;
+    delete _data->previewModel;
+    _data->previewModel = nullptr;
+    _data->previewSettings.reset();
+    _data->inspector->hide();
+}
+
+void HelpBrowser::_updatePreview(const QUrl& source)
+{
+    _clearPreview();
+    const auto url   = documentUrl(source.isEmpty() ? _data->text->source() : source);
+    const auto topic = _data->topics.value(url);
+    if (!topic.id.isEmpty())
+    {
+        _data->currentTopic = topic.id;
+        _data->location->setText(topic.category + " / " + topic.title);
+        const QSignalBlocker blocker(_data->contents);
+        const auto           items = _data->contents->findItems(topic.title, Qt::MatchExactly | Qt::MatchRecursive);
+        for (auto* item : items)
+        {
+            if (item->data(0, Qt::UserRole).toUrl() == url)
+            {
+                _data->contents->setCurrentItem(item);
+                break;
+            }
+        }
+    }
+    if (topic.id.isEmpty())
+    {
+        _data->location->setText(tr("Reference"));
+    }
+    if (topic.preview.isEmpty())
+    {
+        return;
+    }
+    _data->code->setPlainText(topic.preview.value("code").toString());
+    _data->inspector->show();
+    try
+    {
+        const auto schemaValue = topic.preview.value("schema");
+        const auto values      = topic.preview.value("values");
+        const auto language    = topic.preview.value("language").toString();
+        if (!schemaValue.isObject() || !values.isObject() || !topic.preview.value("code").isString()
+            || (language != "python" && language != "yaml")
+            || schemaValue.toObject().value("type").toString() != "object"
+            || !schemaValue.toObject().value("properties").isObject()
+            || schemaValue.toObject().value("properties").toObject().size() > 32)
+        {
+            throw std::invalid_argument("Invalid or oversized preview descriptor");
+        }
+        const QJsonObject envelope {
+            {    "version",                                        1},
+            {       "type",              "termaster.settings-schema"},
+            {"description",                  "Isolated help example"},
+            {    "content", topic.preview.value("schema").toObject()}
+        };
+        auto schema            = std::make_shared<SettingsSchema>(QJsonDocument(envelope).toJson());
+        _data->previewSettings = std::make_unique<Settings>(_data->directory.filePath("preview-unused.yaml"));
+        auto    target         = _data->previewSettings->node("");
+        QString error;
+        for (const auto& field : schema->fields())
+        {
+            const auto values = topic.preview.value("values").toObject();
+            if (values.contains(field.key)
+                && !target.setValue(field.settingsPath, values.value(field.key).toVariant(), &error))
+            {
+                throw std::runtime_error(error.toStdString());
+            }
+        }
+        _data->previewModel  = new SettingsFormModel(schema, target, this);
+        _data->previewWidget = new SettingsFormWidget(*_data->previewModel, _data->registry, _data->inspector);
+        _data->previewWidget->setObjectName(QStringLiteral("helpLivePreview"));
+        _data->previewLayout->addWidget(_data->previewWidget);
+    }
+    catch (const std::exception& exception)
+    {
+        delete _data->previewModel;
+        _data->previewModel = nullptr;
+        _data->previewSettings.reset();
+        auto* error = new QLabel(tr("Preview unavailable: %1").arg(QString::fromUtf8(exception.what())),
+                                 _data->inspector);
+        error->setWordWrap(true);
+        error->setTextFormat(Qt::PlainText);
+        _data->previewWidget = error;
+        _data->previewLayout->addWidget(error);
+    }
+}
+
+void HelpBrowser::_rebuildNavigation()
+{
+    const QSignalBlocker blocker(_data->contents);
+    _data->contents->clear();
+    _data->topics.clear();
+    QMap<QString, QTreeWidgetItem*> categories;
+    const QStringList categoryNames {"Getting started", "Terminals", "Data processing", "Development", "Reference"};
+    for (const auto& category : categoryNames)
+    {
+        auto* item = new QTreeWidgetItem(_data->contents, {category});
+        auto  font = item->font(0);
+        font.setBold(true);
+        item->setFont(0, font);
+        const QStringList accents {"#235d99", "#137d82", "#90651b", "#7652a3", "#b14e67"};
+        item->setForeground(0,
+                            QColor(palette().color(QPalette::Base).lightnessF() < 0.5 ?
+                                       "#a6c9ee" :
+                                       accents.at(categoryNames.indexOf(category))));
+        item->setIcon(0, Icons::icon("folder-open"));
+        categories.insert(category, item);
+    }
+    QSet<QString> indexedNamespaces;
+    for (const auto& ns : namespaces())
+    {
+        QUrl index;
+        index.setScheme("qthelp");
+        index.setHost(ns);
+        index.setPath("/doc/navigation.json");
+        const auto bytes = _data->engine->fileData(index);
+        if (bytes.isEmpty() || bytes.size() > 4 * 1024 * 1024)
+        {
+            continue;
+        }
+        const auto envelope = QJsonDocument::fromJson(bytes).object();
+        if (envelope.value("version").toInt() != 1 || envelope.value("type").toString() != "termaster.help-navigation")
+        {
+            continue;
+        }
+        const auto records = envelope.value("content").toObject().value("topics").toArray();
+        if (records.size() > 1024)
+        {
+            continue;
+        }
+        indexedNamespaces.insert(ns);
+        QMap<QString, QTreeWidgetItem*> items;
+        QMap<QString, QString>          parents;
+        QMap<QString, QString>          groups;
+        for (const auto& entry : records)
+        {
+            const auto record = entry.toObject();
+            const auto id     = record.value("id").toString();
+            const auto title  = record.value("title").toString();
+            const auto file   = record.value("file").toString();
+            if (id.isEmpty() || id.size() > 256 || title.isEmpty() || title.size() > 1024 || items.contains(id)
+                || !QRegularExpression("^[A-Za-z0-9_-]+[.]html$").match(file).hasMatch())
+            {
+                continue;
+            }
+            auto url = index;
+            url.setPath("/doc/" + file);
+            if (_data->engine->findFile(url).isEmpty())
+            {
+                continue;
+            }
+            auto preview = record.value("preview").toObject();
+            if (QJsonDocument(preview).toJson(QJsonDocument::Compact).size() > 64 * 1024)
+            {
+                preview = {};
+            }
+            const auto category = record.value("category").toString();
+            _data->topics.insert(url, {id, title, record.value("parent").toString(), category, url, preview});
+            auto* item = new QTreeWidgetItem(QStringList {title});
+            item->setData(0, Qt::UserRole, url);
+            item->setToolTip(0, title);
+            items.insert(id, item);
+            parents.insert(id, record.value("parent").toString());
+            groups.insert(id, category);
+        }
+        // Detect ancestry cycles before assigning ownership to tree items.
+        for (auto it = items.cbegin(); it != items.cend(); ++it)
+        {
+            auto          parent = parents.value(it.key());
+            QSet<QString> seen {it.key()};
+            auto          ancestor = parent;
+            while (items.contains(ancestor) && !seen.contains(ancestor))
+            {
+                seen.insert(ancestor);
+                ancestor = parents.value(ancestor);
+            }
+            if (items.contains(parent) && !seen.contains(ancestor) && groups.value(parent) == groups.value(it.key()))
+            {
+                items.value(parent)->addChild(it.value());
+            }
+            else
+            {
+                categories.value(groups.value(it.key()), categories.value("Reference"))->addChild(it.value());
+            }
+        }
+    }
+    // Ordinary third-party QCH packages retain their native table of contents.
+    qsizetype                                                      fallbackCount = 0;
+    std::function<void(const QModelIndex&, QTreeWidgetItem*, int)> appendNative;
+    appendNative = [&](const QModelIndex& parent, QTreeWidgetItem* owner, int depth) {
+        if (depth > 32 || fallbackCount >= 1024)
+        {
+            return;
+        }
+        auto* model = _data->engine->contentModel();
+        for (int row = 0; row < model->rowCount(parent) && fallbackCount < 1024; ++row)
+        {
+            const auto  index  = model->index(row, 0, parent);
+            const auto* native = model->contentItemAt(index);
+            if (!native)
+            {
+                continue;
+            }
+            auto* next = owner;
+            if (!indexedNamespaces.contains(native->url().host()))
+            {
+                next = new QTreeWidgetItem(owner, {native->title().left(1024)});
+                next->setData(0, Qt::UserRole, native->url());
+                ++fallbackCount;
+            }
+            appendNative(index, next, depth + 1);
+        }
+    };
+    appendNative({}, categories.value("Reference"), 0);
+    for (auto* category : categories)
+    {
+        category->setHidden(category->childCount() == 0);
+        category->setExpanded(true);
+    }
+    _updatePreview();
 }

@@ -4,6 +4,7 @@
 #include "../Processing/SourceEditorDialog.h"
 #include "../Settings/SettingsDialog.h"
 
+#include <QAction>
 #include <QApplication>
 #include <QDateTime>
 #include <QDesktopServices>
@@ -11,6 +12,7 @@
 #include <QDialogButtonBox>
 #include <QDir>
 #include <QFileInfo>
+#include <QHBoxLayout>
 #include <QHelpEngine>
 #include <QJsonObject>
 #include <QKeyEvent>
@@ -21,6 +23,7 @@
 #include <QScreen>
 #include <QStyle>
 #include <QTimer>
+#include <QToolButton>
 #include <QVBoxLayout>
 #include <Termaster/Core/CommandRegistry.h>
 #include <Termaster/Core/Gui/Help/HelpBrowser.h>
@@ -172,18 +175,43 @@ void HelpController::_ensureWindow()
     }
     _packages.clear();
     _packageVersions.clear();
-    _dialog = new QDialog(_window);
+    _dialog = new QDialog(_window, Qt::Window | Qt::WindowMinMaxButtonsHint | Qt::WindowCloseButtonHint);
     _dialog->setObjectName("helpDialog");
     _dialog->setWindowTitle(tr("Termaster help"));
-    _dialog->setWindowIcon(QApplication::style()->standardIcon(QStyle::SP_DialogHelpButton));
+    _dialog->setWindowIcon(Icons::icon("Help"));
+    _dialog->setSizeGripEnabled(true);
+    auto* fullscreen = new QAction(tr("Full screen"), _dialog);
+    fullscreen->setObjectName("helpFullScreen");
+    fullscreen->setIcon(Icons::icon("app-window"));
+    fullscreen->setToolTip(tr("Toggle full screen (F11)"));
+    fullscreen->setShortcut(QKeySequence(Qt::Key_F11));
+    fullscreen->setCheckable(true);
+    _dialog->addAction(fullscreen);
+    connect(fullscreen, &QAction::toggled, _dialog, [this](bool enabled) {
+        if (enabled)
+        {
+            _dialog->showFullScreen();
+        }
+        else
+        {
+            _dialog->showNormal();
+        }
+    });
     _dialog->setAttribute(Qt::WA_DeleteOnClose);
     const auto available = _window->screen()->availableGeometry().size() - QSize(40, 80);
     _dialog->resize(QSize(1100, 760).boundedTo(available));
     auto* layout = new QVBoxLayout(_dialog);
     _browser     = new HelpBrowser(_dialog);
     layout->addWidget(_browser, 1);
-    auto* buttons = new QDialogButtonBox(QDialogButtonBox::Close, _dialog);
-    layout->addWidget(buttons);
+    auto* buttons          = new QDialogButtonBox(QDialogButtonBox::Close, _dialog);
+    auto* footer           = new QHBoxLayout;
+    auto* fullscreenButton = new QToolButton(_dialog);
+    fullscreenButton->setObjectName("helpFullScreenButton");
+    fullscreenButton->setDefaultAction(fullscreen);
+    footer->addWidget(fullscreenButton);
+    footer->addStretch();
+    footer->addWidget(buttons);
+    layout->addLayout(footer);
     connect(buttons, &QDialogButtonBox::rejected, _dialog, &QDialog::close);
     connect(_browser, &HelpBrowser::externalLinkRequested, this, [](const QUrl& url) {
         if (url.scheme() == "https" || url.scheme() == "http")

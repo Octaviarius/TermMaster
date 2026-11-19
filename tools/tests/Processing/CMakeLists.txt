@@ -273,6 +273,10 @@ if(TARGET PythonProcessorBackend)
             COMMAND "${TERMASTER_PYTHON_EXECUTABLE}" -B "${CMAKE_SOURCE_DIR}/tools/tests/Python/SdkTests.py"
         )
         set_tests_properties(PythonSdkTests PROPERTIES TIMEOUT 90)
+        add_test(NAME PythonHelpExamplesTests
+            COMMAND "${TERMASTER_PYTHON_EXECUTABLE}" -B "${CMAKE_SOURCE_DIR}/tools/tests/Python/HelpExamplesTests.py"
+        )
+        set_tests_properties(PythonHelpExamplesTests PROPERTIES TIMEOUT 120)
     endif()
     add_dependencies(CodeflowTests PythonRuntime)
 endif()

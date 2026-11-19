@@ -20,23 +20,27 @@
         "id": "terminal",
         "title": "Terminal windows and input",
         "parent": "index",
-        "file": "Terminal.md"
+        "file": "Terminal.md",
+        "category": "Terminals"
       },
       {
         "id": "shortcuts",
         "title": "Keyboard shortcuts",
         "parent": "index",
-        "file": "Shortcuts.md"
+        "file": "Shortcuts.md",
+        "category": "Reference"
       },
       {
         "id": "settings",
         "title": "Settings and inheritance",
         "parent": "index",
-        "file": "Settings.md"
+        "file": "Settings.md",
+        "category": "Reference"
       }
     ],
     "assets": [
       "Images/Termaster.png"
-    ]
+    ],
+    "category": "Getting started"
   }
 }

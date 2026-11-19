@@ -4,6 +4,9 @@
 #include <QFile>
 #include <QFileInfo>
 #include <QGuiApplication>
+#include <QJsonArray>
+#include <QJsonDocument>
+#include <QJsonObject>
 #include <QRegularExpression>
 #include <QSaveFile>
 #include <QSet>
@@ -73,6 +76,7 @@ int main(int argc, char** argv)
             topic.id       = "processor." + type.id;
             topic.title    = type.title;
             topic.parent   = "processing.nodes";
+            topic.category = "Data processing";
             topic.markdown = "# " + type.title + "\n\n`" + type.id + "`\n\n" + "Topology: "
                            + QString::number(type.inputCount) + " inputs, " + QString::number(type.outputCount)
                            + " outputs.\n\n" + "Input ports: " + type.inputNames.join(", ")
@@ -130,7 +134,14 @@ int main(int argc, char** argv)
                              QTextDocument::MarkdownFeatures(QTextDocument::MarkdownDialectGitHub)
                                  | QTextDocument::MarkdownNoHTML);
         document.setMetaInformation(QTextDocument::DocumentTitle, topic.title);
-        auto                            html = document.toHtml();
+        auto html = document.toHtml();
+        // Qt's exporter freezes the compiler host's 9pt font and paragraph spacing.
+        // Leave typography to the reader's font, palette and scalable stylesheet.
+        html.replace(QRegularExpression("<body[^>]*>"), "<body>");
+        html.remove(QRegularExpression(" margin-(top|bottom):[^;]+;"));
+        // The Markdown exporter writes one pre element per source line. Keep one
+        // code block so reader spacing and background apply to the whole example.
+        html.replace(QRegularExpression("</pre>\\s*<pre[^>]*>"), "<br />");
         static const QRegularExpression links("(href|src)=\"([^\"]+)\"");
         auto                            matches = links.globalMatch(html);
         QList<QPair<QString, QString>>  replacements;
@@ -171,6 +182,37 @@ int main(int argc, char** argv)
         }
         files.append(file);
     }
+
+    QJsonArray navigationTopics;
+    for (const auto& topic : topics)
+    {
+        QJsonObject entry {
+            {      "id",           topic.id},
+            {   "title",        topic.title},
+            {  "parent",       topic.parent},
+            {"category",     topic.category},
+            {    "file", pageFile(topic.id)}
+        };
+        if (!topic.preview.isEmpty())
+        {
+            entry.insert("preview", QJsonObject::fromVariantMap(topic.preview));
+        }
+        navigationTopics.append(entry);
+    }
+    const QJsonObject navigation {
+        {    "version",                                              1},
+        {       "type",                    "termaster.help-navigation"},
+        {"description", "Compiled help navigation and native examples"},
+        {    "content",     QJsonObject {{"topics", navigationTopics}}}
+    };
+    const auto navigationBytes = QJsonDocument(navigation).toJson(QJsonDocument::Compact);
+    if (navigationBytes.size() > 4 * 1024 * 1024
+        || !writeFile(QDir(output).filePath("navigation.json"), navigationBytes))
+    {
+        qCritical("Cannot export bounded help navigation.");
+        return 1;
+    }
+    files.append("navigation.json");
 
     QByteArray       project;
     QXmlStreamWriter xml(&project);

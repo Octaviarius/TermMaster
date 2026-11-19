@@ -6,6 +6,7 @@
 #include <QObject>
 #include <QString>
 #include <QUrl>
+#include <QVariantMap>
 #include <optional>
 
 class SettingsSchema;
@@ -17,12 +18,14 @@ class HelpSource : public QObject
 public:
     struct Topic
     {
-        QString id;
-        QString title;
-        QString parent;
-        QString markdown;
-        QString owner;
-        QUrl    source;
+        QString     id;
+        QString     title;
+        QString     parent;
+        QString     markdown;
+        QString     owner;
+        QUrl        source;
+        QString     category;
+        QVariantMap preview;
     };
 
     explicit HelpSource(QObject* parent = nullptr);
