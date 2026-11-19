@@ -13,8 +13,6 @@ termaster_add_plugin(ConsoleTerminal
         src/ConsolePlugin.h
         src/Gui/Environment/EnvironmentEditor.cpp
         src/Gui/Environment/EnvironmentEditor.h
-        src/Gui/Launch/ShellSelector.cpp
-        src/Gui/Launch/ShellSelector.h
         Resources/ConsoleTerminal.qrc
     PUBLIC_HEADERS
         inc/Termaster/ConsoleTerminal/ConsoleTerminal.h

@@ -54,7 +54,6 @@ target_sources(ConsoleDeviceTests PRIVATE
 )
 add_dependencies(ConsoleDeviceTests ConsoleChild)
 target_sources(ConsolePluginTests PRIVATE
-    ../../../src/ConsoleTerminal/src/Gui/Launch/ShellSelector.cpp
     ../../../src/ConsoleTerminal/src/ConsoleDevice.cpp
     ../../../src/ConsoleTerminal/src/ConsoleTerminal.cpp
     ../../../src/ConsoleTerminal/src/ConsolePlugin.cpp

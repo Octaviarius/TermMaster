@@ -34,6 +34,7 @@
 #include <QUuid>
 #include <QVBoxLayout>
 #include <Termaster/Core/Gui/Icons.h>
+#include <Termaster/Core/Gui/Path/PathInput.h>
 #include <Termaster/Core/Gui/Settings/SettingsFormWidget.h>
 #include <Termaster/Core/Processing/ProcessorFixture.h>
 #include <atomic>
@@ -299,6 +300,8 @@ struct SourceEditorDialog::Data
     QByteArray                                           checkedDigest;
     CodeEditor*                                          editor        = nullptr;
     QLineEdit*                                           name          = nullptr;
+    PathInput*                                           fileInput     = nullptr;
+    PathInput*                                           runtimeInput  = nullptr;
     QLineEdit*                                           file          = nullptr;
     QLineEdit*                                           runtime       = nullptr;
     QComboBox*                                           executionMode = nullptr;
@@ -503,12 +506,21 @@ SourceEditorDialog::SourceEditorDialog(QVariantMap                              
     executionLayout->addLayout(fields);
     d.fields = fields;
     fields->setLabelAlignment(Qt::AlignRight);
-    d.file      = new QLineEdit(d.originalSource.value("file").toString(), this);
-    d.runtime   = new QLineEdit(d.originalSource
-                                    .value(d.tools->runtimeKey,
-                                           d.tools->defaultRuntime ? d.tools->defaultRuntime() : QString {})
-                                    .toString(),
-                                this);
+    PathInput::Options sourceOptions;
+    sourceOptions.title             = tr("Open source");
+    sourceOptions.filter            = d.tools->fileFilter;
+    sourceOptions.updateOnSelection = false;
+    d.fileInput                     = new PathInput(sourceOptions, executionHost);
+    d.file                          = d.fileInput->lineEdit();
+    d.file->setText(d.originalSource.value("file").toString());
+
+    PathInput::Options runtimeOptions;
+    runtimeOptions.title = tr("Select runtime executable");
+    d.runtimeInput       = new PathInput(runtimeOptions, executionHost);
+    d.runtime            = d.runtimeInput->lineEdit();
+    d.runtime->setText(
+        d.originalSource.value(d.tools->runtimeKey, d.tools->defaultRuntime ? d.tools->defaultRuntime() : QString {})
+            .toString());
     d.className = new QLineEdit(d.originalSource.value("className", d.tools->defaultClass).toString(), this);
     fields->setFieldGrowthPolicy(QFormLayout::AllNonFixedFieldsGrow);
     fields->setRowWrapPolicy(QFormLayout::WrapLongRows);
@@ -548,54 +560,31 @@ SourceEditorDialog::SourceEditorDialog(QVariantMap                              
         connect(d.executionMode, &QComboBox::currentIndexChanged, this, updateDescription);
         updateDescription();
     }
-    const auto browseRow = [this](QLineEdit* edit, std::function<void()> browse) {
-        auto* row = new QWidget(this);
-        auto* box = new QHBoxLayout(row);
-        box->setContentsMargins(0, 0, 0, 0);
-        box->addWidget(edit);
-        auto* button = new QPushButton(tr("Browse…"), row);
-        box->addWidget(button);
-        connect(button, &QPushButton::clicked, this, std::move(browse));
-        return row;
-    };
-    fields->addRow(tr("Source file:"), browseRow(d.file, [this] {
-                       auto&         state = *_data;
-                       const QString path  = QFileDialog::getOpenFileName(this,
-                                                                          tr("Open source"),
-                                                                          state.directory,
-                                                                          state.tools->fileFilter);
-                       if (path.isEmpty())
-                       {
-                           return;
-                       }
-                       if (state.editor->document()->isModified()
-                           && QMessageBox::question(this, tr("Open source"), tr("Discard the current source draft?"))
-                                  != QMessageBox::Yes)
-                       {
-                           return;
-                       }
-                       QFile file(path);
-                       if (!file.open(QIODevice::ReadOnly) || file.size() > maxSource)
-                       {
-                           state.message(tr("Source cannot be read or exceeds 2 MiB."));
-                           return;
-                       }
-                       const QByteArray bytes = file.readAll();
-                       state.file->setText(path);
-                       state.loadedPath   = path;
-                       state.loadedDigest = digest(bytes);
-                       state.editor->setPlainText(QString::fromUtf8(bytes));
-                       state.editor->document()->setModified(false);
-                   }));
-    fields->addRow(d.tools->runtimeTitle + ":", browseRow(d.runtime, [this] {
-                       const QString path = QFileDialog::getOpenFileName(this,
-                                                                         tr("Select runtime executable"),
-                                                                         _data->directory);
-                       if (!path.isEmpty())
-                       {
-                           _data->runtime->setText(path);
-                       }
-                   }));
+    fields->addRow(tr("Source file:"), d.fileInput);
+    connect(d.fileInput, &PathInput::pathSelected, this, [this](const QString& path) {
+        auto& state = *_data;
+        if (state.editor->document()->isModified()
+            && QMessageBox::question(this, tr("Open source"), tr("Discard the current source draft?"))
+                   != QMessageBox::Yes)
+        {
+            return;
+        }
+
+        QFile file(path);
+        if (!file.open(QIODevice::ReadOnly) || file.size() > maxSource)
+        {
+            state.message(tr("Source cannot be read or exceeds 2 MiB."));
+            return;
+        }
+
+        const QByteArray bytes = file.readAll();
+        state.file->setText(path);
+        state.loadedPath   = path;
+        state.loadedDigest = digest(bytes);
+        state.editor->setPlainText(QString::fromUtf8(bytes));
+        state.editor->document()->setModified(false);
+    });
+    fields->addRow(d.tools->runtimeTitle + ":", d.runtimeInput);
     fields->addRow(tr("Processor class:"), d.className);
     const auto timeoutControl = [this, &d](const QString& key, int fallback) {
         auto* control = new QSpinBox(this);
@@ -886,6 +875,9 @@ void SourceEditorDialog::setDefaultDirectory(QString directory)
 {
     const bool wasClean = !_data->isDirty();
     _data->directory    = std::move(directory);
+    const auto base     = _data->workspaceDirectory.isEmpty() ? _data->directory : _data->workspaceDirectory;
+    _data->fileInput->setBaseDirectory(base);
+    _data->runtimeInput->setBaseDirectory(base);
     if (!_data->inlineChannels && _data->file->text().isEmpty())
     {
         _data->file->setText(QDir(_data->directory).filePath(_data->id + "/" + _data->tools->defaultFile));
@@ -899,6 +891,9 @@ void SourceEditorDialog::setWorkspaceDirectory(QString directory)
 {
     const bool wasClean       = !_data->isDirty();
     _data->workspaceDirectory = std::move(directory);
+    const auto base           = _data->workspaceDirectory.isEmpty() ? _data->directory : _data->workspaceDirectory;
+    _data->fileInput->setBaseDirectory(base);
+    _data->runtimeInput->setBaseDirectory(base);
     if (!_data->inlineChannels && !_data->file->text().isEmpty() && QDir::isRelativePath(_data->file->text())
         && !_data->editor->document()->isModified())
     {
