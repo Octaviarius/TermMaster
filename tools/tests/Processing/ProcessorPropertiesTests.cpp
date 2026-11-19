@@ -1,5 +1,7 @@
 #include <QTest>
 #include <Termaster/Core/Processing/ProcessorRegistry.h>
+#include <Termaster/Core/SettingsSchema.h>
+#include <algorithm>
 
 namespace
 {
@@ -221,6 +223,187 @@ private slots:
         // Unavailable providers remain configurable from their saved schema and defaults.
         QVERIFY(registry.properties("saved-code", {}, {}, &error));
         QCOMPARE(properties->first().title, QString("Saved code"));
+    }
+
+    void inlineSourcePropertiesAreGenericOwnedParameterMetadata()
+    {
+        ProcessorRegistry registry;
+        int               factoryCalls  = 0;
+        int               metadataCalls = 0;
+        QByteArray        descriptor    = R"(version: 1
+type: termaster.settings-schema
+description: Language parameters
+content:
+  type: object
+  title: Language options
+  x-groups:
+    - {id: text, title: Text options, order: 3}
+  properties:
+    prefix:
+      type: string
+      title: Prefix text
+      default: hello
+      x-settings-path: formatting/prefix
+      x-group: text
+      x-order: 4
+    count: {type: integer, minimum: 0, default: 2}
+)";
+        auto              tools         = std::make_shared<ProcessorCatalog::SourceTools>();
+        tools->inlineDefinition =
+            [&](const QString& id, const QString& title, int channels, const QVariantMap& configuration) {
+                ++metadataCalls;
+                if (id != "inline.fixture" || title != "Inline fixture" || channels != 1)
+                {
+                    return QVariantMap {};
+                }
+                return QVariantMap {
+                    {"settingsSchema", QString::fromUtf8(descriptor)},
+                    {"defaults", configuration.value("parameters", QVariantMap {})}
+                };
+            };
+        ProcessorCatalog::Provider provider;
+        provider.sourceTools = tools;
+        provider.prepare     = [&](const auto&, const auto&, const auto&, const auto&, QString*) {
+            ++factoryCalls;
+            return ProcessorCatalog::Type::Factory {};
+        };
+        registry.registerProvider("language", "fixture-language", std::move(provider));
+        ProcessorCatalog::Type type;
+        type.id             = "inline.fixture";
+        type.title          = "Inline fixture";
+        type.settingsSchema = R"(version: 1
+type: termaster.settings-schema
+description: Outer configuration
+content:
+  type: object
+  properties: {}
+)";
+        type.editor         = {
+            {"inlineCode",               true},
+            {"sourceKind", "fixture-language"}
+        };
+        type.defaults = {
+            {"parameters", QVariantMap {{"retained", "default"}}}
+        };
+        type.create = [&](const auto&, const auto&, QString*) {
+            ++factoryCalls;
+            return std::unique_ptr<Processor> {};
+        };
+        registry.registerType("native-inline", std::move(type));
+        const QVariantMap stored {
+            {    "source",    QVariantMap {{"code", "Never execute this"}}},
+            {    "opaque",                                         "outer"},
+            {"parameters", QVariantMap {{"count", 3}, {"unknown", "kept"}}}
+        };
+        QString    error;
+        const auto resolved = registry.resolveConfiguration("inline.fixture", stored, {}, &error);
+        QVERIFY2(resolved, qPrintable(error));
+        QCOMPARE(resolved->value("parameters").toMap().value("retained").toString(), "default");
+        auto nodes = registry.properties("inline.fixture",
+                                         stored,
+                                         {
+                                             {"parameters", QVariantMap {{"count", 7}}}
+        },
+                                         &error);
+        QVERIFY2(nodes, qPrintable(error));
+        QCOMPARE(nodes->size(), 1);
+        const auto           snapshot = nodes->first();
+        const SettingsSchema checked(snapshot.settingsSchema);
+        QCOMPARE(checked.groups().first().title, "Text options");
+        const auto prefix = std::find_if(checked.fields().cbegin(), checked.fields().cend(), [](const auto& field) {
+            return field.key == "prefix";
+        });
+        QVERIFY(prefix != checked.fields().cend());
+        QCOMPARE(prefix->settingsPath, "parameters/formatting/prefix");
+        QCOMPARE(prefix->title, "Prefix text");
+        QCOMPARE(prefix->group, "text");
+        QCOMPARE(prefix->order, 4);
+        const auto inherited = snapshot.inheritedConfiguration.value("parameters").toMap();
+        const auto effective = snapshot.configuration.value("parameters").toMap();
+        QCOMPARE(inherited.value("count").toInt(), 3);
+        QCOMPARE(effective.value("count").toInt(), 7);
+        QCOMPARE(effective.value("formatting").toMap().value("prefix").toString(), "hello");
+        QCOMPARE(effective.value("retained").toString(), "default");
+        QCOMPARE(effective.value("unknown").toString(), "kept");
+        QCOMPARE(snapshot.configuration.value("source"), stored.value("source"));
+        QCOMPARE(snapshot.configuration.value("opaque").toString(), "outer");
+        auto branch = line("inline-branch", {leaf("source", "inline.fixture", stored)});
+        auto root   = line("inline-root", {leaf("left", "inline-branch"), leaf("right", "inline-branch")});
+        QVERIFY2(registry.publishDefinitions("workspace", {branch, root}, &error), qPrintable(error));
+        nodes = registry.properties("inline-root",
+                                    {
+        },
+                                    {{"left/source", QVariantMap {{"parameters", QVariantMap {{"count", 9}}}}}},
+                                    &error);
+        QVERIFY2(nodes, qPrintable(error));
+        nodes->removeIf([](const auto& node) { return node.path.section('/', -1).startsWith('@'); });
+        QCOMPARE(nodes->size(), 2);
+        QCOMPARE(nodes->at(0).path, "left/source");
+        QCOMPARE(nodes->at(1).path, "right/source");
+        QCOMPARE(nodes->at(0).configuration.value("parameters").toMap().value("count").toInt(), 9);
+        QCOMPARE(nodes->at(1).configuration.value("parameters").toMap().value("count").toInt(), 3);
+        QVERIFY(!registry.properties("inline.fixture",
+                                     stored,
+                                     {
+                                         {"parameters", QVariantMap {{"count", "wrong"}}}
+        },
+                                     &error));
+        QVERIFY(error.contains("parameter"));
+        const auto validDescriptor = descriptor;
+        descriptor.replace("minimum: 0, default: 2", "minimum: 0, default: invalid");
+        QVERIFY(!registry.properties("inline.fixture", stored, {}, &error));
+        QVERIFY(error.contains("default"));
+        descriptor = validDescriptor;
+        descriptor = R"(version: 1
+type: termaster.settings-schema
+description: Variant parameters
+content:
+  type: object
+  properties:
+    mode: {type: string, default: text}
+  required: [mode]
+  oneOf:
+    - properties:
+        mode: {const: text}
+        text: {type: string, default: sample, x-settings-path: text/value}
+      required: [mode, text]
+    - properties:
+        mode: {const: numeric}
+        number: {type: integer, default: 4}
+      required: [mode, number]
+)";
+        nodes      = registry.properties("inline.fixture", stored, {}, &error);
+        QVERIFY2(nodes, qPrintable(error));
+        const SettingsSchema variant(nodes->first().settingsSchema);
+        QCOMPARE(variant.discriminator(), "mode");
+        for (const auto& field : variant.fields())
+        {
+            QVERIFY(field.settingsPath.startsWith("parameters/"));
+            if (field.key == "text")
+            {
+                QCOMPARE(field.settingsPath, "parameters/text/value");
+                QCOMPARE(field.variants, QStringList {"text"});
+            }
+        }
+        descriptor = "not a descriptor";
+        QVERIFY(!registry.properties("inline.fixture", stored, {}, &error));
+        QVERIFY(!error.isEmpty());
+        descriptor = R"(version: 1
+type: termaster.settings-schema
+description: Empty parameters
+content: {type: object, properties: {}}
+)";
+        nodes      = registry.properties("inline.fixture", stored, {}, &error);
+        QVERIFY2(nodes, qPrintable(error));
+        const SettingsSchema empty(nodes->first().settingsSchema);
+        QVERIFY(empty.fields().isEmpty());
+        QCOMPARE(factoryCalls, 0);
+        QVERIFY(metadataCalls > 0);
+        tools.reset();
+        QVERIFY(registry.removeOwner("language"));
+        const SettingsSchema retained(snapshot.settingsSchema);
+        QCOMPARE(retained.fields().size(), 2);
+        QCOMPARE(snapshot.configuration.value("parameters").toMap(), effective);
     }
 
     void missingAddressesInvalidOverridesAndCyclesReject()

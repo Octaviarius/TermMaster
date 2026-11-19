@@ -16,7 +16,7 @@ The terminal selector filters to 2x2 entries and adds its private Inplace entry.
 Workspace favorites live under `state/processing/favorites`; Inplace never becomes
 a shared favorite or workspace publication. Unknown favorite IDs remain saved.
 
-The side properties table expands the selected composition into stable occurrence
+The side properties tree expands the selected composition into stable occurrence
 paths, including initial/final endpoint settings. Generated controls keep local
 terminal overrides separate from saved definition defaults. Apply/Revert are
 explicit. No-op Apply preserves runtime state. An active change validates and
@@ -32,6 +32,71 @@ flowchart LR
     Queue --> Device
     Input -. display-only local echo .-> Display
 ```
+
+## Hierarchical occurrence properties
+
+Status: FLOW-36 is implemented and verified (2026-11-19).
+
+The terminal property tree mirrors nested Lineflow occurrences. Repeated uses of
+a reusable block have independent sections and terminal overrides. Composition
+sections contain their child occurrences; property groups appear beneath the
+responsible occurrence. Endpoint recording settings remain in their own sections.
+
+Group and field-title presentation accepts `/`-separated hierarchy labels.
+Python `Property(..., group="CustomProto/MoreData")` and native settings-schema
+`x-group: CustomProto/MoreData` create the same nested group presentation. A
+field's declared title supplies its display label; slash-separated title parts
+can introduce further presentation sections. These labels do not rename field
+keys, `x-settings-path` bindings, occurrence paths or stored overrides.
+
+```python
+payload_size = Property(int, default=16, title="Payload size",
+                        group="CustomProto/MoreData")
+```
+
+Native C++ providers declare the corresponding metadata in their registered
+version 1 settings-schema descriptor:
+
+```yaml
+properties:
+  payloadSize:
+    type: integer
+    default: 16
+    title: Payload size
+    x-group: CustomProto/MoreData
+    x-settings-path: payloadSize
+```
+
+Groups and occurrences can be collapsed and expanded. Their controls retain
+unapplied drafts and per-field reset state while hidden. Reset restores inherited
+values through the existing draft/apply flow. Apply and Revert retain their
+existing atomic persistence and runtime replacement behavior.
+
+Inline source nodes expose the parameter schema from their last Check/Apply
+metadata, or the provider's initial template metadata. Opening properties never
+imports or executes source or instantiates processors. Edit source remains
+available when a source node declares no parameters. Native C++ properties come
+from registered settings schemas; arbitrary private implementation fields are
+not inspected. Object and array values continue to use their declared YAML or
+custom editor rather than recursive object-property editing.
+
+### FLOW-36 verification
+
+Qt 6.12.0 / MSVC2022 x64 Release builds and all 73 CTest suites passed across
+initial and corrective runs. The initial parallel run exposed an incomplete help
+fragment and two Python startup timeouts under concurrent compilation/captures;
+the help fragment was corrected and all three affected suites passed sequentially.
+No timeout values or assertions were relaxed. Coverage includes native metadata,
+implicit/declared slash groups, field-title paths, repeated nested occurrences,
+conditional fields, retained drafts/reset/unknown overrides, synchronous editor
+release and real checked Python parameters. Applying source changes immediately
+refreshes the terminal tree without publishing a workspace definition.
+
+Native Windows captures at 100% and 200% were inspected for expanded/collapsed
+sections, readable labels, editor/reset alignment and Python property placement.
+The final Debug application was built. `clang-format` and `git diff --check`
+passed. Fixtures used synthetic packets and isolated temporary directories.
+Expansion state belongs to the live panel and is not persisted between launches.
 
 ## Shared duplex selection
 

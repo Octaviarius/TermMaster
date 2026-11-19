@@ -11,3 +11,23 @@ Terminals select Bypass or one paired Lineflow. An unused lane passes packets un
 Initial/Device and Final/Terminal boundary controls select recording settings without adding palette entries. [Boundary recording](help:processing.boundaries) distinguishes raw bytes from rendered terminal lines.
 
 Double-click a composition, or press its compact editor button, to open its editor. [Tap](help:processing.tap) processes copies in a private single-line branch while forwarding original packets unchanged.
+
+
+## Terminal property tree
+
+The terminal processing properties show nested composition occurrences as a
+collapsible tree. Each occurrence owns its groups and declared fields, including
+boundary recording settings. Repeated blocks retain independent terminal
+settings. Expand or collapse sections without losing drafts or reset state.
+Per-field Reset restores the inherited value in the draft; Apply commits changes
+and Revert discards unapplied edits.
+
+Slash-separated group labels and field titles form presentation sections beneath
+the occurrence. Python Property groups and native C++ settings-schema `x-group`
+annotations share this layout. Grouping does not change configuration keys,
+settings paths or occurrence addresses. Complex object/array values keep their
+YAML or custom editor.
+
+Inline source parameter controls use the last Check/Apply metadata, or initial
+template metadata. Opening the tree does not execute source. **Edit source…**
+remains available for nodes with no declared parameters.

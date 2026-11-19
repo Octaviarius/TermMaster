@@ -23,10 +23,10 @@
 #include <QPushButton>
 #include <QSignalSpy>
 #include <QSplitter>
-#include <QTableWidget>
 #include <QTemporaryDir>
 #include <QTest>
 #include <QToolButton>
+#include <QTreeWidget>
 #include <QTreeWidgetItemIterator>
 #include <QVBoxLayout>
 #include <Termaster/Core/Gui/Settings/SettingsFieldEditor.h>
@@ -127,6 +127,10 @@ private:
         {
             auto* source = dialog->findChild<QPlainTextEdit*>("sourceSource");
             QVERIFY(source);
+            auto code = source->toPlainText();
+            code.replace("    prefix =",
+                         "    count = Property(int, default=7, group=\"CustomProto/MoreData\")\n    prefix =");
+            source->setPlainText(code);
             source->appendPlainText("# terminal occurrence draft");
             QAction* apply = nullptr;
             for (auto* action : dialog->findChildren<QAction*>())
@@ -142,10 +146,16 @@ private:
                                       QString("Applied to diagram draft"),
                                       6000);
             QVERIFY(applied.isEmpty());
+            auto* count = panel.propertiesWidget()->findChild<SettingsFieldEditor*>("/count");
+            QVERIFY(count);
+            QCOMPARE(count->value().toInt(), 7);
+            count->setValue(23);
+            emit    count->valueChanged();
             QString error;
             QVERIFY2(panel.applyDraft(&error), qPrintable(error));
             const auto overrides = applied.value("lineflow").toMap().value("overrides").toMap();
             QCOMPARE(overrides.value("future").toInt(), 73);
+            QCOMPARE(overrides.value("parameters").toMap().value("count").toInt(), 23);
             QVERIFY(overrides.value("source").toMap().value("code").toString().contains("terminal occurrence draft"));
             QVERIFY(!overrides.value("source").toMap().contains("file"));
         }
@@ -528,6 +538,178 @@ private:
         QCOMPARE(panel.findChild<QComboBox*>("lineflowProcessor")->currentData().toString(), QString("missing.plugin"));
         panel.propertiesWidget()->show();
         QVERIFY(!panel.propertiesWidget()->findChild<QLabel*>("processingError")->text().isEmpty());
+    }
+
+    Q_SLOT void nestedOccurrencesKeepBoundaryOrderAndHiddenVariants()
+    {
+        ProcessorRegistry registry;
+        registerNativeProcessors(registry, "native");
+        auto inner = block();
+        inner.insert("id", "test.inner");
+        auto outer  = block(2);
+        auto source = outer.value("source").toMap();
+        source.insert("nodes",
+                      QVariantList {
+                          QVariantMap {{"name", "Nested"}, {"type", "test.inner"}, {"lane", "rx"}}
+        });
+        outer.insert("source", source);
+        QString    error;
+        const auto definitions = ProcessorRegistry::parseDefinitions(
+            {
+                {   "test.inner", inner},
+                {"test.protocol", outer}
+        },
+            &error);
+        QVERIFY2(definitions, qPrintable(error));
+        QVERIFY2(registry.publishDefinitions("workspace", *definitions, &error), qPrintable(error));
+        SettingsWidgetRegistry  editors;
+        ProcessingRouter        router;
+        TerminalProcessingPanel panel(registry,
+                                      editors,
+                                      router,
+                                      {
+                                          {    "mode",                              "lineflow"},
+                                          {"lineflow", QVariantMap {{"type", "test.protocol"}}}
+        },
+                                      [](const QVariantMap&, const QVariantMap&, QString*) { return true; });
+        panel.propertiesWidget()->show();
+        auto* tree = panel.propertiesWidget()->findChild<QTreeWidget*>("processingPropertyTable");
+        QVERIFY(tree);
+        auto* root = tree->topLevelItem(0);
+        QCOMPARE(root->childCount(), 3);
+        QCOMPARE(root->child(0)->text(0), QString("Device"));
+        QCOMPARE(root->child(1)->text(0), QString("Nested"));
+        QCOMPARE(root->child(2)->text(0), QString("Terminal"));
+        auto* nested = root->child(1);
+        QCOMPARE(nested->child(0)->text(0), QString("Input"));
+        QCOMPARE(nested->child(1)->text(0), QString("Traffic gate"));
+        QCOMPARE(nested->child(2)->text(0), QString("Hex encoding"));
+        QCOMPARE(nested->child(3)->text(0), QString("Output"));
+        QVERIFY(panel.propertiesWidget()->findChild<SettingsFieldEditor*>("Nested/Traffic gate/enabled"));
+        QList<QTreeWidgetItem*> hidden;
+        for (QTreeWidgetItemIterator it(tree); *it; ++it)
+        {
+            if ((*it)->isHidden())
+            {
+                hidden.append(*it);
+            }
+        }
+        QVERIFY(!hidden.isEmpty());
+        panel.propertiesWidget()->findChild<QToolButton*>("processingCollapseAll")->click();
+        panel.propertiesWidget()->findChild<QToolButton*>("processingExpandAll")->click();
+        for (auto* item : hidden)
+        {
+            QVERIFY(item->isHidden());
+        }
+    }
+
+    Q_SLOT void propertyTreePreservesHierarchyDraftsAndExpansion()
+    {
+        ProcessorRegistry registry;
+        registerNativeProcessors(registry, "native");
+        ProcessorCatalog::Type type;
+        type.id             = "tree.fixture";
+        type.title          = "CustomProto";
+        type.inputCount     = 2;
+        type.outputCount    = 2;
+        type.settingsSchema = R"(version: 1
+type: termaster.settings-schema
+description: Hierarchical fixture
+content:
+  type: object
+  x-groups:
+    - {id: z, title: Primary, order: -2}
+    - {id: z/nested, title: Nested, order: -1}
+    - {id: a, title: Extra/Secondary, order: 3}
+  properties:
+    last: {type: string, default: last, title: Last, x-group: a}
+    implicit: {type: string, default: implicit, title: Value, x-group: CustomProto/MoreData}
+    first: {type: string, default: inherited, title: Details/First, x-group: z/nested, x-order: -2}
+    second: {type: boolean, default: true, title: Details/Second, x-group: z/nested, x-order: 2}
+)";
+        type.create         = [](const QVariantMap&, const Processor::Limits&, QString*) {
+            return std::unique_ptr<Processor> {};
+        };
+        registry.registerType("test", std::move(type));
+        SettingsWidgetRegistry  editors;
+        ProcessingRouter        router;
+        QVariantMap             applied;
+        TerminalProcessingPanel panel(registry,
+                                      editors,
+                                      router,
+                                      {
+                                          {    "mode",                             "lineflow"},
+                                          {"lineflow", QVariantMap {{"type", "tree.fixture"}}}
+        },
+                                      [&](const QVariantMap&, const QVariantMap& value, QString*) {
+                                          applied = value;
+                                          return true;
+                                      });
+        panel.propertiesWidget()->show();
+        auto* tree = panel.propertiesWidget()->findChild<QTreeWidget*>("processingPropertyTable");
+        QVERIFY(tree);
+        QCOMPARE(tree->topLevelItemCount(), 1);
+        auto* root = tree->topLevelItem(0);
+        QCOMPARE(root->text(0), QString("CustomProto"));
+        QCOMPARE(root->child(0)->text(0), QString("Primary"));
+        QCOMPARE(root->child(1)->text(0), QString("CustomProto"));
+        QCOMPARE(root->child(1)->child(0)->text(0), QString("MoreData"));
+        QCOMPARE(root->child(1)->child(0)->child(0)->text(0), QString("Value"));
+        QCOMPARE(root->child(2)->text(0), QString("Extra"));
+        QCOMPARE(root->child(2)->child(0)->text(0), QString("Secondary"));
+        QCOMPARE(root->child(2)->child(0)->child(0)->text(0), QString("Last"));
+        QVERIFY(panel.propertiesWidget()->findChild<SettingsFieldEditor*>("/implicit"));
+        auto* nested = root->child(0)->child(0);
+        QCOMPARE(nested->text(0), QString("Nested"));
+        auto* details = nested->child(0);
+        QCOMPARE(details->text(0), QString("Details"));
+        QCOMPARE(details->child(0)->text(0), QString("First"));
+        QCOMPARE(details->child(1)->text(0), QString("Second"));
+        QPointer<SettingsFieldEditor> editor = panel.propertiesWidget()->findChild<SettingsFieldEditor*>("/first");
+        QVERIFY(editor);
+        editor->setValue("draft");
+        emit  editor->valueChanged();
+        auto* collapse = panel.propertiesWidget()->findChild<QToolButton*>("processingCollapseAll");
+        auto* expand   = panel.propertiesWidget()->findChild<QToolButton*>("processingExpandAll");
+        QVERIFY(collapse && expand);
+        QVERIFY(!collapse->icon().isNull() && !expand->icon().isNull());
+        const auto capture = qEnvironmentVariable("TERMASTER_PROPERTY_TREE_CAPTURE");
+        if (!capture.isEmpty())
+        {
+            QVERIFY(QDir().mkpath(capture));
+            panel.propertiesWidget()->resize(600, 650);
+            panel.propertiesWidget()->raise();
+            QTest::qWait(100);
+            QVERIFY(panel.propertiesWidget()->grab().save(QDir(capture).filePath("HierarchyExpanded.png")));
+        }
+
+        collapse->click();
+        QVERIFY(!root->isExpanded());
+        if (!capture.isEmpty())
+        {
+            QTest::qWait(50);
+            QVERIFY(panel.propertiesWidget()->grab().save(QDir(capture).filePath("HierarchyCollapsed.png")));
+        }
+        QVERIFY(editor);
+        QCOMPARE(editor->value().toString(), QString("draft"));
+        expand->click();
+        QVERIFY(root->isExpanded());
+        nested->setExpanded(false);
+        QString error;
+        QVERIFY2(panel.applyDraft(&error), qPrintable(error));
+        QCOMPARE(applied.value("lineflow").toMap().value("overrides").toMap().value("first").toString(),
+                 QString("draft"));
+        QVERIFY(editor.isNull());
+        root   = tree->topLevelItem(0);
+        nested = root->child(0)->child(0);
+        QVERIFY(!nested->isExpanded());
+        auto* reset = panel.propertiesWidget()->findChild<QToolButton*>("reset_/first");
+        QVERIFY(reset);
+        reset->click();
+        QVERIFY2(panel.applyDraft(&error), qPrintable(error));
+        QVERIFY(!applied.value("lineflow").toMap().value("overrides").toMap().contains("first"));
+        panel.propertiesWidget()->findChild<QPushButton*>("revertProcessing")->click();
+        QVERIFY(!tree->topLevelItem(0)->child(0)->child(0)->isExpanded());
     }
 
     Q_SLOT void editorsAreReleasedSynchronously()

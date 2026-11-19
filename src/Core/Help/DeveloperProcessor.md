@@ -50,6 +50,25 @@ content:
       x-order: 1
 ```
 
+Terminal Lineflow properties display schema fields below their occurrence.
+Use slash-separated `x-group` labels for nested presentation groups:
+
+```yaml
+properties:
+  payloadSize:
+    type: integer
+    default: 16
+    title: Payload size
+    x-group: CustomProto/MoreData
+    x-settings-path: payloadSize
+```
+
+Slash-separated field titles can add further presentation sections. Grouping and
+labels leave field keys and `x-settings-path` bindings unchanged. The host reads
+registered schema metadata, without constructing a processor or inspecting its
+private C++ fields. Collapsing sections retains drafts and reset state; object
+and array fields retain their YAML/custom editors.
+
 The host resolves and validates defaults before construction. The sample factory
 also validates direct calls and supplies its useful default when omitted.
 `PrefixPlugin` implements both `Plugin` and `HostedPlugin`; the manager injects

@@ -48,6 +48,24 @@ editors do not expand the Python Property type set or add recursive object forms
 descriptor uses its title. Decorator group/help are distinct from field layout;
 do not rely on them to create settings groups.
 
+## Hierarchical terminal groups
+
+In terminal Lineflow properties, `/` separates nested presentation sections.
+For example, this declaration places Payload size under CustomProto, then MoreData:
+
+As a class attribute: `payload_size = Property(int, default=16,
+title="Payload size", group="CustomProto/MoreData")`.
+
+A slash-separated field title can add presentation sections beneath its group.
+The attribute name remains the configuration key. Collapsing occurrence/group
+sections preserves unapplied values and reset state. Reset restores an inherited
+value through the normal draft and Apply flow.
+
+Inline Python Code controls use the last Check/Apply descriptor, or the initial
+template descriptor. Opening terminal properties does not run Check, import the
+module or execute Python. Only declared Property metadata is shown; ordinary
+private fields and recursive object members do not become form controls.
+
 See the [native widget catalog](help:developer.widgets) for supported types and
 options. Path defaults select [filePath](help:widget.filePath); `mode="save"`
 requests a save chooser, and `kind="directory"` selects

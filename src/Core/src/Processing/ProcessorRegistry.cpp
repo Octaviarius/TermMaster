@@ -137,6 +137,65 @@ std::optional<QVariant> schemaDefault(const QVariantMap& definition, int depth =
     return QVariant(merged(defaults, explicitDefault ? value.toMap() : QVariantMap {}));
 }
 
+QVariant parameterValue(const QVariantMap& parameters, const QString& path)
+{
+    QVariant value = parameters;
+    for (const auto& part : path.split('/'))
+    {
+        if (value.typeId() != QMetaType::QVariantMap)
+        {
+            return {};
+        }
+        value = value.toMap().value(part);
+    }
+    return value;
+}
+
+void setParameterValue(QVariantMap& parameters, const QStringList& path, const QVariant& value, int index = 0)
+{
+    if (index + 1 == path.size())
+    {
+        parameters.insert(path[index], copyValue(value));
+        return;
+    }
+    if (parameters.contains(path[index]) && parameters.value(path[index]).typeId() != QMetaType::QVariantMap)
+    {
+        throw std::invalid_argument("Inline source parameter path crosses a non-mapping value");
+    }
+    auto child = parameters.value(path[index]).toMap();
+    setParameterValue(child, path, value, index + 1);
+    parameters.insert(path[index], child);
+}
+
+/** Bind only form fields (including variant fields), leaving nested value schemas intact. */
+QVariantMap parameterBindings(QVariantMap root)
+{
+    auto properties = root.value("properties").toMap();
+    for (auto it = properties.begin(); it != properties.end(); ++it)
+    {
+        auto field = it.value().toMap();
+        field.insert("x-settings-path", "parameters/" + field.value("x-settings-path", it.key()).toString());
+        it.value() = field;
+    }
+    if (root.contains("properties"))
+    {
+        root.insert("properties", properties);
+    }
+    if (root.contains("oneOf"))
+    {
+        auto branches = root.value("oneOf").toList();
+        for (auto& branch : branches)
+        {
+            if (branch.typeId() == QMetaType::QVariantMap)
+            {
+                branch = parameterBindings(branch.toMap());
+            }
+        }
+        root.insert("oneOf", branches);
+    }
+    return root;
+}
+
 ProcessorRegistry::Type metadata(const ProcessorRegistry::Type& type)
 {
     ProcessorRegistry::Type result;
@@ -1801,9 +1860,9 @@ std::optional<QList<ProcessorRegistry::PropertyNode>> ProcessorRegistry::propert
                       const QVariantMap& effectiveOverrides) {
             if (!node.composite)
             {
-                const auto inherited = node.entry->schema->activeValues(
+                auto inherited = node.entry->schema->activeValues(
                     merged(merged(node.entry->defaults, node.base), inheritedOverrides));
-                const auto effective = node.entry->schema->activeValues(
+                auto effective = node.entry->schema->activeValues(
                     merged(merged(node.entry->defaults, node.base), effectiveOverrides));
                 for (const auto& configuration : {inherited, effective})
                 {
@@ -1820,21 +1879,129 @@ std::optional<QList<ProcessorRegistry::PropertyNode>> ProcessorRegistry::propert
                                         + errors.first().message);
                     }
                 }
-                bytes += node.entry->type.settingsSchema.size()
-                       + QJsonDocument::fromVariant(inherited).toJson(QJsonDocument::Compact).size()
+                auto descriptor = node.entry->type.settingsSchema;
+                if (!node.entry->saved && node.entry->type.editor.value("inlineCode").toBool())
+                {
+                    const auto tools = sourceTools(sourceKind(node.entry->type.id));
+                    if (tools && tools->inlineDefinition)
+                    {
+                        const auto materialize = [&](QVariantMap& configuration) {
+                            auto definition = tools->inlineDefinition(node.entry->type.id,
+                                                                      node.entry->type.title,
+                                                                      node.entry->type.inputCount,
+                                                                      configuration);
+                            if (!bounded(definition, 0)
+                                || QJsonDocument::fromVariant(definition).toJson(QJsonDocument::Compact).size()
+                                       > 4 * 1024 * 1024)
+                            {
+                                throw std::invalid_argument("Inline source property metadata exceeds bounds");
+                            }
+                            if (definition.value("settingsSchema").typeId() != QMetaType::QString
+                                || (definition.contains("defaults")
+                                    && definition.value("defaults").typeId() != QMetaType::QVariantMap))
+                            {
+                                throw std::invalid_argument(
+                                    "Inline source property schema must be text and defaults a mapping");
+                            }
+                            const auto           schemaBytes = definition.value("settingsSchema").toString().toUtf8();
+                            const SettingsSchema schema(schemaBytes);
+                            auto                 envelope = SettingsSchema::parseValue(schemaBytes).toMap();
+                            if (configuration.contains("parameters")
+                                && configuration.value("parameters").typeId() != QMetaType::QVariantMap)
+                            {
+                                throw std::invalid_argument("Inline source parameters must be a mapping");
+                            }
+                            auto        parameters = merged(definition.value("defaults").toMap(),
+                                                            configuration.value("parameters").toMap());
+                            QVariantMap document;
+                            for (const auto& field : schema.fields())
+                            {
+                                const auto validateDefault = [&](const QVariant& value) {
+                                    auto              defaultEnvelope = envelope;
+                                    auto              root            = envelope.value("content").toMap();
+                                    const QVariantMap properties {
+                                        {field.key, field.definition}
+                                    };
+                                    QVariantMap defaultRoot {
+                                        {      "type",   "object"},
+                                        {"properties", properties}
+                                    };
+                                    for (const auto& key : {"definitions", "$defs", "x-groups"})
+                                    {
+                                        if (root.contains(key))
+                                        {
+                                            defaultRoot.insert(key, root.value(key));
+                                        }
+                                    }
+                                    defaultEnvelope.insert("content", defaultRoot);
+                                    const SettingsSchema defaultSchema(SettingsSchema::serializeValue(defaultEnvelope));
+                                    const auto           errors = defaultSchema.validate({
+                                        {field.key, value}
+                                    });
+                                    if (!errors.isEmpty())
+                                    {
+                                        throw std::invalid_argument(("Invalid inline source parameter default at "
+                                                                     + field.settingsPath + ": "
+                                                                     + errors.first().message)
+                                                                        .toStdString());
+                                    }
+                                };
+                                const auto schemaValue = schemaDefault(field.definition);
+                                if (schemaValue)
+                                {
+                                    validateDefault(*schemaValue);
+                                }
+                                const auto providerValue = parameterValue(definition.value("defaults").toMap(),
+                                                                          field.settingsPath);
+                                if (providerValue.isValid())
+                                {
+                                    validateDefault(providerValue);
+                                }
+                                auto value = parameterValue(parameters, field.settingsPath);
+                                if (!value.isValid())
+                                {
+                                    const auto fallback = schemaDefault(field.definition);
+                                    if (fallback)
+                                    {
+                                        value = *fallback;
+                                        setParameterValue(parameters, field.settingsPath.split('/'), value);
+                                    }
+                                }
+                                if (value.isValid())
+                                {
+                                    document.insert(field.key, value);
+                                }
+                            }
+                            const auto errors = schema.validate(schema.activeValues(document));
+                            if (!errors.isEmpty())
+                            {
+                                throw std::invalid_argument(("Invalid inline source parameters at "
+                                                             + errors.first().path + ": " + errors.first().message)
+                                                                .toStdString());
+                            }
+                            configuration.insert("parameters", parameters);
+                            envelope.insert("content", parameterBindings(envelope.value("content").toMap()));
+                            const auto           result = SettingsSchema::serializeValue(envelope);
+                            const SettingsSchema checked(result);
+                            return result;
+                        };
+                        materialize(inherited);
+                        descriptor = materialize(effective);
+                    }
+                }
+                bytes += descriptor.size() + QJsonDocument::fromVariant(inherited).toJson(QJsonDocument::Compact).size()
                        + QJsonDocument::fromVariant(effective).toJson(QJsonDocument::Compact).size()
                        + path.size() * qsizetype(sizeof(QChar));
                 if (bytes > 4 * 1024 * 1024)
                 {
                     return fail(error, "Processor property metadata exceeds 4 MiB");
                 }
-                result.append(
-                    {owned(path),
-                     owned(node.entry->type.id),
-                     owned(node.entry->type.title),
-                     QByteArray(node.entry->type.settingsSchema.constData(), node.entry->type.settingsSchema.size()),
-                     inherited,
-                     effective});
+                result.append({owned(path),
+                               owned(node.entry->type.id),
+                               owned(node.entry->type.title),
+                               QByteArray(descriptor.constData(), descriptor.size()),
+                               inherited,
+                               effective});
                 return true;
             }
             const auto defaults  = node.base.value("overrides").toMap();
