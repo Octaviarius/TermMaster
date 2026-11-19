@@ -841,3 +841,15 @@ Implemented; final verification is recorded in docs/settings-forms.md.
 - [x] Add coalesced active-terminal cursor/grid/history/alternate-screen indicators per group.
 - [x] Preserve selected icon colors and remove obsolete selection tinting.
 - [x] Complete Release regression/visual checks and final Debug build.
+
+
+## FLOW-36: Hierarchical terminal processing properties
+
+Implemented and verified; see docs/terminal-processing.md.
+
+- [x] Present nested Lineflow occurrences and their property groups as a collapsible tree.
+- [x] Interpret slash-separated group and field-title presentation for declared Python/native schemas without changing stored keys or occurrence paths.
+- [x] Expose inline source parameter metadata through generic provider tools without implicit source execution.
+- [x] Retain drafts, inherited values, unknown overrides and reset controls across collapse/expand.
+- [x] Document terminal behavior and Python/native authoring metadata in topical and compiled help sources.
+- [x] Complete affected Release suites, native 100%/200% visual checks and final Debug build.
