@@ -1,8 +1,11 @@
-#include "Gui/Processing/CodeflowEditorDialog.h"
+#ifdef TERMASTER_PYTHON_TESTS
+#include "Codeflow.h"
+#endif
 #include "Gui/Processing/LineflowEditorDialog.h"
 #include "Gui/Processing/ProcessorCatalogTree.h"
 #include "Gui/Processing/ProcessorFavorites.h"
 #include "Gui/Processing/ProcessorSelector.h"
+#include "Gui/Processing/SourceEditorDialog.h"
 #include "Gui/Terminal/TerminalProcessingPanel.h"
 #include "Processing/TerminalProcessing.h"
 #include "Terminal/ProcessingRouter.h"
@@ -29,7 +32,6 @@
 #include <Termaster/Core/Gui/Settings/SettingsFieldEditor.h>
 #include <Termaster/Core/Gui/Settings/SettingsWidgetRegistry.h>
 #include <Termaster/Core/Gui/Terminal/TerminalDisplay.h>
-#include <Termaster/Core/Processing/Codeflow.h>
 #include <Termaster/Core/Processing/LineflowEndpoint.h>
 #include <Termaster/Core/Processing/NativeProcessors.h>
 #include <Termaster/Core/Processing/ProcessorRegistry.h>
@@ -86,14 +88,12 @@ class TerminalProcessingTests : public QObject
 {
     Q_OBJECT
 private:
+#ifdef TERMASTER_PYTHON_TESTS
     Q_SLOT void directInlinePythonEditsTerminalDraftWithoutPublishing()
     {
         ProcessorRegistry registry;
         registerNativeProcessors(registry, "native");
-        if (!registry.type("native.duplex-python-code"))
-        {
-            registry.registerType("native", Codeflow::inlineType(2));
-        }
+        Codeflow::registerProvider(registry);
         SettingsWidgetRegistry editors;
         ProcessingRouter       router;
         QVariantMap            applied;
@@ -115,17 +115,17 @@ private:
         panel.setWorkspaceDirectory(directory.path());
         panel.show();
         panel.findChild<QToolButton*>("processingPropertiesToggle")->setChecked(true);
-        auto* edit = panel.propertiesWidget()->findChild<QPushButton*>("editPythonCode_");
+        auto* edit = panel.propertiesWidget()->findChild<QPushButton*>("editSourceCode_");
         QVERIFY(edit);
         edit->click();
-        auto* dialog = panel.findChild<CodeflowEditorDialog*>("terminalInlinePythonEditor");
+        auto* dialog = panel.findChild<SourceEditorDialog*>("terminalInlineSourceEditor");
         QVERIFY(dialog);
-        QVERIFY(dialog->findChild<QLineEdit*>("codeflowName")->isReadOnly());
-        QVERIFY(!dialog->findChild<QLineEdit*>("codeflowFile")->isVisible());
+        QVERIFY(dialog->findChild<QLineEdit*>("sourceName")->isReadOnly());
+        QVERIFY(!dialog->findChild<QLineEdit*>("sourceFile")->isVisible());
         QVERIFY(applied.isEmpty());
         if (!Codeflow::defaultPython().isEmpty() && QFileInfo::exists(Codeflow::hostScript()))
         {
-            auto* source = dialog->findChild<QPlainTextEdit*>("codeflowSource");
+            auto* source = dialog->findChild<QPlainTextEdit*>("sourceSource");
             QVERIFY(source);
             source->appendPlainText("# terminal occurrence draft");
             QAction* apply = nullptr;
@@ -138,7 +138,7 @@ private:
             }
             QVERIFY(apply);
             apply->trigger();
-            QTRY_COMPARE_WITH_TIMEOUT(dialog->findChild<QLabel*>("codeflowStatus")->text(),
+            QTRY_COMPARE_WITH_TIMEOUT(dialog->findChild<QLabel*>("sourceStatus")->text(),
                                       QString("Applied to diagram draft"),
                                       6000);
             QVERIFY(applied.isEmpty());
@@ -150,8 +150,10 @@ private:
             QVERIFY(!overrides.value("source").toMap().contains("file"));
         }
         panel.releaseEditors();
-        QVERIFY(!panel.findChild<CodeflowEditorDialog*>());
+        QVERIFY(!panel.findChild<SourceEditorDialog*>());
     }
+
+#endif
 
     Q_SLOT void lineRecorderDoesNotReplayHistoryOrCreateAFileForAnUnflushedScreen()
     {
@@ -673,7 +675,7 @@ private:
         QVERIFY(favorites.setIds({"missing.processor"}));
         QCOMPARE(selector.currentData().toString(), QString("native.gate"));
         QVERIFY(selector.findData("native.stub") >= 0);
-        QCOMPARE(selector.count(), 23);
+        QCOMPARE(selector.count(), 22);
         QCOMPARE(resets.count(), 0);
         selector.showPopup();
         QCOMPARE(tree->topLevelItem(0)->data(0, Qt::UserRole).toString(), QString("@inplace"));

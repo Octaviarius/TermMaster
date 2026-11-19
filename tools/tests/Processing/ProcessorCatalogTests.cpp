@@ -342,6 +342,60 @@ private slots:
         QVERIFY(registry.removeOwner("native-owner", &error));
     }
 
+    void sourceServicesPinProviderUntilCallbacksAreDestroyed()
+    {
+        ProcessorRegistry          registry;
+        ProcessorCatalog::Provider provider;
+        auto                       tools = std::make_shared<ProcessorCatalog::SourceTools>();
+        tools->kind                      = "fixture";
+        tools->templateSource            = [](int channels) { return QString::number(channels); };
+        provider.sourceTools             = std::move(tools);
+        provider.prepare                 = [](const auto&, const auto&, const auto&, const auto&, QString*) {
+            return ProcessorCatalog::Type::Factory([](const auto& configuration, const auto&, QString*) {
+                return std::make_unique<FixtureProcessor>(configuration);
+            });
+        };
+        registry.registerProvider("language", "fixture", std::move(provider));
+        QCOMPARE(registry.sourceKinds(), QStringList {"fixture"});
+        auto snapshot = registry.sourceTools("fixture");
+        QVERIFY(snapshot);
+        QVERIFY(!registry.canRemoveOwner("language"));
+        QCOMPARE(snapshot->templateSource(2), QString("2"));
+        snapshot.reset();
+        QVERIFY(registry.canRemoveOwner("language"));
+        QVERIFY(registry.removeOwner("language"));
+        QVERIFY(!registry.sourceTools("fixture"));
+    }
+
+    void draftScopeReplacesSavedDefinitionsWithoutChangingCatalog()
+    {
+        ProcessorRegistry registry;
+        registerNativeProcessors(registry, "native");
+        QVERIFY(registry.publishDefinitions("workspace", {line("saved", {leaf("native.gate")})}));
+        const QVariantMap drafts {
+            {"saved", savedLine("saved", {leaf("native.bypass")})}
+        };
+        QString error;
+        QVERIFY(!registry.scoped(drafts, &error));
+        auto scope = registry.scoped(drafts, &error, true);
+        QVERIFY2(scope, qPrintable(error));
+        const auto original = registry.type("saved");
+        const auto draft    = scope->type("saved");
+        QVERIFY(original && draft);
+        const auto originalNodes = original->definition.value("nodes").toList();
+        const auto draftNodes    = draft->definition.value("nodes").toList();
+        QCOMPARE(originalNodes.size(), 1);
+        QCOMPARE(draftNodes.size(), 1);
+        QCOMPARE(originalNodes.first().toMap().value("type").toString(), QString("native.gate"));
+        QCOMPARE(draftNodes.first().toMap().value("type").toString(), QString("native.bypass"));
+        QVERIFY(!registry.scoped(
+            {
+                {"native.gate", savedLine("native.gate", {})}
+        },
+            &error,
+            true));
+    }
+
     void scopedDefinitionsKeepMetadataAndPreparationIndependent()
     {
         ProcessorRegistry registry;

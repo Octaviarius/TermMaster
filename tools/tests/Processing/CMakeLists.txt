@@ -3,18 +3,22 @@ find_package(Qt6 REQUIRED COMPONENTS
     Widgets
 )
 
-qt_add_executable(CodeflowTests
-    CodeflowTests.cpp
-)
-target_compile_features(CodeflowTests PRIVATE cxx_std_20)
-target_link_libraries(CodeflowTests PRIVATE
-    Core
-    Qt6::Test
-)
-add_test(NAME CodeflowTests COMMAND CodeflowTests -o -,txt)
-set_tests_properties(CodeflowTests PROPERTIES
-    TIMEOUT 90
-)
+if(TARGET PythonProcessorBackend)
+    qt_add_executable(CodeflowTests
+        CodeflowTests.cpp
+    )
+    target_compile_features(CodeflowTests PRIVATE cxx_std_20)
+    target_link_libraries(CodeflowTests PRIVATE
+        Core
+        PythonProcessorBackend
+        Qt6::Test
+    )
+    add_test(NAME CodeflowTests COMMAND CodeflowTests -o -,txt)
+    set_tests_properties(CodeflowTests PROPERTIES
+        TIMEOUT 90
+    )
+
+endif()
 
 qt_add_executable(ThreadedProcessorTests
     ThreadedProcessorTests.cpp
@@ -263,10 +267,22 @@ target_link_libraries(TapProcessorTests PRIVATE
 )
 add_test(NAME TapProcessorTests COMMAND TapProcessorTests)
 
-if(Python3_Interpreter_FOUND)
-    add_test(NAME PythonSdkTests
-        COMMAND "${Python3_EXECUTABLE}" -B "${CMAKE_SOURCE_DIR}/tools/tests/Python/SdkTests.py"
-    )
-    set_tests_properties(PythonSdkTests PROPERTIES TIMEOUT 90)
+if(TARGET PythonProcessorBackend)
+    if(TERMASTER_PYTHON_EXECUTABLE)
+        add_test(NAME PythonSdkTests
+            COMMAND "${TERMASTER_PYTHON_EXECUTABLE}" -B "${CMAKE_SOURCE_DIR}/tools/tests/Python/SdkTests.py"
+        )
+        set_tests_properties(PythonSdkTests PROPERTIES TIMEOUT 90)
+    endif()
+    add_dependencies(CodeflowTests PythonRuntime)
 endif()
-add_dependencies(CodeflowTests PythonRuntime)
+
+qt_add_executable(ProcessorFixtureTests
+    ProcessorFixtureTests.cpp
+)
+target_link_libraries(ProcessorFixtureTests PRIVATE
+    Core
+    Qt6::Test
+)
+add_test(NAME ProcessorFixtureTests COMMAND ProcessorFixtureTests)
+set_tests_properties(ProcessorFixtureTests PROPERTIES TIMEOUT 20)

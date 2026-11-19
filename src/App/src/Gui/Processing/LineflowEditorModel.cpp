@@ -6,7 +6,6 @@
 #include <QUuid>
 #include <Termaster/Core/Gui/Icons.h>
 #include <Termaster/Core/NumberedName.h>
-#include <Termaster/Core/Processing/Codeflow.h>
 #include <algorithm>
 
 namespace
@@ -1001,9 +1000,10 @@ void LineflowEditorModel::_append(QStandardItem* parent,
             column->setData(node.value("name"), NodeRole);
             column->setData(target, CatalogIdRole);
             const auto kind = definition.value("kind", metadata ? metadata->kind : QString {}).toString();
-            column->setData(Codeflow::isInline(target) ? QString("python-code") :
-                            kind == "native"           ? QString {} :
-                                                         kind,
+            column->setData(metadata ? metadata->editor.value("iconName") : QVariant {}, EditorIconRole);
+            column->setData(metadata && metadata->editor.value("inlineCode").toBool() ? QString("inline-source") :
+                            kind == "native"                                          ? QString {} :
+                                                                                        kind,
                             CompositionKindRole);
             column->setData(linked, LinkedRole);
             column->setData(unavailable, UnavailableRole);

@@ -2,9 +2,9 @@
 #include "Gui/Help/ThirdPartyDialog.h"
 #include "Gui/Main/EditActions.h"
 #include "Gui/Main/MainWindow.h"
-#include "Gui/Processing/CodeflowEditorDialog.h"
 #include "Gui/Processing/LineflowEditorDialog.h"
 #include "Gui/Processing/ProcessorFavorites.h"
+#include "Gui/Processing/SourceEditorDialog.h"
 #include "Gui/Session/SessionPicker.h"
 #include "Gui/Settings/ActionLayoutEditor.h"
 #include "Gui/Settings/FavoritesEditor.h"
@@ -45,7 +45,6 @@
 #include <Termaster/Core/Logging/Logging.h>
 #include <Termaster/Core/NumberedName.h>
 #include <Termaster/Core/Plugin/PluginManager.h>
-#include <Termaster/Core/Processing/Codeflow.h>
 #include <Termaster/Core/Processing/NativeProcessors.h>
 #include <Termaster/Core/Processing/ProcessorRegistry.h>
 #include <Termaster/Core/Session.h>
@@ -118,8 +117,8 @@ struct App::Data
     QPointer<ThirdPartyDialog>                      thirdPartyWindow;
     QPointer<LineflowEditorDialog>                  lineflowWindow;
     QPointer<QAction>                               lineflowAction;
-    QPointer<QAction>                               codeflowAction;
-    QMap<QString, QPointer<CodeflowEditorDialog>>   codeflowWindows;
+    QMap<QString, QPointer<QAction>>                sourceActions;
+    QMap<QString, QPointer<SourceEditorDialog>>     sourceWindows;
     QPointer<SettingsDialog>                        settingsWindow;
     QMap<SettingsContext, QPointer<SettingsDialog>> settingsWindows;
     QPointer<QAction>                               createSessionAction;
@@ -198,7 +197,6 @@ App::App(int& argc, char** argv, const Options& options) : QApplication(argc, ar
 
     _data = std::make_unique<Data>(options);
     registerNativeProcessors(_data->plugins.processors(), "core.processing");
-    Codeflow::registerProvider(_data->plugins.processors());
     _data->settingsWidgets.registerWidget("commandShortcuts", [this](const SettingsSchema::Field&, QWidget* parent) {
         return new ShortcutEditor(_data->commands, _data->shortcuts, parent);
     });
@@ -225,7 +223,7 @@ App::App(int& argc, char** argv, const Options& options) : QApplication(argc, ar
             {
                 _data->lineflowWindow->releaseEditors();
             }
-            for (const auto& dialog : _data->codeflowWindows)
+            for (const auto& dialog : _data->sourceWindows)
             {
                 if (dialog)
                 {
@@ -259,9 +257,9 @@ App::App(int& argc, char** argv, const Options& options) : QApplication(argc, ar
                         _data->lineflowWindow->selectBlock(id);
                     }
                 }
-                else if (kind == "codeflow")
+                else if (_data->plugins.processors().sourceTools(kind))
                 {
-                    _showCodeflowEditor(id);
+                    _showSourceEditor(kind, id);
                 }
                 else
                 {
@@ -292,7 +290,7 @@ App::App(int& argc, char** argv, const Options& options) : QApplication(argc, ar
 App::~App()
 {
     _data->help.reset();
-    _closeCodeflowEditors();
+    _closeSourceEditors();
     delete _data->lineflowWindow.data();
     QObject::disconnect(_data->terminals.get(), nullptr, this, nullptr);
     _data->window->removeEventFilter(this);
@@ -333,7 +331,7 @@ int App::run()
     for (const auto& plugin : _data->plugins.plugins())
     {
         if ((plugin.info.id == "SerialTerminal" || plugin.info.id == "ConsoleTerminal"
-             || plugin.info.id == "SocketTerminal")
+             || plugin.info.id == "SocketTerminal" || plugin.info.id == "PythonProcessor")
             && !_data->pluginSettings.contains("enabled/" + plugin.info.id))
         {
             defaults.insert(plugin.info.id, true);
@@ -473,7 +471,7 @@ bool App::restoreLastWorkspace(QString* error)
         _closeSettings(SettingsContext::Terminal);
         _data->session.reset();
         _closeSettings(SettingsContext::Workspace);
-        _closeCodeflowEditors();
+        _closeSourceEditors();
         delete _data->lineflowWindow.data();
         _data->workspace = std::move(candidate);
         _configureLogging();
@@ -574,7 +572,7 @@ bool App::closeWorkspace(QString* error)
     {
         return false;
     }
-    _closeCodeflowEditors();
+    _closeSourceEditors();
     delete _data->lineflowWindow.data();
     _data->processorFavorites.reset();
     qCInfo(appWorkspaceLog) << "Workspace closed";
@@ -875,14 +873,8 @@ void App::_setupActions()
                                        "management");
     _data->lineflowAction->setToolTip(tr("Edit reusable workspace processor blocks"));
     connect(_data->lineflowAction, &QAction::triggered, this, &App::_showLineflowEditor);
-    _data->codeflowAction = _addAction("Workspace.Codeflow",
-                                       tr("New Codeflow…"),
-                                       Icons::icon("Codeflow"),
-                                       {},
-                                       "tools",
-                                       "management");
-    _data->codeflowAction->setToolTip(tr("Create or link a Python processor"));
-    connect(_data->codeflowAction, &QAction::triggered, this, [this] { _showCodeflowEditor(); });
+    connect(&_data->plugins.processors(), &ProcessorRegistry::changed, this, &App::_updateSourceActions);
+    _updateSourceActions();
 
     auto* contents = _addAction("Help.Contents",
                                 tr("Help contents"),
@@ -925,23 +917,65 @@ void App::_showPluginManager()
     _data->pluginWindow->activateWindow();
 }
 
-void App::_closeCodeflowEditors()
+void App::_updateSourceActions()
 {
-    const auto editors = _data->codeflowWindows;
-    _data->codeflowWindows.clear();
+    auto&      registry = _data->plugins.processors();
+    const auto kinds    = registry.sourceKinds();
+    const auto existing = _data->sourceActions.keys();
+    for (const auto& kind : existing)
+    {
+        if (!kinds.contains(kind))
+        {
+            const auto action = _data->sourceActions.take(kind);
+            if (action)
+            {
+                commands().remove(action->property("sourceActionId").toString());
+            }
+        }
+    }
+    for (const auto& kind : kinds)
+    {
+        if (_data->sourceActions.contains(kind))
+        {
+            continue;
+        }
+        const auto tools = registry.sourceTools(kind);
+        if (!tools || tools->newActionId.isEmpty())
+        {
+            continue;
+        }
+        auto* action = _addAction(tools->newActionId,
+                                  tools->newActionTitle,
+                                  Icons::icon(tools->iconName),
+                                  {},
+                                  "tools",
+                                  "management");
+        action->setProperty("sourceActionId", tools->newActionId);
+        action->setEnabled(bool(_data->workspace));
+        connect(action, &QAction::triggered, this, [this, kind] { _showSourceEditor(kind); });
+        _data->sourceActions.insert(kind, action);
+    }
+}
+
+void App::_closeSourceEditors()
+{
+    const auto editors = _data->sourceWindows;
+    _data->sourceWindows.clear();
     for (const auto& editor : editors)
     {
         delete editor.data();
     }
 }
 
-void App::_showCodeflowEditor(const QString& id)
+void App::_showSourceEditor(const QString& kind, const QString& id)
 {
-    if (!_data->workspace)
+    const auto tools = _data->plugins.processors().sourceTools(kind);
+    if (!tools || !_data->workspace)
     {
         return;
     }
-    if (const auto existing = _data->codeflowWindows.value(id))
+    const auto windowKey = kind + '\n' + id;
+    if (const auto existing = _data->sourceWindows.value(windowKey))
     {
         existing->show();
         existing->raise();
@@ -949,9 +983,9 @@ void App::_showCodeflowEditor(const QString& id)
         return;
     }
     auto definition = _data->workspace->processorDefinitions().value(id).toMap();
-    if (!id.isEmpty() && definition.value("kind").toString() != "codeflow")
+    if (!id.isEmpty() && definition.value("kind").toString() != kind)
     {
-        _data->window->showMessage(tr("Codeflow definition is unavailable: %1").arg(id));
+        _data->window->showMessage(tr("Source definition is unavailable: %1").arg(id));
         return;
     }
     if (id.isEmpty())
@@ -961,14 +995,16 @@ void App::_showCodeflowEditor(const QString& id)
         {
             names.insert(value.toMap().value("name").toString());
         }
-        definition.insert("name", numberedName("Codeflow", names));
+        definition.insert("name", numberedName(tools->title, names));
     }
     const QPointer<Workspace> workspace(_data->workspace.get());
-    auto                      key    = std::make_shared<QString>(id);
-    auto*                     editor = new CodeflowEditorDialog(
+    auto                      key    = std::make_shared<QString>(windowKey);
+    auto*                     editor = new SourceEditorDialog(
         definition,
+        tools,
+        _data->plugins.processors(),
         _data->settingsWidgets,
-        [this, workspace, key](const QVariantMap& baseline, const QVariantMap& requested, QString* error) {
+        [this, workspace, key, kind](const QVariantMap& baseline, const QVariantMap& requested, QString* error) {
             if (!workspace || _data->workspace.get() != workspace)
             {
                 if (error)
@@ -984,7 +1020,7 @@ void App::_showCodeflowEditor(const QString& id)
             {
                 if (error)
                 {
-                    *error = tr("The Codeflow definition changed in another editor.");
+                    *error = tr("The source definition changed in another editor.");
                 }
                 return false;
             }
@@ -1001,11 +1037,11 @@ void App::_showCodeflowEditor(const QString& id)
             {
                 return false;
             }
-            if (const auto window = _data->codeflowWindows.take(*key))
+            if (const auto window = _data->sourceWindows.take(*key))
             {
-                _data->codeflowWindows.insert(id, window);
+                _data->sourceWindows.insert(kind + '\n' + id, window);
             }
-            *key = id;
+            *key = kind + '\n' + id;
             return true;
         },
         _data->window.get());
@@ -1013,15 +1049,15 @@ void App::_showCodeflowEditor(const QString& id)
     editor->setWorkspaceDirectory(_data->workspace->filePath().parent().toString());
     editor->setDefinitions(_data->workspace->processorDefinitions().values());
     editor->setAttribute(Qt::WA_DeleteOnClose);
-    _data->codeflowWindows.insert(id, editor);
-    connect(editor, &CodeflowEditorDialog::restartRequested, this, [this](const QString& target) {
+    _data->sourceWindows.insert(windowKey, editor);
+    connect(editor, &SourceEditorDialog::restartRequested, this, [this](const QString& target) {
         QString error;
         if (!_data->terminals->controlProcessing(target, true, &error))
         {
             _data->window->showMessage(error);
         }
     });
-    connect(editor, &CodeflowEditorDialog::stopRequested, this, [this](const QString& target) {
+    connect(editor, &SourceEditorDialog::stopRequested, this, [this](const QString& target) {
         QString error;
         if (!_data->terminals->controlProcessing(target, false, &error))
         {
@@ -1083,9 +1119,9 @@ void App::_showLineflowEditor()
                 &LineflowEditorDialog::compositionEditorRequested,
                 this,
                 [this](const QString& id, const QString& kind) {
-                    if (kind == "codeflow")
+                    if (_data->plugins.processors().sourceTools(kind))
                     {
-                        _showCodeflowEditor(id);
+                        _showSourceEditor(kind, id);
                     }
                     else
                     {
@@ -1242,7 +1278,7 @@ bool App::_activateWorkspace(std::unique_ptr<Workspace> candidate, QString* erro
     _closeSettings(SettingsContext::Terminal);
     _data->session.reset();
     _closeSettings(SettingsContext::Workspace);
-    _closeCodeflowEditors();
+    _closeSourceEditors();
     delete _data->lineflowWindow.data();
     _data->workspace = std::move(candidate);
     _configureLogging();
@@ -1322,9 +1358,12 @@ void App::_bindWorkspaceProcessors()
 void App::_updateWorkspace()
 {
     const bool open = bool(_data->workspace);
-    if (_data->codeflowAction)
+    for (const auto& action : _data->sourceActions)
     {
-        _data->codeflowAction->setEnabled(open);
+        if (action)
+        {
+            action->setEnabled(open);
+        }
     }
     if (_data->lineflowAction)
     {

@@ -93,8 +93,9 @@ private:
     void     _setupActions();
     void     _showPluginManager();
     void     _showLineflowEditor();
-    void     _showCodeflowEditor(const QString& id = {});
-    void     _closeCodeflowEditors();
+    void     _showSourceEditor(const QString& kind, const QString& id = {});
+    void     _updateSourceActions();
+    void     _closeSourceEditors();
     void     _showSettings(SettingsContext context = SettingsContext::Application);
     void     _closeSettings(SettingsContext context);
     bool     _ensureApplicationSettings(QString* error);

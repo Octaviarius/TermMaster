@@ -13,7 +13,7 @@ import time
 import unittest
 
 ROOT = Path(__file__).resolve().parents[3]
-RUNTIME = ROOT / "src" / "Python" / "Runtime"
+RUNTIME = ROOT / "src" / "PythonProcessor" / "Runtime"
 sys.path.insert(0, str(RUNTIME))
 from termaster import Processor, Property, Input, Output, Node, handles
 from termaster.Sdk import Context, describe

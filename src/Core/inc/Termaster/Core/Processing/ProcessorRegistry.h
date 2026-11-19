@@ -84,6 +84,11 @@ public:
         QStringList                                          _outputNames;
     };
 
+    /** Provider-owned language services. The returned snapshot pins plugin code. */
+    std::shared_ptr<const ProcessorCatalog::SourceTools> sourceTools(const QString& kind) const;
+    QStringList                                          sourceKinds() const;
+    QString                                              sourceKind(const QString& type) const;
+
     explicit ProcessorRegistry(QObject* parent = nullptr);
     ~ProcessorRegistry() override;
     Q_DISABLE_COPY_MOVE(ProcessorRegistry)
@@ -108,9 +113,11 @@ public:
     /** Independent catalog snapshot with bounded local definitions. The scope pins every
      * copied factory/provider owner until destruction. Prepared snapshots and live instances
      * retain their own leases after the scope is destroyed. Use on the registry's owning
-     * thread; local IDs must not replace existing entries.
+     * thread; replaceSaved permits editor drafts to replace saved definitions only.
      */
-    std::unique_ptr<ProcessorRegistry> scoped(const QVariantMap& definitions, QString* error = nullptr) const;
+    std::unique_ptr<ProcessorRegistry> scoped(const QVariantMap& definitions,
+                                              QString*           error        = nullptr,
+                                              bool               replaceSaved = false) const;
 
     std::optional<QVariantMap> resolveConfiguration(const QString&     id,
                                                     const QVariantMap& stored,

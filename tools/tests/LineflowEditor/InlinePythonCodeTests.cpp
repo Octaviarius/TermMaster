@@ -1,6 +1,7 @@
-#include "Gui/Processing/CodeflowEditorDialog.h"
+#include "Codeflow.h"
 #include "Gui/Processing/LineflowCanvas.h"
 #include "Gui/Processing/LineflowEditorDialog.h"
+#include "Gui/Processing/SourceEditorDialog.h"
 
 #include <QAction>
 #include <QDir>
@@ -17,7 +18,6 @@
 #include <QTreeWidget>
 #include <QTreeWidgetItemIterator>
 #include <Termaster/Core/Gui/Settings/SettingsFormModel.h>
-#include <Termaster/Core/Processing/Codeflow.h>
 #include <Termaster/Core/Processing/NativeProcessors.h>
 
 namespace
@@ -32,7 +32,7 @@ QVariantMap definitions(int channels)
                       {"source", QVariantMap {{"channels", channels}, {"nodes", QVariantList {}}}}}}
     };
 }
-QAction* action(CodeflowEditorDialog& dialog, const QString& text)
+QAction* action(SourceEditorDialog& dialog, const QString& text)
 {
     for (auto* item : dialog.findChildren<QAction*>())
     {
@@ -43,7 +43,7 @@ QAction* action(CodeflowEditorDialog& dialog, const QString& text)
     }
     return nullptr;
 }
-bool diagnosticContains(CodeflowEditorDialog& dialog, const QString& text)
+bool diagnosticContains(SourceEditorDialog& dialog, const QString& text)
 {
     for (auto* edit : dialog.findChildren<QTextEdit*>())
     {
@@ -54,17 +54,17 @@ bool diagnosticContains(CodeflowEditorDialog& dialog, const QString& text)
     }
     return false;
 }
-CodeflowEditorDialog* openEditor(LineflowEditorDialog& dialog, int row)
+SourceEditorDialog* openEditor(LineflowEditorDialog& dialog, int row)
 {
     auto* canvas = dialog.findChild<LineflowCanvas*>("lineflowCanvas");
     canvas->setCurrentIndex(dialog.model().index(row, 0));
-    auto* button = dialog.findChild<QPushButton*>("editPythonCode");
+    auto* button = dialog.findChild<QPushButton*>("editSourceCode");
     if (!button)
     {
         return nullptr;
     }
     button->click();
-    return dialog.findChild<CodeflowEditorDialog*>("inlinePythonCodeEditor");
+    return dialog.findChild<SourceEditorDialog*>("inlineSourceEditor");
 }
 } // namespace
 
@@ -137,18 +137,18 @@ private slots:
         QVERIFY2(!second.isEmpty(), qPrintable(error));
         const auto first = dialog.model().index(0, 0).data(LineflowEditorModel::NodeRole).toString();
         QCOMPARE(dialog.model().index(0, 0).data(LineflowEditorModel::CompositionKindRole).toString(),
-                 QString("python-code"));
+                 QString("inline-source"));
         QCOMPARE(dialog.model().index(0, 0).data(LineflowEditorModel::InputCountRole).toInt(), channels);
         const auto secondBefore   = dialog.model().node("root", second);
         const auto registryBefore = registry.types().size();
         auto*      editor         = openEditor(dialog, 0);
         QVERIFY(editor);
-        QVERIFY(!editor->findChild<QLineEdit*>("codeflowFile")->isVisible());
+        QVERIFY(!editor->findChild<QLineEdit*>("sourceFile")->isVisible());
         QCOMPARE(openEditor(dialog, 0), editor);
-        QCOMPARE(dialog.findChildren<CodeflowEditorDialog*>("inlinePythonCodeEditor").size(), 1);
+        QCOMPARE(dialog.findChildren<SourceEditorDialog*>("inlineSourceEditor").size(), 1);
         auto code = Codeflow::templateSource(channels);
         code.replace("    prefix =", "    count = Property(int, default=7)\n    prefix =");
-        editor->findChild<QPlainTextEdit*>("codeflowSource")->setPlainText(code);
+        editor->findChild<QPlainTextEdit*>("sourceSource")->setPlainText(code);
         QVERIFY(action(*editor, "Check"));
         action(*editor, "Check")->trigger();
         QTRY_VERIFY_WITH_TIMEOUT(editor->findChild<SettingsFormModel*>(), 10000);
@@ -180,7 +180,7 @@ private slots:
         QCOMPARE(persisted, definitions(channels));
         QVERIFY(QDir(directory.path()).entryList(QDir::AllEntries | QDir::NoDotAndDotDot).isEmpty());
 
-        QPointer<CodeflowEditorDialog> closing(editor);
+        QPointer<SourceEditorDialog> closing(editor);
         editor->close();
         QTRY_VERIFY(closing.isNull());
         editor = openEditor(dialog, 0);
@@ -259,7 +259,7 @@ private slots:
         QVERIFY2(!first.isEmpty(), qPrintable(error));
         auto* editor = openEditor(dialog, 0);
         QVERIFY(editor);
-        editor->findChild<QPlainTextEdit*>("codeflowSource")
+        editor->findChild<QPlainTextEdit*>("sourceSource")
             ->setPlainText(Codeflow::templateSource(1) + "\n# stale draft\n");
         if (rename)
         {

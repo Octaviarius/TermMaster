@@ -1,3 +1,7 @@
+#include "Codeflow.h"
+
+#include "Gui/PythonHighlighter.h"
+
 #include <QCoreApplication>
 #include <QCryptographicHash>
 #include <QDir>
@@ -17,10 +21,6 @@
 #include <QTimer>
 #include <QUuid>
 #include <QtEndian>
-#include <Termaster/Core/Processing/Codeflow.h>
-#include <Termaster/Core/Processing/NativeProcessors.h>
-#include <Termaster/Core/Processing/ProcessorRegistry.h>
-#include <Termaster/Core/SettingsSchema.h>
 #include <algorithm>
 #include <functional>
 #include <map>
@@ -494,6 +494,10 @@ public:
         }
         return true;
     }
+    QString diagnostics() const override
+    {
+        return _host->diagnostics;
+    }
     QVariantMap configuration() const override
     {
         return _reportedConfiguration.isEmpty() ? _configuration : _reportedConfiguration;
@@ -893,14 +897,15 @@ std::unique_ptr<Processor> createScript(const QVariantMap&                      
                                         QString*                                      error,
                                         const QVariantMap&                            reportedConfiguration = {})
 {
-    const auto execution = ProcessorRegistry::currentExecution();
-    auto       python    = source.value("python").toString();
+    const auto graphId = limits.executionId.isEmpty() ? QUuid::createUuid().toString(QUuid::WithoutBraces) :
+                                                        limits.executionId;
+    auto       python  = source.value("python").toString();
     if (python.isEmpty())
     {
         python = Codeflow::defaultPython();
     }
     graphHosts.removeIf([](const auto& entry) { return entry.value().expired(); });
-    auto host = graphHosts.value(execution.id).lock();
+    auto host = graphHosts.value(graphId).lock();
     if (host && host->python != python)
     {
         fail(error, "Codeflow nodes in one diagram must use the same Python environment");
@@ -913,14 +918,14 @@ std::unique_ptr<Processor> createScript(const QVariantMap&                      
         {
             return {};
         }
-        graphHosts.insert(execution.id, host);
+        graphHosts.insert(graphId, host);
     }
     auto result = std::make_unique<ScriptProcessor>(host,
                                                     source,
                                                     parameters,
                                                     references,
                                                     limits,
-                                                    execution.directory,
+                                                    limits.directory,
                                                     reportedConfiguration);
     if (!result->start(error))
     {
@@ -1029,14 +1034,20 @@ ProcessorCatalog::Type Codeflow::inlineType(int channels)
     type.editor      = {
         {"inlineCode",                  true},
         {  "channels",              channels},
-        { "helpTopic", "processing.codeflow"}
+        { "helpTopic", "processing.codeflow"},
+        {"sourceKind",            "codeflow"},
+        {  "iconName",                "Code"}
     };
-    type.settingsSchema = SettingsSchema::serializeValue(QVariantMap {
-        {    "version",                                                                                                1},
-        {       "type",                                                                      "termaster.settings-schema"},
-        {"description",                                                            "Inline Python source and parameters"},
-        {    "content", QVariantMap {{"type", "object"}, {"properties", QVariantMap {}}, {"additionalProperties", true}}}
-    });
+    type.settingsSchema = QJsonDocument::fromVariant(QVariantMap {
+                                                         {    "version",1                                                                        },
+                                                         {       "type",           "termaster.settings-schema"},
+                                                         {"description", "Inline Python source and parameters"},
+                                                         {    "content",
+                                                          QVariantMap {{"type", "object"},
+                                                          {"properties", QVariantMap {}},
+                                                          {"additionalProperties", true}}                     }
+    })
+                              .toJson(QJsonDocument::Compact);
     // Descriptor maps are occurrence snapshots. Keeping them out of catalog
     // defaults avoids recursive overlays retaining fields from the template.
     type.defaults       = {
@@ -1122,8 +1133,26 @@ QString Codeflow::defaultPython()
 
 QString Codeflow::hostScript()
 {
-    const auto installed = QDir(QCoreApplication::applicationDirPath()).filePath("Python/CodeflowHost.py");
-    if (QFileInfo::exists(installed))
+    QString moduleDirectory = QCoreApplication::applicationDirPath();
+    bool    libraryModule   = false;
+#ifdef Q_OS_WIN
+    HMODULE module = nullptr;
+    if (GetModuleHandleExW(GET_MODULE_HANDLE_EX_FLAG_FROM_ADDRESS | GET_MODULE_HANDLE_EX_FLAG_UNCHANGED_REFCOUNT,
+                           reinterpret_cast<LPCWSTR>(&Codeflow::hostScript),
+                           &module))
+    {
+        wchar_t    buffer[32768];
+        const auto size = GetModuleFileNameW(module, buffer, 32768);
+        if (size)
+        {
+            const QFileInfo moduleFile(QString::fromWCharArray(buffer, int(size)));
+            moduleDirectory = moduleFile.absolutePath();
+            libraryModule   = moduleFile.suffix().compare("dll", Qt::CaseInsensitive) == 0;
+        }
+    }
+#endif
+    const auto installed = QDir(moduleDirectory).filePath("Python/CodeflowHost.py");
+    if (libraryModule && QFileInfo::exists(installed))
     {
         return installed;
     }
@@ -1182,143 +1211,6 @@ QVariantMap Codeflow::inspect(const QVariantMap& input, QString* error, std::sha
     return reply.value("description").toMap();
 }
 
-QVariantMap Codeflow::test(const QVariantMap&                input,
-                           const QVariantMap&                parameters,
-                           int                               port,
-                           const QByteArray&                 data,
-                           QString*                          error,
-                           std::shared_ptr<std::atomic_bool> cancelled)
-{
-    if (error)
-    {
-        error->clear();
-    }
-    auto       source       = input;
-    const auto dependencies = source.take("testDefinitions").toMap();
-    const auto description  = inspect(source, error, cancelled);
-    if (description.isEmpty())
-    {
-        return {};
-    }
-    const auto directory    = source.value("directory").toString();
-    const auto id           = "test.codeflow." + QUuid::createUuid().toString(QUuid::WithoutBraces);
-    auto       definition   = Codeflow::definition(id, "Test", source, description);
-    auto       storedSource = definition.value("source").toMap();
-    storedSource.remove("digest"); // Tests deliberately execute the editor draft, not the file on disk.
-    definition.insert("source", storedSource);
-    ProcessorRegistry registry;
-    registerNativeProcessors(registry, "test.native");
-    Codeflow::registerProvider(registry);
-    auto definitions = dependencies;
-    definitions.insert(id, definition);
-    const auto parsed = ProcessorRegistry::parseDefinitions(definitions, error);
-    if (!parsed || !registry.publishDefinitions("test", *parsed, error))
-    {
-        return {};
-    }
-    const auto prepared = registry.prepare(id, parameters, {}, error);
-    if (!prepared)
-    {
-        return {};
-    }
-    graphHosts.removeIf([](const auto& entry) { return entry.value().expired(); });
-    const auto previousHosts = graphHosts.keys();
-    auto       runtime       = prepared->instantiate({}, error, directory);
-    if (!runtime)
-    {
-        return {};
-    }
-    std::vector<std::shared_ptr<Host>> testHosts;
-    for (auto it = graphHosts.cbegin(); it != graphHosts.cend(); ++it)
-    {
-        if (!previousHosts.contains(it.key()))
-        {
-            if (auto host = it.value().lock())
-            {
-                testHosts.push_back(std::move(host));
-            }
-        }
-    }
-    QVariantList         outputs;
-    bool                 completed  = false;
-    bool                 accepted   = false;
-    bool                 stopped    = false;
-    qsizetype            totalBytes = 0;
-    QString              failure;
-    Processor::Callbacks callbacks {[&](Processor::Chunk chunk) {
-                                        if (outputs.size() >= 1024 || chunk.bytes.size() > 1024 * 1024 - totalBytes)
-                                        {
-                                            failure   = "Python test output exceeded limits";
-                                            completed = true;
-                                            return;
-                                        }
-                                        totalBytes += chunk.bytes.size();
-                                        outputs.append(QVariantMap {
-                                            {"port",  chunk.port},
-                                            {"data", chunk.bytes}
-                                        });
-                                    },
-                                    [&](QString reason) {
-                                        failure   = std::move(reason);
-                                        completed = true;
-                                    }};
-    runtime->setErrorHandler([&](QString reason) {
-        failure   = std::move(reason);
-        completed = true;
-    });
-    QElapsedTimer elapsed;
-    elapsed.start();
-    const int duration = timeout(source, "startupTimeoutMs", 3500) + timeout(source, "timeoutMs", 1000);
-    while (!completed)
-    {
-        if ((cancelled && *cancelled) || elapsed.elapsed() >= duration)
-        {
-            failure = "Python test cancelled or timed out";
-            for (const auto& host : testHosts)
-            {
-                host->fault(failure);
-            }
-            break;
-        }
-        if (!accepted)
-        {
-            const auto result = runtime->accept({data, port}, callbacks);
-            accepted          = result == Processor::AcceptResult::Accepted;
-            if (result == Processor::AcceptResult::Rejected)
-            {
-                failure = "Python test rejected the input port or packet";
-                break;
-            }
-        }
-        QCoreApplication::processEvents(QEventLoop::AllEvents, 5);
-        QThread::msleep(1);
-    }
-    runtime->cancel([&] { stopped = true; });
-    // Native child cancellation remains authoritative; keep its objects and callbacks
-    // alive while pumping the test worker, never a GUI nested event loop.
-    while (!stopped)
-    {
-        QCoreApplication::processEvents(QEventLoop::AllEvents, 5);
-        QThread::msleep(1);
-    }
-    QString diagnostics;
-    for (const auto& host : testHosts)
-    {
-        diagnostics += host->diagnostics;
-    }
-    diagnostics += failure;
-    runtime.reset();
-    registry.shutdown(1000);
-    if (!failure.isEmpty())
-    {
-        fail(error, failure);
-    }
-    return {
-        {    "outputs",     outputs},
-        {"diagnostics", diagnostics}
-    };
-}
-
 QVariantMap Codeflow::definition(const QString&     id,
                                  const QString&     title,
                                  const QVariantMap& source,
@@ -1356,23 +1248,24 @@ QVariantMap Codeflow::definition(const QString&     id,
     }
     references.removeDuplicates();
     return {
-        {            "id",                                                          id},
-        {          "name",                                                       title},
-        {          "kind",                                                  "codeflow"},
-        {         "group",                                                    "Python"},
-        {        "source",                                                      stored},
-        {"settingsSchema", QString::fromUtf8(SettingsSchema::serializeValue(envelope))},
-        {      "defaults",                               description.value("defaults")},
-        {    "inputCount",                                               inputs.size()},
-        {   "outputCount",                                              outputs.size()},
-        {    "inputNames",                                                      inputs},
-        {   "outputNames",                                                     outputs},
-        {    "references",                               QVariant(references).toList()},
-        {        "editor",          QVariantMap {{"helpTopic", "processing.codeflow"}}}
+        {            "id",                                                           id                          },
+        {          "name",                                                                                  title},
+        {          "kind",                                                                             "codeflow"},
+        {         "group",                                                                               "Python"},
+        {        "source",                                                                                 stored},
+        {"settingsSchema", QString::fromUtf8(QJsonDocument::fromVariant(envelope).toJson(QJsonDocument::Compact))},
+        {      "defaults",                                                          description.value("defaults")},
+        {    "inputCount",                                                                          inputs.size()},
+        {   "outputCount",                                                                         outputs.size()},
+        {    "inputNames",                                                                                 inputs},
+        {   "outputNames",                                                                                outputs},
+        {    "references",                                                          QVariant(references).toList()},
+        {        "editor",
+         QVariantMap {{"helpTopic", "processing.codeflow"}, {"sourceKind", "codeflow"}, {"iconName", "Code"}}    }
     };
 }
 
-void Codeflow::registerProvider(ProcessorRegistry& registry)
+ProcessorCatalog::Provider Codeflow::provider()
 {
     ProcessorCatalog::Provider provider;
     provider.validate = [](const QVariantMap& source, QString* error) {
@@ -1383,18 +1276,10 @@ void Codeflow::registerProvider(ProcessorRegistry& registry)
         {
             return fail(error, "Codeflow requires checked Python source and a 1x1 or 2x2 byte interface");
         }
-        try
+        if (description.value("schema").typeId() != QMetaType::QVariantMap
+            || QJsonDocument::fromVariant(description).toJson(QJsonDocument::Compact).size() > 1024 * 1024)
         {
-            SettingsSchema schema(SettingsSchema::serializeValue(QVariantMap {
-                {    "version",                           1},
-                {       "type", "termaster.settings-schema"},
-                {"description",                  "Codeflow"},
-                {    "content", description.value("schema")}
-            }));
-        }
-        catch (const std::exception& exception)
-        {
-            return fail(error, QString::fromUtf8(exception.what()));
+            return fail(error, "Invalid or oversized Python descriptor");
         }
         return true;
     };
@@ -1409,5 +1294,65 @@ void Codeflow::registerProvider(ProcessorRegistry& registry)
             return createScript(source, parameters, references, limits, error);
         };
     };
-    registry.registerProvider("builtin.python", "codeflow", std::move(provider));
+    provider.sourceTools = sourceTools();
+    return provider;
+}
+
+void Codeflow::registerProvider(ProcessorCatalog& catalog, const QString& owner)
+{
+    catalog.registerProvider(owner, "codeflow", provider());
+    catalog.registerType(owner, inlineType(1));
+    catalog.registerType(owner, inlineType(2));
+}
+
+std::shared_ptr<const ProcessorCatalog::SourceTools> Codeflow::sourceTools()
+{
+    auto tools                 = std::make_shared<ProcessorCatalog::SourceTools>();
+    tools->kind                = "codeflow";
+    tools->title               = "Codeflow";
+    tools->inlineTitle         = "Python Code";
+    tools->runtimeKey          = "python";
+    tools->fileFilter          = "Python (*.py);;All files (*)";
+    tools->defaultFile         = "main.py";
+    tools->defaultClass        = "Codeflow";
+    tools->runtimeTitle        = "Python executable";
+    tools->helpTopic           = "processing.codeflow";
+    tools->iconName            = "Code";
+    tools->newActionId         = "Workspace.Codeflow";
+    tools->newActionTitle      = "New Codeflow…";
+    tools->lineComment         = "#";
+    tools->indentAfter         = ":";
+    tools->defaultRuntime      = defaultPython;
+    tools->templateSource      = templateSource;
+    tools->inspect             = inspect;
+    tools->definition          = definition;
+    tools->inlineDefinition    = inlineDefinition;
+    tools->inlineConfiguration = inlineConfiguration;
+    tools->highlighter         = createPythonHighlighter;
+    tools->validateInline      = [](const QVariantMap& description, QString* error) {
+        return description.value("nodes").toMap().isEmpty()
+            || fail(error, "Declared Node children require a published workspace Codeflow");
+    };
+    ProcessorCatalog::SourceTools::EnvironmentAction environment;
+    environment.title     = "Create virtual environment…";
+    environment.directory = true;
+    environment.arguments = [](const QString& target, const QStringList&) {
+        return QStringList {"-m", "venv", target};
+    };
+    environment.resultingExecutable = [](const QString& target) {
+#ifdef Q_OS_WIN
+        return QDir(target).filePath("Scripts/python.exe");
+#else
+        return QDir(target).filePath("bin/python");
+#endif
+    };
+    tools->environmentActions.append(environment);
+    ProcessorCatalog::SourceTools::EnvironmentAction packages;
+    packages.title      = "Install local packages…";
+    packages.fileFilter = "Python packages (*.whl *.zip *.gz)";
+    packages.arguments  = [](const QString&, const QStringList& files) {
+        return QStringList {"-m", "pip", "install", "--no-index", "--no-deps", "--"} + files;
+    };
+    tools->environmentActions.append(packages);
+    return tools;
 }

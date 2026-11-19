@@ -1,4 +1,5 @@
-#include "Gui/Processing/CodeflowEditorDialog.h"
+#include "Codeflow.h"
+#include "Gui/Processing/SourceEditorDialog.h"
 
 #include <QAction>
 #include <QApplication>
@@ -13,6 +14,7 @@
 #include <QPointer>
 #include <QSignalSpy>
 #include <QSpinBox>
+#include <QSyntaxHighlighter>
 #include <QTemporaryDir>
 #include <QTextBlock>
 #include <QTextEdit>
@@ -20,7 +22,8 @@
 #include <QTimer>
 #include <QtTest>
 #include <Termaster/Core/Gui/Settings/SettingsFormWidget.h>
-#include <Termaster/Core/Processing/Codeflow.h>
+#include <Termaster/Core/Processing/NativeProcessors.h>
+#include <stdexcept>
 
 namespace
 {
@@ -39,9 +42,9 @@ QVariantMap fixture(const QString& code = Codeflow::templateSource(1))
          {"stopTimeoutMs", 100}}             }
     };
 }
-QPlainTextEdit* sourceEditor(CodeflowEditorDialog& dialog)
+QPlainTextEdit* sourceEditor(SourceEditorDialog& dialog)
 {
-    if (auto* editor = dialog.findChild<QPlainTextEdit*>("codeflowSource"))
+    if (auto* editor = dialog.findChild<QPlainTextEdit*>("sourceSource"))
     {
         return editor;
     }
@@ -54,7 +57,7 @@ QPlainTextEdit* sourceEditor(CodeflowEditorDialog& dialog)
     }
     return nullptr;
 }
-QLineEdit* field(CodeflowEditorDialog& dialog, const QString& name, int index)
+QLineEdit* field(SourceEditorDialog& dialog, const QString& name, int index)
 {
     if (auto* edit = dialog.findChild<QLineEdit*>(name))
     {
@@ -63,7 +66,7 @@ QLineEdit* field(CodeflowEditorDialog& dialog, const QString& name, int index)
     const auto edits = dialog.findChildren<QLineEdit*>();
     return edits.value(index);
 }
-QAction* action(CodeflowEditorDialog& dialog, const QString& title)
+QAction* action(SourceEditorDialog& dialog, const QString& title)
 {
     for (auto* item : dialog.findChildren<QAction*>())
     {
@@ -74,7 +77,7 @@ QAction* action(CodeflowEditorDialog& dialog, const QString& title)
     }
     return nullptr;
 }
-bool diagnosticContains(CodeflowEditorDialog& dialog, const QString& text)
+bool diagnosticContains(SourceEditorDialog& dialog, const QString& text)
 {
     for (auto* editor : dialog.findChildren<QTextEdit*>())
     {
@@ -96,12 +99,132 @@ bool hasPython()
 {
     return !Codeflow::defaultPython().isEmpty() && QFileInfo::exists(Codeflow::hostScript());
 }
+class FixtureHighlighter final : public QSyntaxHighlighter
+{
+public:
+    explicit FixtureHighlighter(QTextDocument* document, std::shared_ptr<std::atomic_int> destroyed) :
+        QSyntaxHighlighter(document), _destroyed(std::move(destroyed))
+    {
+    }
+    ~FixtureHighlighter() override
+    {
+        ++*_destroyed;
+    }
+
+protected:
+    void highlightBlock(const QString& text) override
+    {
+        if (text.startsWith("component"))
+        {
+            setFormat(0, 9, QColor(Qt::darkCyan));
+        }
+    }
+
+private:
+    std::shared_ptr<std::atomic_int> _destroyed;
+};
 } // namespace
 
 class CodeflowEditorTests final : public QObject
 {
     Q_OBJECT
 private slots:
+    void nonPythonProviderControlsCommonEditor()
+    {
+        ProcessorRegistry      registry;
+        SettingsWidgetRegistry widgets;
+        auto                   tools = std::make_shared<ProcessorCatalog::SourceTools>();
+        tools->kind                  = "fixture.cpp";
+        tools->title                 = "Component source";
+        tools->inlineTitle           = "Component";
+        tools->runtimeKey            = "compiler";
+        tools->runtimeTitle          = "Build tool";
+        tools->fileFilter            = "Components (*.component)";
+        tools->defaultFile           = "Main.component";
+        tools->defaultClass          = "FixtureComponent";
+        tools->helpTopic             = "fixture.component";
+        tools->lineComment           = "//";
+        tools->indentAfter           = "{";
+        tools->indentWidth           = 2;
+        tools->defaultRuntime        = [] { return QString("fixture-toolchain"); };
+        tools->templateSource        = [](int) { return QString("component Demo {\n}\n"); };
+        auto highlighterDestroyed    = std::make_shared<std::atomic_int>(0);
+        tools->highlighter           = [highlighterDestroyed](QTextDocument* document) {
+            return new FixtureHighlighter(document, highlighterDestroyed);
+        };
+        auto inspected = std::make_shared<QVariantMap>();
+        tools->inspect = [inspected](const QVariantMap& source, QString*, std::shared_ptr<std::atomic_bool>) {
+            *inspected = source;
+            if (source.value("code").toString().contains("fixture-failure"))
+            {
+                throw std::runtime_error("fixture descriptor exception");
+            }
+            return QVariantMap {
+                {"className",                                source.value("className")                             },
+                {   "inputs",   QVariantList {QVariantMap {{"id", "input"}, {"title", "Input"}, {"type", "bytes"}}}},
+                {  "outputs", QVariantList {QVariantMap {{"id", "output"}, {"title", "Output"}, {"type", "bytes"}}}},
+                {   "schema",
+                 QVariantMap {{"type", "object"},
+                 {"properties",
+                 QVariantMap {{"width", QVariantMap {{"type", "integer"}, {"default", 3}}}}}}                      },
+                { "defaults",                                                            QVariantMap {{"width", 3}}}
+            };
+        };
+        tools->definition =
+            [](const QString& id, const QString& name, const QVariantMap& source, const QVariantMap& description) {
+                return QVariantMap {
+                    {      "id",                            id},
+                    {    "name",                          name},
+                    {    "kind",                 "fixture.cpp"},
+                    {  "source",                        source},
+                    {"defaults", description.value("defaults")}
+                };
+            };
+        QVariantMap        applied;
+        SourceEditorDialog dialog({},
+                                  tools,
+                                  registry,
+                                  widgets,
+                                  [&](const QVariantMap&, const QVariantMap& candidate, QString*) {
+                                      applied = candidate;
+                                      return true;
+                                  });
+        dialog.setInlineMode(1);
+        dialog.show();
+        QCOMPARE(dialog.helpTopic(), QString("fixture.component"));
+        QCOMPARE(field(dialog, "sourceRuntime", 2)->text(), QString("fixture-toolchain"));
+        QCOMPARE(field(dialog, "sourceClass", 3)->text(), QString("FixtureComponent"));
+        QVERIFY(inspected->isEmpty());
+        auto* editor = sourceEditor(dialog);
+        QVERIFY(editor);
+        QCOMPARE(editor->toPlainText(), QString("component Demo {\n}\n"));
+        QTest::qWait(30);
+        QVERIFY(!editor->document()->firstBlock().layout()->formats().isEmpty());
+        editor->setPlainText("component Demo {");
+        auto cursor = editor->textCursor();
+        cursor.movePosition(QTextCursor::End);
+        editor->setTextCursor(cursor);
+        editor->setFocus();
+        QTest::keyClick(editor, Qt::Key_Return);
+        QCOMPARE(editor->textCursor().block().text(), QString("  "));
+        QTest::keyClick(editor, Qt::Key_Slash, Qt::ControlModifier);
+        QVERIFY(editor->textCursor().block().text().startsWith("// "));
+        action(dialog, "Save")->trigger();
+        QTRY_VERIFY_WITH_TIMEOUT(!applied.isEmpty(), 3000);
+        QCOMPARE(applied.value("kind").toString(), QString("fixture.cpp"));
+        QCOMPARE(applied.value("defaults").toMap().value("width").toInt(), 3);
+        QCOMPARE(inspected->value("compiler").toString(), QString("fixture-toolchain"));
+        QCOMPARE(inspected->value("className").toString(), QString("FixtureComponent"));
+        QVERIFY(!inspected->contains("python"));
+        QVERIFY(!applied.value("source").toMap().contains("file"));
+        editor->setPlainText("fixture-failure");
+        action(dialog, "Check")->trigger();
+        QTRY_VERIFY_WITH_TIMEOUT(diagnosticContains(dialog, "fixture descriptor exception"), 3000);
+        QCOMPARE(dialog.definition(), applied);
+        dialog.releaseEditors();
+        QCOMPARE(highlighterDestroyed->load(), 1);
+    }
+
     void inlineSaveAppliesWithoutFilesAndRetainsProperties()
     {
         if (!hasPython())
@@ -119,20 +242,27 @@ private slots:
                             {"prefix", "saved"}
         });
         SettingsWidgetRegistry widgets;
-        QVariantMap            applied;
-        int                    applications = 0;
-        CodeflowEditorDialog dialog(original, widgets, [&](const QVariantMap&, const QVariantMap& candidate, QString*) {
-            applied = candidate;
-            ++applications;
-            return true;
-        });
+        ProcessorRegistry      registry;
+        registerNativeProcessors(registry, "native");
+        Codeflow::registerProvider(registry);
+        QVariantMap        applied;
+        int                applications = 0;
+        SourceEditorDialog dialog(original,
+                                  registry.sourceTools("codeflow"),
+                                  registry,
+                                  widgets,
+                                  [&](const QVariantMap&, const QVariantMap& candidate, QString*) {
+                                      applied = candidate;
+                                      ++applications;
+                                      return true;
+                                  });
         dialog.setInlineMode(1);
         dialog.setWorkspaceDirectory(directory.path());
         dialog.show();
-        QVERIFY(field(dialog, "codeflowFile", 1)->isHidden() || !field(dialog, "codeflowFile", 1)->isVisible());
-        QVERIFY(field(dialog, "codeflowName", 0)->isReadOnly());
+        QVERIFY(field(dialog, "sourceFile", 1)->isHidden() || !field(dialog, "sourceFile", 1)->isVisible());
+        QVERIFY(field(dialog, "sourceName", 0)->isReadOnly());
         QVERIFY(!action(dialog, "Restart")->isVisible());
-        QSignalSpy stopped(&dialog, &CodeflowEditorDialog::stopRequested);
+        QSignalSpy stopped(&dialog, &SourceEditorDialog::stopRequested);
         action(dialog, "Stop")->trigger();
         QCOMPARE(stopped.size(), 0);
         action(dialog, "Check")->trigger();
@@ -144,7 +274,7 @@ private slots:
         QTRY_COMPARE_WITH_TIMEOUT(applications, 1, 6000);
         QVERIFY(!applied.value("source").toMap().contains("file"));
         QCOMPARE(applied.value("defaults").toMap().value("prefix").toString(), QString("inline draft"));
-        QCOMPARE(dialog.findChild<QLabel*>("codeflowStatus")->text(), QString("Applied to diagram draft"));
+        QCOMPARE(dialog.findChild<QLabel*>("sourceStatus")->text(), QString("Applied to diagram draft"));
         QVERIFY(QDir(directory.path()).entryList(QDir::Files | QDir::Dirs | QDir::NoDotAndDotDot).isEmpty());
         QVERIFY(dialog.close());
     }
@@ -156,13 +286,18 @@ private slots:
             QSKIP("Python execution helper is unavailable");
         }
         SettingsWidgetRegistry widgets;
-        bool                   called = false;
-        CodeflowEditorDialog   dialog(fixture(Codeflow::templateSource(2)),
-                                      widgets,
-                                      [&](const QVariantMap&, const QVariantMap&, QString*) {
-                                        called = true;
-                                        return true;
-                                      });
+        ProcessorRegistry      registry;
+        registerNativeProcessors(registry, "native");
+        Codeflow::registerProvider(registry);
+        bool               called = false;
+        SourceEditorDialog dialog(fixture(Codeflow::templateSource(2)),
+                                  registry.sourceTools("codeflow"),
+                                  registry,
+                                  widgets,
+                                  [&](const QVariantMap&, const QVariantMap&, QString*) {
+                                      called = true;
+                                      return true;
+                                  });
         dialog.setInlineMode(1);
         action(dialog, "Apply")->trigger();
         QTRY_VERIFY_WITH_TIMEOUT(diagnosticContains(dialog, "must remain 1 input"), 6000);
@@ -172,9 +307,12 @@ private slots:
     void closingMetadataOrPropertyDraftRequiresConfirmation()
     {
         SettingsWidgetRegistry widgets;
-        CodeflowEditorDialog   dialog(fixture(), widgets, {});
+        ProcessorRegistry      registry;
+        registerNativeProcessors(registry, "native");
+        Codeflow::registerProvider(registry);
+        SourceEditorDialog dialog(fixture(), registry.sourceTools("codeflow"), registry, widgets, {});
         dialog.show();
-        field(dialog, "codeflowName", 0)->setText("Changed title");
+        field(dialog, "sourceName", 0)->setText("Changed title");
         bool asked = false;
         QTimer::singleShot(0, &dialog, [&] {
             auto* box = qobject_cast<QMessageBox*>(QApplication::activeModalWidget());
@@ -187,7 +325,7 @@ private slots:
         QVERIFY(!dialog.close());
         QVERIFY(asked);
         QVERIFY(dialog.isVisible());
-        field(dialog, "codeflowName", 0)->setText("Unicode codec");
+        field(dialog, "sourceName", 0)->setText("Unicode codec");
         auto* timeout = dialog.findChild<QSpinBox*>("timeoutMs");
         QVERIFY(timeout);
         timeout->setValue(timeout->value() + 20);
@@ -233,34 +371,39 @@ private slots:
         QTemporaryDir directory;
         QVERIFY(directory.isValid());
         SettingsWidgetRegistry widgets;
-        const auto             original          = fixture();
-        int                    attempts          = 0;
-        bool                   baselineUnchanged = true;
-        QVariantMap            published;
-        CodeflowEditorDialog   dialog(original,
-                                      widgets,
-                                      [&](const QVariantMap& baseline, const QVariantMap& candidate, QString* error) {
-                                        baselineUnchanged = baselineUnchanged && baseline == original;
-                                        ++attempts;
-                                        if (attempts == 1)
-                                        {
-                                            *error = "fixture catalog conflict";
-                                            return false;
-                                        }
-                                        published = candidate;
-                                        return true;
-                                      });
+        ProcessorRegistry      registry;
+        registerNativeProcessors(registry, "native");
+        Codeflow::registerProvider(registry);
+        const auto         original          = fixture();
+        int                attempts          = 0;
+        bool               baselineUnchanged = true;
+        QVariantMap        published;
+        SourceEditorDialog dialog(original,
+                                  registry.sourceTools("codeflow"),
+                                  registry,
+                                  widgets,
+                                  [&](const QVariantMap& baseline, const QVariantMap& candidate, QString* error) {
+                                      baselineUnchanged = baselineUnchanged && baseline == original;
+                                      ++attempts;
+                                      if (attempts == 1)
+                                      {
+                                          *error = "fixture catalog conflict";
+                                          return false;
+                                      }
+                                      published = candidate;
+                                      return true;
+                                  });
         dialog.setDefaultDirectory(directory.filePath("scripts"));
         dialog.setWorkspaceDirectory(directory.path());
         auto* apply = action(dialog, "Apply");
         QVERIFY(apply);
         apply->trigger();
         QTRY_COMPARE_WITH_TIMEOUT(attempts, 1, 6000);
-        const QString file = field(dialog, "codeflowFile", 1)->text();
+        const QString file = field(dialog, "sourceFile", 1)->text();
         QVERIFY(QFileInfo::exists(file));
         QCOMPARE(dialog.definition(), original);
         QVERIFY(diagnosticContains(dialog, "Source saved, but publication failed"));
-        QVERIFY(dialog.findChild<QLabel*>("codeflowStatus")->text().contains("Partial save"));
+        QVERIFY(dialog.findChild<QLabel*>("sourceStatus")->text().contains("Partial save"));
         apply->trigger();
         QTRY_COMPARE_WITH_TIMEOUT(attempts, 2, 6000);
         QVERIFY(baselineUnchanged);
@@ -286,12 +429,15 @@ private slots:
         source.insert("file", "scripts/main.py");
         definition.insert("source", source);
         SettingsWidgetRegistry widgets;
-        CodeflowEditorDialog   dialog(definition, widgets, {});
+        ProcessorRegistry      registry;
+        registerNativeProcessors(registry, "native");
+        Codeflow::registerProvider(registry);
+        SourceEditorDialog dialog(definition, registry.sourceTools("codeflow"), registry, widgets, {});
         dialog.setWorkspaceDirectory(directory.path());
         auto* editor = sourceEditor(dialog);
         QVERIFY(editor);
         QCOMPARE(editor->toPlainText().toUtf8(), disk);
-        QVERIFY(dialog.findChild<QLabel*>("codeflowStatus")->text().contains("differs"));
+        QVERIFY(dialog.findChild<QLabel*>("sourceStatus")->text().contains("differs"));
         editor->appendPlainText("# draft change");
         action(dialog, "Save")->trigger();
         QVERIFY(file.open(QIODevice::ReadOnly));
@@ -311,7 +457,10 @@ private slots:
             QSKIP("Python execution helper is unavailable");
         }
         SettingsWidgetRegistry widgets;
-        auto                   definition = fixture();
+        ProcessorRegistry      registry;
+        registerNativeProcessors(registry, "native");
+        Codeflow::registerProvider(registry);
+        auto definition = fixture();
         definition.insert("defaults",
                           QVariantMap {
                               {        "prefix", "saved"},
@@ -319,13 +468,15 @@ private slots:
         });
         QTemporaryDir directory;
         QVERIFY(directory.isValid());
-        QVariantMap          published;
-        CodeflowEditorDialog dialog(definition,
-                                    widgets,
-                                    [&](const QVariantMap&, const QVariantMap& candidate, QString*) {
-                                        published = candidate;
-                                        return true;
-                                    });
+        QVariantMap        published;
+        SourceEditorDialog dialog(definition,
+                                  registry.sourceTools("codeflow"),
+                                  registry,
+                                  widgets,
+                                  [&](const QVariantMap&, const QVariantMap& candidate, QString*) {
+                                      published = candidate;
+                                      return true;
+                                  });
         dialog.setDefaultDirectory(directory.path());
         dialog.setWorkspaceDirectory(directory.path());
         auto* check = action(dialog, "Check");
@@ -357,7 +508,10 @@ private slots:
                                             .arg("r'" + marker + "'")
                                       + Codeflow::templateSource(1);
         SettingsWidgetRegistry widgets;
-        CodeflowEditorDialog   dialog(fixture(code), widgets, {});
+        ProcessorRegistry      registry;
+        registerNativeProcessors(registry, "native");
+        Codeflow::registerProvider(registry);
+        SourceEditorDialog dialog(fixture(code), registry.sourceTools("codeflow"), registry, widgets, {});
         dialog.show();
         QTest::qWait(80);
         QVERIFY(!QFileInfo::exists(marker));
@@ -372,9 +526,14 @@ private slots:
             QSKIP("Python execution helper is unavailable");
         }
         SettingsWidgetRegistry widgets;
-        CodeflowEditorDialog   dialog(fixture("import time\ntime.sleep(0.7)\n" + Codeflow::templateSource(1)),
-                                      widgets,
-                                      {});
+        ProcessorRegistry      registry;
+        registerNativeProcessors(registry, "native");
+        Codeflow::registerProvider(registry);
+        SourceEditorDialog dialog(fixture("import time\ntime.sleep(0.7)\n" + Codeflow::templateSource(1)),
+                                  registry.sourceTools("codeflow"),
+                                  registry,
+                                  widgets,
+                                  {});
         dialog.show();
         auto* check = action(dialog, "Check");
         QVERIFY(check);
@@ -403,9 +562,14 @@ private slots:
             QSKIP("Python execution helper is unavailable");
         }
         SettingsWidgetRegistry widgets;
-        auto* dialog = new CodeflowEditorDialog(fixture("while True:\n    pass\n" + Codeflow::templateSource(1)),
-                                                widgets,
-                                                {});
+        ProcessorRegistry      registry;
+        registerNativeProcessors(registry, "native");
+        Codeflow::registerProvider(registry);
+        auto* dialog = new SourceEditorDialog(fixture("while True:\n    pass\n" + Codeflow::templateSource(1)),
+                                              registry.sourceTools("codeflow"),
+                                              registry,
+                                              widgets,
+                                              {});
         dialog->show();
         auto* check = action(*dialog, "Check");
         QVERIFY(check);
@@ -425,12 +589,15 @@ private slots:
         QTemporaryDir directory;
         QVERIFY(directory.isValid());
         SettingsWidgetRegistry widgets;
-        CodeflowEditorDialog   dialog(fixture(), widgets, {});
+        ProcessorRegistry      registry;
+        registerNativeProcessors(registry, "native");
+        Codeflow::registerProvider(registry);
+        SourceEditorDialog dialog(fixture(), registry.sourceTools("codeflow"), registry, widgets, {});
         dialog.setDefaultDirectory(directory.path());
         dialog.setWorkspaceDirectory(directory.path());
         auto* editor = sourceEditor(dialog);
         QVERIFY(editor);
-        auto* fileField = field(dialog, "codeflowFile", 1);
+        auto* fileField = field(dialog, "sourceFile", 1);
         QVERIFY(fileField);
         const QString path = directory.filePath("unicode.py");
         fileField->setText(path);
@@ -459,7 +626,10 @@ private slots:
     void localIndentationCommentAndMultilineHighlighting()
     {
         SettingsWidgetRegistry widgets;
-        CodeflowEditorDialog   dialog(fixture(), widgets, {});
+        ProcessorRegistry      registry;
+        registerNativeProcessors(registry, "native");
+        Codeflow::registerProvider(registry);
+        SourceEditorDialog dialog(fixture(), registry.sourceTools("codeflow"), registry, widgets, {});
         dialog.show();
         auto* editor = sourceEditor(dialog);
         QVERIFY(editor);
@@ -500,7 +670,14 @@ private slots:
         }
         QVERIFY(QDir().mkpath(destination));
         SettingsWidgetRegistry widgets;
-        CodeflowEditorDialog   dialog(fixture(Codeflow::templateSource(2)), widgets, {});
+        ProcessorRegistry      registry;
+        registerNativeProcessors(registry, "native");
+        Codeflow::registerProvider(registry);
+        SourceEditorDialog dialog(fixture(Codeflow::templateSource(2)),
+                                  registry.sourceTools("codeflow"),
+                                  registry,
+                                  widgets,
+                                  {});
         dialog.show();
         QVERIFY(QTest::qWaitForWindowExposed(&dialog));
         if (hasPython())

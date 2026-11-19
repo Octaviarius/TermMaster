@@ -37,6 +37,9 @@ public:
         int       maxInstances = 256;
         int       eventBudget  = 64;
         qsizetype maxSteps     = 1024 * 1024;
+        /** Runtime-only identity and base directory shared by one execution tree. */
+        QString executionId;
+        QString directory;
     };
 
     struct Callbacks
@@ -60,6 +63,11 @@ public:
     Q_DISABLE_COPY_MOVE(Processor)
 
     virtual QVariantMap configuration() const = 0;
+    /** Bounded diagnostic text, accessed only on the processor owner thread. */
+    virtual QString diagnostics() const
+    {
+        return {};
+    }
     /** Port counts are immutable for this instance. General native shapes use 1 to 32 ports. */
     virtual int inputCount() const
     {

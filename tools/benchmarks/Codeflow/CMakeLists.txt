@@ -7,5 +7,6 @@ target_compile_definitions(CodeflowProfile PRIVATE
 )
 target_link_libraries(CodeflowProfile PRIVATE
     Core
+    PythonProcessorBackend
     Qt6::Core
 )

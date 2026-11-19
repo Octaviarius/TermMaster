@@ -24,7 +24,8 @@ public:
         OutputNamesRole,
         FlippedRole,
         UnavailableRole,
-        CompositionKindRole
+        CompositionKindRole,
+        EditorIconRole
     };
     LineflowEditorModel(QVariantMap definitions, ProcessorRegistry& registry, QObject* parent = nullptr);
     QVariantMap     definitions() const;
