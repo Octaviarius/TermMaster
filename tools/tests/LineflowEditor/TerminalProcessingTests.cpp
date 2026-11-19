@@ -575,16 +575,16 @@ private:
         panel.propertiesWidget()->show();
         auto* tree = panel.propertiesWidget()->findChild<QTreeWidget*>("processingPropertyTable");
         QVERIFY(tree);
-        auto* root = tree->topLevelItem(0);
+        auto* root = tree->invisibleRootItem();
         QCOMPARE(root->childCount(), 3);
-        QCOMPARE(root->child(0)->text(0), QString("Device"));
-        QCOMPARE(root->child(1)->text(0), QString("Nested"));
-        QCOMPARE(root->child(2)->text(0), QString("Terminal"));
+        QCOMPARE(root->child(0)->data(0, Qt::AccessibleTextRole).toString(), QString("Device"));
+        QCOMPARE(root->child(1)->data(0, Qt::AccessibleTextRole).toString(), QString("Nested"));
+        QCOMPARE(root->child(2)->data(0, Qt::AccessibleTextRole).toString(), QString("Terminal"));
         auto* nested = root->child(1);
-        QCOMPARE(nested->child(0)->text(0), QString("Input"));
-        QCOMPARE(nested->child(1)->text(0), QString("Traffic gate"));
-        QCOMPARE(nested->child(2)->text(0), QString("Hex encoding"));
-        QCOMPARE(nested->child(3)->text(0), QString("Output"));
+        QCOMPARE(nested->child(0)->data(0, Qt::AccessibleTextRole).toString(), QString("Input"));
+        QCOMPARE(nested->child(1)->data(0, Qt::AccessibleTextRole).toString(), QString("Traffic gate"));
+        QCOMPARE(nested->child(2)->data(0, Qt::AccessibleTextRole).toString(), QString("Hex encoding"));
+        QCOMPARE(nested->child(3)->data(0, Qt::AccessibleTextRole).toString(), QString("Output"));
         QVERIFY(panel.propertiesWidget()->findChild<SettingsFieldEditor*>("Nested/Traffic gate/enabled"));
         QList<QTreeWidgetItem*> hidden;
         for (QTreeWidgetItemIterator it(tree); *it; ++it)
@@ -601,6 +601,56 @@ private:
         {
             QVERIFY(item->isHidden());
         }
+    }
+
+    Q_SLOT void flatSectionsKeepNativeHeightOnFirstShow()
+    {
+        ProcessorRegistry registry;
+        registerNativeProcessors(registry, "native");
+        QString error;
+        QVERIFY2(publish(registry, &error), qPrintable(error));
+        SettingsWidgetRegistry  editors;
+        ProcessingRouter        router;
+        QWidget                 window;
+        auto*                   layout = new QVBoxLayout(&window);
+        TerminalProcessingPanel panel(
+            registry,
+            editors,
+            router,
+            {
+                {    "mode",                              "lineflow"},
+                {"lineflow", QVariantMap {{"type", "test.protocol"}}}
+        },
+            [](const QVariantMap&, const QVariantMap&, QString*) { return true; },
+            &window);
+        layout->addWidget(panel.propertiesWidget());
+        layout->addWidget(&panel);
+        window.resize(500, 750);
+        window.show();
+        QTest::qWait(20);
+        panel.findChild<QToolButton*>("processingPropertiesToggle")->setChecked(true);
+        auto* table = panel.propertiesWidget()->findChild<QTreeWidget*>("processingPropertyTable");
+        QVERIFY(table);
+        QCOMPARE(table->indentation(), 0);
+        QVERIFY(!table->rootIsDecorated());
+        QCOMPARE(table->topLevelItem(0)->data(0, Qt::AccessibleTextRole).toString(), QString("Device"));
+        QVERIFY(table->topLevelItem(0)->isFirstColumnSpanned());
+        auto* section = panel.propertiesWidget()->findChild<QToolButton*>("processingSection_block:@initial");
+        QVERIFY(section);
+        auto* field = panel.propertiesWidget()->findChild<SettingsFieldEditor*>("@initial/format");
+        QVERIFY(field);
+        auto* control = field->primaryControl();
+        QTRY_VERIFY(control->height() >= control->minimumSizeHint().height());
+        const auto row = table->visualItemRect(table->topLevelItem(0)->child(0));
+        QVERIFY(row.height() >= table->fontMetrics().height());
+        section->click();
+        QVERIFY(!table->topLevelItem(0)->isExpanded());
+        section->click();
+        QVERIFY(table->topLevelItem(0)->isExpanded());
+        QTRY_VERIFY(control->height() >= control->minimumSizeHint().height());
+        panel.findChild<QToolButton*>("processingPropertiesToggle")->setChecked(false);
+        panel.findChild<QToolButton*>("processingPropertiesToggle")->setChecked(true);
+        QTRY_VERIFY(control->height() >= control->minimumSizeHint().height());
     }
 
     Q_SLOT void propertyTreePreservesHierarchyDraftsAndExpansion()
@@ -650,19 +700,19 @@ content:
         QVERIFY(tree);
         QCOMPARE(tree->topLevelItemCount(), 1);
         auto* root = tree->topLevelItem(0);
-        QCOMPARE(root->text(0), QString("CustomProto"));
-        QCOMPARE(root->child(0)->text(0), QString("Primary"));
-        QCOMPARE(root->child(1)->text(0), QString("CustomProto"));
-        QCOMPARE(root->child(1)->child(0)->text(0), QString("MoreData"));
+        QCOMPARE(root->data(0, Qt::AccessibleTextRole).toString(), QString("CustomProto"));
+        QCOMPARE(root->child(0)->data(0, Qt::AccessibleTextRole).toString(), QString("Primary"));
+        QCOMPARE(root->child(1)->data(0, Qt::AccessibleTextRole).toString(), QString("CustomProto"));
+        QCOMPARE(root->child(1)->child(0)->data(0, Qt::AccessibleTextRole).toString(), QString("MoreData"));
         QCOMPARE(root->child(1)->child(0)->child(0)->text(0), QString("Value"));
-        QCOMPARE(root->child(2)->text(0), QString("Extra"));
-        QCOMPARE(root->child(2)->child(0)->text(0), QString("Secondary"));
+        QCOMPARE(root->child(2)->data(0, Qt::AccessibleTextRole).toString(), QString("Extra"));
+        QCOMPARE(root->child(2)->child(0)->data(0, Qt::AccessibleTextRole).toString(), QString("Secondary"));
         QCOMPARE(root->child(2)->child(0)->child(0)->text(0), QString("Last"));
         QVERIFY(panel.propertiesWidget()->findChild<SettingsFieldEditor*>("/implicit"));
         auto* nested = root->child(0)->child(0);
-        QCOMPARE(nested->text(0), QString("Nested"));
+        QCOMPARE(nested->data(0, Qt::AccessibleTextRole).toString(), QString("Nested"));
         auto* details = nested->child(0);
-        QCOMPARE(details->text(0), QString("Details"));
+        QCOMPARE(details->data(0, Qt::AccessibleTextRole).toString(), QString("Details"));
         QCOMPARE(details->child(0)->text(0), QString("First"));
         QCOMPARE(details->child(1)->text(0), QString("Second"));
         QPointer<SettingsFieldEditor> editor = panel.propertiesWidget()->findChild<SettingsFieldEditor*>("/first");
@@ -1039,8 +1089,9 @@ content:
         split->setSizes({650, 430});
         layout->addWidget(split, 1);
         layout->addWidget(panel);
-        panel->findChild<QToolButton*>("processingPropertiesToggle")->setChecked(true);
         window.show();
+        QTest::qWait(20);
+        panel->findChild<QToolButton*>("processingPropertiesToggle")->setChecked(true);
         terminal->receive("\x1b[1;36mSynthetic processing preview\x1b[0m\r\n\r\n"
                           "\x1b[32mReady\x1b[0m  Receive: Device protocol\r\n"
                           "       Transmit: Gate\r\n\r\n"
@@ -1051,6 +1102,7 @@ content:
         auto* combo = caseEditor->findChild<QComboBox*>();
         auto* reset = panel->propertiesWidget()->findChild<QToolButton*>("reset_Hex encoding/letterCase");
         QVERIFY(combo && reset);
+        QTRY_VERIFY(combo->height() >= combo->minimumSizeHint().height());
         QTRY_COMPARE(reset->height(), SettingsFieldEditor::controlVisualHeight(combo));
         QVERIFY(QDir().mkpath(destination));
         QVERIFY(window.grab().save(QDir(destination).filePath("TerminalProcessing.png")));

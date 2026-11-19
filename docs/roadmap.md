@@ -853,3 +853,11 @@ Implemented and verified; see docs/terminal-processing.md.
 - [x] Retain drafts, inherited values, unknown overrides and reset controls across collapse/expand.
 - [x] Document terminal behavior and Python/native authoring metadata in topical and compiled help sources.
 - [x] Complete affected Release suites, native 100%/200% visual checks and final Debug build.
+
+
+## FLOW-37: Flat collapsible property sections
+
+- [x] Keep the flat two-column property presentation with shaded full-width section headers.
+- [x] Preserve nested slash paths, section folds, drafts and parameter bindings without visual indentation.
+- [x] Resolve native editor dimensions before installing view cells, including first opening in a visible host.
+- [x] Complete affected Release checks, native 100%/200% review and final Debug build.

@@ -16,7 +16,7 @@ The terminal selector filters to 2x2 entries and adds its private Inplace entry.
 Workspace favorites live under `state/processing/favorites`; Inplace never becomes
 a shared favorite or workspace publication. Unknown favorite IDs remain saved.
 
-The side properties tree expands the selected composition into stable occurrence
+The side properties table expands the selected composition into stable occurrence
 paths, including initial/final endpoint settings. Generated controls keep local
 terminal overrides separate from saved definition defaults. Apply/Revert are
 explicit. No-op Apply preserves runtime state. An active change validates and
@@ -37,10 +37,15 @@ flowchart LR
 
 Status: FLOW-36 is implemented and verified (2026-11-19).
 
-The terminal property tree mirrors nested Lineflow occurrences. Repeated uses of
+The terminal property table mirrors nested Lineflow occurrences. Repeated uses of
 a reusable block have independent sections and terminal overrides. Composition
 sections contain their child occurrences; property groups appear beneath the
 responsible occurrence. Endpoint recording settings remain in their own sections.
+Presentation stays flat: full-width shaded section headers collapse their fields,
+with no tree indentation. Nested section captions use `/` paths. The selected
+composition does not add a redundant root section. Native editor size hints are
+resolved after polish/layout, before installing a cell into the view, so opening
+properties in an already visible terminal does not compress controls.
 
 Group and field-title presentation accepts `/`-separated hierarchy labels.
 Python `Property(..., group="CustomProto/MoreData")` and native settings-schema
@@ -97,6 +102,21 @@ sections, readable labels, editor/reset alignment and Python property placement.
 The final Debug application was built. `clang-format` and `git diff --check`
 passed. Fixtures used synthetic packets and isolated temporary directories.
 Expansion state belongs to the live panel and is not persisted between launches.
+
+### FLOW-37 verification
+
+The flat-section correction passed Release TerminalProcessingTests and
+InlinePythonCodeTests, including real Python source metadata, retained overrides,
+conditional fields and synchronous editor release. HelpSourceTests and
+HelpBrowserTests also passed after the compiled help update. The first-show
+regression opens properties inside an already visible host, verifies native
+control minimum heights, then folds/unfolds and hides/shows the panel.
+
+Native Windows captures at 100% and 200% were inspected for flat alignment,
+full-width shaded headers, slash captions, normal field heights, source buttons
+and retained drafts/reset controls. Release and final Debug application builds
+passed. Changed C++ files were clang-formatted; `git diff --check` passed.
+No data-format changes or device/network verification were introduced.
 
 ## Shared duplex selection
 
