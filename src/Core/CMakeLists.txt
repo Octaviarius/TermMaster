@@ -23,6 +23,8 @@ qt_add_library(${PROJECT_NAME} STATIC
     src/Logging/LogFile.cpp
     src/Logging/LogTimestamp.h
     src/Logging/LogTimestamp.cpp
+    inc/Termaster/Core/Gui/Path/PathInput.h
+    src/Gui/Path/PathInput.cpp
     inc/Termaster/Core/Gui/Icons.h
     src/Gui/Icons.cpp
     inc/Termaster/Core/Gui/SelectionIconDelegate.h
