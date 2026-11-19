@@ -42,6 +42,13 @@ public:
      */
     struct SourceTools
     {
+        struct ExecutionMode
+        {
+            QString id;
+            QString title;
+            QString description;
+            bool    supportsDeadlines = true;
+        };
         struct EnvironmentAction
         {
             QString                                                        title;
@@ -50,25 +57,28 @@ public:
             std::function<QStringList(const QString&, const QStringList&)> arguments;
             std::function<QString(const QString&)>                         resultingExecutable;
         };
-        QString                                                                                     kind;
-        QString                                                                                     title;
-        QString                                                                                     inlineTitle;
-        QString                                                                                     runtimeKey;
-        QString                                                                                     fileFilter;
-        QString                                                                                     defaultFile;
-        QString                                                                                     defaultClass;
-        QString                                                                                     runtimeTitle;
-        QString                                                                                     helpTopic;
-        QString                                                                                     iconName;
-        QString                                                                                     newActionId;
-        QString                                                                                     newActionTitle;
-        QString                                                                                     lineComment;
-        QString                                                                                     indentAfter;
-        int                                                                                         indentWidth = 4;
-        QList<EnvironmentAction>                                                                    environmentActions;
-        std::function<QString()>                                                                    defaultRuntime;
-        std::function<QString(int)>                                                                 templateSource;
-        std::function<QVariantMap(const QVariantMap&, QString*, std::shared_ptr<std::atomic_bool>)> inspect;
+        QString kind;
+        QString title;
+        QString inlineTitle;
+        QString runtimeKey;
+        QString fileFilter;
+        QString defaultFile;
+        QString defaultClass;
+        QString runtimeTitle;
+        QString helpTopic;
+        QString iconName;
+        QString newActionId;
+        QString newActionTitle;
+        QString lineComment;
+        QString indentAfter;
+        int     indentWidth = 4;
+        /** Optional source.executionMode choices supplied by the language provider. */
+        QList<ExecutionMode>        executionModes;
+        QString                     defaultExecutionMode;
+        QList<EnvironmentAction>    environmentActions;
+        std::function<QString()>    defaultRuntime;
+        std::function<QString(int)> templateSource;
+        std::function<QVariantMap(const QVariantMap&, QString*, std::shared_ptr<std::atomic_bool>)>        inspect;
         std::function<QVariantMap(const QString&, const QString&, const QVariantMap&, const QVariantMap&)> definition;
         std::function<QVariantMap(const QString&, const QString&, int, const QVariantMap&)> inlineDefinition;
         std::function<QVariantMap(const QVariantMap&)>                                      inlineConfiguration;

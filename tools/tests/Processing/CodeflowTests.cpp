@@ -211,6 +211,191 @@ class CodeflowTests final : public QObject
 {
     Q_OBJECT
 private slots:
+    void executionModesUseActualFactory_data()
+    {
+        QTest::addColumn<QString>("mode");
+        QTest::addColumn<int>("channels");
+        QTest::addColumn<bool>("inlineCode");
+        for (const auto& mode : {QString("process"), QString("embedded")})
+        {
+            for (const int channels : {1, 2})
+            {
+                for (const bool inlineCode : {false, true})
+                {
+                    const auto name = QString("%1-%2-%3").arg(mode).arg(channels).arg(inlineCode);
+                    QTest::newRow(qPrintable(name)) << mode << channels << inlineCode;
+                }
+            }
+        }
+    }
+
+    void executionModesUseActualFactory()
+    {
+        QFETCH(QString, mode);
+        QFETCH(int, channels);
+        QFETCH(bool, inlineCode);
+        Fixture fixture;
+        auto    code = Codeflow::templateSource(channels);
+        code.prepend("import os\n");
+        code.replace("return self.prefix.encode(\"utf-8\") + data", "return str(os.getpid()).encode() + b'|' + data");
+        const auto checked = fixture.definition(code,
+                                                "script",
+                                                {
+                                                    {"executionMode", mode}
+        });
+        if (checked.isEmpty() && mode == "embedded" && fixture.error.contains("unavailable in this build"))
+        {
+            QSKIP("Optional embedded runtime was not built");
+        }
+        QVERIFY2(!checked.isEmpty(), qPrintable(fixture.error));
+        QCOMPARE(checked.value("source").toMap().value("executionMode").toString(), mode);
+        std::shared_ptr<const ProcessorRegistry::Prepared> prepared;
+        if (inlineCode)
+        {
+            const auto config = Codeflow::inlineConfiguration(checked);
+            QCOMPARE(config.value("source").toMap().value("executionMode").toString(), mode);
+            prepared = fixture.registry.prepare(channels == 1 ? "native.python-code" : "native.duplex-python-code",
+                                                config,
+                                                {},
+                                                &fixture.error);
+        }
+        else
+        {
+            QVERIFY2(fixture.publish({
+                         {"script", checked}
+            }),
+                     qPrintable(fixture.error));
+            prepared = fixture.registry.prepare("script", {}, {}, &fixture.error);
+        }
+        QVERIFY2(prepared, qPrintable(fixture.error));
+        for (int generation = 0; generation < 2; ++generation)
+        {
+            const auto processor = fixture.instantiate(prepared);
+            QVERIFY2(processor, qPrintable(fixture.error));
+            const QByteArray packet("A\0\xff", 3);
+            const auto       result = invoke(*processor, packet);
+            QVERIFY2(result->completed && result->error.isEmpty(), qPrintable(result->error));
+            const auto separator = result->joined().indexOf('|');
+            QVERIFY(separator > 0);
+            const auto pid = result->joined().left(separator).toLongLong();
+            QCOMPARE(pid == QCoreApplication::applicationPid(), mode == "embedded");
+            QCOMPARE(result->joined().mid(separator + 1), packet);
+            if (channels == 2)
+            {
+                const auto tx = invoke(*processor, packet, 1);
+                QVERIFY2(tx->completed && tx->error.isEmpty(), qPrintable(tx->error));
+                QCOMPARE(tx->joined(), packet);
+                QCOMPARE(tx->outputs.first().port, 1);
+            }
+            auto stopped = std::make_shared<bool>(false);
+            processor->cancel([stopped] { *stopped = true; });
+            QVERIFY(waitUntil([stopped] { return *stopped; }));
+            QCOMPARE(processor->accept({packet, 0}, {}), Processor::AcceptResult::Rejected);
+        }
+    }
+
+    void startupFailureReachesErrorChannel_data()
+    {
+        QTest::addColumn<QString>("mode");
+        QTest::newRow("process") << QString("process");
+        QTest::newRow("embedded") << QString("embedded");
+    }
+
+    void startupFailureReachesErrorChannel()
+    {
+        QFETCH(QString, mode);
+        Fixture    fixture;
+        const auto prepared = fixture.prepare(
+            source("return data", "    def start(self):\n        raise RuntimeError('Synthetic startup failure')\n"),
+            {
+                {"executionMode", mode}
+        });
+        if (!prepared && mode == "embedded" && fixture.error.contains("unavailable in this build"))
+        {
+            QSKIP("Optional embedded runtime was not built");
+        }
+        QVERIFY2(prepared, qPrintable(fixture.error));
+        const auto processor = fixture.instantiate(prepared);
+        QVERIFY2(processor, qPrintable(fixture.error));
+        auto failure = std::make_shared<QString>();
+        processor->setErrorHandler([failure](QString error) { *failure = std::move(error); });
+        QVERIFY2(waitUntil([failure] { return failure->contains("Synthetic startup failure"); }), qPrintable(*failure));
+    }
+
+    void mixedInlineEmbeddedFactoriesShareOwner()
+    {
+        Fixture fixture;
+        QString error;
+        if (Codeflow::inspect(
+                {
+                    {         "code",   source()},
+                    {"executionMode", "embedded"}
+        },
+                &error)
+                .isEmpty()
+            && error.contains("unavailable in this build"))
+        {
+            QSKIP("Optional embedded runtime was not built");
+        }
+        const QVariantMap configuration {
+            {"source", QVariantMap {{"executionMode", "embedded"}}}
+        };
+        const auto single = fixture.registry.prepare("native.python-code", configuration, {}, &fixture.error);
+        const auto duplex = fixture.registry.prepare("native.duplex-python-code", configuration, {}, &fixture.error);
+        QVERIFY2(single && duplex, qPrintable(fixture.error));
+        const auto first  = fixture.instantiate(single);
+        const auto second = fixture.instantiate(duplex);
+        QVERIFY2(first && second, qPrintable(fixture.error));
+        const QByteArray packet("\0\xff", 2);
+        const auto       firstResult  = invoke(*first, packet);
+        const auto       secondResult = invoke(*second, packet, 1);
+        QVERIFY2(firstResult->completed && firstResult->error.isEmpty(), qPrintable(firstResult->error));
+        QVERIFY2(secondResult->completed && secondResult->error.isEmpty(), qPrintable(secondResult->error));
+        QCOMPARE(firstResult->joined(), packet);
+        QCOMPARE(secondResult->joined(), packet);
+    }
+
+    void unsupportedEmbeddedConfigurationRejectedBeforePublication()
+    {
+        QString error;
+        auto    description = Codeflow::inspect(
+            {
+                {         "code",  source()},
+                {"executionMode", "unknown"}
+        },
+            &error);
+        QVERIFY(description.isEmpty());
+        QVERIFY(error.contains("executionMode"));
+        description = Codeflow::inspect(
+            {
+                {         "code",                                 source()},
+                {"executionMode",                               "embedded"},
+                {       "python", "missing-virtual-environment/python.exe"}
+        },
+            &error);
+        QVERIFY(description.isEmpty());
+        QVERIFY(!error.isEmpty());
+        const auto valid = Codeflow::inspect(
+            {
+                {         "code",   source()},
+                {"executionMode", "embedded"}
+        },
+            &error);
+        if (valid.isEmpty() && error.contains("unavailable in this build"))
+        {
+            QSKIP("Optional embedded runtime was not built");
+        }
+        QVERIFY2(!valid.isEmpty(), qPrintable(error));
+        description = Codeflow::inspect(
+            {
+                {"code", source("return data", "    child = Node('native.bypass')\n")},
+                {"executionMode", "embedded"}
+        },
+            &error);
+        QVERIFY(description.isEmpty());
+        QVERIFY2(error.contains("Node children"), qPrintable(error));
+    }
+
     void inlineNativeCatalogAndRoundtrip()
     {
         Fixture fixture;

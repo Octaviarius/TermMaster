@@ -21,10 +21,10 @@
 #include <QPushButton>
 #include <QRegularExpression>
 #include <QSaveFile>
+#include <QScrollArea>
 #include <QShortcut>
 #include <QSpinBox>
 #include <QSplitter>
-#include <QStyle>
 #include <QSyntaxHighlighter>
 #include <QTabWidget>
 #include <QTextBlock>
@@ -33,6 +33,7 @@
 #include <QToolBar>
 #include <QUuid>
 #include <QVBoxLayout>
+#include <Termaster/Core/Gui/Icons.h>
 #include <Termaster/Core/Gui/Settings/SettingsFormWidget.h>
 #include <Termaster/Core/Processing/ProcessorFixture.h>
 #include <atomic>
@@ -296,23 +297,24 @@ struct SourceEditorDialog::Data
     QString                                              loadedPath;
     QByteArray                                           loadedDigest;
     QByteArray                                           checkedDigest;
-    CodeEditor*                                          editor      = nullptr;
-    QLineEdit*                                           name        = nullptr;
-    QLineEdit*                                           file        = nullptr;
-    QLineEdit*                                           runtime     = nullptr;
-    QLineEdit*                                           className   = nullptr;
-    QComboBox*                                           port        = nullptr;
-    QComboBox*                                           format      = nullptr;
-    QComboBox*                                           encoding    = nullptr;
-    QPlainTextEdit*                                      input       = nullptr;
-    QPlainTextEdit*                                      output      = nullptr;
-    QTextBrowser*                                        diagnostics = nullptr;
-    QProcess*                                            environment = nullptr;
-    QLabel*                                              status      = nullptr;
-    QPlainTextEdit*                                      ports       = nullptr;
-    QVBoxLayout*                                         properties  = nullptr;
-    SettingsFormWidget*                                  formWidget  = nullptr;
-    SettingsFormModel*                                   form        = nullptr;
+    CodeEditor*                                          editor        = nullptr;
+    QLineEdit*                                           name          = nullptr;
+    QLineEdit*                                           file          = nullptr;
+    QLineEdit*                                           runtime       = nullptr;
+    QComboBox*                                           executionMode = nullptr;
+    QLineEdit*                                           className     = nullptr;
+    QComboBox*                                           port          = nullptr;
+    QComboBox*                                           format        = nullptr;
+    QComboBox*                                           encoding      = nullptr;
+    QPlainTextEdit*                                      input         = nullptr;
+    QPlainTextEdit*                                      output        = nullptr;
+    QTextBrowser*                                        diagnostics   = nullptr;
+    QProcess*                                            environment   = nullptr;
+    QLabel*                                              status        = nullptr;
+    QPlainTextEdit*                                      ports         = nullptr;
+    QVBoxLayout*                                         properties    = nullptr;
+    SettingsFormWidget*                                  formWidget    = nullptr;
+    SettingsFormModel*                                   form          = nullptr;
     std::unique_ptr<Settings>                            settings;
     std::shared_ptr<const SettingsSchema>                schema;
     std::shared_ptr<std::atomic_bool>                    cancelled;
@@ -346,6 +348,10 @@ struct SourceEditorDialog::Data
         result.insert("stopTimeoutMs", stopTimeout->value());
         result.insert(tools->runtimeKey, runtime->text());
         result.insert("className", className->text());
+        if (executionMode)
+        {
+            result.insert("executionMode", executionMode->currentData());
+        }
         result.insert("directory", workspaceDirectory.isEmpty() ? directory : workspaceDirectory);
         return result;
     }
@@ -438,19 +444,28 @@ SourceEditorDialog::SourceEditorDialog(QVariantMap                              
     auto* layout  = new QVBoxLayout(this);
     auto* toolbar = new QToolBar(this);
     toolbar->setToolButtonStyle(Qt::ToolButtonIconOnly);
-    layout->addWidget(toolbar);
-    const auto action = [this, toolbar](const QString&         title,
-                                        QStyle::StandardPixmap icon,
-                                        const QKeySequence&    shortcut,
-                                        std::function<void()>  callback) {
-        auto* item = toolbar->addAction(style()->standardIcon(icon), title);
+    layout->setSpacing(6);
+    layout->setContentsMargins(10, 10, 10, 10);
+    auto* heading = new QHBoxLayout;
+    layout->addLayout(heading);
+    toolbar->setIconSize(QSize(20, 20));
+    heading->addWidget(new QLabel(tr("Name:"), this));
+    d.name = new QLineEdit(definition.value("name", d.tools->title).toString(), this);
+    heading->addWidget(d.name, 1);
+    heading->addSpacing(8);
+    heading->addWidget(toolbar);
+    const auto action = [this, toolbar](const QString&        title,
+                                        const QString&        icon,
+                                        const QKeySequence&   shortcut,
+                                        std::function<void()> callback) {
+        auto* item = toolbar->addAction(Icons::icon(icon), title);
         item->setToolTip(title);
         item->setShortcut(shortcut);
         item->setShortcutContext(Qt::WidgetWithChildrenShortcut);
         connect(item, &QAction::triggered, this, std::move(callback));
         return item;
     };
-    action(tr("Save"), QStyle::SP_DialogSaveButton, QKeySequence::Save, [this] {
+    action(tr("Save"), "save", QKeySequence::Save, [this] {
         if (_data->inlineChannels)
         {
             _check(true);
@@ -460,12 +475,12 @@ SourceEditorDialog::SourceEditorDialog(QVariantMap                              
             _save();
         }
     });
-    action(tr("Check"), QStyle::SP_DialogApplyButton, QKeySequence("Ctrl+Return"), [this] { _check(); });
-    action(tr("Test"), QStyle::SP_MediaPlay, QKeySequence("Ctrl+T"), [this] { _test(); });
-    action(tr("Apply"), QStyle::SP_DialogOkButton, QKeySequence("Ctrl+Shift+Return"), [this] { _check(true); });
+    action(tr("Check"), "Check", QKeySequence("Ctrl+Return"), [this] { _check(); });
+    action(tr("Test"), "play", QKeySequence("Ctrl+T"), [this] { _test(); });
+    action(tr("Apply"), "arrow-right", QKeySequence("Ctrl+Shift+Return"), [this] { _check(true); });
     toolbar->addSeparator();
-    d.restart = action(tr("Restart"), QStyle::SP_BrowserReload, {}, [this] { emit restartRequested(_data->id); });
-    action(tr("Stop"), QStyle::SP_MediaStop, {}, [this] {
+    d.restart = action(tr("Restart"), "rotate-cw", {}, [this] { emit restartRequested(_data->id); });
+    action(tr("Stop"), "square", {}, [this] {
         if (_data->cancelled)
         {
             _data->cancelled->store(true);
@@ -475,11 +490,14 @@ SourceEditorDialog::SourceEditorDialog(QVariantMap                              
             emit stopRequested(_data->id);
         }
     });
-    action(tr("Help"), QStyle::SP_DialogHelpButton, QKeySequence::HelpContents, [this] { emit helpRequested(); });
+    action(tr("Help"), "Help", QKeySequence::HelpContents, [this] { emit helpRequested(); });
+    auto* executionHost   = new QWidget(this);
+    auto* executionLayout = new QVBoxLayout(executionHost);
+    executionLayout->setContentsMargins(8, 8, 8, 8);
     auto* fields = new QFormLayout;
-    d.fields     = fields;
+    executionLayout->addLayout(fields);
+    d.fields = fields;
     fields->setLabelAlignment(Qt::AlignRight);
-    d.name      = new QLineEdit(definition.value("name", d.tools->title).toString(), this);
     d.file      = new QLineEdit(d.originalSource.value("file").toString(), this);
     d.runtime   = new QLineEdit(d.originalSource
                                     .value(d.tools->runtimeKey,
@@ -487,7 +505,44 @@ SourceEditorDialog::SourceEditorDialog(QVariantMap                              
                                     .toString(),
                                 this);
     d.className = new QLineEdit(d.originalSource.value("className", d.tools->defaultClass).toString(), this);
-    fields->addRow(tr("Display name:"), d.name);
+    fields->setFieldGrowthPolicy(QFormLayout::AllNonFixedFieldsGrow);
+    fields->setRowWrapPolicy(QFormLayout::WrapLongRows);
+    if (!d.tools->executionModes.isEmpty())
+    {
+        d.executionMode = new QComboBox(executionHost);
+        d.executionMode->setObjectName("sourceExecutionMode");
+        for (const auto& mode : d.tools->executionModes)
+        {
+            d.executionMode->addItem(mode.title, mode.id);
+        }
+        const auto selected = d.originalSource.value("executionMode", d.tools->defaultExecutionMode).toString();
+        const int  index    = d.executionMode->findData(selected);
+        if (index < 0 && !selected.isEmpty())
+        {
+            d.executionMode->addItem(tr("Unavailable: %1").arg(selected), selected);
+        }
+        d.executionMode->setCurrentIndex(qMax(0, d.executionMode->findData(selected)));
+        fields->addRow(tr("Execution:"), d.executionMode);
+        auto* description = new QLabel(executionHost);
+        description->setObjectName("sourceExecutionDescription");
+        description->setWordWrap(true);
+        fields->addRow(description);
+        const auto updateDescription = [this, description] {
+            QString text;
+            for (const auto& mode : _data->tools->executionModes)
+            {
+                if (mode.id == _data->executionMode->currentData().toString())
+                {
+                    text = mode.description;
+                    break;
+                }
+            }
+            description->setText(text);
+            description->setVisible(!text.isEmpty());
+        };
+        connect(d.executionMode, &QComboBox::currentIndexChanged, this, updateDescription);
+        updateDescription();
+    }
     const auto browseRow = [this](QLineEdit* edit, std::function<void()> browse) {
         auto* row = new QWidget(this);
         auto* box = new QHBoxLayout(row);
@@ -545,30 +600,47 @@ SourceEditorDialog::SourceEditorDialog(QVariantMap                              
         control->setValue(d.originalSource.value(key, fallback).toInt());
         return control;
     };
-    d.startupTimeout    = timeoutControl("startupTimeoutMs", 3500);
-    d.packetTimeout     = timeoutControl("timeoutMs", 1000);
-    d.stopTimeout       = timeoutControl("stopTimeoutMs", 250);
-    auto* runtime       = new QWidget(this);
-    auto* runtimeLayout = new QHBoxLayout(runtime);
-    runtimeLayout->setContentsMargins(0, 0, 0, 0);
-    runtimeLayout->addWidget(new QLabel(tr("Startup:"), runtime));
-    runtimeLayout->addWidget(d.startupTimeout);
-    runtimeLayout->addWidget(new QLabel(tr("Packet:"), runtime));
-    runtimeLayout->addWidget(d.packetTimeout);
-    runtimeLayout->addWidget(new QLabel(tr("Stop grace:"), runtime));
-    runtimeLayout->addWidget(d.stopTimeout);
-    fields->addRow(tr("Runtime limits:"), runtime);
-    layout->addLayout(fields);
-    auto* environmentActions = new QHBoxLayout;
+    d.startupTimeout = timeoutControl("startupTimeoutMs", 3500);
+    d.packetTimeout  = timeoutControl("timeoutMs", 1000);
+    d.stopTimeout    = timeoutControl("stopTimeoutMs", 250);
+    fields->addRow(tr("Startup:"), d.startupTimeout);
+    fields->addRow(tr("Packet:"), d.packetTimeout);
+    fields->addRow(tr("Stop grace:"), d.stopTimeout);
+    if (d.executionMode)
+    {
+        const auto updateDeadlines = [this] {
+            bool supported = true;
+            for (const auto& mode : _data->tools->executionModes)
+            {
+                if (mode.id == _data->executionMode->currentData().toString())
+                {
+                    supported = mode.supportsDeadlines;
+                }
+            }
+            for (auto* control : {_data->startupTimeout, _data->packetTimeout, _data->stopTimeout})
+            {
+                control->setEnabled(supported);
+                control->setToolTip(
+                    supported ? QString {} :
+                                tr("This execution mode uses cooperative cancellation and cannot enforce deadlines."));
+            }
+        };
+        connect(d.executionMode, &QComboBox::currentIndexChanged, this, updateDeadlines);
+        updateDeadlines();
+    }
+    auto* environmentActions = new QVBoxLayout;
     for (int index = 0; index < d.tools->environmentActions.size(); ++index)
     {
         auto* button = new QPushButton(d.tools->environmentActions[index].title, this);
         environmentActions->addWidget(button);
         connect(button, &QPushButton::clicked, this, [this, index] { _environment(index); });
     }
-    environmentActions->addStretch();
-    layout->addLayout(environmentActions);
-    auto* find   = new QHBoxLayout;
+    executionLayout->addLayout(environmentActions);
+    executionLayout->addStretch();
+    auto* findHost = new QWidget(this);
+    findHost->setObjectName("sourceFindBar");
+    auto* find = new QHBoxLayout(findHost);
+    find->setContentsMargins(0, 0, 0, 0);
     auto* search = new QLineEdit(this);
     search->setPlaceholderText(tr("Find (literal, case sensitive)"));
     auto* replacement = new QLineEdit(this);
@@ -581,7 +653,11 @@ SourceEditorDialog::SourceEditorDialog(QVariantMap                              
     find->addWidget(next);
     find->addWidget(replace);
     find->addWidget(replaceAll);
-    layout->addLayout(find);
+    auto* hideFind = new QPushButton(tr("Close"), findHost);
+    find->addWidget(hideFind);
+    connect(hideFind, &QPushButton::clicked, findHost, &QWidget::hide);
+    layout->addWidget(findHost);
+    findHost->hide();
     auto* vertical   = new QSplitter(Qt::Vertical, this);
     auto* horizontal = new QSplitter(Qt::Horizontal, vertical);
     d.editor         = new CodeEditor(*d.tools, horizontal);
@@ -592,18 +668,30 @@ SourceEditorDialog::SourceEditorDialog(QVariantMap                              
     d.editor->setPlainText(
         d.originalSource.value("code", d.tools->templateSource ? d.tools->templateSource(2) : QString {}).toString());
     d.editor->document()->setModified(false);
-    auto* preview      = new QTabWidget(horizontal);
+    auto* preview = new QTabWidget(horizontal);
+    preview->setObjectName("sourceInspector");
+    preview->setMinimumWidth(260);
     auto* propertyHost = new QWidget(preview);
     d.properties       = new QVBoxLayout(propertyHost);
+    d.properties->setAlignment(Qt::AlignTop);
     d.properties->addWidget(new QLabel(tr("Check the source to preview declared properties."), propertyHost));
     preview->addTab(propertyHost, tr("Properties"));
     d.ports = new QPlainTextEdit(preview);
     d.ports->setReadOnly(true);
     preview->addTab(d.ports, tr("Ports"));
+    auto* executionScroll = new QScrollArea(preview);
+    executionScroll->setWidgetResizable(true);
+    executionScroll->setFrameShape(QFrame::NoFrame);
+    executionScroll->setWidget(executionHost);
+    preview->addTab(executionScroll, tr("Execution"));
     horizontal->setStretchFactor(0, 3);
     horizontal->setStretchFactor(1, 1);
-    auto* testHost    = new QWidget(vertical);
-    auto* tests       = new QVBoxLayout(testHost);
+    horizontal->setSizes({840, 310});
+    vertical->setCollapsible(0, false);
+    auto* testHost = new QWidget(vertical);
+    auto* tests    = new QVBoxLayout(testHost);
+    tests->setContentsMargins(0, 0, 0, 0);
+    tests->setSpacing(4);
     auto* testOptions = new QHBoxLayout;
     d.port            = new QComboBox(testHost);
     d.port->setSizeAdjustPolicy(QComboBox::AdjustToContents);
@@ -613,11 +701,11 @@ SourceEditorDialog::SourceEditorDialog(QVariantMap                              
     d.format->addItems({tr("HEX"), tr("Text")});
     d.encoding = new QComboBox(testHost);
     d.encoding->addItems({"UTF-8", "Latin-1"});
-    testOptions->addWidget(d.port);
+    testOptions->addWidget(new QLabel(tr("Test packet:"), testHost));
+    testOptions->addWidget(d.port, 1);
     testOptions->addWidget(d.format);
     testOptions->addWidget(d.encoding);
     testOptions->addStretch();
-    tests->addLayout(testOptions);
     auto* testTabs = new QTabWidget(testHost);
     d.input        = new QPlainTextEdit(testTabs);
     d.input->setPlaceholderText(tr("Whole packet fixture. Empty input is an empty packet. HEX accepts 00 bytes."));
@@ -644,13 +732,22 @@ SourceEditorDialog::SourceEditorDialog(QVariantMap                              
     testTabs->addTab(d.input, tr("Input"));
     testTabs->addTab(d.output, tr("Output"));
     testTabs->addTab(d.diagnostics, tr("Diagnostics"));
+    testTabs->setCornerWidget(new QWidget(testTabs));
+    auto* fixtureControls = testTabs->cornerWidget();
+    fixtureControls->setLayout(testOptions);
+    testOptions->setContentsMargins(6, 0, 0, 0);
     tests->addWidget(testTabs);
     layout->addWidget(vertical, 1);
-    vertical->setSizes({450, 220});
-    d.status = new QLabel(tr("Draft — source has not been checked or executed."), this);
-    layout->addWidget(d.status);
+    vertical->setStretchFactor(0, 4);
+    vertical->setStretchFactor(1, 1);
+    vertical->setSizes({560, 150});
+    d.status     = new QLabel(tr("Draft — source has not been checked or executed."), this);
+    auto* footer = new QHBoxLayout;
+    footer->addWidget(d.status, 1);
+    d.status->setWordWrap(true);
+    layout->addLayout(footer);
     auto* close = new QPushButton(tr("Close"), this);
-    layout->addWidget(close, 0, Qt::AlignRight);
+    footer->addWidget(close);
     connect(close, &QPushButton::clicked, this, &QDialog::close);
     connect(d.editor->document(), &QTextDocument::modificationChanged, this, [this](bool dirty) {
         setWindowTitle(_data->tools->title + (dirty ? " *" : ""));
@@ -690,9 +787,17 @@ SourceEditorDialog::SourceEditorDialog(QVariantMap                              
     });
     auto* findShortcut = new QShortcut(QKeySequence::Find, this);
     findShortcut->setContext(Qt::WidgetWithChildrenShortcut);
-    connect(findShortcut, &QShortcut::activated, this, [search] {
+    connect(findShortcut, &QShortcut::activated, this, [search, findHost] {
+        findHost->show();
         search->setFocus();
         search->selectAll();
+    });
+    auto* replaceShortcut = new QShortcut(QKeySequence::Replace, this);
+    replaceShortcut->setContext(Qt::WidgetWithChildrenShortcut);
+    connect(replaceShortcut, &QShortcut::activated, this, [findHost, replacement] {
+        findHost->show();
+        replacement->setFocus();
+        replacement->selectAll();
     });
     d.editor->setObjectName("sourceSource");
     d.name->setObjectName("sourceName");

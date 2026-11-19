@@ -507,6 +507,14 @@ bool PluginManager::_scan(QString* error, bool force)
             break;
         }
 
+        // Plugin packages can contain ordinary private runtime dependencies.
+        // Only Qt plugin binaries belong in the plugin catalog; malformed or
+        // unsupported Qt metadata is still reported by _readDescription.
+        QPluginLoader description(path);
+        if (description.metaData().isEmpty())
+        {
+            continue;
+        }
         QFile              file(path);
         QCryptographicHash hash(QCryptographicHash::Sha256);
         if (!file.open(QIODevice::ReadOnly) || !hash.addData(&file))
@@ -1067,7 +1075,7 @@ void PluginManager::_readDescription(Record& record)
     info.name                     = data.value(QStringLiteral("name")).toString();
     info.version                  = data.value(QStringLiteral("version")).toString();
     if (metadata.value(QStringLiteral("IID")).toString() != QStringLiteral("org.octaviarius.Termaster.Plugin/1.0")
-        || data.value(QStringLiteral("api")).toInt(-1) != 2 || !idPattern.match(info.id).hasMatch()
+        || data.value(QStringLiteral("api")).toInt(-1) != 3 || !idPattern.match(info.id).hasMatch()
         || info.name.trimmed().isEmpty() || info.name.size() > 256 || !versionPattern.match(info.version).hasMatch()
         || !data.value(QStringLiteral("dependencies")).isArray())
     {

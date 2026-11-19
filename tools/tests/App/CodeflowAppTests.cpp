@@ -55,6 +55,11 @@ private:
         QVERIFY2(_app.plugins().rescan(&error), qPrintable(error));
         QVERIFY2(_app.plugins().setEnabled("PythonProcessor", true, &error), qPrintable(error));
         QVERIFY(_app.plugins().processors().sourceTools("codeflow"));
+        for (const auto& entry : _app.plugins().plugins())
+        {
+            QVERIFY2(!entry.info.id.isEmpty(), qPrintable(entry.path));
+            QVERIFY(entry.status != PluginManager::Status::Invalid);
+        }
     }
 
     Q_SLOT void sourceServiceLeaseBlocksUnloadAndCommandsFollowPlugin()
@@ -179,13 +184,19 @@ private:
     Q_SLOT void stopAndFaultPreserveConnection_data()
     {
         QTest::addColumn<bool>("fault");
-        QTest::newRow("explicit-stop") << false;
-        QTest::newRow("python-exception") << true;
+        QTest::addColumn<QString>("executionMode");
+        QTest::newRow("process-explicit-stop") << false << QString("process");
+        QTest::newRow("process-python-exception") << true << QString("process");
+#ifdef TERMASTER_PYTHON_EMBEDDED_TESTS
+        QTest::newRow("embedded-explicit-stop") << false << QString("embedded");
+        QTest::newRow("embedded-python-exception") << true << QString("embedded");
+#endif
     }
 
     Q_SLOT void stopAndFaultPreserveConnection()
     {
         QFETCH(bool, fault);
+        QFETCH(QString, executionMode);
         QTemporaryDir temporary;
         QVERIFY(temporary.isValid());
         QString    error;
@@ -212,8 +223,9 @@ private:
             "if data == b'FAULT':\n            raise RuntimeError('Synthetic Codeflow failure')\n        return self.prefix.encode('utf-8') + data.hex().encode('ascii')");
         code.replace("return data\n", "return self.prefix.encode('utf-8') + data\n");
         const QVariantMap source {
-            {  "code",                      code},
-            {"python", Codeflow::defaultPython()}
+            {         "code",                      code},
+            {       "python", Codeflow::defaultPython()},
+            {"executionMode",             executionMode}
         };
         std::pair<QVariantMap, QString> checked;
         std::unique_ptr<QThread>        inspection(
@@ -311,9 +323,28 @@ private:
         QCOMPARE(peer->state(), QAbstractSocket::ConnectedState);
         QVERIFY(!server.hasPendingConnections());
         QCOMPARE(controller.selectedSettings().value("processing").toMap(), processing);
+        QCOMPARE(_app.workspace()
+                     ->processorDefinitions()
+                     .value(definitionId)
+                     .toMap()
+                     .value("source")
+                     .toMap()
+                     .value("executionMode")
+                     .toString(),
+                 executionMode);
         QVERIFY2(_app.saveSession(&error), qPrintable(error));
         host.disconnectSelectedTerminal();
         QTRY_COMPARE(device->state(), SerialDevice::State::Closed);
+    }
+    Q_SLOT void usedPythonRuntimeCanUnloadAndReload()
+    {
+        QString error;
+        // Registry retirements are queued after the worker acknowledges cancellation.
+        QTRY_VERIFY_WITH_TIMEOUT(_app.plugins().processors().canRemoveOwner("PythonProcessor", &error), 5000);
+        QVERIFY2(_app.plugins().setEnabled("PythonProcessor", false, &error), qPrintable(error));
+        QVERIFY(!_app.plugins().processors().sourceTools("codeflow"));
+        QVERIFY2(_app.plugins().setEnabled("PythonProcessor", true, &error), qPrintable(error));
+        QVERIFY(_app.plugins().processors().sourceTools("codeflow"));
     }
 };
 

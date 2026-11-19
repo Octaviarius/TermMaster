@@ -3,6 +3,7 @@
 
 #include <QAction>
 #include <QApplication>
+#include <QComboBox>
 #include <QDir>
 #include <QElapsedTimer>
 #include <QFile>
@@ -15,6 +16,7 @@
 #include <QSignalSpy>
 #include <QSpinBox>
 #include <QSyntaxHighlighter>
+#include <QTabWidget>
 #include <QTemporaryDir>
 #include <QTextBlock>
 #include <QTextEdit>
@@ -146,10 +148,15 @@ private slots:
         tools->lineComment           = "//";
         tools->indentAfter           = "{";
         tools->indentWidth           = 2;
-        tools->defaultRuntime        = [] { return QString("fixture-toolchain"); };
-        tools->templateSource        = [](int) { return QString("component Demo {\n}\n"); };
-        auto highlighterDestroyed    = std::make_shared<std::atomic_int>(0);
-        tools->highlighter           = [highlighterDestroyed](QTextDocument* document) {
+        tools->executionModes        = {
+            {"standalone", "Standalone", "Runs in a separate tool process."},
+            {"hosted", "Hosted", "Runs inside the application; trusted code only.", false}
+        };
+        tools->defaultExecutionMode = "standalone";
+        tools->defaultRuntime       = [] { return QString("fixture-toolchain"); };
+        tools->templateSource       = [](int) { return QString("component Demo {\n}\n"); };
+        auto highlighterDestroyed   = std::make_shared<std::atomic_int>(0);
+        tools->highlighter          = [highlighterDestroyed](QTextDocument* document) {
             return new FixtureHighlighter(document, highlighterDestroyed);
         };
         auto inspected = std::make_shared<QVariantMap>();
@@ -195,6 +202,21 @@ private slots:
         QCOMPARE(field(dialog, "sourceRuntime", 2)->text(), QString("fixture-toolchain"));
         QCOMPARE(field(dialog, "sourceClass", 3)->text(), QString("FixtureComponent"));
         QVERIFY(inspected->isEmpty());
+        auto* modes = dialog.findChild<QComboBox*>("sourceExecutionMode");
+        QVERIFY(modes);
+        QCOMPARE(modes->currentData().toString(), QString("standalone"));
+        auto* inspector = dialog.findChild<QTabWidget*>("sourceInspector");
+        QVERIFY(inspector);
+        inspector->setCurrentIndex(2);
+        QVERIFY(modes->isVisible());
+        modes->setCurrentIndex(modes->findData("hosted"));
+        QVERIFY(!dialog.findChild<QSpinBox*>("timeoutMs")->isEnabled());
+        QCOMPARE(dialog.findChild<QLabel*>("sourceExecutionDescription")->text(),
+                 QString("Runs inside the application; trusted code only."));
+        inspector->setCurrentIndex(0);
+        auto* findBar = dialog.findChild<QWidget*>("sourceFindBar");
+        QVERIFY(findBar);
+        QVERIFY(findBar->isHidden());
         auto* editor = sourceEditor(dialog);
         QVERIFY(editor);
         QCOMPARE(editor->toPlainText(), QString("component Demo {\n}\n"));
@@ -215,6 +237,16 @@ private slots:
         QCOMPARE(applied.value("defaults").toMap().value("width").toInt(), 3);
         QCOMPARE(inspected->value("compiler").toString(), QString("fixture-toolchain"));
         QCOMPARE(inspected->value("className").toString(), QString("FixtureComponent"));
+        QCOMPARE(inspected->value("executionMode").toString(), QString("hosted"));
+        QCOMPARE(applied.value("source").toMap().value("executionMode").toString(), QString("hosted"));
+        SourceEditorDialog reopened(applied, tools, registry, widgets, {});
+        QCOMPARE(reopened.findChild<QComboBox*>("sourceExecutionMode")->currentData().toString(), QString("hosted"));
+        modes->setCurrentIndex(modes->findData("standalone"));
+        QVERIFY(dialog.findChild<QSpinBox*>("timeoutMs")->isEnabled());
+        action(dialog, "Apply")->trigger();
+        QTRY_COMPARE_WITH_TIMEOUT(applied.value("source").toMap().value("executionMode").toString(),
+                                  QString("standalone"),
+                                  3000);
         QVERIFY(!inspected->contains("python"));
         QVERIFY(!applied.value("source").toMap().contains("file"));
         editor->setPlainText("fixture-failure");
@@ -691,6 +723,18 @@ private slots:
         const QPixmap image  = dialog.grab();
         QVERIFY(!image.isNull());
         QVERIFY(image.save(QDir(destination).filePath("CodeflowEditor-" + suffix + ".png")));
+        auto* inspector = dialog.findChild<QTabWidget*>("sourceInspector");
+        QVERIFY(inspector);
+        inspector->setCurrentIndex(2);
+        QTest::qWait(100);
+        QVERIFY(dialog.grab().save(QDir(destination).filePath("CodeflowEditor-Execution-" + suffix + ".png")));
+        auto* mode = dialog.findChild<QComboBox*>("sourceExecutionMode");
+        QVERIFY(mode);
+        QVERIFY(mode->findData("embedded") >= 0);
+        mode->setCurrentIndex(mode->findData("embedded"));
+        QVERIFY(!dialog.findChild<QSpinBox*>("timeoutMs")->isEnabled());
+        QTest::qWait(100);
+        QVERIFY(dialog.grab().save(QDir(destination).filePath("CodeflowEditor-Embedded-" + suffix + ".png")));
     }
 };
 QTEST_MAIN(CodeflowEditorTests)

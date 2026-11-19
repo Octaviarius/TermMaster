@@ -115,6 +115,11 @@ if(TARGET PythonProcessorBackend)
         TERMASTER_PYTHON_PLUGIN_FILE="$<TARGET_FILE:PythonProcessor>"
         TERMASTER_SOCKET_PLUGIN_FILE="$<TARGET_FILE:SocketTerminal>"
     )
+    if(TARGET EmbeddedPythonRuntime)
+        target_compile_definitions(CodeflowAppTests PRIVATE
+            TERMASTER_PYTHON_EMBEDDED_TESTS
+        )
+    endif()
     add_dependencies(CodeflowAppTests SocketTerminal PythonProcessor PythonRuntime)
     add_test(NAME CodeflowAppTests COMMAND CodeflowAppTests -o -,txt)
     set_tests_properties(CodeflowAppTests PROPERTIES

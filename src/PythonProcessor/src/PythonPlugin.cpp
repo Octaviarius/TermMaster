@@ -1,6 +1,7 @@
 #include "PythonPlugin.h"
 
 #include "Codeflow.h"
+#include "Embedded/EmbeddedService.h"
 
 #include <exception>
 void PythonPlugin::setHost(PluginHost* host)
@@ -27,11 +28,12 @@ bool PythonPlugin::startup(QString* error)
     _state = State::Starting;
     try
     {
-        _host->registerProcessorProvider("codeflow", Codeflow::provider());
+        _runtime = std::make_shared<EmbeddedService>();
+        _host->registerProcessorProvider("codeflow", Codeflow::provider(_runtime));
         _provider = true;
         for (int channels : {1, 2})
         {
-            auto       type = Codeflow::inlineType(channels);
+            auto       type = Codeflow::inlineType(channels, _runtime);
             const auto id   = type.id;
             _host->registerProcessorType(std::move(type));
             _types.append(id);
@@ -68,6 +70,7 @@ bool PythonPlugin::shutdown(QString* error)
         }
         _provider = false;
     }
+    _runtime.reset();
     _state = State::Stopped;
     return true;
 }

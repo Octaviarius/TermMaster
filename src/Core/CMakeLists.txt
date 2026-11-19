@@ -310,6 +310,8 @@ qt_add_resources(Core "processorIcons"
         "Res/Icons/Processing.svg"
         "Res/Icons/Lineflow.svg"
         "Res/Icons/Code.svg"
+        "Res/Icons/Help.svg"
+        "Res/Icons/Check.svg"
 )
 
 # Use the platform zlib when available; the selected Qt kit also provides its bundled headers.

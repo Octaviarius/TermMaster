@@ -1,4 +1,4 @@
-"""Cooperative embedded baseline using the production SDK, without stdio changes."""
+"""Cooperative embedded execution using the production SDK, without stdio changes."""
 import asyncio
 import hashlib
 import inspect
@@ -64,7 +64,7 @@ class Engine:
         if expected is not None and any(self.description.get(k) != v for k, v in expected.items()):
             raise ValueError("embedded descriptor changed since approval")
         if self.description["nodes"]:
-            raise ValueError("embedded prototype does not support Node child RPC")
+            raise ValueError("Embedded execution does not support declared Node children; select Process execution")
         if cls.__init__ is not Processor.__init__:
             raise TypeError("initialize Processor state in start(), not __init__")
         self.events = []
@@ -73,6 +73,7 @@ class Engine:
         self.stopping = False
         self.stopped = False
         self.failure = ""
+        self.diagnostics = ""
         self._max_bytes = limits["maxBytes"]
         self._max_chunks = limits["maxChunks"]
         self._pending_bytes = 0
@@ -80,14 +81,18 @@ class Engine:
         self._loop_closed = False
         outputs = list(descriptors(cls, Output).values())
         self.context = Context(lambda output, data, request: self._output(outputs.index(output), data, request),
-                               self._unsupported, lambda level, message: None, limits)
+                               self._unsupported, self._log, limits)
         self.instance = cls.__new__(cls)
         Processor.__init__(self.instance, parameters=parameters, directory=directory, context=self.context)
         self.loop = asyncio.new_event_loop()
         self.start_task = self.loop.create_task(self._start())
 
+    def _log(self, level, message):
+        if len(self.diagnostics) < 65536:
+            self.diagnostics = (self.diagnostics + str(level) + ": " + str(message) + "\n")[:65536]
+
     async def _unsupported(self, *args):
-        raise RuntimeError("embedded prototype does not support Node child RPC")
+        raise RuntimeError("Embedded execution does not support declared Node children; select Process execution")
 
     def _output(self, port, data, request):
         if self._pending_bytes + len(data) > self._max_bytes or self._pending_chunks >= self._max_chunks:
@@ -141,6 +146,15 @@ class Engine:
         except BaseException:
             self.failure = traceback.format_exc()[-32768:]
         finally:
+            # Cancellation of an asyncio Future does not stop its native worker.
+            # Join the loop's executor before acknowledging processor quiescence.
+            pending = [task for task in asyncio.all_tasks(self.loop)
+                       if task is not asyncio.current_task() and not task.done()]
+            for task in pending:
+                task.cancel()
+            await asyncio.gather(*pending, return_exceptions=True)
+            await self.loop.shutdown_asyncgens()
+            await self.loop.shutdown_default_executor()
             self.stopped = True
 
     def cancel(self):

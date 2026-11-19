@@ -5,11 +5,17 @@
 #include <atomic>
 #include <memory>
 
-/** Explicit single-interpreter prototype owner; finalize on the initializing
+#ifdef TERMASTER_EMBEDDED_BUILD
+#define TERMASTER_EMBEDDED_API Q_DECL_EXPORT
+#else
+#define TERMASTER_EMBEDDED_API Q_DECL_IMPORT
+#endif
+
+/** Explicit single-interpreter owner; finalize on the initializing
  * thread only after every processor has acknowledged cancellation and workers joined.
  * Arbitrary Python/native calls have no forced cancellation or memory isolation.
  */
-class EmbeddedRuntime
+class TERMASTER_EMBEDDED_API EmbeddedRuntime
 {
 public:
     EmbeddedRuntime();
@@ -25,6 +31,7 @@ public:
                                              const QVariantMap&       parameters,
                                              const Processor::Limits& limits,
                                              QString*                 error = nullptr);
+    bool                              initialized() const;
     QString                           version() const;
     int                               instanceCount() const;
 
@@ -32,3 +39,14 @@ private:
     struct Data;
     std::unique_ptr<Data> _data;
 };
+
+/** Optional helper entry points; the application backend resolves these lazily. */
+extern "C" TERMASTER_EMBEDDED_API EmbeddedRuntime* termasterEmbeddedStart(const QString& home,
+                                                                          const QString& sdk,
+                                                                          const QString& host,
+                                                                          QString*       error);
+extern "C" TERMASTER_EMBEDDED_API bool             termasterEmbeddedStop(EmbeddedRuntime* runtime, QString* error);
+extern "C" TERMASTER_EMBEDDED_API Processor*       termasterEmbeddedCreate(const QVariantMap&       source,
+                                                                           const QVariantMap&       parameters,
+                                                                           const Processor::Limits& limits,
+                                                                           QString*                 error);

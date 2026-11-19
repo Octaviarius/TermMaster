@@ -17,7 +17,7 @@ function(add_plugin_fixture fixture_target fixture_id fixture_version fixture_de
         string(APPEND fixture_deps_json "\"${dependency}\"")
     endforeach()
     file(WRITE "${fixture_json}"
-        "{\"api\":2,\"id\":\"${fixture_id}\",\"name\":\"${fixture_id}\","
+        "{\"api\":3,\"id\":\"${fixture_id}\",\"name\":\"${fixture_id}\","
         "\"version\":\"${fixture_version}\",\"dependencies\":[${fixture_deps_json}]}"
     )
     configure_file(Fixture.cpp.in "${fixture_target}.cpp" @ONLY)
