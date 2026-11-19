@@ -225,6 +225,10 @@
     },
     "Licenses/Qt/LGPL-3.0-only.txt": {
       "upstream": "https://raw.githubusercontent.com/qt/qtbase/025bdad1/LICENSES/LGPL-3.0-only.txt"
+    },
+    "Licenses/cpython.txt": {
+      "upstream": "CPython 3.13.16 installed LICENSE.txt; https://www.python.org/downloads/release/python-31316/",
+      "sha256": "76900732e5f075b725f754000ad5cab1b2cf89e355c1570138476956b6413cd3"
     }
   },
   "runtimeRoots": [
@@ -944,6 +948,7 @@
     "Licenses/Qt/zlib.txt": "34728a0457153ee4979ba0093bfff7af2c2416fff68f9e01d47aff71722a2aae",
     "Licenses/sljit.txt": "37c7a090fc61388430d63fc97bf8a22ffce92d3ca2249aac572cfaf411d3070f",
     "Licenses/valijson.txt": "4ee8628c25c2a60e343853f0c416481f80914a28d038bcbf9a5bca3ac5fd4de3",
-    "Licenses/yaml-cpp.txt": "c06fd4ee9241e3b6841fcee5d471475be412c822ddf2876af17127acd426c011"
+    "Licenses/yaml-cpp.txt": "c06fd4ee9241e3b6841fcee5d471475be412c822ddf2876af17127acd426c011",
+    "Licenses/cpython.txt": "76900732e5f075b725f754000ad5cab1b2cf89e355c1570138476956b6413cd3"
   }
 }

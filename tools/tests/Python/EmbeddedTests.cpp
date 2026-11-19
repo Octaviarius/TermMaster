@@ -1,6 +1,8 @@
 #include "../../../src/PythonProcessor/src/Embedded/EmbeddedRuntime.h"
 
 #include <QElapsedTimer>
+#include <QFile>
+#include <QTemporaryDir>
 #include <QTest>
 
 namespace
@@ -204,6 +206,48 @@ private slots:
         QVERIFY(tx->output.first().bytes.isEmpty());
     }
 
+    void cancellationDrainsNativeExecutorBeforeAcknowledgement()
+    {
+        QTemporaryDir directory;
+        QVERIFY(directory.isValid());
+        QString    error;
+        const auto root = directory.path().replace("'", "\\'");
+        const auto extra
+            = QString(
+                  "    def work(self):\n"
+                  "        import time\n        from pathlib import Path\n"
+                  "        root = Path(r'%1')\n        (root / 'started').touch()\n"
+                  "        deadline = time.monotonic() + 2\n"
+                  "        while not (root / 'release').exists() and time.monotonic() < deadline: time.sleep(0.002)\n"
+                  "        (root / 'finished').touch()\n")
+                  .arg(root);
+        auto processor = EmbeddedRuntime::create(
+            {
+                {"code", script("await asyncio.to_thread(self.work)\n        return data", extra)}
+        },
+            {},
+            {},
+            &error);
+        QVERIFY2(processor, qPrintable(error));
+        Stop stop {processor.get()};
+        auto accepted = Processor::AcceptResult::WouldBlock;
+        QVERIFY(wait([&] {
+            accepted = processor->accept({"packet", 0}, {});
+            return accepted != Processor::AcceptResult::WouldBlock;
+        }));
+        QCOMPARE(accepted, Processor::AcceptResult::Accepted);
+        QVERIFY(wait([&] { return QFile::exists(directory.filePath("started")); }));
+        auto stopped = std::make_shared<bool>(false);
+        processor->cancel([stopped] { *stopped = true; });
+        QTest::qWait(20);
+        QVERIFY(!*stopped);
+        QFile release(directory.filePath("release"));
+        QVERIFY(release.open(QIODevice::WriteOnly));
+        release.close();
+        QVERIFY(wait([stopped] { return *stopped; }));
+        QVERIFY(QFile::exists(directory.filePath("finished")));
+    }
+
     void nodeRpcRejectedAndInvalidSource()
     {
         QString error;
@@ -222,7 +266,7 @@ private slots:
             {},
             {},
             &error));
-        QVERIFY(error.contains("does not support Node child RPC"));
+        QVERIFY(error.contains("does not support declared Node children"));
     }
 
     void cleanupTestCase()

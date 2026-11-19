@@ -1,6 +1,16 @@
 #define PY_SSIZE_T_CLEAN
 // clang-format off
+// The optional CPython installation uses its release ABI in both Qt configurations.
+#include <cstdio>
+#ifdef _DEBUG
+#define TERMASTER_RESTORE_DEBUG
+#undef _DEBUG
+#endif
 #include <Python.h>
+#ifdef TERMASTER_RESTORE_DEBUG
+#define _DEBUG
+#undef TERMASTER_RESTORE_DEBUG
+#endif
 #include "EmbeddedRuntime.h"
 // clang-format on
 #include <QFile>
@@ -129,6 +139,10 @@ public:
     {
         return _configuration;
     }
+    QString diagnostics() const override
+    {
+        return _diagnostics;
+    }
     int inputCount() const override
     {
         return _ports;
@@ -139,7 +153,9 @@ public:
     }
     void begin()
     {
-        _pump();
+        // Start only after the factory returns and the executor subscribes to
+        // output/error channels. Synchronous start failures must be observable.
+        _timer.start();
     }
 
     AcceptResult accept(Chunk input, Callbacks callbacks) override
@@ -226,6 +242,7 @@ private:
     std::vector<std::function<void()>> _cancelled;
     quint64                            _sequence = 0;
     QString                            _failure;
+    QString                            _diagnostics;
     bool                               _ready     = false;
     bool                               _stopping  = false;
     bool                               _quiescent = false;
@@ -267,6 +284,8 @@ private:
             }
             return;
         }
+        Object diagnostics(PyObject_GetAttrString(_engine, "diagnostics"));
+        _diagnostics       = text(diagnostics.get());
         _ready             = PyObject_IsTrue(PyTuple_GetItem(result.get(), 1)) == 1;
         const bool stopped = PyObject_IsTrue(PyTuple_GetItem(result.get(), 2)) == 1;
         const bool busy    = PyObject_IsTrue(PyTuple_GetItem(result.get(), 3)) == 1;
@@ -504,6 +523,11 @@ std::unique_ptr<Processor> EmbeddedRuntime::create(const QVariantMap&       sour
     return result;
 }
 
+bool EmbeddedRuntime::initialized() const
+{
+    return active == _data.get();
+}
+
 QString EmbeddedRuntime::version() const
 {
     return _data->version;
@@ -511,4 +535,31 @@ QString EmbeddedRuntime::version() const
 int EmbeddedRuntime::instanceCount() const
 {
     return _data->instances.load();
+}
+
+extern "C" EmbeddedRuntime* termasterEmbeddedStart(const QString& home,
+                                                   const QString& sdk,
+                                                   const QString& host,
+                                                   QString*       error)
+{
+    auto runtime = std::make_unique<EmbeddedRuntime>();
+    return runtime->initialize(home, sdk, host, error) ? runtime.release() : nullptr;
+}
+
+extern "C" bool termasterEmbeddedStop(EmbeddedRuntime* runtime, QString* error)
+{
+    if (!runtime->finalize(error) && runtime->initialized())
+    {
+        return false;
+    }
+    delete runtime;
+    return true;
+}
+
+extern "C" Processor* termasterEmbeddedCreate(const QVariantMap&       source,
+                                              const QVariantMap&       parameters,
+                                              const Processor::Limits& limits,
+                                              QString*                 error)
+{
+    return EmbeddedRuntime::create(source, parameters, limits, error).release();
 }

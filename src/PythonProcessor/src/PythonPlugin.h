@@ -4,6 +4,8 @@
 #include <Termaster/Core/Plugin/Plugin.h>
 #include <Termaster/Core/Plugin/PluginHost.h>
 
+class EmbeddedService;
+
 class PythonPlugin final : public QObject, public Plugin, public HostedPlugin
 {
     Q_OBJECT
@@ -17,8 +19,9 @@ public:
     State state() const override;
 
 private:
-    PluginHost* _host     = nullptr;
-    State       _state    = State::Stopped;
-    bool        _provider = false;
-    QStringList _types;
+    PluginHost*                      _host     = nullptr;
+    State                            _state    = State::Stopped;
+    bool                             _provider = false;
+    QStringList                      _types;
+    std::shared_ptr<EmbeddedService> _runtime;
 };

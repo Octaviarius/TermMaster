@@ -5,6 +5,8 @@
 #include <atomic>
 #include <memory>
 
+class EmbeddedService;
+
 /** Python source inspection and bounded isolated Codeflow execution. */
 class Codeflow
 {
@@ -18,7 +20,7 @@ public:
                                                    int                channels,
                                                    const QVariantMap& configuration);
     static QVariantMap            inlineConfiguration(const QVariantMap& definition);
-    static ProcessorCatalog::Type inlineType(int channels);
+    static ProcessorCatalog::Type inlineType(int channels, std::shared_ptr<EmbeddedService> runtime = {});
     /** Blocking inspection for a worker thread; never call on the GUI thread. */
     static QVariantMap                inspect(const QVariantMap&                source,
                                               QString*                          error     = nullptr,
@@ -27,7 +29,7 @@ public:
                                                  const QString&     title,
                                                  const QVariantMap& source,
                                                  const QVariantMap& description);
-    static ProcessorCatalog::Provider provider();
+    static ProcessorCatalog::Provider provider(std::shared_ptr<EmbeddedService> runtime = {});
     static std::shared_ptr<const ProcessorCatalog::SourceTools> sourceTools();
     static void registerProvider(ProcessorCatalog& catalog, const QString& owner = "test.python");
 };

@@ -1,5 +1,6 @@
 #include "Codeflow.h"
 
+#include "Embedded/EmbeddedService.h"
 #include "Gui/PythonHighlighter.h"
 
 #include <QCoreApplication>
@@ -47,6 +48,16 @@ bool fail(QString* error, const QString& text)
         *error = text;
     }
     return false;
+}
+
+bool executionMode(const QVariantMap& source, QString* error)
+{
+    const auto mode = source.value("executionMode", "process");
+    if (mode.typeId() != QMetaType::QString || (mode != "process" && mode != "embedded"))
+    {
+        return fail(error, "Python source.executionMode must be process or embedded");
+    }
+    return mode != "embedded" || EmbeddedService::compatible(source, error);
 }
 
 int timeout(const QVariantMap& source, const QString& key, int fallback)
@@ -890,13 +901,24 @@ private:
         }
     }
 };
-std::unique_ptr<Processor> createScript(const QVariantMap&                            source,
+std::unique_ptr<Processor> createScript(const std::shared_ptr<EmbeddedService>&       runtime,
+                                        const QVariantMap&                            source,
                                         const QVariantMap&                            parameters,
                                         const ProcessorCatalog::Provider::References& references,
                                         const Processor::Limits&                      limits,
                                         QString*                                      error,
                                         const QVariantMap&                            reportedConfiguration = {})
 {
+    if (!executionMode(source, error))
+    {
+        return {};
+    }
+    if (source.value("executionMode", "process") == "embedded")
+    {
+        const auto resolved = sourceForExecution(source, limits.directory, error);
+        return resolved.isEmpty() ? std::unique_ptr<Processor> {} :
+                                    runtime->create(resolved, parameters, limits, reportedConfiguration, error);
+    }
     const auto graphId = limits.executionId.isEmpty() ? QUuid::createUuid().toString(QUuid::WithoutBraces) :
                                                         limits.executionId;
     auto       python  = source.value("python").toString();
@@ -1021,8 +1043,12 @@ QVariantMap Codeflow::inlineConfiguration(const QVariantMap& definition)
     };
 }
 
-ProcessorCatalog::Type Codeflow::inlineType(int channels)
+ProcessorCatalog::Type Codeflow::inlineType(int channels, std::shared_ptr<EmbeddedService> runtime)
 {
+    if (!runtime)
+    {
+        runtime = std::make_shared<EmbeddedService>();
+    }
     ProcessorCatalog::Type type;
     type.id          = channels == 1 ? "native.python-code" : "native.duplex-python-code";
     type.title       = channels == 1 ? QString::fromUtf8("Python Code (1×1)") : QString::fromUtf8("Python Code (2×2)");
@@ -1054,7 +1080,8 @@ ProcessorCatalog::Type Codeflow::inlineType(int channels)
         {    "source", QVariantMap {{"code", templateSource(channels)}}},
         {"parameters",                                   QVariantMap {}}
     };
-    type.create = [channels](const QVariantMap& configuration, const Processor::Limits& limits, QString* error) {
+    type.create = [channels,
+                   runtime](const QVariantMap& configuration, const Processor::Limits& limits, QString* error) {
         for (const auto& key : {QStringLiteral("source"), QStringLiteral("parameters")})
         {
             if (configuration.contains(key) && configuration.value(key).typeId() != QMetaType::QVariantMap)
@@ -1067,6 +1094,7 @@ ProcessorCatalog::Type Codeflow::inlineType(int channels)
         for (const auto& key : {QStringLiteral("code"),
                                 QStringLiteral("className"),
                                 QStringLiteral("python"),
+                                QStringLiteral("executionMode"),
                                 QStringLiteral("file"),
                                 QStringLiteral("digest")})
         {
@@ -1109,7 +1137,7 @@ ProcessorCatalog::Type Codeflow::inlineType(int channels)
         auto reported = configuration;
         reported.insert("source", source);
         reported.insert("parameters", resolved.value("parameters"));
-        return createScript(source, resolved.value("parameters").toMap(), {}, limits, error, reported);
+        return createScript(runtime, source, resolved.value("parameters").toMap(), {}, limits, error, reported);
     };
     return type;
 }
@@ -1188,6 +1216,12 @@ QVariantMap Codeflow::inspect(const QVariantMap& input, QString* error, std::sha
     {
         error->clear();
     }
+    auto unchecked = input;
+    unchecked.remove("description");
+    if (!executionMode(unchecked, error))
+    {
+        return {};
+    }
     const auto directory = input.value("directory").toString();
     auto       source    = sourceForExecution(input, directory, error);
     if (source.isEmpty())
@@ -1208,7 +1242,13 @@ QVariantMap Codeflow::inspect(const QVariantMap& input, QString* error, std::sha
         timeout(source, "startupTimeoutMs", 3500),
         error,
         cancelled);
-    return reply.value("description").toMap();
+    const auto description = reply.value("description").toMap();
+    source.insert("description", description);
+    if (!executionMode(source, error))
+    {
+        return {};
+    }
+    return description;
 }
 
 QVariantMap Codeflow::definition(const QString&     id,
@@ -1223,6 +1263,7 @@ QVariantMap Codeflow::definition(const QString&     id,
         {    "content",   description.value("schema")}
     };
     auto stored = source;
+    stored.insert("executionMode", source.value("executionMode", "process"));
     stored.remove("directory");
     stored.remove("testDefinitions");
     stored.insert("description", description);
@@ -1265,10 +1306,18 @@ QVariantMap Codeflow::definition(const QString&     id,
     };
 }
 
-ProcessorCatalog::Provider Codeflow::provider()
+ProcessorCatalog::Provider Codeflow::provider(std::shared_ptr<EmbeddedService> runtime)
 {
+    if (!runtime)
+    {
+        runtime = std::make_shared<EmbeddedService>();
+    }
     ProcessorCatalog::Provider provider;
     provider.validate = [](const QVariantMap& source, QString* error) {
+        if (!executionMode(source, error))
+        {
+            return false;
+        }
         const auto description = source.value("description").toMap();
         const auto inputs      = description.value("inputs").toList().size();
         if (inputs < 1 || inputs > 2 || description.value("outputs").toList().size() != inputs
@@ -1283,15 +1332,15 @@ ProcessorCatalog::Provider Codeflow::provider()
         }
         return true;
     };
-    provider.prepare = [](const QVariantMap& source,
-                          const QVariantMap&,
-                          const ProcessorCatalog::Provider::References& references,
-                          const Processor::Limits&,
-                          QString*) -> ProcessorCatalog::Type::Factory {
-        return [source, references](const QVariantMap&       parameters,
-                                    const Processor::Limits& limits,
-                                    QString*                 error) -> std::unique_ptr<Processor> {
-            return createScript(source, parameters, references, limits, error);
+    provider.prepare = [runtime](const QVariantMap& source,
+                                 const QVariantMap&,
+                                 const ProcessorCatalog::Provider::References& references,
+                                 const Processor::Limits&,
+                                 QString*) -> ProcessorCatalog::Type::Factory {
+        return [source, references, runtime](const QVariantMap&       parameters,
+                                             const Processor::Limits& limits,
+                                             QString*                 error) -> std::unique_ptr<Processor> {
+            return createScript(runtime, source, parameters, references, limits, error);
         };
     };
     provider.sourceTools = sourceTools();
@@ -1300,14 +1349,23 @@ ProcessorCatalog::Provider Codeflow::provider()
 
 void Codeflow::registerProvider(ProcessorCatalog& catalog, const QString& owner)
 {
-    catalog.registerProvider(owner, "codeflow", provider());
-    catalog.registerType(owner, inlineType(1));
-    catalog.registerType(owner, inlineType(2));
+    const auto runtime = std::make_shared<EmbeddedService>();
+    catalog.registerProvider(owner, "codeflow", provider(runtime));
+    catalog.registerType(owner, inlineType(1, runtime));
+    catalog.registerType(owner, inlineType(2, runtime));
 }
 
 std::shared_ptr<const ProcessorCatalog::SourceTools> Codeflow::sourceTools()
 {
-    auto tools                 = std::make_shared<ProcessorCatalog::SourceTools>();
+    auto tools                  = std::make_shared<ProcessorCatalog::SourceTools>();
+    tools->defaultExecutionMode = "process";
+    tools->executionModes       = {
+        {"process",
+         "Separate process", "Runs in a separate Python process with enforced deadlines and process-tree cleanup. Supports virtual environments and Node children."},
+        {"embedded",
+         "Embedded", "Runs inside Termaster using the configured base CPython installation. No process isolation or enforced timeout; cancellation requires cooperative Python/native code. Virtual environments and Node children are unsupported.",
+         false}
+    };
     tools->kind                = "codeflow";
     tools->title               = "Codeflow";
     tools->inlineTitle         = "Python Code";

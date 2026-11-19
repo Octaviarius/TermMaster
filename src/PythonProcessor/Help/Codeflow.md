@@ -17,6 +17,18 @@ The inline editor keeps Check/Test and local cancellation; it does not restart
 other active diagrams. Modules and SDK handlers work as in Codeflow. Declared
 `Node(...)` catalog dependencies require a published workspace Codeflow.
 
+## Execution mode
+
+Both reusable Codeflow and inline Python Code store **Separate process** (the default) or
+**Embedded** with their source. Process runs a separate Python interpreter and
+supports virtual environments, declared Node children, enforced deadlines and
+process-tree cleanup. Embedded runs the same SDK inside Termaster, using only the
+configured base CPython installation. It rejects virtual environments and declared
+Node children during Check. Embedded has no process isolation or enforced timeout:
+Python and native calls must cooperate with cancellation, including during shutdown.
+Deadline controls apply only to Process execution. Embedded initialization is lazy;
+Process remains usable when the optional embedded runtime is unavailable.
+
 ## Check, test and publish
 
 1. Choose an existing Python executable, including an environment's
@@ -64,7 +76,8 @@ Each occurrence owns independent instance state. Configuration is typed and
 immutable while running. Initialize ordinary state in `start()`, never a custom
 constructor. `start()` and `stop()` can be async; packet admission waits for start.
 Cancellation joins startup, invocations and owned tasks before the stop hook and
-Python acknowledgement. Noncooperative code is terminated after the host deadline.
+Python acknowledgement. In Process mode, noncooperative code is terminated after
+the host deadline. Embedded mode cannot forcibly interrupt Python or native calls.
 
 A handler receives one owned byte packet, including arbitrary binary/NUL data:
 

@@ -99,6 +99,16 @@ def refresh(args):
         provenance["localSources"].append({"path": path, "revision": rev,
                                            "licenseFile": license_file,
                                            "sha256": digest(source)})
+    # The optional embedded adapter uses the locally installed CPython ABI.
+    # Keep its reviewed offline notice independent of the current machine's installation.
+    components.append(component("cpython", "CPython", "3.13 ABI (optional installed runtime)",
+                                "Python Software Foundation and contributors", "https://www.python.org/",
+                                "PSF-2.0 AND Python-2.0",
+                                [notice("Licenses/cpython.txt", "Python copyright and license history")]))
+    provenance["noticeSources"]["Licenses/cpython.txt"] = {
+        "upstream": "CPython 3.13.16 installed LICENSE.txt; https://www.python.org/downloads/release/python-31316/",
+        "sha256": digest(BUNDLE / "Licenses/cpython.txt"),
+    }
     lucide_revision = re.search(r"Pinned revision: `([0-9a-f]+)`", (ROOT / "components/lucide/SOURCE.md").read_text(encoding="utf-8"))[1]
     shutil.copyfile(ROOT / "components/lucide/LICENSE", BUNDLE / "Licenses/lucide.txt")
     components.append(component("lucide", "Lucide / Feather icons", lucide_revision,

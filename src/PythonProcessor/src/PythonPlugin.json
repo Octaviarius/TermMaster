@@ -1,5 +1,5 @@
 {
-  "api": 2,
+  "api": 3,
   "id": "PythonProcessor",
   "name": "Python processors",
   "version": "1.0.0",
