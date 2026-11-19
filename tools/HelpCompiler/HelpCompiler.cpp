@@ -13,6 +13,7 @@
 #include <QTextDocument>
 #include <QTextDocumentFragment>
 #include <QXmlStreamWriter>
+#include <Termaster/Core/Gui/Help/HelpCodeFormatter.h>
 #include <Termaster/Core/Help/HelpSource.h>
 #include <Termaster/Core/Processing/NativeProcessors.h>
 #include <Termaster/Core/Processing/ProcessorRegistry.h>
@@ -124,7 +125,8 @@ int main(int argc, char** argv)
         }
         files.append(relative);
     }
-    const auto topics = source.topics();
+    const auto                topics = source.topics();
+    QMap<QString, QJsonArray> codeBlocks;
     for (const auto& topic : topics)
     {
         QTextDocument document;
@@ -134,6 +136,13 @@ int main(int argc, char** argv)
                              QTextDocument::MarkdownFeatures(QTextDocument::MarkdownDialectGitHub)
                                  | QTextDocument::MarkdownNoHTML);
         document.setMetaInformation(QTextDocument::DocumentTitle, topic.title);
+        const auto code = HelpCodeFormatter::codeBlocks(document);
+        if (code.size() > 1024 || QJsonDocument(code).toJson(QJsonDocument::Compact).size() > 512 * 1024)
+        {
+            qCritical().noquote() << "Help code metadata exceeds its limit:" << topic.id;
+            return 1;
+        }
+        codeBlocks.insert(topic.id, code);
         auto html = document.toHtml();
         // Qt's exporter freezes the compiler host's 9pt font and paragraph spacing.
         // Leave typography to the reader's font, palette and scalable stylesheet.
@@ -141,6 +150,7 @@ int main(int argc, char** argv)
         html.remove(QRegularExpression(" margin-(top|bottom):[^;]+;"));
         // The Markdown exporter writes one pre element per source line. Keep one
         // code block so reader spacing and background apply to the whole example.
+        html.replace(QRegularExpression("<pre[^>]*-qt-paragraph-type:empty[^>]*><br />[ ]*</pre>"), "<pre></pre>");
         html.replace(QRegularExpression("</pre>\\s*<pre[^>]*>"), "<br />");
         static const QRegularExpression links("(href|src)=\"([^\"]+)\"");
         auto                            matches = links.globalMatch(html);
@@ -193,6 +203,7 @@ int main(int argc, char** argv)
             {"category",     topic.category},
             {    "file", pageFile(topic.id)}
         };
+        entry.insert("codeBlocks", codeBlocks.value(topic.id));
         if (!topic.preview.isEmpty())
         {
             entry.insert("preview", QJsonObject::fromVariantMap(topic.preview));

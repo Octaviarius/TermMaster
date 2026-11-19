@@ -824,3 +824,11 @@ Implemented; final verification is recorded in docs/settings-forms.md.
 - [x] Build isolated native previews from validated schema metadata without running scripts.
 - [x] Add native maximize/full-screen controls and responsive illustrations.
 - [x] Complete Release examples, lifecycle/context tests, native 100%/200% visual checks and Debug build.
+
+
+## HELP-4: Syntax-highlighted help code
+
+- [x] Preserve fenced source text and Python/YAML language metadata in compiled help.
+- [x] Share lexical highlighting and a scalable monospace font between article and example pane.
+- [x] Preserve blank lines, indentation, clipboard copying and history across presentation changes.
+- [x] Complete Release formatting/context checks, native 100%/200% review and final Debug build.
