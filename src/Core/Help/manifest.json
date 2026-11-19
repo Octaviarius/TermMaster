@@ -44,7 +44,8 @@
         "id": "developer.processor",
         "title": "Create a processor plugin",
         "parent": "index",
-        "file": "DeveloperProcessor.md"
+        "file": "DeveloperProcessor.md",
+        "category": "Development"
       },
       {
         "id": "processing.boundaries",
@@ -57,7 +58,568 @@
         "title": "Tap observation branch",
         "parent": "processing.lineflow",
         "file": "Tap.md"
+      },
+      {
+        "id": "widget.boolCheckBox",
+        "title": "Boolean checkbox",
+        "parent": "developer.widgets",
+        "category": "Development",
+        "file": "WidgetBoolCheckBox.md",
+        "preview": {
+          "schema": {
+            "$schema": "http://json-schema.org/draft-07/schema#",
+            "type": "object",
+            "properties": {
+              "value": {
+                "type": "boolean",
+                "title": "Boolean checkbox",
+                "default": true,
+                "x-settings-path": "example/value",
+                "x-widget": "boolCheckBox"
+              }
+            },
+            "required": [
+              "value"
+            ]
+          },
+          "values": {
+            "value": true
+          },
+          "code": "from pathlib import Path\nfrom termaster import Property\n\n# Declare inside a Processor subclass.\nvalue = Property(bool, default=True, widget=\"boolCheckBox\")\n",
+          "language": "python"
+        }
+      },
+      {
+        "id": "widget.stringLineEdit",
+        "title": "Single-line text",
+        "parent": "developer.widgets",
+        "category": "Development",
+        "file": "WidgetStringLineEdit.md",
+        "preview": {
+          "schema": {
+            "$schema": "http://json-schema.org/draft-07/schema#",
+            "type": "object",
+            "properties": {
+              "value": {
+                "type": "string",
+                "title": "Single-line text",
+                "default": "Hello",
+                "x-settings-path": "example/value",
+                "x-widget": "stringLineEdit",
+                "maxLength": 256
+              }
+            },
+            "required": [
+              "value"
+            ]
+          },
+          "values": {
+            "value": "Hello"
+          },
+          "code": "from pathlib import Path\nfrom termaster import Property\n\n# Declare inside a Processor subclass.\nvalue = Property(str, default=\"Hello\", widget=\"stringLineEdit\")\n",
+          "language": "python"
+        }
+      },
+      {
+        "id": "widget.password",
+        "title": "Password text",
+        "parent": "developer.widgets",
+        "category": "Development",
+        "file": "WidgetPassword.md",
+        "preview": {
+          "schema": {
+            "$schema": "http://json-schema.org/draft-07/schema#",
+            "type": "object",
+            "properties": {
+              "value": {
+                "type": "string",
+                "title": "Password text",
+                "default": "example",
+                "x-settings-path": "example/value",
+                "x-widget": "password",
+                "maxLength": 256
+              }
+            },
+            "required": [
+              "value"
+            ]
+          },
+          "values": {
+            "value": "example"
+          },
+          "code": "from pathlib import Path\nfrom termaster import Property\n\n# Declare inside a Processor subclass.\nvalue = Property(str, default=\"example\", widget=\"password\")\n",
+          "language": "python"
+        }
+      },
+      {
+        "id": "widget.multiline",
+        "title": "Multiline text",
+        "parent": "developer.widgets",
+        "category": "Development",
+        "file": "WidgetMultiline.md",
+        "preview": {
+          "schema": {
+            "$schema": "http://json-schema.org/draft-07/schema#",
+            "type": "object",
+            "properties": {
+              "value": {
+                "type": "string",
+                "title": "Multiline text",
+                "default": "First line\nSecond line",
+                "x-settings-path": "example/value",
+                "x-widget": "multiline",
+                "maxLength": 4096
+              }
+            },
+            "required": [
+              "value"
+            ]
+          },
+          "values": {
+            "value": "First line\nSecond line"
+          },
+          "code": "from pathlib import Path\nfrom termaster import Property\n\n# Declare inside a Processor subclass.\nvalue = Property(str, default=\"First line\\nSecond line\", widget=\"multiline\")\n",
+          "language": "python"
+        }
+      },
+      {
+        "id": "widget.integer",
+        "title": "Decimal integer",
+        "parent": "developer.widgets",
+        "category": "Development",
+        "file": "WidgetInteger.md",
+        "preview": {
+          "schema": {
+            "$schema": "http://json-schema.org/draft-07/schema#",
+            "type": "object",
+            "properties": {
+              "value": {
+                "type": "integer",
+                "title": "Decimal integer",
+                "default": 12,
+                "x-settings-path": "example/value",
+                "x-widget": "integer",
+                "minimum": 0,
+                "maximum": 100
+              }
+            },
+            "required": [
+              "value"
+            ]
+          },
+          "values": {
+            "value": 12
+          },
+          "code": "from pathlib import Path\nfrom termaster import Property\n\n# Declare inside a Processor subclass.\nvalue = Property(int, default=12, widget=\"integer\", minimum=0, maximum=100)\n",
+          "language": "python"
+        }
+      },
+      {
+        "id": "widget.hexInteger",
+        "title": "Hexadecimal integer",
+        "parent": "developer.widgets",
+        "category": "Development",
+        "file": "WidgetHexInteger.md",
+        "preview": {
+          "schema": {
+            "$schema": "http://json-schema.org/draft-07/schema#",
+            "type": "object",
+            "properties": {
+              "value": {
+                "type": "integer",
+                "title": "Hexadecimal integer",
+                "default": 4294967295,
+                "x-settings-path": "example/value",
+                "x-widget": "hexInteger",
+                "minimum": 0,
+                "maximum": 4294967295
+              }
+            },
+            "required": [
+              "value"
+            ]
+          },
+          "values": {
+            "value": 4294967295
+          },
+          "code": "from pathlib import Path\nfrom termaster import Property\n\n# Declare inside a Processor subclass.\nvalue = Property(int, default=0xFFFFFFFF, widget=\"hexInteger\", minimum=0, maximum=4294967295)\n",
+          "language": "python"
+        }
+      },
+      {
+        "id": "widget.number",
+        "title": "Real number",
+        "parent": "developer.widgets",
+        "category": "Development",
+        "file": "WidgetNumber.md",
+        "preview": {
+          "schema": {
+            "$schema": "http://json-schema.org/draft-07/schema#",
+            "type": "object",
+            "properties": {
+              "value": {
+                "type": "number",
+                "title": "Real number",
+                "default": 0.125,
+                "x-settings-path": "example/value",
+                "x-widget": "number",
+                "minimum": 0,
+                "maximum": 1
+              }
+            },
+            "required": [
+              "value"
+            ]
+          },
+          "values": {
+            "value": 0.125
+          },
+          "code": "from pathlib import Path\nfrom termaster import Property\n\n# Declare inside a Processor subclass.\nvalue = Property(float, default=0.125, widget=\"number\", minimum=0, maximum=1)\n",
+          "language": "python"
+        }
+      },
+      {
+        "id": "widget.enumCombo",
+        "title": "Enumerated choice",
+        "parent": "developer.widgets",
+        "category": "Development",
+        "file": "WidgetEnumCombo.md",
+        "preview": {
+          "schema": {
+            "$schema": "http://json-schema.org/draft-07/schema#",
+            "type": "object",
+            "properties": {
+              "value": {
+                "type": "string",
+                "title": "Enumerated choice",
+                "default": "raw",
+                "x-settings-path": "example/value",
+                "x-widget": "enumCombo",
+                "enum": [
+                  "raw",
+                  "hex"
+                ],
+                "x-widget-options": {
+                  "variantTitles": {
+                    "raw": "Raw bytes",
+                    "hex": "Hex text"
+                  }
+                }
+              }
+            },
+            "required": [
+              "value"
+            ]
+          },
+          "values": {
+            "value": "raw"
+          },
+          "code": "from pathlib import Path\nfrom termaster import Property\n\n# Declare inside a Processor subclass.\nvalue = Property(str, default=\"raw\", widget=\"enumCombo\", choices=[\"raw\", \"hex\"], variantTitles={\"raw\": \"Raw bytes\", \"hex\": \"Hex text\"})\n",
+          "language": "python"
+        }
+      },
+      {
+        "id": "widget.fontFamily",
+        "title": "Font family",
+        "parent": "developer.widgets",
+        "category": "Development",
+        "file": "WidgetFontFamily.md",
+        "preview": {
+          "schema": {
+            "$schema": "http://json-schema.org/draft-07/schema#",
+            "type": "object",
+            "properties": {
+              "value": {
+                "type": "string",
+                "title": "Font family",
+                "default": "Consolas",
+                "x-settings-path": "example/value",
+                "x-widget": "fontFamily"
+              }
+            },
+            "required": [
+              "value"
+            ]
+          },
+          "values": {
+            "value": "Consolas"
+          },
+          "code": "from pathlib import Path\nfrom termaster import Property\n\n# Declare inside a Processor subclass.\nvalue = Property(str, default=\"Consolas\", widget=\"fontFamily\")\n",
+          "language": "python"
+        }
+      },
+      {
+        "id": "widget.color",
+        "title": "Color picker",
+        "parent": "developer.widgets",
+        "category": "Development",
+        "file": "WidgetColor.md",
+        "preview": {
+          "schema": {
+            "$schema": "http://json-schema.org/draft-07/schema#",
+            "type": "object",
+            "properties": {
+              "value": {
+                "type": "string",
+                "title": "Color picker",
+                "default": "#33aaff",
+                "x-settings-path": "example/value",
+                "x-widget": "color",
+                "pattern": "^#[0-9A-Fa-f]{6}$"
+              }
+            },
+            "required": [
+              "value"
+            ]
+          },
+          "values": {
+            "value": "#33aaff"
+          },
+          "code": "from pathlib import Path\nfrom termaster import Property\n\n# Declare inside a Processor subclass.\nvalue = Property(str, default=\"#33aaff\", widget=\"color\")\n",
+          "language": "python"
+        }
+      },
+      {
+        "id": "widget.filePath",
+        "title": "File path",
+        "parent": "developer.widgets",
+        "category": "Development",
+        "file": "WidgetFilePath.md",
+        "preview": {
+          "schema": {
+            "$schema": "http://json-schema.org/draft-07/schema#",
+            "type": "object",
+            "properties": {
+              "value": {
+                "type": "string",
+                "title": "File path",
+                "default": "capture.bin",
+                "x-settings-path": "example/value",
+                "x-widget": "filePath",
+                "maxLength": 32767,
+                "x-widget-options": {
+                  "placeholder": "Enter a path",
+                  "baseDirectory": ".",
+                  "suggestions": [
+                    ".",
+                    "output"
+                  ]
+                }
+              }
+            },
+            "required": [
+              "value"
+            ]
+          },
+          "values": {
+            "value": "capture.bin"
+          },
+          "code": "from pathlib import Path\nfrom termaster import Property\n\n# Declare inside a Processor subclass.\nvalue = Property(Path, default=Path(\"capture.bin\"), widget=\"filePath\", placeholder=\"Enter a path\", baseDirectory=\".\", suggestions=[\".\", \"output\"])\n",
+          "language": "python"
+        }
+      },
+      {
+        "id": "widget.directoryPath",
+        "title": "Directory path",
+        "parent": "developer.widgets",
+        "category": "Development",
+        "file": "WidgetDirectoryPath.md",
+        "preview": {
+          "schema": {
+            "$schema": "http://json-schema.org/draft-07/schema#",
+            "type": "object",
+            "properties": {
+              "value": {
+                "type": "string",
+                "title": "Directory path",
+                "default": ".",
+                "x-settings-path": "example/value",
+                "x-widget": "directoryPath",
+                "maxLength": 32767,
+                "x-widget-options": {
+                  "placeholder": "Enter a path",
+                  "baseDirectory": ".",
+                  "suggestions": [
+                    ".",
+                    "output"
+                  ]
+                }
+              }
+            },
+            "required": [
+              "value"
+            ]
+          },
+          "values": {
+            "value": "."
+          },
+          "code": "from pathlib import Path\nfrom termaster import Property\n\n# Declare inside a Processor subclass.\nvalue = Property(Path, default=Path(\".\"), widget=\"directoryPath\", placeholder=\"Enter a path\", baseDirectory=\".\", suggestions=[\".\", \"output\"])\n",
+          "language": "python"
+        }
+      },
+      {
+        "id": "widget.yaml",
+        "title": "Structured YAML",
+        "parent": "developer.widgets",
+        "category": "Development",
+        "file": "WidgetYaml.md",
+        "preview": {
+          "schema": {
+            "$schema": "http://json-schema.org/draft-07/schema#",
+            "type": "object",
+            "properties": {
+              "value": {
+                "type": "object",
+                "title": "Structured YAML",
+                "default": {
+                  "prefix": "[rx] ",
+                  "enabled": true
+                },
+                "x-settings-path": "example/value",
+                "x-widget": "yaml",
+                "additionalProperties": true
+              }
+            },
+            "required": [
+              "value"
+            ]
+          },
+          "values": {
+            "value": {
+              "prefix": "[rx] ",
+              "enabled": true
+            }
+          },
+          "code": "version: 1\ntype: termaster.settings-schema\ndescription: Widget reference example\ncontent:\n  $schema: http://json-schema.org/draft-07/schema#\n  type: object\n  properties:\n    value:\n      type: object\n      title: Structured YAML\n      default:\n        prefix: '[rx] '\n        enabled: true\n      x-settings-path: example/value\n      x-widget: yaml\n      additionalProperties: true\n  required:\n  - value\n",
+          "language": "yaml"
+        }
+      },
+      {
+        "id": "widget.terminalPreview",
+        "title": "Terminal appearance preview",
+        "parent": "developer.widgets",
+        "category": "Development",
+        "file": "WidgetTerminalPreview.md",
+        "preview": {
+          "schema": {
+            "$schema": "http://json-schema.org/draft-07/schema#",
+            "type": "object",
+            "x-widget": "terminalPreview",
+            "properties": {
+              "family": {
+                "type": "string",
+                "default": "Consolas",
+                "x-widget": "fontFamily",
+                "x-settings-path": "appearance/fontFamily"
+              },
+              "size": {
+                "type": "number",
+                "minimum": 6,
+                "maximum": 48,
+                "default": 12,
+                "x-settings-path": "appearance/fontSize"
+              },
+              "foreground": {
+                "type": "string",
+                "default": "#eeeeee",
+                "x-widget": "color",
+                "x-settings-path": "appearance/foreground"
+              },
+              "background": {
+                "type": "string",
+                "default": "#15191f",
+                "x-widget": "color",
+                "x-settings-path": "appearance/background"
+              }
+            },
+            "required": [
+              "family",
+              "size",
+              "foreground",
+              "background"
+            ],
+            "x-widget-options": {
+              "title": "Appearance draft"
+            }
+          },
+          "values": {
+            "family": "Consolas",
+            "size": 12,
+            "foreground": "#eeeeee",
+            "background": "#15191f"
+          },
+          "code": "version: 1\ntype: termaster.settings-schema\ndescription: Widget reference example\ncontent:\n  $schema: http://json-schema.org/draft-07/schema#\n  type: object\n  x-widget: terminalPreview\n  properties:\n    family:\n      type: string\n      default: Consolas\n      x-widget: fontFamily\n      x-settings-path: appearance/fontFamily\n    size:\n      type: number\n      minimum: 6\n      maximum: 48\n      default: 12\n      x-settings-path: appearance/fontSize\n    foreground:\n      type: string\n      default: '#eeeeee'\n      x-widget: color\n      x-settings-path: appearance/foreground\n    background:\n      type: string\n      default: '#15191f'\n      x-widget: color\n      x-settings-path: appearance/background\n  required:\n  - family\n  - size\n  - foreground\n  - background\n  x-widget-options:\n    title: Appearance draft\n",
+          "language": "yaml"
+        }
+      },
+      {
+        "id": "widget.timestampPreview",
+        "title": "Timestamp output preview",
+        "parent": "developer.widgets",
+        "category": "Development",
+        "file": "WidgetTimestampPreview.md",
+        "preview": {
+          "schema": {
+            "$schema": "http://json-schema.org/draft-07/schema#",
+            "type": "object",
+            "x-widget": "timestampPreview",
+            "properties": {
+              "format": {
+                "type": "string",
+                "default": "yyyy-MM-dd HH:mm:ss.zzz",
+                "maxLength": 512,
+                "x-settings-path": "format"
+              },
+              "timeZone": {
+                "type": "string",
+                "enum": [
+                  "local",
+                  "utc"
+                ],
+                "default": "local",
+                "x-settings-path": "timeZone"
+              },
+              "template": {
+                "type": "string",
+                "default": "[{datetime}] {packet}",
+                "maxLength": 4096,
+                "x-settings-path": "template"
+              }
+            },
+            "required": [
+              "format",
+              "timeZone",
+              "template"
+            ]
+          },
+          "values": {
+            "format": "yyyy-MM-dd HH:mm:ss.zzz",
+            "timeZone": "local",
+            "template": "[{datetime}] {packet}"
+          },
+          "code": "version: 1\ntype: termaster.settings-schema\ndescription: Widget reference example\ncontent:\n  $schema: http://json-schema.org/draft-07/schema#\n  type: object\n  x-widget: timestampPreview\n  properties:\n    format:\n      type: string\n      default: yyyy-MM-dd HH:mm:ss.zzz\n      maxLength: 512\n      x-settings-path: format\n    timeZone:\n      type: string\n      enum:\n      - local\n      - utc\n      default: local\n      x-settings-path: timeZone\n    template:\n      type: string\n      default: '[{datetime}] {packet}'\n      maxLength: 4096\n      x-settings-path: template\n  required:\n  - format\n  - timeZone\n  - template\n",
+          "language": "yaml"
+        }
+      },
+      {
+        "id": "developer.widgets",
+        "title": "Settings widget catalogue",
+        "parent": "",
+        "category": "Development",
+        "file": "Widgets.md"
+      },
+      {
+        "id": "developer.widgets.plugins",
+        "title": "Plugin-owned editors",
+        "parent": "developer.widgets",
+        "category": "Development",
+        "file": "WidgetPlugins.md"
       }
-    ]
+    ],
+    "assets": [
+      "Images/WidgetAppearance.png",
+      "Images/WidgetPaths.png"
+    ],
+    "category": "Data processing"
   }
 }

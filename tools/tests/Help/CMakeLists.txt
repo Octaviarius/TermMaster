@@ -36,3 +36,10 @@ set_tests_properties(HelpBrowserTests PROPERTIES
     ENVIRONMENT "QT_QPA_PLATFORM=offscreen;QT_FORCE_STDERR_LOGGING=1"
     TIMEOUT 120
 )
+
+if(TARGET PythonProcessorHelp)
+    target_compile_definitions(HelpBrowserTests PRIVATE
+        HELP_PYTHON_QCH="${CMAKE_BINARY_DIR}/plugin/PythonProcessor/bin/help/PythonProcessor.qch"
+    )
+    add_dependencies(HelpBrowserTests PythonProcessorHelp)
+endif()

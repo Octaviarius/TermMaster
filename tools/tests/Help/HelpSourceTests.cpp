@@ -52,6 +52,7 @@ private slots:
     void boundedSnapshots();
     void ownsBorrowedText();
     void schemaVariantsAndSearch();
+    void previewMetadataIsValidatedAtomically();
 };
 
 void HelpSourceTests::atomicReplacementAndRemoval()
@@ -222,6 +223,61 @@ void HelpSourceTests::schemaVariantsAndSearch()
     QCOMPARE(catalog.search("parameter reference").size(), 1);
     QVERIFY(catalog.search("   ").isEmpty());
     QVERIFY(catalog.search("missing phrase").isEmpty());
+}
+
+void HelpSourceTests::previewMetadataIsValidatedAtomically()
+{
+    QTemporaryDir root;
+    QVERIFY(root.isValid());
+    QVERIFY(write(root.filePath("page.md"), "# Example"));
+    auto envelope = QJsonDocument::fromJson(manifest()).object();
+    auto content  = envelope.value("content").toObject();
+    content.insert("category", "Development");
+    auto              topic = content.value("topics").toArray().first().toObject();
+    const QJsonObject schema {
+        {      "type",                                                           "object"                  },
+        {"properties",
+         QJsonObject {
+         {"enabled", QJsonObject {{"type", "boolean"}, {"default", true}, {"x-settings-path", "enabled"}}}}}
+    };
+    QJsonObject preview {
+        {  "schema",                                   schema},
+        {  "values",         QJsonObject {{"enabled", false}}},
+        {    "code", "enabled = Property(bool, default=True)"},
+        {"language",                                 "python"}
+    };
+    topic.insert("preview", preview);
+    auto save = [&] {
+        content.insert("topics", QJsonArray {topic});
+        envelope.insert("content", content);
+        return write(root.filePath("manifest.json"), QJsonDocument(envelope).toJson());
+    };
+    HelpSource source;
+    QString    error;
+    QVERIFY(save());
+    QVERIFY2(source.loadManifest("example", root.filePath("manifest.json"), &error), qPrintable(error));
+    QCOMPARE(source.topic("guide.page")->category, QString("Development"));
+    QCOMPARE(source.topic("guide.page")->preview.value("language").toString(), QString("python"));
+    preview.insert("values",
+                   QJsonObject {
+                       {"enabled", "wrong type"}
+    });
+    topic.insert("preview", preview);
+    QVERIFY(save());
+    QVERIFY(!source.loadManifest("example", root.filePath("manifest.json"), &error));
+    QCOMPARE(source.topic("guide.page")->preview.value("values").toMap().value("enabled").toBool(), false);
+    preview.insert("schema",
+                   QJsonObject {
+                       {"$ref", "https://example.invalid/schema"}
+    });
+    topic.insert("preview", preview);
+    QVERIFY(save());
+    QVERIFY(!source.loadManifest("example", root.filePath("manifest.json"), &error));
+    preview.insert("code", QString(65537, 'x'));
+    topic.insert("preview", preview);
+    QVERIFY(save());
+    QVERIFY(!source.loadManifest("example", root.filePath("manifest.json"), &error));
+    QCOMPARE(source.topics().size(), 1);
 }
 
 QTEST_GUILESS_MAIN(HelpSourceTests)

@@ -32,4 +32,7 @@ private:
 
     void _openUrl(const QUrl& url);
     void _updateStatus();
+    void _rebuildNavigation();
+    void _clearPreview();
+    void _updatePreview(const QUrl& source = {});
 };

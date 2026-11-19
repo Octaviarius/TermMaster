@@ -26,6 +26,47 @@ bool fail(QString* error, const QString& message)
     return false;
 }
 
+bool validPreview(const QVariantMap& preview, QString* error)
+{
+    if (preview.isEmpty())
+    {
+        return true;
+    }
+    const auto object = QJsonObject::fromVariantMap(preview);
+    if (QJsonDocument(object).toJson(QJsonDocument::Compact).size() > 64 * 1024 || !object.value("schema").isObject()
+        || !object.value("values").isObject() || !object.value("code").isString()
+        || (object.value("language") != QJsonValue("python") && object.value("language") != QJsonValue("yaml")))
+    {
+        return fail(error, QStringLiteral("Invalid or oversized help preview"));
+    }
+    try
+    {
+        const QJsonObject envelope {
+            {    "version",                           1},
+            {       "type", "termaster.settings-schema"},
+            {"description",              "Help preview"},
+            {    "content",      object.value("schema")}
+        };
+        const SettingsSchema schema(QJsonDocument(envelope).toJson(QJsonDocument::Compact));
+        if (schema.fields().size() > 32
+            || !schema.validate(schema.withDefaults(object.value("values").toObject().toVariantMap())).isEmpty())
+        {
+            return fail(error, QStringLiteral("Invalid help preview values or field count"));
+        }
+    }
+    catch (const std::exception& exception)
+    {
+        return fail(error, QStringLiteral("Invalid help preview schema: %1").arg(QString::fromUtf8(exception.what())));
+    }
+    return true;
+}
+
+qsizetype metadataSize(const HelpSource::Topic& topic)
+{
+    return topic.category.size() * 2
+         + QJsonDocument(QJsonObject::fromVariantMap(topic.preview)).toJson(QJsonDocument::Compact).size();
+}
+
 bool validId(const QString& id)
 {
     static const QRegularExpression expression(QStringLiteral("^[A-Za-z0-9][A-Za-z0-9_.:-]{0,191}$"));
@@ -149,6 +190,7 @@ bool HelpSource::loadManifest(const QString& owner, const QString& manifestPath,
         || envelope.value(QStringLiteral("type")) != QJsonValue(QStringLiteral("termaster.help"))
         || !envelope.value(QStringLiteral("description")).isString()
         || !envelope.value(QStringLiteral("content")).isObject() || !content.value(QStringLiteral("topics")).isArray()
+        || (content.contains("category") && !content.value("category").isString())
         || (content.contains(QStringLiteral("assets")) && !content.value(QStringLiteral("assets")).isArray()))
     {
         return fail(error, QStringLiteral("Invalid version 1 termaster.help manifest"));
@@ -173,7 +215,9 @@ bool HelpSource::loadManifest(const QString& owner, const QString& manifestPath,
         if (!entry.isObject() || !object.value(QStringLiteral("id")).isString()
             || !object.value(QStringLiteral("title")).isString()
             || (object.contains(QStringLiteral("parent")) && !object.value(QStringLiteral("parent")).isString())
-            || path.isEmpty() || files.contains(file))
+            || (object.contains("category") && !object.value("category").isString())
+            || (object.contains("preview") && !object.value("preview").isObject()) || path.isEmpty()
+            || files.contains(file))
         {
             return fail(error, QStringLiteral("Invalid or unsafe help topic entry"));
         }
@@ -199,7 +243,9 @@ bool HelpSource::loadManifest(const QString& owner, const QString& manifestPath,
                                 object.value(QStringLiteral("parent")).toString(),
                                 markdown,
                                 owner,
-                                sourceUrl(owner, file)});
+                                sourceUrl(owner, file),
+                                object.value("category").toString(content.value("category").toString()),
+                                object.value("preview").toObject().toVariantMap()});
     }
     static const QSet<QString> extensions {QStringLiteral("png"),
                                            QStringLiteral("jpg"),
@@ -422,7 +468,7 @@ bool HelpSource::_replace(const QString& owner, Snapshot snapshot, QString* erro
             for (const auto& topic : it.value().topics)
             {
                 parents.insert(topic.id, topic.parent);
-                total += topic.markdown.toUtf8().size() + topic.title.size() * 2;
+                total += topic.markdown.toUtf8().size() + topic.title.size() * 2 + metadataSize(topic);
                 ++count;
             }
             for (const auto& bytes : it.value().assets)
@@ -435,12 +481,17 @@ bool HelpSource::_replace(const QString& owner, Snapshot snapshot, QString* erro
     {
         const auto size = topic.markdown.toUtf8().size();
         if (!validId(topic.id) || (!topic.parent.isEmpty() && !validId(topic.parent)) || topic.title.trimmed().isEmpty()
-            || topic.title.size() > 1024 || size > pageLimit || parents.contains(topic.id))
+            || topic.title.size() > 1024 || topic.category.size() > 128 || size > pageLimit
+            || parents.contains(topic.id))
         {
             return fail(error, QStringLiteral("Invalid, duplicate or oversized help topic: %1").arg(topic.id));
         }
+        if (!validPreview(topic.preview, error))
+        {
+            return false;
+        }
         parents.insert(topic.id, topic.parent);
-        total += size + topic.title.size() * 2;
+        total += metadataSize(topic) + size + topic.title.size() * 2;
         ++count;
         topic.id       = owned(topic.id);
         topic.title    = owned(topic.title);
@@ -448,6 +499,11 @@ bool HelpSource::_replace(const QString& owner, Snapshot snapshot, QString* erro
         topic.markdown = owned(topic.markdown);
         topic.owner    = owned(owner);
         topic.source   = QUrl(owned(topic.source.toString()));
+        topic.category = owned(topic.category);
+        topic.preview  = QJsonDocument::fromJson(
+                             QJsonDocument(QJsonObject::fromVariantMap(topic.preview)).toJson(QJsonDocument::Compact))
+                             .object()
+                             .toVariantMap();
     }
     for (const auto& bytes : snapshot.assets)
     {
