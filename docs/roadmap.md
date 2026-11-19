@@ -873,3 +873,8 @@ Implemented and verified; see docs/terminal-processing.md.
 
 Evidence and scope are recorded in [terminal processing](terminal-processing.md#flow-38-property-opening-hang)
 and [property-opening records](benchmarks/property-opening/README.md).
+
+## FLOW-39: Property column header accent
+
+- [x] Highlight Parameter and Value with a soft blue background, blue border and dark text.
+- [x] Inspect native Release captures at 100% and 200% scale and build Release and Debug.
