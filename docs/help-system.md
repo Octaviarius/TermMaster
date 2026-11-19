@@ -246,3 +246,45 @@ Preview source is read-only, not an in-help execution environment. Unsupported
 Property/editor options and Embedded limitations are documented rather than
 implemented by this documentation task. No real-device/network tests or package
 installation were performed.
+
+
+## HELP-4: Python and YAML code presentation
+
+The help compiler copies fenced code text and language from Qt Markdown block
+metadata into each topic's bounded navigation entry. HTML export preserves blank
+lines without adding extra line breaks. This keeps the article's code text
+identical to the source even after the Qt rich-text export/import round trip.
+
+HelpCodeFormatter applies one presentation-only lexer to article code blocks and
+the read-only example pane. Python keywords, definitions/decorators, comments,
+quoted/multiline strings and numbers have distinct colors. YAML mapping keys,
+quoted strings, literals, numbers, anchors/tags and block scalar text use the same
+theme. Highlighting is lexical rather than syntax validation and never imports,
+parses as executable Python, loads factories or runs source. Unrecognized fence
+languages still use the code font without Python/YAML token coloring.
+
+Both views prefer an installed scalable fixed-pitch font (Cascadia Mono,
+Consolas, DejaVu Sans Mono or Menlo), with Qt's system fixed font as fallback.
+Inline code uses the same family. Article zoom, text selection, links, clipboard
+copying and example source remain intact. Light and dark token palettes are
+selected with the help palette. Article formatting is batched into one document
+edit operation; bounded navigation metadata is revalidated on package loading.
+
+
+### HELP-4 acceptance
+
+Affected Release suites pass: HelpBrowserTests, HelpSourceTests, AppTests,
+CodeflowAppTests and PythonHelpExamplesTests. Formatting checks cover every
+compiled Python/YAML block in the Core/Python manuals, exact text preservation,
+blank lines/indentation, quoted comments, Python triple strings, YAML block
+scalars, light/dark token colors, page history and unchanged copied source.
+
+Native Windows checks pass at 100% and 200%, including actual fixed-pitch font
+identification and equal ASCII glyph advances. Captures of Python articles and
+YAML descriptors with their example panes are under `docs/images/help-syntax`.
+The offscreen kit has no installed fonts, so glyph metrics are verified natively
+rather than inferred from offscreen font substitutes. Existing bitmap-font
+fallback warnings during 200% font enumeration remain unchanged.
+
+Final Release and Debug application builds include the refreshed compiled help.
+No Python runtime, plugin execution or persistent settings behavior changed.
