@@ -166,7 +166,7 @@ Embedded metadata uses this schema, under interface IID
 
 ```json
 {
-    "api": 1,
+    "api": 2,
     "id": "example.consumer",
     "name": "Example consumer",
     "version": "1.0.0",
@@ -413,3 +413,35 @@ type title. The callback must not perform I/O or process events. Arguments and
 environment values must not be exposed in labels. The host owns copied label text.
 Rebuild hosted plugins against the current SDK; its IID is
 `org.octaviarius.Termaster.HostedPlugin/12.0`.
+
+The current processor SDK uses metadata API 2. Plugins must be rebuilt against
+this SDK; older API-1 binaries are rejected before loading. Source-language
+services and execution contexts are part of this revision. The plugin root
+lifecycle IID remains unchanged because its root interface is unchanged.
+
+
+## Source-language editor services
+
+A processing provider can attach `ProcessorCatalog::SourceTools` to expose an editor
+without importing App. The shared App editor handles drafts, source files, property
+forms, Check/Test, atomic publication and revision conflicts. The provider supplies
+its runtime field key/title, source extensions/class/template, indentation/comment
+rules, a `QSyntaxHighlighter` factory, inspection/definition callbacks and optional
+environment commands. PythonProcessor is the delivered implementation. This is also
+the extension point for a future C++ compiler provider; no C++ compiler integration
+is implied by the common editor.
+
+`ProcessorRegistry::sourceTools(kind)` returns a leased service snapshot. Retain it
+for the complete lifetime of highlighters, background inspection jobs and other
+objects whose code belongs to the provider. Destroy those objects before releasing
+the snapshot. A live snapshot, prepared graph or processor prevents plugin unload.
+Source inspection runs in an isolated editor worker and must not access widgets;
+it receives a cancellation flag. Highlighter creation and editor metadata callbacks
+run on the GUI thread. Factories use the ordinary Processor worker-affinity contract.
+
+`Processor::Limits::executionId` and `directory` are transient factory context shared
+by one execution tree, not persisted processor properties. They permit a provider
+to coordinate diagram-owned resources without accessing Core registry internals.
+The host-only `ProcessorFixture` invokes a prepared graph with owned byte packets,
+bounds returned data and drains cancellation/partial factory retirements before its
+worker exits. Diagnostic text is optional via `Processor::diagnostics()`.

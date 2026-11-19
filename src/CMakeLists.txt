@@ -68,9 +68,14 @@ add_subdirectory(ConsoleTerminal)
 add_subdirectory(SocketTerminal)
 
 add_dependencies(Termaster
-    PythonRuntime
     TermasterHelp
     SerialTerminal
     ConsoleTerminal
     SocketTerminal
 )
+
+option(TERMASTER_BUILD_PYTHON_PLUGIN "Build Python processor support as a plugin" ON)
+if(TERMASTER_BUILD_PYTHON_PLUGIN)
+    add_subdirectory(PythonProcessor)
+    add_dependencies(Termaster PythonProcessor)
+endif()

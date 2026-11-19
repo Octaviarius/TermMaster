@@ -1,7 +1,7 @@
 #include "HelpController.h"
 
-#include "../Processing/CodeflowEditorDialog.h"
 #include "../Processing/LineflowEditorDialog.h"
+#include "../Processing/SourceEditorDialog.h"
 #include "../Settings/SettingsDialog.h"
 
 #include <QApplication>
@@ -58,9 +58,9 @@ void HelpController::showContext(QWidget* context)
             topic = settings->helpContext();
             break;
         }
-        if (qobject_cast<CodeflowEditorDialog*>(widget))
+        if (auto* source = qobject_cast<SourceEditorDialog*>(widget))
         {
-            topic.id = "processing.codeflow";
+            topic.id = source->helpTopic();
             break;
         }
         if (auto* lineflow = qobject_cast<LineflowEditorDialog*>(widget))
@@ -106,11 +106,13 @@ bool HelpController::eventFilter(QObject* watched, QEvent* event)
             settings->setProperty("helpConnected", true);
             connect(settings, &SettingsDialog::helpRequested, this, [this, settings] { showContext(settings); });
         }
-        if (auto* codeflow = qobject_cast<CodeflowEditorDialog*>(watched);
+        if (auto* codeflow = qobject_cast<SourceEditorDialog*>(watched);
             codeflow && !codeflow->property("helpConnected").toBool())
         {
             codeflow->setProperty("helpConnected", true);
-            connect(codeflow, &CodeflowEditorDialog::helpRequested, this, [this] { showTopic("processing.codeflow"); });
+            connect(codeflow, &SourceEditorDialog::helpRequested, this, [this, codeflow] {
+                showTopic(codeflow->helpTopic());
+            });
         }
         if (auto* lineflow = qobject_cast<LineflowEditorDialog*>(watched);
             lineflow && !lineflow->property("helpConnected").toBool())

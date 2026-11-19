@@ -1067,7 +1067,7 @@ void PluginManager::_readDescription(Record& record)
     info.name                     = data.value(QStringLiteral("name")).toString();
     info.version                  = data.value(QStringLiteral("version")).toString();
     if (metadata.value(QStringLiteral("IID")).toString() != QStringLiteral("org.octaviarius.Termaster.Plugin/1.0")
-        || data.value(QStringLiteral("api")).toInt(-1) != 1 || !idPattern.match(info.id).hasMatch()
+        || data.value(QStringLiteral("api")).toInt(-1) != 2 || !idPattern.match(info.id).hasMatch()
         || info.name.trimmed().isEmpty() || info.name.size() > 256 || !versionPattern.match(info.version).hasMatch()
         || !data.value(QStringLiteral("dependencies")).isArray())
     {

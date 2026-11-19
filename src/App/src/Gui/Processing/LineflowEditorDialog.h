@@ -8,7 +8,7 @@
 #include <Termaster/Core/Help/HelpSource.h>
 #include <map>
 
-class CodeflowEditorDialog;
+class SourceEditorDialog;
 class QComboBox;
 class QLabel;
 class QLineEdit;
@@ -79,29 +79,29 @@ private:
             delete form.data();
         }
     };
-    ProcessorRegistry&                            _registry;
-    SettingsWidgetRegistry&                       _widgets;
-    Apply                                         _apply;
-    LineflowEditorModel*                          _model;
-    QComboBox*                                    _blocks;
-    QComboBox*                                    _groups;
-    LineflowCanvas*                               _tree;
-    QMainWindow*                                  _dockHost;
-    QTimer*                                       _layoutSave;
-    QComboBox*                                    _topology;
-    ProcessorCatalogTree*                         _catalog;
-    QLineEdit*                                    _search;
-    QLineEdit*                                    _name;
-    QLabel*                                       _error;
-    QWidget*                                      _properties;
-    QVBoxLayout*                                  _propertyLayout;
-    QPointer<SettingsFormWidget>                  _formWidget;
-    std::map<QString, std::unique_ptr<Draft>>     _drafts;
-    QMap<QString, QPointer<CodeflowEditorDialog>> _codeEditors;
-    QString                                       _workspaceDirectory;
-    QString                                       _active;
-    bool                                          _updating  = false;
-    bool                                          _resetting = false;
+    ProcessorRegistry&                          _registry;
+    SettingsWidgetRegistry&                     _widgets;
+    Apply                                       _apply;
+    LineflowEditorModel*                        _model;
+    QComboBox*                                  _blocks;
+    QComboBox*                                  _groups;
+    LineflowCanvas*                             _tree;
+    QMainWindow*                                _dockHost;
+    QTimer*                                     _layoutSave;
+    QComboBox*                                  _topology;
+    ProcessorCatalogTree*                       _catalog;
+    QLineEdit*                                  _search;
+    QLineEdit*                                  _name;
+    QLabel*                                     _error;
+    QWidget*                                    _properties;
+    QVBoxLayout*                                _propertyLayout;
+    QPointer<SettingsFormWidget>                _formWidget;
+    std::map<QString, std::unique_ptr<Draft>>   _drafts;
+    QMap<QString, QPointer<SourceEditorDialog>> _codeEditors;
+    QString                                     _workspaceDirectory;
+    QString                                     _active;
+    bool                                        _updating  = false;
+    bool                                        _resetting = false;
 
     bool _geometryInitialized = false;
 

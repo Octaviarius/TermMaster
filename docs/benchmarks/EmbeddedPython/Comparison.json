@@ -1,0 +1,3204 @@
+{
+  "runnerPython": "3.14.4 (tags/v3.14.4:23116f9, Apr  7 2026, 14:10:54) [MSC v.1944 64 bit (AMD64)]",
+  "platform": "Windows-11-10.0.28000-SP0",
+  "cpu": "AMD64 Family 25 Model 33 Stepping 2, AuthenticAMD",
+  "logicalCpus": 24,
+  "executable": "F:\\DEVELOPING\\Octaviarius\\TermMaster\\build\\Desktop_Qt_6_12_0_MSVC2022_64bit-Release\\benchmarks\\CodeflowEmbedded\\CodeflowEmbeddedProfile.exe",
+  "aggregation": "median across three fresh processes with rotated backend orders",
+  "iterations": 1000,
+  "timeoutSecondsPerRun": 90,
+  "runs": [
+    {
+      "architecture": "x86_64",
+      "backendOrder": [
+        "native",
+        "pipe",
+        "embedded"
+      ],
+      "bufferPolicy": "Owned PyBytes input and copied QByteArray output; pipe additionally frames and copies IPC bytes",
+      "cases": [
+        {
+          "backend": "native",
+          "facade": "direct",
+          "nodes": 1,
+          "samples": [
+            {
+              "elapsedMs": 5.1669,
+              "iterations": 1000,
+              "p50packetms": 0.002,
+              "p95packetms": 0.003,
+              "packetBytes": 16,
+              "packets": 1000,
+              "packetsps": 193539.6465966053,
+              "throughputMiBps": 2.9531806426483964,
+              "warmupIterationsExcluded": 16
+            },
+            {
+              "elapsedMs": 5.0365,
+              "iterations": 1000,
+              "p50packetms": 0.0017,
+              "p95packetms": 0.0031,
+              "packetBytes": 64,
+              "packets": 1000,
+              "packetsps": 198550.5807604487,
+              "throughputMiBps": 12.11856572024223,
+              "warmupIterationsExcluded": 16
+            },
+            {
+              "elapsedMs": 5.2792,
+              "iterations": 1000,
+              "p50packetms": 0.0018,
+              "p95packetms": 0.0032,
+              "packetBytes": 1024,
+              "packets": 1000,
+              "packetsps": 189422.63979390817,
+              "throughputMiBps": 184.98304667373844,
+              "warmupIterationsExcluded": 16
+            },
+            {
+              "elapsedMs": 1.1849,
+              "iterations": 100,
+              "p50packetms": 0.0054,
+              "p95packetms": 0.007,
+              "packetBytes": 65536,
+              "packets": 100,
+              "packetsps": 84395.30762089627,
+              "throughputMiBps": 5274.706726306017,
+              "warmupIterationsExcluded": 16
+            }
+          ],
+          "startupMs": 0.0562,
+          "stopMs": 0.0022
+        },
+        {
+          "backend": "native",
+          "facade": "direct",
+          "nodes": 2,
+          "samples": [
+            {
+              "elapsedMs": 15.2309,
+              "iterations": 1000,
+              "p50packetms": 0.0077,
+              "p95packetms": 0.0112,
+              "packetBytes": 16,
+              "packets": 1000,
+              "packetsps": 65656.00194341765,
+              "throughputMiBps": 1.0018310843417,
+              "warmupIterationsExcluded": 16
+            },
+            {
+              "elapsedMs": 13.8656,
+              "iterations": 1000,
+              "p50packetms": 0.0078,
+              "p95packetms": 0.0095,
+              "packetBytes": 64,
+              "packets": 1000,
+              "packetsps": 72120.9323794138,
+              "throughputMiBps": 4.401912376673206,
+              "warmupIterationsExcluded": 16
+            },
+            {
+              "elapsedMs": 16.3128,
+              "iterations": 1000,
+              "p50packetms": 0.0082,
+              "p95packetms": 0.0112,
+              "packetBytes": 1024,
+              "packets": 1000,
+              "packetsps": 61301.55460742485,
+              "throughputMiBps": 59.86479942131333,
+              "warmupIterationsExcluded": 16
+            },
+            {
+              "elapsedMs": 3.4963,
+              "iterations": 100,
+              "p50packetms": 0.0247,
+              "p95packetms": 0.0269,
+              "packetBytes": 65536,
+              "packets": 100,
+              "packetsps": 28601.6646168807,
+              "throughputMiBps": 1787.6040385550436,
+              "warmupIterationsExcluded": 16
+            }
+          ],
+          "startupMs": 0.2449,
+          "stopMs": 0.0038
+        },
+        {
+          "backend": "native",
+          "facade": "direct",
+          "nodes": 1,
+          "paired": true,
+          "samples": [
+            {
+              "elapsedMs": 1.6582,
+              "iterations": 250,
+              "maxCompletionSkewMs": 0.0013,
+              "p50packetms": 0.0032,
+              "p95packetms": 0.0039,
+              "packetBytes": 1024,
+              "packets": 500,
+              "packetsps": 301531.78144976485,
+              "rxP95ms": 0.0033,
+              "rxPackets": 250,
+              "throughputMiBps": 294.464630322036,
+              "txP95ms": 0.004,
+              "txPackets": 250,
+              "warmupIterationsExcluded": 16
+            }
+          ]
+        },
+        {
+          "backend": "native",
+          "facade": "threaded",
+          "nodes": 1,
+          "samples": [
+            {
+              "elapsedMs": 140.1553,
+              "iterations": 1000,
+              "p50packetms": 0.1219,
+              "p95packetms": 0.1796,
+              "packetBytes": 16,
+              "packets": 1000,
+              "packetsps": 7134.942453121644,
+              "throughputMiBps": 0.10887058186525946,
+              "warmupIterationsExcluded": 16
+            },
+            {
+              "elapsedMs": 140.1277,
+              "iterations": 1000,
+              "p50packetms": 0.1176,
+              "p95packetms": 0.1834,
+              "packetBytes": 64,
+              "packets": 1000,
+              "packetsps": 7136.347774208812,
+              "throughputMiBps": 0.43556810145317454,
+              "warmupIterationsExcluded": 16
+            },
+            {
+              "elapsedMs": 147.9584,
+              "iterations": 1000,
+              "p50packetms": 0.1217,
+              "p95packetms": 0.2059,
+              "packetBytes": 1024,
+              "packets": 1000,
+              "packetsps": 6758.656487228842,
+              "throughputMiBps": 6.600250475809416,
+              "warmupIterationsExcluded": 16
+            },
+            {
+              "elapsedMs": 18.0114,
+              "iterations": 100,
+              "p50packetms": 0.1654,
+              "p95packetms": 0.2164,
+              "packetBytes": 65536,
+              "packets": 100,
+              "packetsps": 5552.039264021676,
+              "throughputMiBps": 347.00245400135475,
+              "warmupIterationsExcluded": 16
+            }
+          ],
+          "startupMs": 22.2393,
+          "stopMs": 1.6146
+        },
+        {
+          "backend": "native",
+          "facade": "threaded",
+          "nodes": 2,
+          "samples": [
+            {
+              "elapsedMs": 200.3897,
+              "iterations": 1000,
+              "p50packetms": 0.1817,
+              "p95packetms": 0.2624,
+              "packetBytes": 16,
+              "packets": 1000,
+              "packetsps": 4990.276446344298,
+              "throughputMiBps": 0.07614557565832974,
+              "warmupIterationsExcluded": 16
+            },
+            {
+              "elapsedMs": 192.4826,
+              "iterations": 1000,
+              "p50packetms": 0.1744,
+              "p95packetms": 0.2555,
+              "packetBytes": 64,
+              "packets": 1000,
+              "packetsps": 5195.274793669661,
+              "throughputMiBps": 0.3170944087933143,
+              "warmupIterationsExcluded": 16
+            },
+            {
+              "elapsedMs": 210.6273,
+              "iterations": 1000,
+              "p50packetms": 0.187,
+              "p95packetms": 0.2881,
+              "packetBytes": 1024,
+              "packets": 1000,
+              "packetsps": 4747.722636144507,
+              "throughputMiBps": 4.63644788685987,
+              "warmupIterationsExcluded": 16
+            },
+            {
+              "elapsedMs": 25.4397,
+              "iterations": 100,
+              "p50packetms": 0.2191,
+              "p95packetms": 0.3588,
+              "packetBytes": 65536,
+              "packets": 100,
+              "packetsps": 3930.8639645907774,
+              "throughputMiBps": 245.6789977869236,
+              "warmupIterationsExcluded": 16
+            }
+          ],
+          "startupMs": 1.0389,
+          "stopMs": 2.268
+        },
+        {
+          "backend": "native",
+          "facade": "threaded",
+          "nodes": 1,
+          "paired": true,
+          "samples": [
+            {
+              "elapsedMs": 46.6922,
+              "iterations": 250,
+              "maxCompletionSkewMs": 0.0025000000000000022,
+              "p50packetms": 0.1512,
+              "p95packetms": 0.2624,
+              "packetBytes": 1024,
+              "packets": 500,
+              "packetsps": 10708.426675119184,
+              "rxP95ms": 0.2617,
+              "rxPackets": 250,
+              "throughputMiBps": 10.457447924921079,
+              "txP95ms": 0.2625,
+              "txPackets": 250,
+              "warmupIterationsExcluded": 16
+            }
+          ]
+        },
+        {
+          "backend": "pipe",
+          "facade": "direct",
+          "nodes": 1,
+          "samples": [
+            {
+              "elapsedMs": 300.6294,
+              "iterations": 1000,
+              "p50packetms": 0.2756,
+              "p95packetms": 0.3578,
+              "packetBytes": 16,
+              "packets": 1000,
+              "packetsps": 3326.3546412958945,
+              "throughputMiBps": 0.050756143818601905,
+              "warmupIterationsExcluded": 16
+            },
+            {
+              "elapsedMs": 292.1046,
+              "iterations": 1000,
+              "p50packetms": 0.2687,
+              "p95packetms": 0.3431,
+              "packetBytes": 64,
+              "packets": 1000,
+              "packetsps": 3423.431195537489,
+              "throughputMiBps": 0.20894965793075496,
+              "warmupIterationsExcluded": 16
+            },
+            {
+              "elapsedMs": 307.0666,
+              "iterations": 1000,
+              "p50packetms": 0.2766,
+              "p95packetms": 0.3784,
+              "packetBytes": 1024,
+              "packets": 1000,
+              "packetsps": 3256.622504694422,
+              "throughputMiBps": 3.1802954147406464,
+              "warmupIterationsExcluded": 16
+            },
+            {
+              "elapsedMs": 34.7362,
+              "iterations": 100,
+              "p50packetms": 0.3259,
+              "p95packetms": 0.3972,
+              "packetBytes": 65536,
+              "packets": 100,
+              "packetsps": 2878.841093729309,
+              "throughputMiBps": 179.9275683580818,
+              "warmupIterationsExcluded": 16
+            }
+          ],
+          "startupMs": 144.3752,
+          "stopMs": 0.2867
+        },
+        {
+          "backend": "pipe",
+          "facade": "direct",
+          "nodes": 2,
+          "samples": [
+            {
+              "elapsedMs": 630.5595,
+              "iterations": 1000,
+              "p50packetms": 0.6004,
+              "p95packetms": 0.7484,
+              "packetBytes": 16,
+              "packets": 1000,
+              "packetsps": 1585.893163135279,
+              "throughputMiBps": 0.024198809251942125,
+              "warmupIterationsExcluded": 16
+            },
+            {
+              "elapsedMs": 616.3075,
+              "iterations": 1000,
+              "p50packetms": 0.592,
+              "p95packetms": 0.6973,
+              "packetBytes": 64,
+              "packets": 1000,
+              "packetsps": 1622.5666570664805,
+              "throughputMiBps": 0.0990336094400928,
+              "warmupIterationsExcluded": 16
+            },
+            {
+              "elapsedMs": 617.3255,
+              "iterations": 1000,
+              "p50packetms": 0.5968,
+              "p95packetms": 0.705,
+              "packetBytes": 1024,
+              "packets": 1000,
+              "packetsps": 1619.8909651391364,
+              "throughputMiBps": 1.5819247706436879,
+              "warmupIterationsExcluded": 16
+            },
+            {
+              "elapsedMs": 74.2814,
+              "iterations": 100,
+              "p50packetms": 0.7123,
+              "p95packetms": 0.8578,
+              "packetBytes": 65536,
+              "packets": 100,
+              "packetsps": 1346.2320311679637,
+              "throughputMiBps": 84.13950194799773,
+              "warmupIterationsExcluded": 16
+            }
+          ],
+          "startupMs": 135.6296,
+          "stopMs": 0.4483
+        },
+        {
+          "backend": "pipe",
+          "facade": "direct",
+          "nodes": 1,
+          "paired": true,
+          "samples": [
+            {
+              "elapsedMs": 119.4854,
+              "iterations": 250,
+              "maxCompletionSkewMs": 0.33049999999999996,
+              "p50packetms": 0.3957,
+              "p95packetms": 0.5238,
+              "packetBytes": 1024,
+              "packets": 500,
+              "packetsps": 4184.611676405653,
+              "rxP95ms": 0.3607,
+              "rxPackets": 250,
+              "throughputMiBps": 4.086534840239896,
+              "txP95ms": 0.5468,
+              "txPackets": 250,
+              "warmupIterationsExcluded": 16
+            }
+          ]
+        },
+        {
+          "backend": "pipe",
+          "facade": "threaded",
+          "nodes": 1,
+          "samples": [
+            {
+              "elapsedMs": 439.4709,
+              "iterations": 1000,
+              "p50packetms": 0.4179,
+              "p95packetms": 0.5205,
+              "packetBytes": 16,
+              "packets": 1000,
+              "packetsps": 2275.463517607195,
+              "throughputMiBps": 0.034720817834582446,
+              "warmupIterationsExcluded": 16
+            },
+            {
+              "elapsedMs": 435.5325,
+              "iterations": 1000,
+              "p50packetms": 0.4155,
+              "p95packetms": 0.5111,
+              "packetBytes": 64,
+              "packets": 1000,
+              "packetsps": 2296.0399051735517,
+              "throughputMiBps": 0.1401391543685029,
+              "warmupIterationsExcluded": 16
+            },
+            {
+              "elapsedMs": 440.0424,
+              "iterations": 1000,
+              "p50packetms": 0.4163,
+              "p95packetms": 0.5146,
+              "packetBytes": 1024,
+              "packets": 1000,
+              "packetsps": 2272.508285565209,
+              "throughputMiBps": 2.2192463726222744,
+              "warmupIterationsExcluded": 16
+            },
+            {
+              "elapsedMs": 51.8327,
+              "iterations": 100,
+              "p50packetms": 0.4945,
+              "p95packetms": 0.5846,
+              "packetBytes": 65536,
+              "packets": 100,
+              "packetsps": 1929.2840234060736,
+              "throughputMiBps": 120.5802514628796,
+              "warmupIterationsExcluded": 16
+            }
+          ],
+          "startupMs": 138.5826,
+          "stopMs": 3.1948
+        },
+        {
+          "backend": "pipe",
+          "facade": "threaded",
+          "nodes": 2,
+          "samples": [
+            {
+              "elapsedMs": 834.0499,
+              "iterations": 1000,
+              "p50packetms": 0.8058,
+              "p95packetms": 0.9463,
+              "packetBytes": 16,
+              "packets": 1000,
+              "packetsps": 1198.969030510045,
+              "throughputMiBps": 0.018294815529022904,
+              "warmupIterationsExcluded": 16
+            },
+            {
+              "elapsedMs": 814.9447,
+              "iterations": 1000,
+              "p50packetms": 0.7905,
+              "p95packetms": 0.9304,
+              "packetBytes": 64,
+              "packets": 1000,
+              "packetsps": 1227.0771256012831,
+              "throughputMiBps": 0.07489484409187519,
+              "warmupIterationsExcluded": 16
+            },
+            {
+              "elapsedMs": 827.5339,
+              "iterations": 1000,
+              "p50packetms": 0.7938,
+              "p95packetms": 0.969,
+              "packetBytes": 1024,
+              "packets": 1000,
+              "packetsps": 1208.409709862037,
+              "throughputMiBps": 1.1800876072871456,
+              "warmupIterationsExcluded": 16
+            },
+            {
+              "elapsedMs": 99.4563,
+              "iterations": 100,
+              "p50packetms": 0.9486,
+              "p95packetms": 1.1304,
+              "packetBytes": 65536,
+              "packets": 100,
+              "packetsps": 1005.4667225706164,
+              "throughputMiBps": 62.841670160663526,
+              "warmupIterationsExcluded": 16
+            }
+          ],
+          "startupMs": 134.5611,
+          "stopMs": 3.4167
+        },
+        {
+          "backend": "pipe",
+          "facade": "threaded",
+          "nodes": 1,
+          "paired": true,
+          "samples": [
+            {
+              "elapsedMs": 161.7717,
+              "iterations": 250,
+              "maxCompletionSkewMs": 0.4412,
+              "p50packetms": 0.5732,
+              "p95packetms": 0.7224,
+              "packetBytes": 1024,
+              "packets": 500,
+              "packetsps": 3090.7754570175125,
+              "rxP95ms": 0.6346,
+              "rxPackets": 250,
+              "throughputMiBps": 3.0183354072436646,
+              "txP95ms": 0.7463,
+              "txPackets": 250,
+              "warmupIterationsExcluded": 16
+            }
+          ]
+        },
+        {
+          "backend": "embedded",
+          "facade": "direct",
+          "nodes": 1,
+          "samples": [
+            {
+              "elapsedMs": 57.2681,
+              "iterations": 1000,
+              "p50packetms": 0.0486,
+              "p95packetms": 0.0519,
+              "packetBytes": 16,
+              "packets": 1000,
+              "packetsps": 17461.72825709252,
+              "throughputMiBps": 0.26644482814167053,
+              "warmupIterationsExcluded": 16
+            },
+            {
+              "elapsedMs": 57.8382,
+              "iterations": 1000,
+              "p50packetms": 0.0487,
+              "p95packetms": 0.0532,
+              "packetBytes": 64,
+              "packets": 1000,
+              "packetsps": 17289.611364115757,
+              "throughputMiBps": 1.0552741311105809,
+              "warmupIterationsExcluded": 16
+            },
+            {
+              "elapsedMs": 57.797,
+              "iterations": 1000,
+              "p50packetms": 0.0486,
+              "p95packetms": 0.0534,
+              "packetBytes": 1024,
+              "packets": 1000,
+              "packetsps": 17301.936086648097,
+              "throughputMiBps": 16.89642195961728,
+              "warmupIterationsExcluded": 16
+            },
+            {
+              "elapsedMs": 6.6639,
+              "iterations": 100,
+              "p50packetms": 0.0561,
+              "p95packetms": 0.0595,
+              "packetBytes": 65536,
+              "packets": 100,
+              "packetsps": 15006.227584447546,
+              "throughputMiBps": 937.8892240279716,
+              "warmupIterationsExcluded": 16
+            }
+          ],
+          "startupMs": 4.439,
+          "stopMs": 0.2665
+        },
+        {
+          "backend": "embedded",
+          "facade": "direct",
+          "nodes": 2,
+          "samples": [
+            {
+              "elapsedMs": 125.6844,
+              "iterations": 1000,
+              "p50packetms": 0.1097,
+              "p95packetms": 0.1243,
+              "packetBytes": 16,
+              "packets": 1000,
+              "packetsps": 7956.436916594263,
+              "throughputMiBps": 0.12140559259939976,
+              "warmupIterationsExcluded": 16
+            },
+            {
+              "elapsedMs": 126.9254,
+              "iterations": 1000,
+              "p50packetms": 0.1107,
+              "p95packetms": 0.1308,
+              "packetBytes": 64,
+              "packets": 1000,
+              "packetsps": 7878.643675733935,
+              "throughputMiBps": 0.48087424778649507,
+              "warmupIterationsExcluded": 16
+            },
+            {
+              "elapsedMs": 126.5419,
+              "iterations": 1000,
+              "p50packetms": 0.111,
+              "p95packetms": 0.1238,
+              "packetBytes": 1024,
+              "packets": 1000,
+              "packetsps": 7902.520825118006,
+              "throughputMiBps": 7.717305493279302,
+              "warmupIterationsExcluded": 16
+            },
+            {
+              "elapsedMs": 14.9348,
+              "iterations": 100,
+              "p50packetms": 0.134,
+              "p95packetms": 0.1408,
+              "packetBytes": 65536,
+              "packets": 100,
+              "packetsps": 6695.770951067306,
+              "throughputMiBps": 418.4856844417066,
+              "warmupIterationsExcluded": 16
+            }
+          ],
+          "startupMs": 2.0522,
+          "stopMs": 0.4104
+        },
+        {
+          "backend": "embedded",
+          "facade": "direct",
+          "nodes": 1,
+          "paired": true,
+          "samples": [
+            {
+              "elapsedMs": 27.2759,
+              "iterations": 250,
+              "maxCompletionSkewMs": 0.05329999999999999,
+              "p50packetms": 0.0797,
+              "p95packetms": 0.1024,
+              "packetBytes": 1024,
+              "packets": 500,
+              "packetsps": 18331.200803639844,
+              "rxP95ms": 0.0572,
+              "rxPackets": 250,
+              "throughputMiBps": 17.901563284804535,
+              "txP95ms": 0.1052,
+              "txPackets": 250,
+              "warmupIterationsExcluded": 16
+            }
+          ]
+        },
+        {
+          "backend": "embedded",
+          "facade": "threaded",
+          "nodes": 1,
+          "samples": [
+            {
+              "elapsedMs": 220.3838,
+              "iterations": 1000,
+              "p50packetms": 0.2084,
+              "p95packetms": 0.2634,
+              "packetBytes": 16,
+              "packets": 1000,
+              "packetsps": 4537.538603109666,
+              "throughputMiBps": 0.0692373444078013,
+              "warmupIterationsExcluded": 16
+            },
+            {
+              "elapsedMs": 220.6357,
+              "iterations": 1000,
+              "p50packetms": 0.2079,
+              "p95packetms": 0.2702,
+              "packetBytes": 64,
+              "packets": 1000,
+              "packetsps": 4532.358090735089,
+              "throughputMiBps": 0.2766331842489678,
+              "warmupIterationsExcluded": 16
+            },
+            {
+              "elapsedMs": 236.5834,
+              "iterations": 1000,
+              "p50packetms": 0.2186,
+              "p95packetms": 0.2986,
+              "packetBytes": 1024,
+              "packets": 1000,
+              "packetsps": 4226.839245695176,
+              "throughputMiBps": 4.127772700874195,
+              "warmupIterationsExcluded": 16
+            },
+            {
+              "elapsedMs": 24.5613,
+              "iterations": 100,
+              "p50packetms": 0.2255,
+              "p95packetms": 0.3061,
+              "packetBytes": 65536,
+              "packets": 100,
+              "packetsps": 4071.4457296641467,
+              "throughputMiBps": 254.46535810400917,
+              "warmupIterationsExcluded": 16
+            }
+          ],
+          "startupMs": 23.4391,
+          "stopMs": 2.974
+        },
+        {
+          "backend": "embedded",
+          "facade": "threaded",
+          "nodes": 2,
+          "samples": [
+            {
+              "elapsedMs": 358.0843,
+              "iterations": 1000,
+              "p50packetms": 0.3369,
+              "p95packetms": 0.4184,
+              "packetBytes": 16,
+              "packets": 1000,
+              "packetsps": 2792.638493226316,
+              "throughputMiBps": 0.04261228169595819,
+              "warmupIterationsExcluded": 16
+            },
+            {
+              "elapsedMs": 357.387,
+              "iterations": 1000,
+              "p50packetms": 0.3363,
+              "p95packetms": 0.4226,
+              "packetBytes": 64,
+              "packets": 1000,
+              "packetsps": 2798.0872275712322,
+              "throughputMiBps": 0.17078169113593947,
+              "warmupIterationsExcluded": 16
+            },
+            {
+              "elapsedMs": 360.0449,
+              "iterations": 1000,
+              "p50packetms": 0.3396,
+              "p95packetms": 0.4218,
+              "packetBytes": 1024,
+              "packets": 1000,
+              "packetsps": 2777.431370365196,
+              "throughputMiBps": 2.7123353226222617,
+              "warmupIterationsExcluded": 16
+            },
+            {
+              "elapsedMs": 38.2187,
+              "iterations": 100,
+              "p50packetms": 0.3616,
+              "p95packetms": 0.4107,
+              "packetBytes": 65536,
+              "packets": 100,
+              "packetsps": 2616.5201851449683,
+              "throughputMiBps": 163.53251157156052,
+              "warmupIterationsExcluded": 16
+            }
+          ],
+          "startupMs": 2.7709,
+          "stopMs": 2.5791
+        },
+        {
+          "backend": "embedded",
+          "facade": "threaded",
+          "nodes": 1,
+          "paired": true,
+          "samples": [
+            {
+              "elapsedMs": 77.5435,
+              "iterations": 250,
+              "maxCompletionSkewMs": 0.23359999999999997,
+              "p50packetms": 0.2513,
+              "p95packetms": 0.3577,
+              "packetBytes": 1024,
+              "packets": 500,
+              "packetsps": 6447.993706758142,
+              "rxP95ms": 0.272,
+              "rxPackets": 250,
+              "throughputMiBps": 6.296868854255998,
+              "txP95ms": 0.3854,
+              "txPackets": 250,
+              "warmupIterationsExcluded": 16
+            }
+          ]
+        }
+      ],
+      "configuration": "Release",
+      "cpuIdentifier": "AMD64 Family 25 Model 33 Stepping 2, AuthenticAMD",
+      "embeddedInitializeMs": 90.0006,
+      "finalizedAfterJoinedWorkers": true,
+      "logicalCpus": 24,
+      "metadataDiscoveryMsExcluded": 282.2706,
+      "operatingSystem": "Windows 11 Version 26H1",
+      "pythonExecutable": "C:/Users/octaviarius/.local/bin/python3.13.exe",
+      "pythonHome": "C:/Users/octaviarius/AppData/Roaming/uv/python/cpython-3.13-windows-x86_64-none",
+      "pythonVersion": "3.13.16 (main, Oct 14 2026, 01:05:56) [MSC v.1944 64 bit (AMD64)]",
+      "qtVersion": "6.12.0",
+      "scope": "Processor API and Lineflow only; renderer and terminal transport excluded",
+      "sdkRoot": "F:/DEVELOPING/Octaviarius/TermMaster/src/PythonProcessor/Runtime",
+      "startupPolicy": "First verified empty packet; fresh pipe host per runtime, embedded interpreter/imports reused within run",
+      "totalMs": 12361.6368,
+      "runnerElapsedSeconds": 13.15538660006132,
+      "stderr": "",
+      "exitCode": 0
+    },
+    {
+      "architecture": "x86_64",
+      "backendOrder": [
+        "pipe",
+        "embedded",
+        "native"
+      ],
+      "bufferPolicy": "Owned PyBytes input and copied QByteArray output; pipe additionally frames and copies IPC bytes",
+      "cases": [
+        {
+          "backend": "pipe",
+          "facade": "direct",
+          "nodes": 1,
+          "samples": [
+            {
+              "elapsedMs": 288.2724,
+              "iterations": 1000,
+              "p50packetms": 0.2679,
+              "p95packetms": 0.3326,
+              "packetBytes": 16,
+              "packets": 1000,
+              "packetsps": 3468.9411820208943,
+              "throughputMiBps": 0.052931841766676244,
+              "warmupIterationsExcluded": 16
+            },
+            {
+              "elapsedMs": 283.7404,
+              "iterations": 1000,
+              "p50packetms": 0.2634,
+              "p95packetms": 0.3244,
+              "packetBytes": 64,
+              "packets": 1000,
+              "packetsps": 3524.3483127534887,
+              "throughputMiBps": 0.21510914994833305,
+              "warmupIterationsExcluded": 16
+            },
+            {
+              "elapsedMs": 290.9975,
+              "iterations": 1000,
+              "p50packetms": 0.2692,
+              "p95packetms": 0.3313,
+              "packetBytes": 1024,
+              "packets": 1000,
+              "packetsps": 3436.455639653261,
+              "throughputMiBps": 3.355913710598888,
+              "warmupIterationsExcluded": 16
+            },
+            {
+              "elapsedMs": 35.6927,
+              "iterations": 100,
+              "p50packetms": 0.3225,
+              "p95packetms": 0.4105,
+              "packetBytes": 65536,
+              "packets": 100,
+              "packetsps": 2801.6933434567854,
+              "throughputMiBps": 175.1058339660491,
+              "warmupIterationsExcluded": 16
+            }
+          ],
+          "startupMs": 138.8811,
+          "stopMs": 0.256
+        },
+        {
+          "backend": "pipe",
+          "facade": "direct",
+          "nodes": 2,
+          "samples": [
+            {
+              "elapsedMs": 605.2477,
+              "iterations": 1000,
+              "p50packetms": 0.583,
+              "p95packetms": 0.6893,
+              "packetBytes": 16,
+              "packets": 1000,
+              "packetsps": 1652.2161092061976,
+              "throughputMiBps": 0.025210817096041834,
+              "warmupIterationsExcluded": 16
+            },
+            {
+              "elapsedMs": 605.8132,
+              "iterations": 1000,
+              "p50packetms": 0.5842,
+              "p95packetms": 0.6856,
+              "packetBytes": 64,
+              "packets": 1000,
+              "packetsps": 1650.6738380741785,
+              "throughputMiBps": 0.10074913562464469,
+              "warmupIterationsExcluded": 16
+            },
+            {
+              "elapsedMs": 621.0057,
+              "iterations": 1000,
+              "p50packetms": 0.5991,
+              "p95packetms": 0.6989,
+              "packetBytes": 1024,
+              "packets": 1000,
+              "packetsps": 1610.291177681622,
+              "throughputMiBps": 1.572549978204709,
+              "warmupIterationsExcluded": 16
+            },
+            {
+              "elapsedMs": 75.4448,
+              "iterations": 100,
+              "p50packetms": 0.7229,
+              "p95packetms": 0.8342,
+              "packetBytes": 65536,
+              "packets": 100,
+              "packetsps": 1325.4723983627764,
+              "throughputMiBps": 82.84202489767353,
+              "warmupIterationsExcluded": 16
+            }
+          ],
+          "startupMs": 132.1329,
+          "stopMs": 0.4337
+        },
+        {
+          "backend": "pipe",
+          "facade": "direct",
+          "nodes": 1,
+          "paired": true,
+          "samples": [
+            {
+              "elapsedMs": 119.9078,
+              "iterations": 250,
+              "maxCompletionSkewMs": 0.44059999999999994,
+              "p50packetms": 0.3952,
+              "p95packetms": 0.5169,
+              "packetBytes": 1024,
+              "packets": 500,
+              "packetsps": 4169.8705171807005,
+              "rxP95ms": 0.3495,
+              "rxPackets": 250,
+              "throughputMiBps": 4.072139176934278,
+              "txP95ms": 0.5549,
+              "txPackets": 250,
+              "warmupIterationsExcluded": 16
+            }
+          ]
+        },
+        {
+          "backend": "pipe",
+          "facade": "threaded",
+          "nodes": 1,
+          "samples": [
+            {
+              "elapsedMs": 437.9103,
+              "iterations": 1000,
+              "p50packetms": 0.4177,
+              "p95packetms": 0.5027,
+              "packetBytes": 16,
+              "packets": 1000,
+              "packetsps": 2283.572686004417,
+              "throughputMiBps": 0.034844553924627944,
+              "warmupIterationsExcluded": 16
+            },
+            {
+              "elapsedMs": 440.022,
+              "iterations": 1000,
+              "p50packetms": 0.4198,
+              "p95packetms": 0.5165,
+              "packetBytes": 64,
+              "packets": 1000,
+              "packetsps": 2272.6136420451708,
+              "throughputMiBps": 0.13870932873810857,
+              "warmupIterationsExcluded": 16
+            },
+            {
+              "elapsedMs": 441.4539,
+              "iterations": 1000,
+              "p50packetms": 0.4197,
+              "p95packetms": 0.524,
+              "packetBytes": 1024,
+              "packets": 1000,
+              "packetsps": 2265.242191766796,
+              "throughputMiBps": 2.212150577897262,
+              "warmupIterationsExcluded": 16
+            },
+            {
+              "elapsedMs": 52.4794,
+              "iterations": 100,
+              "p50packetms": 0.4978,
+              "p95packetms": 0.5884,
+              "packetBytes": 65536,
+              "packets": 100,
+              "packetsps": 1905.5095904297689,
+              "throughputMiBps": 119.09434940186055,
+              "warmupIterationsExcluded": 16
+            }
+          ],
+          "startupMs": 134.907,
+          "stopMs": 3.2457
+        },
+        {
+          "backend": "pipe",
+          "facade": "threaded",
+          "nodes": 2,
+          "samples": [
+            {
+              "elapsedMs": 820.713,
+              "iterations": 1000,
+              "p50packetms": 0.7948,
+              "p95packetms": 0.9301,
+              "packetBytes": 16,
+              "packets": 1000,
+              "packetsps": 1218.4527356091594,
+              "throughputMiBps": 0.018592113275286246,
+              "warmupIterationsExcluded": 16
+            },
+            {
+              "elapsedMs": 867.0879,
+              "iterations": 1000,
+              "p50packetms": 0.8281,
+              "p95packetms": 1.0528,
+              "packetBytes": 64,
+              "packets": 1000,
+              "packetsps": 1153.2856126812517,
+              "throughputMiBps": 0.07039096757087718,
+              "warmupIterationsExcluded": 16
+            },
+            {
+              "elapsedMs": 855.9683,
+              "iterations": 1000,
+              "p50packetms": 0.819,
+              "p95packetms": 1.0308,
+              "packetBytes": 1024,
+              "packets": 1000,
+              "packetsps": 1168.2675631796178,
+              "throughputMiBps": 1.1408862921675955,
+              "warmupIterationsExcluded": 16
+            },
+            {
+              "elapsedMs": 96.8173,
+              "iterations": 100,
+              "p50packetms": 0.9378,
+              "p95packetms": 1.0875,
+              "packetBytes": 65536,
+              "packets": 100,
+              "packetsps": 1032.8732571554876,
+              "throughputMiBps": 64.55457857221798,
+              "warmupIterationsExcluded": 16
+            }
+          ],
+          "startupMs": 158.1584,
+          "stopMs": 3.6242
+        },
+        {
+          "backend": "pipe",
+          "facade": "threaded",
+          "nodes": 1,
+          "paired": true,
+          "samples": [
+            {
+              "elapsedMs": 164.559,
+              "iterations": 250,
+              "maxCompletionSkewMs": 0.3882,
+              "p50packetms": 0.5796,
+              "p95packetms": 0.7389,
+              "packetBytes": 1024,
+              "packets": 500,
+              "packetsps": 3038.4239087500528,
+              "rxP95ms": 0.639,
+              "rxPackets": 250,
+              "throughputMiBps": 2.9672108483887234,
+              "txP95ms": 0.7753,
+              "txPackets": 250,
+              "warmupIterationsExcluded": 16
+            }
+          ]
+        },
+        {
+          "backend": "embedded",
+          "facade": "direct",
+          "nodes": 1,
+          "samples": [
+            {
+              "elapsedMs": 60.4459,
+              "iterations": 1000,
+              "p50packetms": 0.0505,
+              "p95packetms": 0.0618,
+              "packetBytes": 16,
+              "packets": 1000,
+              "packetsps": 16543.71925970165,
+              "throughputMiBps": 0.25243712249300615,
+              "warmupIterationsExcluded": 16
+            },
+            {
+              "elapsedMs": 59.6143,
+              "iterations": 1000,
+              "p50packetms": 0.0502,
+              "p95packetms": 0.0562,
+              "packetBytes": 64,
+              "packets": 1000,
+              "packetsps": 16774.498736041518,
+              "throughputMiBps": 1.0238341513697216,
+              "warmupIterationsExcluded": 16
+            },
+            {
+              "elapsedMs": 59.2132,
+              "iterations": 1000,
+              "p50packetms": 0.0496,
+              "p95packetms": 0.0556,
+              "packetBytes": 1024,
+              "packets": 1000,
+              "packetsps": 16888.126296163693,
+              "throughputMiBps": 16.492310836097356,
+              "warmupIterationsExcluded": 16
+            },
+            {
+              "elapsedMs": 7.3438,
+              "iterations": 100,
+              "p50packetms": 0.0594,
+              "p95packetms": 0.0742,
+              "packetBytes": 65536,
+              "packets": 100,
+              "packetsps": 13616.928565592745,
+              "throughputMiBps": 851.0580353495466,
+              "warmupIterationsExcluded": 16
+            }
+          ],
+          "startupMs": 4.7172,
+          "stopMs": 0.2553
+        },
+        {
+          "backend": "embedded",
+          "facade": "direct",
+          "nodes": 2,
+          "samples": [
+            {
+              "elapsedMs": 129.0512,
+              "iterations": 1000,
+              "p50packetms": 0.1126,
+              "p95packetms": 0.1324,
+              "packetBytes": 16,
+              "packets": 1000,
+              "packetsps": 7748.862466989845,
+              "throughputMiBps": 0.11823825785812142,
+              "warmupIterationsExcluded": 16
+            },
+            {
+              "elapsedMs": 127.6635,
+              "iterations": 1000,
+              "p50packetms": 0.1116,
+              "p95packetms": 0.1316,
+              "packetBytes": 64,
+              "packets": 1000,
+              "packetsps": 7833.092465740013,
+              "throughputMiBps": 0.47809402256713945,
+              "warmupIterationsExcluded": 16
+            },
+            {
+              "elapsedMs": 137.9706,
+              "iterations": 1000,
+              "p50packetms": 0.1147,
+              "p95packetms": 0.166,
+              "packetBytes": 1024,
+              "packets": 1000,
+              "packetsps": 7247.9209338801165,
+              "throughputMiBps": 7.078047786992301,
+              "warmupIterationsExcluded": 16
+            },
+            {
+              "elapsedMs": 15.1787,
+              "iterations": 100,
+              "p50packetms": 0.135,
+              "p95packetms": 0.1471,
+              "packetBytes": 65536,
+              "packets": 100,
+              "packetsps": 6588.179488361981,
+              "throughputMiBps": 411.76121802262384,
+              "warmupIterationsExcluded": 16
+            }
+          ],
+          "startupMs": 1.9864,
+          "stopMs": 0.4129
+        },
+        {
+          "backend": "embedded",
+          "facade": "direct",
+          "nodes": 1,
+          "paired": true,
+          "samples": [
+            {
+              "elapsedMs": 27.6425,
+              "iterations": 250,
+              "maxCompletionSkewMs": 0.07959999999999999,
+              "p50packetms": 0.0906,
+              "p95packetms": 0.1033,
+              "packetBytes": 1024,
+              "packets": 500,
+              "packetsps": 18088.08899339785,
+              "rxP95ms": 0.0586,
+              "rxPackets": 250,
+              "throughputMiBps": 17.66414940761509,
+              "txP95ms": 0.1076,
+              "txPackets": 250,
+              "warmupIterationsExcluded": 16
+            }
+          ]
+        },
+        {
+          "backend": "embedded",
+          "facade": "threaded",
+          "nodes": 1,
+          "samples": [
+            {
+              "elapsedMs": 220.5277,
+              "iterations": 1000,
+              "p50packetms": 0.2062,
+              "p95packetms": 0.27,
+              "packetBytes": 16,
+              "packets": 1000,
+              "packetsps": 4534.577742387917,
+              "throughputMiBps": 0.0691921652586047,
+              "warmupIterationsExcluded": 16
+            },
+            {
+              "elapsedMs": 217.1704,
+              "iterations": 1000,
+              "p50packetms": 0.2025,
+              "p95packetms": 0.2662,
+              "packetBytes": 64,
+              "packets": 1000,
+              "packetsps": 4604.679090704811,
+              "throughputMiBps": 0.28104730778227605,
+              "warmupIterationsExcluded": 16
+            },
+            {
+              "elapsedMs": 215.9881,
+              "iterations": 1000,
+              "p50packetms": 0.2036,
+              "p95packetms": 0.2679,
+              "packetBytes": 1024,
+              "packets": 1000,
+              "packetsps": 4629.8847019812665,
+              "throughputMiBps": 4.521371779278581,
+              "warmupIterationsExcluded": 16
+            },
+            {
+              "elapsedMs": 23.7272,
+              "iterations": 100,
+              "p50packetms": 0.2261,
+              "p95packetms": 0.2695,
+              "packetBytes": 65536,
+              "packets": 100,
+              "packetsps": 4214.572305202468,
+              "throughputMiBps": 263.41076907515423,
+              "warmupIterationsExcluded": 16
+            }
+          ],
+          "startupMs": 22.1825,
+          "stopMs": 2.2943
+        },
+        {
+          "backend": "embedded",
+          "facade": "threaded",
+          "nodes": 2,
+          "samples": [
+            {
+              "elapsedMs": 358.0345,
+              "iterations": 1000,
+              "p50packetms": 0.3373,
+              "p95packetms": 0.4201,
+              "packetBytes": 16,
+              "packets": 1000,
+              "packetsps": 2793.026928969136,
+              "throughputMiBps": 0.042618208755022216,
+              "warmupIterationsExcluded": 16
+            },
+            {
+              "elapsedMs": 360.3804,
+              "iterations": 1000,
+              "p50packetms": 0.3388,
+              "p95packetms": 0.4339,
+              "packetBytes": 64,
+              "packets": 1000,
+              "packetsps": 2774.8456908311327,
+              "throughputMiBps": 0.16936314030951738,
+              "warmupIterationsExcluded": 16
+            },
+            {
+              "elapsedMs": 365.15,
+              "iterations": 1000,
+              "p50packetms": 0.3443,
+              "p95packetms": 0.4356,
+              "packetBytes": 1024,
+              "packets": 1000,
+              "packetsps": 2738.600575106121,
+              "throughputMiBps": 2.6744146241270714,
+              "warmupIterationsExcluded": 16
+            },
+            {
+              "elapsedMs": 40.2281,
+              "iterations": 100,
+              "p50packetms": 0.3744,
+              "p95packetms": 0.4589,
+              "packetBytes": 65536,
+              "packets": 100,
+              "packetsps": 2485.8245853023136,
+              "throughputMiBps": 155.3640365813946,
+              "warmupIterationsExcluded": 16
+            }
+          ],
+          "startupMs": 2.8772,
+          "stopMs": 3.4865
+        },
+        {
+          "backend": "embedded",
+          "facade": "threaded",
+          "nodes": 1,
+          "paired": true,
+          "samples": [
+            {
+              "elapsedMs": 77.9467,
+              "iterations": 250,
+              "maxCompletionSkewMs": 0.34229999999999994,
+              "p50packetms": 0.2532,
+              "p95packetms": 0.3507,
+              "packetBytes": 1024,
+              "packets": 500,
+              "packetsps": 6414.6397474171445,
+              "rxP95ms": 0.2656,
+              "rxPackets": 250,
+              "throughputMiBps": 6.264296628337055,
+              "txP95ms": 0.3918,
+              "txPackets": 250,
+              "warmupIterationsExcluded": 16
+            }
+          ]
+        },
+        {
+          "backend": "native",
+          "facade": "direct",
+          "nodes": 1,
+          "samples": [
+            {
+              "elapsedMs": 5.3287,
+              "iterations": 1000,
+              "p50packetms": 0.0029,
+              "p95packetms": 0.003,
+              "packetBytes": 16,
+              "packets": 1000,
+              "packetsps": 187663.03225927523,
+              "throughputMiBps": 2.8635106240734136,
+              "warmupIterationsExcluded": 16
+            },
+            {
+              "elapsedMs": 5.3092,
+              "iterations": 1000,
+              "p50packetms": 0.0027,
+              "p95packetms": 0.0048,
+              "packetBytes": 64,
+              "packets": 1000,
+              "packetsps": 188352.29413094252,
+              "throughputMiBps": 11.496111702328035,
+              "warmupIterationsExcluded": 16
+            },
+            {
+              "elapsedMs": 5.5281,
+              "iterations": 1000,
+              "p50packetms": 0.0029,
+              "p95packetms": 0.003,
+              "packetBytes": 1024,
+              "packets": 1000,
+              "packetsps": 180893.97803947105,
+              "throughputMiBps": 176.65427542917095,
+              "warmupIterationsExcluded": 16
+            },
+            {
+              "elapsedMs": 1.3244,
+              "iterations": 100,
+              "p50packetms": 0.0069,
+              "p95packetms": 0.0073,
+              "packetBytes": 65536,
+              "packets": 100,
+              "packetsps": 75505.88945937782,
+              "throughputMiBps": 4719.118091211114,
+              "warmupIterationsExcluded": 16
+            }
+          ],
+          "startupMs": 0.0377,
+          "stopMs": 0.0014
+        },
+        {
+          "backend": "native",
+          "facade": "direct",
+          "nodes": 2,
+          "samples": [
+            {
+              "elapsedMs": 14.3161,
+              "iterations": 1000,
+              "p50packetms": 0.0079,
+              "p95packetms": 0.0095,
+              "packetBytes": 16,
+              "packets": 1000,
+              "packetsps": 69851.42601686214,
+              "throughputMiBps": 1.065848175306124,
+              "warmupIterationsExcluded": 16
+            },
+            {
+              "elapsedMs": 14.1482,
+              "iterations": 1000,
+              "p50packetms": 0.0079,
+              "p95packetms": 0.0098,
+              "packetBytes": 64,
+              "packets": 1000,
+              "packetsps": 70680.36923424888,
+              "throughputMiBps": 4.313987380020073,
+              "warmupIterationsExcluded": 16
+            },
+            {
+              "elapsedMs": 14.3888,
+              "iterations": 1000,
+              "p50packetms": 0.0084,
+              "p95packetms": 0.0088,
+              "packetBytes": 1024,
+              "packets": 1000,
+              "packetsps": 69498.49883242522,
+              "throughputMiBps": 67.86962776604025,
+              "warmupIterationsExcluded": 16
+            },
+            {
+              "elapsedMs": 3.3832,
+              "iterations": 100,
+              "p50packetms": 0.0242,
+              "p95packetms": 0.0251,
+              "packetBytes": 65536,
+              "packets": 100,
+              "packetsps": 29557.815086308823,
+              "throughputMiBps": 1847.3634428943014,
+              "warmupIterationsExcluded": 16
+            }
+          ],
+          "startupMs": 0.2287,
+          "stopMs": 0.0032
+        },
+        {
+          "backend": "native",
+          "facade": "direct",
+          "nodes": 1,
+          "paired": true,
+          "samples": [
+            {
+              "elapsedMs": 1.6637,
+              "iterations": 250,
+              "maxCompletionSkewMs": 0.0008000000000000004,
+              "p50packetms": 0.0032,
+              "p95packetms": 0.0039,
+              "packetBytes": 1024,
+              "packets": 500,
+              "packetsps": 300534.9522149426,
+              "rxP95ms": 0.0033,
+              "rxPackets": 250,
+              "throughputMiBps": 293.4911642724049,
+              "txP95ms": 0.004,
+              "txPackets": 250,
+              "warmupIterationsExcluded": 16
+            }
+          ]
+        },
+        {
+          "backend": "native",
+          "facade": "threaded",
+          "nodes": 1,
+          "samples": [
+            {
+              "elapsedMs": 124.2845,
+              "iterations": 1000,
+              "p50packetms": 0.1041,
+              "p95packetms": 0.1686,
+              "packetBytes": 16,
+              "packets": 1000,
+              "packetsps": 8046.055622382518,
+              "throughputMiBps": 0.122773065527077,
+              "warmupIterationsExcluded": 16
+            },
+            {
+              "elapsedMs": 126.094,
+              "iterations": 1000,
+              "p50packetms": 0.1036,
+              "p95packetms": 0.1659,
+              "packetBytes": 64,
+              "packets": 1000,
+              "packetsps": 7930.5914635113495,
+              "throughputMiBps": 0.4840448891303314,
+              "warmupIterationsExcluded": 16
+            },
+            {
+              "elapsedMs": 139.6235,
+              "iterations": 1000,
+              "p50packetms": 0.117,
+              "p95packetms": 0.1824,
+              "packetBytes": 1024,
+              "packets": 1000,
+              "packetsps": 7162.118124814232,
+              "throughputMiBps": 6.9942559812638985,
+              "warmupIterationsExcluded": 16
+            },
+            {
+              "elapsedMs": 16.7233,
+              "iterations": 100,
+              "p50packetms": 0.1531,
+              "p95packetms": 0.2091,
+              "packetBytes": 65536,
+              "packets": 100,
+              "packetsps": 5979.681043813123,
+              "throughputMiBps": 373.7300652383202,
+              "warmupIterationsExcluded": 16
+            }
+          ],
+          "startupMs": 21.6207,
+          "stopMs": 1.4354
+        },
+        {
+          "backend": "native",
+          "facade": "threaded",
+          "nodes": 2,
+          "samples": [
+            {
+              "elapsedMs": 198.0928,
+              "iterations": 1000,
+              "p50packetms": 0.1827,
+              "p95packetms": 0.2339,
+              "packetBytes": 16,
+              "packets": 1000,
+              "packetsps": 5048.139054019126,
+              "throughputMiBps": 0.07702848898344614,
+              "warmupIterationsExcluded": 16
+            },
+            {
+              "elapsedMs": 199.4738,
+              "iterations": 1000,
+              "p50packetms": 0.1835,
+              "p95packetms": 0.2389,
+              "packetBytes": 64,
+              "packets": 1000,
+              "packetsps": 5013.189702106241,
+              "throughputMiBps": 0.3059808167789454,
+              "warmupIterationsExcluded": 16
+            },
+            {
+              "elapsedMs": 198.1097,
+              "iterations": 1000,
+              "p50packetms": 0.1824,
+              "p95packetms": 0.2414,
+              "packetBytes": 1024,
+              "packets": 1000,
+              "packetsps": 5047.708416094719,
+              "throughputMiBps": 4.929402750092499,
+              "warmupIterationsExcluded": 16
+            },
+            {
+              "elapsedMs": 22.0565,
+              "iterations": 100,
+              "p50packetms": 0.1995,
+              "p95packetms": 0.2507,
+              "packetBytes": 65536,
+              "packets": 100,
+              "packetsps": 4533.81089474758,
+              "throughputMiBps": 283.36318092172377,
+              "warmupIterationsExcluded": 16
+            }
+          ],
+          "startupMs": 0.9964,
+          "stopMs": 2.5211
+        },
+        {
+          "backend": "native",
+          "facade": "threaded",
+          "nodes": 1,
+          "paired": true,
+          "samples": [
+            {
+              "elapsedMs": 35.0301,
+              "iterations": 250,
+              "maxCompletionSkewMs": 0.08649999999999997,
+              "p50packetms": 0.1158,
+              "p95packetms": 0.187,
+              "packetBytes": 1024,
+              "packets": 500,
+              "packetsps": 14273.439128064152,
+              "rxP95ms": 0.1862,
+              "rxPackets": 250,
+              "throughputMiBps": 13.938905398500149,
+              "txP95ms": 0.1884,
+              "txPackets": 250,
+              "warmupIterationsExcluded": 16
+            }
+          ]
+        }
+      ],
+      "configuration": "Release",
+      "cpuIdentifier": "AMD64 Family 25 Model 33 Stepping 2, AuthenticAMD",
+      "embeddedInitializeMs": 88.5309,
+      "finalizedAfterJoinedWorkers": true,
+      "logicalCpus": 24,
+      "metadataDiscoveryMsExcluded": 282.7386,
+      "operatingSystem": "Windows 11 Version 26H1",
+      "pythonExecutable": "C:/Users/octaviarius/.local/bin/python3.13.exe",
+      "pythonHome": "C:/Users/octaviarius/AppData/Roaming/uv/python/cpython-3.13-windows-x86_64-none",
+      "pythonVersion": "3.13.16 (main, Oct 14 2026, 01:05:56) [MSC v.1944 64 bit (AMD64)]",
+      "qtVersion": "6.12.0",
+      "scope": "Processor API and Lineflow only; renderer and terminal transport excluded",
+      "sdkRoot": "F:/DEVELOPING/Octaviarius/TermMaster/src/PythonProcessor/Runtime",
+      "startupPolicy": "First verified empty packet; fresh pipe host per runtime, embedded interpreter/imports reused within run",
+      "totalMs": 12322.2717,
+      "runnerElapsedSeconds": 12.369655700051226,
+      "stderr": "",
+      "exitCode": 0
+    },
+    {
+      "architecture": "x86_64",
+      "backendOrder": [
+        "embedded",
+        "native",
+        "pipe"
+      ],
+      "bufferPolicy": "Owned PyBytes input and copied QByteArray output; pipe additionally frames and copies IPC bytes",
+      "cases": [
+        {
+          "backend": "embedded",
+          "facade": "direct",
+          "nodes": 1,
+          "samples": [
+            {
+              "elapsedMs": 58.3068,
+              "iterations": 1000,
+              "p50packetms": 0.0496,
+              "p95packetms": 0.0523,
+              "packetBytes": 16,
+              "packets": 1000,
+              "packetsps": 17150.658242263336,
+              "throughputMiBps": 0.2616982764017233,
+              "warmupIterationsExcluded": 16
+            },
+            {
+              "elapsedMs": 59.5627,
+              "iterations": 1000,
+              "p50packetms": 0.05,
+              "p95packetms": 0.0575,
+              "packetBytes": 64,
+              "packets": 1000,
+              "packetsps": 16789.030718889506,
+              "throughputMiBps": 1.0247211132134708,
+              "warmupIterationsExcluded": 16
+            },
+            {
+              "elapsedMs": 59.663,
+              "iterations": 1000,
+              "p50packetms": 0.0501,
+              "p95packetms": 0.0607,
+              "packetBytes": 1024,
+              "packets": 1000,
+              "packetsps": 16760.806530010224,
+              "throughputMiBps": 16.36797512696311,
+              "warmupIterationsExcluded": 16
+            },
+            {
+              "elapsedMs": 6.8349,
+              "iterations": 100,
+              "p50packetms": 0.0569,
+              "p95packetms": 0.0682,
+              "packetBytes": 65536,
+              "packets": 100,
+              "packetsps": 14630.791964769052,
+              "throughputMiBps": 914.4244977980658,
+              "warmupIterationsExcluded": 16
+            }
+          ],
+          "startupMs": 4.3346,
+          "stopMs": 0.2865
+        },
+        {
+          "backend": "embedded",
+          "facade": "direct",
+          "nodes": 2,
+          "samples": [
+            {
+              "elapsedMs": 127.2879,
+              "iterations": 1000,
+              "p50packetms": 0.1101,
+              "p95packetms": 0.1385,
+              "packetBytes": 16,
+              "packets": 1000,
+              "packetsps": 7856.2062851221535,
+              "throughputMiBps": 0.11987619453616567,
+              "warmupIterationsExcluded": 16
+            },
+            {
+              "elapsedMs": 128.309,
+              "iterations": 1000,
+              "p50packetms": 0.1105,
+              "p95packetms": 0.1421,
+              "packetBytes": 64,
+              "packets": 1000,
+              "packetsps": 7793.685555962559,
+              "throughputMiBps": 0.4756888156715429,
+              "warmupIterationsExcluded": 16
+            },
+            {
+              "elapsedMs": 125.0984,
+              "iterations": 1000,
+              "p50packetms": 0.1101,
+              "p95packetms": 0.1226,
+              "packetBytes": 1024,
+              "packets": 1000,
+              "packetsps": 7993.707353571269,
+              "throughputMiBps": 7.806354837471942,
+              "warmupIterationsExcluded": 16
+            },
+            {
+              "elapsedMs": 15.676,
+              "iterations": 100,
+              "p50packetms": 0.1389,
+              "p95packetms": 0.1533,
+              "packetBytes": 65536,
+              "packets": 100,
+              "packetsps": 6379.178361826997,
+              "throughputMiBps": 398.69864761418734,
+              "warmupIterationsExcluded": 16
+            }
+          ],
+          "startupMs": 2.0527,
+          "stopMs": 0.4326
+        },
+        {
+          "backend": "embedded",
+          "facade": "direct",
+          "nodes": 1,
+          "paired": true,
+          "samples": [
+            {
+              "elapsedMs": 27.3697,
+              "iterations": 250,
+              "maxCompletionSkewMs": 0.059300000000000005,
+              "p50packetms": 0.0681,
+              "p95packetms": 0.1029,
+              "packetBytes": 1024,
+              "packets": 500,
+              "packetsps": 18268.37707391751,
+              "rxP95ms": 0.0576,
+              "rxPackets": 250,
+              "throughputMiBps": 17.840211986247567,
+              "txP95ms": 0.1059,
+              "txPackets": 250,
+              "warmupIterationsExcluded": 16
+            }
+          ]
+        },
+        {
+          "backend": "embedded",
+          "facade": "threaded",
+          "nodes": 1,
+          "samples": [
+            {
+              "elapsedMs": 227.1196,
+              "iterations": 1000,
+              "p50packetms": 0.2123,
+              "p95packetms": 0.2697,
+              "packetBytes": 16,
+              "packets": 1000,
+              "packetsps": 4402.966542737835,
+              "throughputMiBps": 0.06718393772488152,
+              "warmupIterationsExcluded": 16
+            },
+            {
+              "elapsedMs": 229.1606,
+              "iterations": 1000,
+              "p50packetms": 0.2137,
+              "p95packetms": 0.2774,
+              "packetBytes": 64,
+              "packets": 1000,
+              "packetsps": 4363.751884049876,
+              "throughputMiBps": 0.26634227807921607,
+              "warmupIterationsExcluded": 16
+            },
+            {
+              "elapsedMs": 234.129,
+              "iterations": 1000,
+              "p50packetms": 0.2171,
+              "p95packetms": 0.2906,
+              "packetBytes": 1024,
+              "packets": 1000,
+              "packetsps": 4271.149665355424,
+              "throughputMiBps": 4.171044595073656,
+              "warmupIterationsExcluded": 16
+            },
+            {
+              "elapsedMs": 26.15,
+              "iterations": 100,
+              "p50packetms": 0.2393,
+              "p95packetms": 0.3078,
+              "packetBytes": 65536,
+              "packets": 100,
+              "packetsps": 3824.091778202677,
+              "throughputMiBps": 239.0057361376673,
+              "warmupIterationsExcluded": 16
+            }
+          ],
+          "startupMs": 22.5356,
+          "stopMs": 2.2496
+        },
+        {
+          "backend": "embedded",
+          "facade": "threaded",
+          "nodes": 2,
+          "samples": [
+            {
+              "elapsedMs": 381.6223,
+              "iterations": 1000,
+              "p50packetms": 0.3604,
+              "p95packetms": 0.4528,
+              "packetBytes": 16,
+              "packets": 1000,
+              "packetsps": 2620.3919425044082,
+              "throughputMiBps": 0.03998400791174939,
+              "warmupIterationsExcluded": 16
+            },
+            {
+              "elapsedMs": 390.121,
+              "iterations": 1000,
+              "p50packetms": 0.3657,
+              "p95packetms": 0.4849,
+              "packetBytes": 64,
+              "packets": 1000,
+              "packetsps": 2563.307281586995,
+              "throughputMiBps": 0.156451860448425,
+              "warmupIterationsExcluded": 16
+            },
+            {
+              "elapsedMs": 394.1741,
+              "iterations": 1000,
+              "p50packetms": 0.3731,
+              "p95packetms": 0.4645,
+              "packetBytes": 1024,
+              "packets": 1000,
+              "packetsps": 2536.9500431408355,
+              "throughputMiBps": 2.477490276504722,
+              "warmupIterationsExcluded": 16
+            },
+            {
+              "elapsedMs": 42.0175,
+              "iterations": 100,
+              "p50packetms": 0.3952,
+              "p95packetms": 0.4933,
+              "packetBytes": 65536,
+              "packets": 100,
+              "packetsps": 2379.9607306479443,
+              "throughputMiBps": 148.74754566549652,
+              "warmupIterationsExcluded": 16
+            }
+          ],
+          "startupMs": 2.8692,
+          "stopMs": 1.6152
+        },
+        {
+          "backend": "embedded",
+          "facade": "threaded",
+          "nodes": 1,
+          "paired": true,
+          "samples": [
+            {
+              "elapsedMs": 88.2775,
+              "iterations": 250,
+              "maxCompletionSkewMs": 0.3771999999999999,
+              "p50packetms": 0.2858,
+              "p95packetms": 0.4305,
+              "packetBytes": 1024,
+              "packets": 500,
+              "packetsps": 5663.957407040299,
+              "rxP95ms": 0.3433,
+              "rxPackets": 250,
+              "throughputMiBps": 5.531208405312792,
+              "txP95ms": 0.4635,
+              "txPackets": 250,
+              "warmupIterationsExcluded": 16
+            }
+          ]
+        },
+        {
+          "backend": "native",
+          "facade": "direct",
+          "nodes": 1,
+          "samples": [
+            {
+              "elapsedMs": 5.1471,
+              "iterations": 1000,
+              "p50packetms": 0.0017,
+              "p95packetms": 0.0036,
+              "packetBytes": 16,
+              "packets": 1000,
+              "packetsps": 194284.16001243418,
+              "throughputMiBps": 2.9645410158147305,
+              "warmupIterationsExcluded": 16
+            },
+            {
+              "elapsedMs": 5.0523,
+              "iterations": 1000,
+              "p50packetms": 0.0017,
+              "p95packetms": 0.003,
+              "packetBytes": 64,
+              "packets": 1000,
+              "packetsps": 197929.65580032856,
+              "throughputMiBps": 12.080667468281773,
+              "warmupIterationsExcluded": 16
+            },
+            {
+              "elapsedMs": 5.2689,
+              "iterations": 1000,
+              "p50packetms": 0.0019,
+              "p95packetms": 0.0031,
+              "packetBytes": 1024,
+              "packets": 1000,
+              "packetsps": 189792.93590692556,
+              "throughputMiBps": 185.344663971607,
+              "warmupIterationsExcluded": 16
+            },
+            {
+              "elapsedMs": 1.3426,
+              "iterations": 100,
+              "p50packetms": 0.007,
+              "p95packetms": 0.0074,
+              "packetBytes": 65536,
+              "packets": 100,
+              "packetsps": 74482.34768359899,
+              "throughputMiBps": 4655.146730224937,
+              "warmupIterationsExcluded": 16
+            }
+          ],
+          "startupMs": 0.047,
+          "stopMs": 0.0016
+        },
+        {
+          "backend": "native",
+          "facade": "direct",
+          "nodes": 2,
+          "samples": [
+            {
+              "elapsedMs": 14.3739,
+              "iterations": 1000,
+              "p50packetms": 0.008,
+              "p95packetms": 0.0101,
+              "packetBytes": 16,
+              "packets": 1000,
+              "packetsps": 69570.54105009775,
+              "throughputMiBps": 1.0615622108474387,
+              "warmupIterationsExcluded": 16
+            },
+            {
+              "elapsedMs": 13.9292,
+              "iterations": 1000,
+              "p50packetms": 0.008,
+              "p95packetms": 0.0091,
+              "packetBytes": 64,
+              "packets": 1000,
+              "packetsps": 71791.63196737789,
+              "throughputMiBps": 4.381813474571405,
+              "warmupIterationsExcluded": 16
+            },
+            {
+              "elapsedMs": 15.0028,
+              "iterations": 1000,
+              "p50packetms": 0.0082,
+              "p95packetms": 0.0116,
+              "packetBytes": 1024,
+              "packets": 1000,
+              "packetsps": 66654.22454475165,
+              "throughputMiBps": 65.09201615698403,
+              "warmupIterationsExcluded": 16
+            },
+            {
+              "elapsedMs": 3.9942,
+              "iterations": 100,
+              "p50packetms": 0.0278,
+              "p95packetms": 0.0296,
+              "packetBytes": 65536,
+              "packets": 100,
+              "packetsps": 25036.3026388263,
+              "throughputMiBps": 1564.7689149266437,
+              "warmupIterationsExcluded": 16
+            }
+          ],
+          "startupMs": 0.2327,
+          "stopMs": 0.004
+        },
+        {
+          "backend": "native",
+          "facade": "direct",
+          "nodes": 1,
+          "paired": true,
+          "samples": [
+            {
+              "elapsedMs": 1.5942,
+              "iterations": 250,
+              "maxCompletionSkewMs": 0.0008000000000000001,
+              "p50packetms": 0.003,
+              "p95packetms": 0.0038,
+              "packetBytes": 1024,
+              "packets": 500,
+              "packetsps": 313636.93388533435,
+              "rxP95ms": 0.0032,
+              "rxPackets": 250,
+              "throughputMiBps": 306.2860682473968,
+              "txP95ms": 0.0039,
+              "txPackets": 250,
+              "warmupIterationsExcluded": 16
+            }
+          ]
+        },
+        {
+          "backend": "native",
+          "facade": "threaded",
+          "nodes": 1,
+          "samples": [
+            {
+              "elapsedMs": 142.5322,
+              "iterations": 1000,
+              "p50packetms": 0.1204,
+              "p95packetms": 0.1894,
+              "packetBytes": 16,
+              "packets": 1000,
+              "packetsps": 7015.958499202286,
+              "throughputMiBps": 0.10705503081058175,
+              "warmupIterationsExcluded": 16
+            },
+            {
+              "elapsedMs": 144.3814,
+              "iterations": 1000,
+              "p50packetms": 0.1222,
+              "p95packetms": 0.1914,
+              "packetBytes": 64,
+              "packets": 1000,
+              "packetsps": 6926.099899294506,
+              "throughputMiBps": 0.42273558955654944,
+              "warmupIterationsExcluded": 16
+            },
+            {
+              "elapsedMs": 144.8379,
+              "iterations": 1000,
+              "p50packetms": 0.1225,
+              "p95packetms": 0.192,
+              "packetBytes": 1024,
+              "packets": 1000,
+              "packetsps": 6904.270222089661,
+              "throughputMiBps": 6.742451388759434,
+              "warmupIterationsExcluded": 16
+            },
+            {
+              "elapsedMs": 17.499,
+              "iterations": 100,
+              "p50packetms": 0.1617,
+              "p95packetms": 0.2149,
+              "packetBytes": 65536,
+              "packets": 100,
+              "packetsps": 5714.612263557919,
+              "throughputMiBps": 357.1632664723699,
+              "warmupIterationsExcluded": 16
+            }
+          ],
+          "startupMs": 21.3741,
+          "stopMs": 1.7057
+        },
+        {
+          "backend": "native",
+          "facade": "threaded",
+          "nodes": 2,
+          "samples": [
+            {
+              "elapsedMs": 196.4824,
+              "iterations": 1000,
+              "p50packetms": 0.1813,
+              "p95packetms": 0.2484,
+              "packetBytes": 16,
+              "packets": 1000,
+              "packetsps": 5089.514378896023,
+              "throughputMiBps": 0.07765982633813512,
+              "warmupIterationsExcluded": 16
+            },
+            {
+              "elapsedMs": 198.8141,
+              "iterations": 1000,
+              "p50packetms": 0.1784,
+              "p95packetms": 0.2531,
+              "packetBytes": 64,
+              "packets": 1000,
+              "packetsps": 5029.824343444454,
+              "throughputMiBps": 0.3069961147121859,
+              "warmupIterationsExcluded": 16
+            },
+            {
+              "elapsedMs": 202.1224,
+              "iterations": 1000,
+              "p50packetms": 0.1833,
+              "p95packetms": 0.2614,
+              "packetBytes": 1024,
+              "packets": 1000,
+              "packetsps": 4947.49716013663,
+              "throughputMiBps": 4.831540195445927,
+              "warmupIterationsExcluded": 16
+            },
+            {
+              "elapsedMs": 22.3137,
+              "iterations": 100,
+              "p50packetms": 0.2064,
+              "p95packetms": 0.2435,
+              "packetBytes": 65536,
+              "packets": 100,
+              "packetsps": 4481.551692457996,
+              "throughputMiBps": 280.09698077862475,
+              "warmupIterationsExcluded": 16
+            }
+          ],
+          "startupMs": 0.9943,
+          "stopMs": 2.3262
+        },
+        {
+          "backend": "native",
+          "facade": "threaded",
+          "nodes": 1,
+          "paired": true,
+          "samples": [
+            {
+              "elapsedMs": 34.6827,
+              "iterations": 250,
+              "maxCompletionSkewMs": 0.00180000000000001,
+              "p50packetms": 0.112,
+              "p95packetms": 0.186,
+              "packetBytes": 1024,
+              "packets": 500,
+              "packetsps": 14416.40933376006,
+              "rxP95ms": 0.1852,
+              "rxPackets": 250,
+              "throughputMiBps": 14.07852474000006,
+              "txP95ms": 0.1861,
+              "txPackets": 250,
+              "warmupIterationsExcluded": 16
+            }
+          ]
+        },
+        {
+          "backend": "pipe",
+          "facade": "direct",
+          "nodes": 1,
+          "samples": [
+            {
+              "elapsedMs": 294.2827,
+              "iterations": 1000,
+              "p50packetms": 0.2728,
+              "p95packetms": 0.3435,
+              "packetBytes": 16,
+              "packets": 1000,
+              "packetsps": 3398.0930581376347,
+              "throughputMiBps": 0.05185078518886772,
+              "warmupIterationsExcluded": 16
+            },
+            {
+              "elapsedMs": 289.7456,
+              "iterations": 1000,
+              "p50packetms": 0.2687,
+              "p95packetms": 0.3292,
+              "packetBytes": 64,
+              "packets": 1000,
+              "packetsps": 3451.303488301461,
+              "throughputMiBps": 0.21065084767464973,
+              "warmupIterationsExcluded": 16
+            },
+            {
+              "elapsedMs": 291.746,
+              "iterations": 1000,
+              "p50packetms": 0.2708,
+              "p95packetms": 0.3343,
+              "packetBytes": 1024,
+              "packets": 1000,
+              "packetsps": 3427.639110733309,
+              "throughputMiBps": 3.347303819075497,
+              "warmupIterationsExcluded": 16
+            },
+            {
+              "elapsedMs": 34.5054,
+              "iterations": 100,
+              "p50packetms": 0.3258,
+              "p95packetms": 0.4077,
+              "packetBytes": 65536,
+              "packets": 100,
+              "packetsps": 2898.0971094379433,
+              "throughputMiBps": 181.13106933987146,
+              "warmupIterationsExcluded": 16
+            }
+          ],
+          "startupMs": 135.6188,
+          "stopMs": 0.2846
+        },
+        {
+          "backend": "pipe",
+          "facade": "direct",
+          "nodes": 2,
+          "samples": [
+            {
+              "elapsedMs": 612.6255,
+              "iterations": 1000,
+              "p50packetms": 0.5897,
+              "p95packetms": 0.7179,
+              "packetBytes": 16,
+              "packets": 1000,
+              "packetsps": 1632.3186024741055,
+              "throughputMiBps": 0.024907205237947167,
+              "warmupIterationsExcluded": 16
+            },
+            {
+              "elapsedMs": 614.5592,
+              "iterations": 1000,
+              "p50packetms": 0.5887,
+              "p95packetms": 0.7304,
+              "packetBytes": 64,
+              "packets": 1000,
+              "packetsps": 1627.1825399408224,
+              "throughputMiBps": 0.09931534057255996,
+              "warmupIterationsExcluded": 16
+            },
+            {
+              "elapsedMs": 619.2661,
+              "iterations": 1000,
+              "p50packetms": 0.5938,
+              "p95packetms": 0.7109,
+              "packetBytes": 1024,
+              "packets": 1000,
+              "packetsps": 1614.8146975912293,
+              "throughputMiBps": 1.576967478116435,
+              "warmupIterationsExcluded": 16
+            },
+            {
+              "elapsedMs": 70.8568,
+              "iterations": 100,
+              "p50packetms": 0.6713,
+              "p95packetms": 0.8402,
+              "packetBytes": 65536,
+              "packets": 100,
+              "packetsps": 1411.2971514378294,
+              "throughputMiBps": 88.20607196486434,
+              "warmupIterationsExcluded": 16
+            }
+          ],
+          "startupMs": 137.5877,
+          "stopMs": 0.4047
+        },
+        {
+          "backend": "pipe",
+          "facade": "direct",
+          "nodes": 1,
+          "paired": true,
+          "samples": [
+            {
+              "elapsedMs": 119.9815,
+              "iterations": 250,
+              "maxCompletionSkewMs": 0.3248,
+              "p50packetms": 0.3959,
+              "p95packetms": 0.5274,
+              "packetBytes": 1024,
+              "packets": 500,
+              "packetsps": 4167.3091268237185,
+              "rxP95ms": 0.3649,
+              "rxPackets": 250,
+              "throughputMiBps": 4.069637819163788,
+              "txP95ms": 0.5558,
+              "txPackets": 250,
+              "warmupIterationsExcluded": 16
+            }
+          ]
+        },
+        {
+          "backend": "pipe",
+          "facade": "threaded",
+          "nodes": 1,
+          "samples": [
+            {
+              "elapsedMs": 429.4682,
+              "iterations": 1000,
+              "p50packetms": 0.4074,
+              "p95packetms": 0.5069,
+              "packetBytes": 16,
+              "packets": 1000,
+              "packetsps": 2328.461106084222,
+              "throughputMiBps": 0.03552949685797458,
+              "warmupIterationsExcluded": 16
+            },
+            {
+              "elapsedMs": 433.8122,
+              "iterations": 1000,
+              "p50packetms": 0.4138,
+              "p95packetms": 0.5071,
+              "packetBytes": 64,
+              "packets": 1000,
+              "packetsps": 2305.1449452090096,
+              "throughputMiBps": 0.1406948819097296,
+              "warmupIterationsExcluded": 16
+            },
+            {
+              "elapsedMs": 431.0577,
+              "iterations": 1000,
+              "p50packetms": 0.4091,
+              "p95packetms": 0.5181,
+              "packetBytes": 1024,
+              "packets": 1000,
+              "packetsps": 2319.875042250724,
+              "throughputMiBps": 2.265502970947973,
+              "warmupIterationsExcluded": 16
+            },
+            {
+              "elapsedMs": 48.9245,
+              "iterations": 100,
+              "p50packetms": 0.4729,
+              "p95packetms": 0.5226,
+              "packetBytes": 65536,
+              "packets": 100,
+              "packetsps": 2043.9657022555161,
+              "throughputMiBps": 127.74785639096976,
+              "warmupIterationsExcluded": 16
+            }
+          ],
+          "startupMs": 134.6846,
+          "stopMs": 3.424
+        },
+        {
+          "backend": "pipe",
+          "facade": "threaded",
+          "nodes": 2,
+          "samples": [
+            {
+              "elapsedMs": 810.7065,
+              "iterations": 1000,
+              "p50packetms": 0.7819,
+              "p95packetms": 0.9297,
+              "packetBytes": 16,
+              "packets": 1000,
+              "packetsps": 1233.4920220819743,
+              "throughputMiBps": 0.018821594575225437,
+              "warmupIterationsExcluded": 16
+            },
+            {
+              "elapsedMs": 807.3288,
+              "iterations": 1000,
+              "p50packetms": 0.7792,
+              "p95packetms": 0.9317,
+              "packetBytes": 64,
+              "packets": 1000,
+              "packetsps": 1238.6527025915589,
+              "throughputMiBps": 0.07560136124216058,
+              "warmupIterationsExcluded": 16
+            },
+            {
+              "elapsedMs": 828.422,
+              "iterations": 1000,
+              "p50packetms": 0.7936,
+              "p95packetms": 0.9839,
+              "packetBytes": 1024,
+              "packets": 1000,
+              "packetsps": 1207.1142485351668,
+              "throughputMiBps": 1.1788225083351238,
+              "warmupIterationsExcluded": 16
+            },
+            {
+              "elapsedMs": 102.9905,
+              "iterations": 100,
+              "p50packetms": 0.9776,
+              "p95packetms": 1.2645,
+              "packetBytes": 65536,
+              "packets": 100,
+              "packetsps": 970.96334127905,
+              "throughputMiBps": 60.68520882994063,
+              "warmupIterationsExcluded": 16
+            }
+          ],
+          "startupMs": 134.5491,
+          "stopMs": 4.0159
+        },
+        {
+          "backend": "pipe",
+          "facade": "threaded",
+          "nodes": 1,
+          "paired": true,
+          "samples": [
+            {
+              "elapsedMs": 167.2884,
+              "iterations": 250,
+              "maxCompletionSkewMs": 0.3233,
+              "p50packetms": 0.5875,
+              "p95packetms": 0.7534,
+              "packetBytes": 1024,
+              "packets": 500,
+              "packetsps": 2988.8503924958336,
+              "rxP95ms": 0.6631,
+              "rxPackets": 250,
+              "throughputMiBps": 2.9187992114217125,
+              "txP95ms": 0.7915,
+              "txPackets": 250,
+              "warmupIterationsExcluded": 16
+            }
+          ]
+        }
+      ],
+      "configuration": "Release",
+      "cpuIdentifier": "AMD64 Family 25 Model 33 Stepping 2, AuthenticAMD",
+      "embeddedInitializeMs": 89.3197,
+      "finalizedAfterJoinedWorkers": true,
+      "logicalCpus": 24,
+      "metadataDiscoveryMsExcluded": 278.452,
+      "operatingSystem": "Windows 11 Version 26H1",
+      "pythonExecutable": "C:/Users/octaviarius/.local/bin/python3.13.exe",
+      "pythonHome": "C:/Users/octaviarius/AppData/Roaming/uv/python/cpython-3.13-windows-x86_64-none",
+      "pythonVersion": "3.13.16 (main, Oct 14 2026, 01:05:56) [MSC v.1944 64 bit (AMD64)]",
+      "qtVersion": "6.12.0",
+      "scope": "Processor API and Lineflow only; renderer and terminal transport excluded",
+      "sdkRoot": "F:/DEVELOPING/Octaviarius/TermMaster/src/PythonProcessor/Runtime",
+      "startupPolicy": "First verified empty packet; fresh pipe host per runtime, embedded interpreter/imports reused within run",
+      "totalMs": 12397.8763,
+      "runnerElapsedSeconds": 12.443270400050096,
+      "stderr": "",
+      "exitCode": 0
+    }
+  ],
+  "medians": [
+    {
+      "backend": "embedded",
+      "facade": "direct",
+      "nodes": 1,
+      "paired": false,
+      "packetBytes": 16,
+      "runs": 3,
+      "packetsps": 17150.658242263336,
+      "throughputMiBps": 0.2616982764017233,
+      "p50packetms": 0.0496,
+      "p95packetms": 0.0523,
+      "startupMs": 4.439,
+      "stopMs": 0.2665
+    },
+    {
+      "backend": "embedded",
+      "facade": "direct",
+      "nodes": 1,
+      "paired": false,
+      "packetBytes": 64,
+      "runs": 3,
+      "packetsps": 16789.030718889506,
+      "throughputMiBps": 1.0247211132134708,
+      "p50packetms": 0.05,
+      "p95packetms": 0.0562,
+      "startupMs": 4.439,
+      "stopMs": 0.2665
+    },
+    {
+      "backend": "embedded",
+      "facade": "direct",
+      "nodes": 1,
+      "paired": false,
+      "packetBytes": 1024,
+      "runs": 3,
+      "packetsps": 16888.126296163693,
+      "throughputMiBps": 16.492310836097356,
+      "p50packetms": 0.0496,
+      "p95packetms": 0.0556,
+      "startupMs": 4.439,
+      "stopMs": 0.2665
+    },
+    {
+      "backend": "embedded",
+      "facade": "direct",
+      "nodes": 1,
+      "paired": false,
+      "packetBytes": 65536,
+      "runs": 3,
+      "packetsps": 14630.791964769052,
+      "throughputMiBps": 914.4244977980658,
+      "p50packetms": 0.0569,
+      "p95packetms": 0.0682,
+      "startupMs": 4.439,
+      "stopMs": 0.2665
+    },
+    {
+      "backend": "embedded",
+      "facade": "direct",
+      "nodes": 1,
+      "paired": true,
+      "packetBytes": 1024,
+      "runs": 3,
+      "packetsps": 18268.37707391751,
+      "throughputMiBps": 17.840211986247567,
+      "p50packetms": 0.0797,
+      "p95packetms": 0.1029,
+      "rxP95ms": 0.0576,
+      "txP95ms": 0.1059,
+      "maxCompletionSkewMs": 0.059300000000000005
+    },
+    {
+      "backend": "embedded",
+      "facade": "direct",
+      "nodes": 2,
+      "paired": false,
+      "packetBytes": 16,
+      "runs": 3,
+      "packetsps": 7856.2062851221535,
+      "throughputMiBps": 0.11987619453616567,
+      "p50packetms": 0.1101,
+      "p95packetms": 0.1324,
+      "startupMs": 2.0522,
+      "stopMs": 0.4129
+    },
+    {
+      "backend": "embedded",
+      "facade": "direct",
+      "nodes": 2,
+      "paired": false,
+      "packetBytes": 64,
+      "runs": 3,
+      "packetsps": 7833.092465740013,
+      "throughputMiBps": 0.47809402256713945,
+      "p50packetms": 0.1107,
+      "p95packetms": 0.1316,
+      "startupMs": 2.0522,
+      "stopMs": 0.4129
+    },
+    {
+      "backend": "embedded",
+      "facade": "direct",
+      "nodes": 2,
+      "paired": false,
+      "packetBytes": 1024,
+      "runs": 3,
+      "packetsps": 7902.520825118006,
+      "throughputMiBps": 7.717305493279302,
+      "p50packetms": 0.111,
+      "p95packetms": 0.1238,
+      "startupMs": 2.0522,
+      "stopMs": 0.4129
+    },
+    {
+      "backend": "embedded",
+      "facade": "direct",
+      "nodes": 2,
+      "paired": false,
+      "packetBytes": 65536,
+      "runs": 3,
+      "packetsps": 6588.179488361981,
+      "throughputMiBps": 411.76121802262384,
+      "p50packetms": 0.135,
+      "p95packetms": 0.1471,
+      "startupMs": 2.0522,
+      "stopMs": 0.4129
+    },
+    {
+      "backend": "embedded",
+      "facade": "threaded",
+      "nodes": 1,
+      "paired": false,
+      "packetBytes": 16,
+      "runs": 3,
+      "packetsps": 4534.577742387917,
+      "throughputMiBps": 0.0691921652586047,
+      "p50packetms": 0.2084,
+      "p95packetms": 0.2697,
+      "startupMs": 22.5356,
+      "stopMs": 2.2943
+    },
+    {
+      "backend": "embedded",
+      "facade": "threaded",
+      "nodes": 1,
+      "paired": false,
+      "packetBytes": 64,
+      "runs": 3,
+      "packetsps": 4532.358090735089,
+      "throughputMiBps": 0.2766331842489678,
+      "p50packetms": 0.2079,
+      "p95packetms": 0.2702,
+      "startupMs": 22.5356,
+      "stopMs": 2.2943
+    },
+    {
+      "backend": "embedded",
+      "facade": "threaded",
+      "nodes": 1,
+      "paired": false,
+      "packetBytes": 1024,
+      "runs": 3,
+      "packetsps": 4271.149665355424,
+      "throughputMiBps": 4.171044595073656,
+      "p50packetms": 0.2171,
+      "p95packetms": 0.2906,
+      "startupMs": 22.5356,
+      "stopMs": 2.2943
+    },
+    {
+      "backend": "embedded",
+      "facade": "threaded",
+      "nodes": 1,
+      "paired": false,
+      "packetBytes": 65536,
+      "runs": 3,
+      "packetsps": 4071.4457296641467,
+      "throughputMiBps": 254.46535810400917,
+      "p50packetms": 0.2261,
+      "p95packetms": 0.3061,
+      "startupMs": 22.5356,
+      "stopMs": 2.2943
+    },
+    {
+      "backend": "embedded",
+      "facade": "threaded",
+      "nodes": 1,
+      "paired": true,
+      "packetBytes": 1024,
+      "runs": 3,
+      "packetsps": 6414.6397474171445,
+      "throughputMiBps": 6.264296628337055,
+      "p50packetms": 0.2532,
+      "p95packetms": 0.3577,
+      "rxP95ms": 0.272,
+      "txP95ms": 0.3918,
+      "maxCompletionSkewMs": 0.34229999999999994
+    },
+    {
+      "backend": "embedded",
+      "facade": "threaded",
+      "nodes": 2,
+      "paired": false,
+      "packetBytes": 16,
+      "runs": 3,
+      "packetsps": 2792.638493226316,
+      "throughputMiBps": 0.04261228169595819,
+      "p50packetms": 0.3373,
+      "p95packetms": 0.4201,
+      "startupMs": 2.8692,
+      "stopMs": 2.5791
+    },
+    {
+      "backend": "embedded",
+      "facade": "threaded",
+      "nodes": 2,
+      "paired": false,
+      "packetBytes": 64,
+      "runs": 3,
+      "packetsps": 2774.8456908311327,
+      "throughputMiBps": 0.16936314030951738,
+      "p50packetms": 0.3388,
+      "p95packetms": 0.4339,
+      "startupMs": 2.8692,
+      "stopMs": 2.5791
+    },
+    {
+      "backend": "embedded",
+      "facade": "threaded",
+      "nodes": 2,
+      "paired": false,
+      "packetBytes": 1024,
+      "runs": 3,
+      "packetsps": 2738.600575106121,
+      "throughputMiBps": 2.6744146241270714,
+      "p50packetms": 0.3443,
+      "p95packetms": 0.4356,
+      "startupMs": 2.8692,
+      "stopMs": 2.5791
+    },
+    {
+      "backend": "embedded",
+      "facade": "threaded",
+      "nodes": 2,
+      "paired": false,
+      "packetBytes": 65536,
+      "runs": 3,
+      "packetsps": 2485.8245853023136,
+      "throughputMiBps": 155.3640365813946,
+      "p50packetms": 0.3744,
+      "p95packetms": 0.4589,
+      "startupMs": 2.8692,
+      "stopMs": 2.5791
+    },
+    {
+      "backend": "native",
+      "facade": "direct",
+      "nodes": 1,
+      "paired": false,
+      "packetBytes": 16,
+      "runs": 3,
+      "packetsps": 193539.6465966053,
+      "throughputMiBps": 2.9531806426483964,
+      "p50packetms": 0.002,
+      "p95packetms": 0.003,
+      "startupMs": 0.047,
+      "stopMs": 0.0016
+    },
+    {
+      "backend": "native",
+      "facade": "direct",
+      "nodes": 1,
+      "paired": false,
+      "packetBytes": 64,
+      "runs": 3,
+      "packetsps": 197929.65580032856,
+      "throughputMiBps": 12.080667468281773,
+      "p50packetms": 0.0017,
+      "p95packetms": 0.0031,
+      "startupMs": 0.047,
+      "stopMs": 0.0016
+    },
+    {
+      "backend": "native",
+      "facade": "direct",
+      "nodes": 1,
+      "paired": false,
+      "packetBytes": 1024,
+      "runs": 3,
+      "packetsps": 189422.63979390817,
+      "throughputMiBps": 184.98304667373844,
+      "p50packetms": 0.0019,
+      "p95packetms": 0.0031,
+      "startupMs": 0.047,
+      "stopMs": 0.0016
+    },
+    {
+      "backend": "native",
+      "facade": "direct",
+      "nodes": 1,
+      "paired": false,
+      "packetBytes": 65536,
+      "runs": 3,
+      "packetsps": 75505.88945937782,
+      "throughputMiBps": 4719.118091211114,
+      "p50packetms": 0.0069,
+      "p95packetms": 0.0073,
+      "startupMs": 0.047,
+      "stopMs": 0.0016
+    },
+    {
+      "backend": "native",
+      "facade": "direct",
+      "nodes": 1,
+      "paired": true,
+      "packetBytes": 1024,
+      "runs": 3,
+      "packetsps": 301531.78144976485,
+      "throughputMiBps": 294.464630322036,
+      "p50packetms": 0.0032,
+      "p95packetms": 0.0039,
+      "rxP95ms": 0.0033,
+      "txP95ms": 0.004,
+      "maxCompletionSkewMs": 0.0008000000000000004
+    },
+    {
+      "backend": "native",
+      "facade": "direct",
+      "nodes": 2,
+      "paired": false,
+      "packetBytes": 16,
+      "runs": 3,
+      "packetsps": 69570.54105009775,
+      "throughputMiBps": 1.0615622108474387,
+      "p50packetms": 0.0079,
+      "p95packetms": 0.0101,
+      "startupMs": 0.2327,
+      "stopMs": 0.0038
+    },
+    {
+      "backend": "native",
+      "facade": "direct",
+      "nodes": 2,
+      "paired": false,
+      "packetBytes": 64,
+      "runs": 3,
+      "packetsps": 71791.63196737789,
+      "throughputMiBps": 4.381813474571405,
+      "p50packetms": 0.0079,
+      "p95packetms": 0.0095,
+      "startupMs": 0.2327,
+      "stopMs": 0.0038
+    },
+    {
+      "backend": "native",
+      "facade": "direct",
+      "nodes": 2,
+      "paired": false,
+      "packetBytes": 1024,
+      "runs": 3,
+      "packetsps": 66654.22454475165,
+      "throughputMiBps": 65.09201615698403,
+      "p50packetms": 0.0082,
+      "p95packetms": 0.0112,
+      "startupMs": 0.2327,
+      "stopMs": 0.0038
+    },
+    {
+      "backend": "native",
+      "facade": "direct",
+      "nodes": 2,
+      "paired": false,
+      "packetBytes": 65536,
+      "runs": 3,
+      "packetsps": 28601.6646168807,
+      "throughputMiBps": 1787.6040385550436,
+      "p50packetms": 0.0247,
+      "p95packetms": 0.0269,
+      "startupMs": 0.2327,
+      "stopMs": 0.0038
+    },
+    {
+      "backend": "native",
+      "facade": "threaded",
+      "nodes": 1,
+      "paired": false,
+      "packetBytes": 16,
+      "runs": 3,
+      "packetsps": 7134.942453121644,
+      "throughputMiBps": 0.10887058186525946,
+      "p50packetms": 0.1204,
+      "p95packetms": 0.1796,
+      "startupMs": 21.6207,
+      "stopMs": 1.6146
+    },
+    {
+      "backend": "native",
+      "facade": "threaded",
+      "nodes": 1,
+      "paired": false,
+      "packetBytes": 64,
+      "runs": 3,
+      "packetsps": 7136.347774208812,
+      "throughputMiBps": 0.43556810145317454,
+      "p50packetms": 0.1176,
+      "p95packetms": 0.1834,
+      "startupMs": 21.6207,
+      "stopMs": 1.6146
+    },
+    {
+      "backend": "native",
+      "facade": "threaded",
+      "nodes": 1,
+      "paired": false,
+      "packetBytes": 1024,
+      "runs": 3,
+      "packetsps": 6904.270222089661,
+      "throughputMiBps": 6.742451388759434,
+      "p50packetms": 0.1217,
+      "p95packetms": 0.192,
+      "startupMs": 21.6207,
+      "stopMs": 1.6146
+    },
+    {
+      "backend": "native",
+      "facade": "threaded",
+      "nodes": 1,
+      "paired": false,
+      "packetBytes": 65536,
+      "runs": 3,
+      "packetsps": 5714.612263557919,
+      "throughputMiBps": 357.1632664723699,
+      "p50packetms": 0.1617,
+      "p95packetms": 0.2149,
+      "startupMs": 21.6207,
+      "stopMs": 1.6146
+    },
+    {
+      "backend": "native",
+      "facade": "threaded",
+      "nodes": 1,
+      "paired": true,
+      "packetBytes": 1024,
+      "runs": 3,
+      "packetsps": 14273.439128064152,
+      "throughputMiBps": 13.938905398500149,
+      "p50packetms": 0.1158,
+      "p95packetms": 0.187,
+      "rxP95ms": 0.1862,
+      "txP95ms": 0.1884,
+      "maxCompletionSkewMs": 0.0025000000000000022
+    },
+    {
+      "backend": "native",
+      "facade": "threaded",
+      "nodes": 2,
+      "paired": false,
+      "packetBytes": 16,
+      "runs": 3,
+      "packetsps": 5048.139054019126,
+      "throughputMiBps": 0.07702848898344614,
+      "p50packetms": 0.1817,
+      "p95packetms": 0.2484,
+      "startupMs": 0.9964,
+      "stopMs": 2.3262
+    },
+    {
+      "backend": "native",
+      "facade": "threaded",
+      "nodes": 2,
+      "paired": false,
+      "packetBytes": 64,
+      "runs": 3,
+      "packetsps": 5029.824343444454,
+      "throughputMiBps": 0.3069961147121859,
+      "p50packetms": 0.1784,
+      "p95packetms": 0.2531,
+      "startupMs": 0.9964,
+      "stopMs": 2.3262
+    },
+    {
+      "backend": "native",
+      "facade": "threaded",
+      "nodes": 2,
+      "paired": false,
+      "packetBytes": 1024,
+      "runs": 3,
+      "packetsps": 4947.49716013663,
+      "throughputMiBps": 4.831540195445927,
+      "p50packetms": 0.1833,
+      "p95packetms": 0.2614,
+      "startupMs": 0.9964,
+      "stopMs": 2.3262
+    },
+    {
+      "backend": "native",
+      "facade": "threaded",
+      "nodes": 2,
+      "paired": false,
+      "packetBytes": 65536,
+      "runs": 3,
+      "packetsps": 4481.551692457996,
+      "throughputMiBps": 280.09698077862475,
+      "p50packetms": 0.2064,
+      "p95packetms": 0.2507,
+      "startupMs": 0.9964,
+      "stopMs": 2.3262
+    },
+    {
+      "backend": "pipe",
+      "facade": "direct",
+      "nodes": 1,
+      "paired": false,
+      "packetBytes": 16,
+      "runs": 3,
+      "packetsps": 3398.0930581376347,
+      "throughputMiBps": 0.05185078518886772,
+      "p50packetms": 0.2728,
+      "p95packetms": 0.3435,
+      "startupMs": 138.8811,
+      "stopMs": 0.2846
+    },
+    {
+      "backend": "pipe",
+      "facade": "direct",
+      "nodes": 1,
+      "paired": false,
+      "packetBytes": 64,
+      "runs": 3,
+      "packetsps": 3451.303488301461,
+      "throughputMiBps": 0.21065084767464973,
+      "p50packetms": 0.2687,
+      "p95packetms": 0.3292,
+      "startupMs": 138.8811,
+      "stopMs": 0.2846
+    },
+    {
+      "backend": "pipe",
+      "facade": "direct",
+      "nodes": 1,
+      "paired": false,
+      "packetBytes": 1024,
+      "runs": 3,
+      "packetsps": 3427.639110733309,
+      "throughputMiBps": 3.347303819075497,
+      "p50packetms": 0.2708,
+      "p95packetms": 0.3343,
+      "startupMs": 138.8811,
+      "stopMs": 0.2846
+    },
+    {
+      "backend": "pipe",
+      "facade": "direct",
+      "nodes": 1,
+      "paired": false,
+      "packetBytes": 65536,
+      "runs": 3,
+      "packetsps": 2878.841093729309,
+      "throughputMiBps": 179.9275683580818,
+      "p50packetms": 0.3258,
+      "p95packetms": 0.4077,
+      "startupMs": 138.8811,
+      "stopMs": 0.2846
+    },
+    {
+      "backend": "pipe",
+      "facade": "direct",
+      "nodes": 1,
+      "paired": true,
+      "packetBytes": 1024,
+      "runs": 3,
+      "packetsps": 4169.8705171807005,
+      "throughputMiBps": 4.072139176934278,
+      "p50packetms": 0.3957,
+      "p95packetms": 0.5238,
+      "rxP95ms": 0.3607,
+      "txP95ms": 0.5549,
+      "maxCompletionSkewMs": 0.33049999999999996
+    },
+    {
+      "backend": "pipe",
+      "facade": "direct",
+      "nodes": 2,
+      "paired": false,
+      "packetBytes": 16,
+      "runs": 3,
+      "packetsps": 1632.3186024741055,
+      "throughputMiBps": 0.024907205237947167,
+      "p50packetms": 0.5897,
+      "p95packetms": 0.7179,
+      "startupMs": 135.6296,
+      "stopMs": 0.4337
+    },
+    {
+      "backend": "pipe",
+      "facade": "direct",
+      "nodes": 2,
+      "paired": false,
+      "packetBytes": 64,
+      "runs": 3,
+      "packetsps": 1627.1825399408224,
+      "throughputMiBps": 0.09931534057255996,
+      "p50packetms": 0.5887,
+      "p95packetms": 0.6973,
+      "startupMs": 135.6296,
+      "stopMs": 0.4337
+    },
+    {
+      "backend": "pipe",
+      "facade": "direct",
+      "nodes": 2,
+      "paired": false,
+      "packetBytes": 1024,
+      "runs": 3,
+      "packetsps": 1614.8146975912293,
+      "throughputMiBps": 1.576967478116435,
+      "p50packetms": 0.5968,
+      "p95packetms": 0.705,
+      "startupMs": 135.6296,
+      "stopMs": 0.4337
+    },
+    {
+      "backend": "pipe",
+      "facade": "direct",
+      "nodes": 2,
+      "paired": false,
+      "packetBytes": 65536,
+      "runs": 3,
+      "packetsps": 1346.2320311679637,
+      "throughputMiBps": 84.13950194799773,
+      "p50packetms": 0.7123,
+      "p95packetms": 0.8402,
+      "startupMs": 135.6296,
+      "stopMs": 0.4337
+    },
+    {
+      "backend": "pipe",
+      "facade": "threaded",
+      "nodes": 1,
+      "paired": false,
+      "packetBytes": 16,
+      "runs": 3,
+      "packetsps": 2283.572686004417,
+      "throughputMiBps": 0.034844553924627944,
+      "p50packetms": 0.4177,
+      "p95packetms": 0.5069,
+      "startupMs": 134.907,
+      "stopMs": 3.2457
+    },
+    {
+      "backend": "pipe",
+      "facade": "threaded",
+      "nodes": 1,
+      "paired": false,
+      "packetBytes": 64,
+      "runs": 3,
+      "packetsps": 2296.0399051735517,
+      "throughputMiBps": 0.1401391543685029,
+      "p50packetms": 0.4155,
+      "p95packetms": 0.5111,
+      "startupMs": 134.907,
+      "stopMs": 3.2457
+    },
+    {
+      "backend": "pipe",
+      "facade": "threaded",
+      "nodes": 1,
+      "paired": false,
+      "packetBytes": 1024,
+      "runs": 3,
+      "packetsps": 2272.508285565209,
+      "throughputMiBps": 2.2192463726222744,
+      "p50packetms": 0.4163,
+      "p95packetms": 0.5181,
+      "startupMs": 134.907,
+      "stopMs": 3.2457
+    },
+    {
+      "backend": "pipe",
+      "facade": "threaded",
+      "nodes": 1,
+      "paired": false,
+      "packetBytes": 65536,
+      "runs": 3,
+      "packetsps": 1929.2840234060736,
+      "throughputMiBps": 120.5802514628796,
+      "p50packetms": 0.4945,
+      "p95packetms": 0.5846,
+      "startupMs": 134.907,
+      "stopMs": 3.2457
+    },
+    {
+      "backend": "pipe",
+      "facade": "threaded",
+      "nodes": 1,
+      "paired": true,
+      "packetBytes": 1024,
+      "runs": 3,
+      "packetsps": 3038.4239087500528,
+      "throughputMiBps": 2.9672108483887234,
+      "p50packetms": 0.5796,
+      "p95packetms": 0.7389,
+      "rxP95ms": 0.639,
+      "txP95ms": 0.7753,
+      "maxCompletionSkewMs": 0.3882
+    },
+    {
+      "backend": "pipe",
+      "facade": "threaded",
+      "nodes": 2,
+      "paired": false,
+      "packetBytes": 16,
+      "runs": 3,
+      "packetsps": 1218.4527356091594,
+      "throughputMiBps": 0.018592113275286246,
+      "p50packetms": 0.7948,
+      "p95packetms": 0.9301,
+      "startupMs": 134.5611,
+      "stopMs": 3.6242
+    },
+    {
+      "backend": "pipe",
+      "facade": "threaded",
+      "nodes": 2,
+      "paired": false,
+      "packetBytes": 64,
+      "runs": 3,
+      "packetsps": 1227.0771256012831,
+      "throughputMiBps": 0.07489484409187519,
+      "p50packetms": 0.7905,
+      "p95packetms": 0.9317,
+      "startupMs": 134.5611,
+      "stopMs": 3.6242
+    },
+    {
+      "backend": "pipe",
+      "facade": "threaded",
+      "nodes": 2,
+      "paired": false,
+      "packetBytes": 1024,
+      "runs": 3,
+      "packetsps": 1207.1142485351668,
+      "throughputMiBps": 1.1788225083351238,
+      "p50packetms": 0.7938,
+      "p95packetms": 0.9839,
+      "startupMs": 134.5611,
+      "stopMs": 3.6242
+    },
+    {
+      "backend": "pipe",
+      "facade": "threaded",
+      "nodes": 2,
+      "paired": false,
+      "packetBytes": 65536,
+      "runs": 3,
+      "packetsps": 1005.4667225706164,
+      "throughputMiBps": 62.841670160663526,
+      "p50packetms": 0.9486,
+      "p95packetms": 1.1304,
+      "startupMs": 134.5611,
+      "stopMs": 3.6242
+    }
+  ],
+  "embeddedInitializeMsMedian": 89.3197
+}

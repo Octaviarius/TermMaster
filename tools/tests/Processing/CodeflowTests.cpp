@@ -1,8 +1,9 @@
+#include "Codeflow.h"
+
 #include <QElapsedTimer>
 #include <QFile>
 #include <QTemporaryDir>
 #include <QTest>
-#include <Termaster/Core/Processing/Codeflow.h>
 #include <Termaster/Core/Processing/NativeProcessors.h>
 #include <Termaster/Core/Processing/ThreadedProcessor.h>
 #include <atomic>

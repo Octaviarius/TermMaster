@@ -1,12 +1,13 @@
 #include "LineflowEditorDialog.h"
 
-#include "CodeflowEditorDialog.h"
 #include "LineflowCanvas.h"
 #include "ProcessorCatalogTree.h"
+#include "SourceEditorDialog.h"
 
 #include <QAction>
 #include <QComboBox>
 #include <QCryptographicHash>
+#include <QCursor>
 #include <QDialogButtonBox>
 #include <QDockWidget>
 #include <QDrag>
@@ -19,6 +20,7 @@
 #include <QLabel>
 #include <QLineEdit>
 #include <QMainWindow>
+#include <QMenu>
 #include <QMimeData>
 #include <QPushButton>
 #include <QScreen>
@@ -30,7 +32,6 @@
 #include <QVBoxLayout>
 #include <Termaster/Core/Gui/Icons.h>
 #include <Termaster/Core/Gui/Settings/SettingsFormWidget.h>
-#include <Termaster/Core/Processing/Codeflow.h>
 #include <Termaster/Core/Processing/LineflowEndpoint.h>
 #include <algorithm>
 #include <exception>
@@ -128,12 +129,37 @@ LineflowEditorDialog::LineflowEditorDialog(QVariantMap             definitions,
         _model->setBlockGroup(_model->selectedBlock(), _groups->currentText(), &error);
         _message(error);
     });
-    auto* addBlock    = tool(blockBar, "plus", tr("Create block"), "addBlock");
-    auto* duplicate   = tool(blockBar, "copy", tr("Duplicate block"), "duplicateBlock");
-    auto* rename      = tool(blockBar, "sliders-horizontal", tr("Rename block"), "renameBlock");
-    auto* removeBlock = tool(blockBar, "trash", tr("Remove block definition; keep references"), "removeBlock");
-    auto* addCodeflow = tool(blockBar, "Codeflow", tr("Create Python Codeflow"), "addCodeflow");
-    connect(addCodeflow, &QAction::triggered, this, [this] { emit compositionEditorRequested({}, "codeflow"); });
+    auto*      addBlock    = tool(blockBar, "plus", tr("Create block"), "addBlock");
+    auto*      duplicate   = tool(blockBar, "copy", tr("Duplicate block"), "duplicateBlock");
+    auto*      rename      = tool(blockBar, "sliders-horizontal", tr("Rename block"), "renameBlock");
+    auto*      removeBlock = tool(blockBar, "trash", tr("Remove block definition; keep references"), "removeBlock");
+    auto*      addSource   = tool(blockBar, "Code", tr("Create code processor"), "addCodeflow");
+    const auto updateSourceAction = [this, addSource] { addSource->setEnabled(!_registry.sourceKinds().isEmpty()); };
+    updateSourceAction();
+    connect(&_registry, &ProcessorRegistry::changed, this, updateSourceAction);
+    connect(addSource, &QAction::triggered, this, [this] {
+        const auto kinds = _registry.sourceKinds();
+        if (kinds.size() == 1)
+        {
+            emit compositionEditorRequested({}, kinds.first());
+            return;
+        }
+        QMenu menu(this);
+        for (const auto& kind : kinds)
+        {
+            const auto tools = _registry.sourceTools(kind);
+            if (!tools)
+            {
+                continue;
+            }
+            auto* action = menu.addAction(tools->title);
+            connect(action, &QAction::triggered, this, [this, kind] { emit compositionEditorRequested({}, kind); });
+        }
+        if (!menu.isEmpty())
+        {
+            menu.exec(QCursor::pos());
+        }
+    });
     layout->addWidget(blockBar);
     _dockHost = new QMainWindow(this);
     _dockHost->setWindowFlags(Qt::Widget);
@@ -458,7 +484,7 @@ void LineflowEditorDialog::_openComposition(const QModelIndex& index)
     {
         return;
     }
-    if (kind == "python-code")
+    if (kind == "inline-source")
     {
         _openInlineCode(index);
         return;
@@ -472,10 +498,12 @@ void LineflowEditorDialog::_openComposition(const QModelIndex& index)
 
 void LineflowEditorDialog::_openInlineCode(const QModelIndex& index)
 {
-    const auto block  = index.data(LineflowEditorModel::BlockRole).toString();
-    const auto name   = index.data(LineflowEditorModel::NodeRole).toString();
-    const auto target = index.data(LineflowEditorModel::CatalogIdRole).toString();
-    if (!Codeflow::isInline(target))
+    const auto block      = index.data(LineflowEditorModel::BlockRole).toString();
+    const auto name       = index.data(LineflowEditorModel::NodeRole).toString();
+    const auto target     = index.data(LineflowEditorModel::CatalogIdRole).toString();
+    const auto sourceKind = _registry.sourceKind(target);
+    const auto tools      = _registry.sourceTools(sourceKind);
+    if (!tools)
     {
         return;
     }
@@ -507,21 +535,23 @@ void LineflowEditorDialog::_openInlineCode(const QModelIndex& index)
     const auto original = _model->node(block, name).value("configuration").toMap();
     const int  channels = _model->processorShape(target).first;
     auto       expected = std::make_shared<QVariantMap>(original);
-    auto*      editor   = new CodeflowEditorDialog(
-        Codeflow::inlineDefinition(key, name, channels, original),
+    auto*      editor   = new SourceEditorDialog(
+        tools->inlineDefinition(key, name, channels, original),
+        tools,
+        _registry,
         _widgets,
-        [this, block, name, target, expected](const QVariantMap&, const QVariantMap& candidate, QString* error) {
+        [this, block, name, target, expected, tools](const QVariantMap&, const QVariantMap& candidate, QString* error) {
             const auto current = _model->node(block, name);
             if (current.value("type").toString() != target || current.value("configuration").toMap() != *expected)
             {
                 if (error)
                 {
-                    *error = tr("The Python operation was removed, renamed or changed. Reopen its editor.");
+                    *error = tr("The source operation was removed, renamed or changed. Reopen its editor.");
                 }
                 return false;
             }
             auto       configuration = *expected;
-            const auto replacement   = Codeflow::inlineConfiguration(candidate);
+            const auto replacement   = tools->inlineConfiguration(candidate);
             for (auto it = replacement.cbegin(); it != replacement.cend(); ++it)
             {
                 configuration.insert(it.key(), it.value());
@@ -534,7 +564,7 @@ void LineflowEditorDialog::_openInlineCode(const QModelIndex& index)
             return true;
         },
         this);
-    editor->setObjectName("inlinePythonCodeEditor");
+    editor->setObjectName("inlineSourceEditor");
     editor->setInlineMode(channels);
     editor->setWorkspaceDirectory(_workspaceDirectory);
     editor->setDefinitions(_model->definitions());
@@ -960,16 +990,16 @@ void LineflowEditorDialog::_showProperties(const QModelIndex& index)
         _propertyLayout->addStretch();
         return;
     }
-    if (Codeflow::isInline(target))
+    if (!_registry.sourceKind(target).isEmpty() && metadata->editor.value("inlineCode").toBool())
     {
         auto* explanation
-            = new QLabel(tr("Python source and parameters belong to this operation. Apply the diagram to save them."),
+            = new QLabel(tr("Source and parameters belong to this operation. Apply the diagram to save them."),
                          _properties);
         explanation->setWordWrap(true);
         _propertyLayout->addWidget(explanation);
-        auto* open = new QPushButton(tr("Edit Python Code…"), _properties);
-        open->setObjectName("editPythonCode");
-        open->setIcon(Icons::icon("Codeflow"));
+        auto* open = new QPushButton(tr("Edit source…"), _properties);
+        open->setObjectName("editSourceCode");
+        open->setIcon(Icons::icon("Code"));
         connect(open, &QPushButton::clicked, this, [this, block, name] {
             if (_model->selectedBlock() != block)
             {

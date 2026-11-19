@@ -4095,18 +4095,18 @@ bool TerminalController::controlProcessing(const QString& definition, bool resta
         {
             const QPointer<ProcessingRouter> router(item->second->processing.get());
             _stopLineRecorder(*item->second);
-            router->fail(ProcessingRouter::Direction::Rx, tr("Processing stopped from Codeflow editor"));
+            router->fail(ProcessingRouter::Direction::Rx, tr("Processing stopped from source editor"));
             if (router)
             {
-                router->fail(ProcessingRouter::Direction::Tx, tr("Processing stopped from Codeflow editor"));
+                router->fail(ProcessingRouter::Direction::Tx, tr("Processing stopped from source editor"));
             }
         }
         if (!self)
         {
-            return fail(error, tr("Terminal controller closed while controlling Codeflow."));
+            return fail(error, tr("Terminal controller closed while controlling source processing."));
         }
     }
-    return found || fail(error, tr("No active terminal diagram uses this Codeflow."));
+    return found || fail(error, tr("No active terminal diagram uses this source processor."));
 }
 
 void TerminalController::setProcessorFavorites(ProcessorFavorites& favorites)

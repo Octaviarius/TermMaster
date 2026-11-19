@@ -1,4 +1,4 @@
-#include "CodeflowEditorDialog.h"
+#include "SourceEditorDialog.h"
 
 #include <QAction>
 #include <QCloseEvent>
@@ -34,8 +34,9 @@
 #include <QUuid>
 #include <QVBoxLayout>
 #include <Termaster/Core/Gui/Settings/SettingsFormWidget.h>
-#include <Termaster/Core/Processing/Codeflow.h>
+#include <Termaster/Core/Processing/ProcessorFixture.h>
 #include <atomic>
+#include <stdexcept>
 
 namespace
 {
@@ -44,102 +45,14 @@ QByteArray          digest(const QByteArray& value)
 {
     return QCryptographicHash::hash(value, QCryptographicHash::Sha256);
 }
-class PythonHighlighter final : public QSyntaxHighlighter
-{
-public:
-    explicit PythonHighlighter(QTextDocument* document) : QSyntaxHighlighter(document)
-    {
-    }
-
-protected:
-    void highlightBlock(const QString& text) override
-    {
-        const auto mark = [this, &text](const QString& expression, QColor color) {
-            auto matches = QRegularExpression(expression).globalMatch(text);
-            while (matches.hasNext())
-            {
-                const auto match = matches.next();
-                setFormat(match.capturedStart(), match.capturedLength(), color);
-            }
-        };
-        mark(
-            "\\b(False|None|True|and|as|assert|async|await|break|class|continue|def|del|elif|else|except|finally|for|from|global|if|import|in|is|lambda|nonlocal|not|or|pass|raise|return|try|while|with|yield|match|case)\\b",
-            QColor("#7961b8"));
-        mark("\\b(?:0[xX][0-9a-fA-F_]+|0[bB][01_]+|[0-9][0-9_]*(?:\\.[0-9_]*)?(?:[eE][+-]?[0-9_]+)?)\\b",
-             QColor("#397cb3"));
-        mark("@[A-Za-z_][A-Za-z_0-9.]*", QColor("#b77b29"));
-        int state = previousBlockState();
-        int i     = 0;
-        setCurrentBlockState(0);
-        while (i < text.size())
-        {
-            const int start = i;
-            if (state == 1 || state == 2)
-            {
-                const QString delimiter = state == 1 ? QStringLiteral("'''") : QStringLiteral("\"\"\"");
-                const int     end       = text.indexOf(delimiter, i);
-                if (end < 0)
-                {
-                    setFormat(i, text.size() - i, QColor("#44854a"));
-                    setCurrentBlockState(state);
-                    return;
-                }
-                i     = end + 3;
-                state = 0;
-                setFormat(start, i - start, QColor("#44854a"));
-                continue;
-            }
-            if (text[i] == '#')
-            {
-                setFormat(i, text.size() - i, QColor("#879187"));
-                break;
-            }
-            if (text[i] != '\'' && text[i] != '"')
-            {
-                ++i;
-                continue;
-            }
-            const QChar quote = text[i];
-            if (text.mid(i, 3) == QString(3, quote))
-            {
-                i             += 3;
-                const int end  = text.indexOf(QString(3, quote), i);
-                if (end < 0)
-                {
-                    setFormat(start, text.size() - start, QColor("#44854a"));
-                    setCurrentBlockState(quote == '\'' ? 1 : 2);
-                    return;
-                }
-                i = end + 3;
-            }
-            else
-            {
-                ++i;
-                while (i < text.size())
-                {
-                    if (text[i] == '\\')
-                    {
-                        i += 2;
-                        continue;
-                    }
-                    if (text[i++] == quote)
-                    {
-                        break;
-                    }
-                }
-            }
-            setFormat(start, i - start, QColor("#44854a"));
-        }
-    }
-};
-class PythonEditor final : public QPlainTextEdit
+class CodeEditor final : public QPlainTextEdit
 {
     class Gutter final : public QWidget
     {
-        PythonEditor* _editor;
+        CodeEditor* _editor;
 
     public:
-        explicit Gutter(PythonEditor* editor) : QWidget(editor), _editor(editor)
+        explicit Gutter(CodeEditor* editor) : QWidget(editor), _editor(editor)
         {
         }
         void paintEvent(QPaintEvent*) override
@@ -148,14 +61,19 @@ class PythonEditor final : public QPlainTextEdit
         }
     };
     Gutter* _gutter;
+    QString _lineComment;
+    QString _indentAfter;
+    int     _indentWidth;
 
 public:
-    explicit PythonEditor(QWidget* parent) : QPlainTextEdit(parent), _gutter(new Gutter(this))
+    explicit CodeEditor(const ProcessorCatalog::SourceTools& tools, QWidget* parent) :
+        QPlainTextEdit(parent), _gutter(new Gutter(this)), _lineComment(tools.lineComment),
+        _indentAfter(tools.indentAfter), _indentWidth(qBound(1, tools.indentWidth, 16))
     {
         setFont(QFontDatabase::systemFont(QFontDatabase::FixedFont));
         setLineWrapMode(NoWrap);
-        setTabStopDistance(fontMetrics().horizontalAdvance(' ') * 4);
-        new PythonHighlighter(document());
+        setTabStopDistance(fontMetrics().horizontalAdvance(' ') * _indentWidth);
+
         connect(this, &QPlainTextEdit::blockCountChanged, this, [this] { margins(); });
         connect(this, &QPlainTextEdit::updateRequest, this, [this](const QRect&, int) { _gutter->update(); });
         auto* comment = new QShortcut(QKeySequence("Ctrl+/"), this);
@@ -259,18 +177,21 @@ public:
         {
             if (direction > 0)
             {
-                cursor.insertText("    ");
+                cursor.insertText(QString(_indentWidth, ' '));
             }
             else if (direction < 0)
             {
-                for (int i = 0; i < 4 && document()->characterAt(cursor.position()) == ' '; ++i)
+                for (int i = 0; i < _indentWidth && document()->characterAt(cursor.position()) == ' '; ++i)
                 {
                     cursor.deleteChar();
                 }
             }
-            else if (document()->characterAt(cursor.position()) == '#')
+            else if (!_lineComment.isEmpty() && cursor.block().text().startsWith(_lineComment))
             {
-                cursor.deleteChar();
+                for (int i = 0; i < _lineComment.size(); ++i)
+                {
+                    cursor.deleteChar();
+                }
                 if (document()->characterAt(cursor.position()) == ' ')
                 {
                     cursor.deleteChar();
@@ -278,7 +199,10 @@ public:
             }
             else
             {
-                cursor.insertText("# ");
+                if (!_lineComment.isEmpty())
+                {
+                    cursor.insertText(_lineComment + " ");
+                }
             }
             cursor.movePosition(QTextCursor::NextBlock);
         }
@@ -308,7 +232,7 @@ protected:
             {
                 ++spaces;
             }
-            for (int column = 4; column <= spaces; column += 4)
+            for (int column = _indentWidth; column <= spaces; column += _indentWidth)
             {
                 const int x = qRound(contentOffset().x()) + column * advance;
                 painter.drawLine(x, qRound(rectangle.top()), x, qRound(rectangle.bottom()));
@@ -332,9 +256,9 @@ protected:
         {
             const QString before = textCursor().block().text().left(textCursor().positionInBlock());
             QString       spaces = QRegularExpression("^\\s*").match(before).captured();
-            if (before.trimmed().endsWith(':'))
+            if (!_indentAfter.isEmpty() && before.trimmed().endsWith(_indentAfter))
             {
-                spaces += "    ";
+                spaces += QString(_indentWidth, ' ');
             }
             QPlainTextEdit::keyPressEvent(event);
             insertPlainText(spaces);
@@ -345,53 +269,56 @@ protected:
 };
 } // namespace
 
-struct CodeflowEditorDialog::Data
+struct SourceEditorDialog::Data
 {
-    int                                   inlineChannels = 0;
-    QFormLayout*                          fields         = nullptr;
-    QAction*                              restart        = nullptr;
-    QVariantMap                           baseline;
-    QVariantMap                           cleanMetadata;
-    QVariantMap                           cleanParameters;
-    bool                                  parametersInitialized = false;
-    QVariantMap                           testDefinitions;
-    QList<QPointer<QThread>>              jobs;
-    QSpinBox*                             startupTimeout = nullptr;
-    QSpinBox*                             packetTimeout  = nullptr;
-    QSpinBox*                             stopTimeout    = nullptr;
-    QVariantMap                           description;
-    QVariantMap                           originalSource;
-    SettingsWidgetRegistry&               widgets;
-    Apply                                 apply;
-    QString                               id;
-    QString                               directory;
-    QString                               workspaceDirectory;
-    QString                               loadedPath;
-    QByteArray                            loadedDigest;
-    QByteArray                            checkedDigest;
-    PythonEditor*                         editor      = nullptr;
-    QLineEdit*                            name        = nullptr;
-    QLineEdit*                            file        = nullptr;
-    QLineEdit*                            python      = nullptr;
-    QLineEdit*                            className   = nullptr;
-    QComboBox*                            port        = nullptr;
-    QComboBox*                            format      = nullptr;
-    QComboBox*                            encoding    = nullptr;
-    QPlainTextEdit*                       input       = nullptr;
-    QPlainTextEdit*                       output      = nullptr;
-    QTextBrowser*                         diagnostics = nullptr;
-    QProcess*                             environment = nullptr;
-    QLabel*                               status      = nullptr;
-    QPlainTextEdit*                       ports       = nullptr;
-    QVBoxLayout*                          properties  = nullptr;
-    SettingsFormWidget*                   formWidget  = nullptr;
-    SettingsFormModel*                    form        = nullptr;
-    std::unique_ptr<Settings>             settings;
-    std::shared_ptr<const SettingsSchema> schema;
-    std::shared_ptr<std::atomic_bool>     cancelled;
-    bool                                  busy     = false;
-    bool                                  released = false;
-    QVariantMap                           source() const
+    std::shared_ptr<const ProcessorCatalog::SourceTools> tools;
+    ProcessorRegistry&                                   registry;
+    QSyntaxHighlighter*                                  highlighter    = nullptr;
+    int                                                  inlineChannels = 0;
+    QFormLayout*                                         fields         = nullptr;
+    QAction*                                             restart        = nullptr;
+    QVariantMap                                          baseline;
+    QVariantMap                                          cleanMetadata;
+    QVariantMap                                          cleanParameters;
+    bool                                                 parametersInitialized = false;
+    QVariantMap                                          testDefinitions;
+    QList<QPointer<QThread>>                             jobs;
+    QSpinBox*                                            startupTimeout = nullptr;
+    QSpinBox*                                            packetTimeout  = nullptr;
+    QSpinBox*                                            stopTimeout    = nullptr;
+    QVariantMap                                          description;
+    QVariantMap                                          originalSource;
+    SettingsWidgetRegistry&                              widgets;
+    Apply                                                apply;
+    QString                                              id;
+    QString                                              directory;
+    QString                                              workspaceDirectory;
+    QString                                              loadedPath;
+    QByteArray                                           loadedDigest;
+    QByteArray                                           checkedDigest;
+    CodeEditor*                                          editor      = nullptr;
+    QLineEdit*                                           name        = nullptr;
+    QLineEdit*                                           file        = nullptr;
+    QLineEdit*                                           runtime     = nullptr;
+    QLineEdit*                                           className   = nullptr;
+    QComboBox*                                           port        = nullptr;
+    QComboBox*                                           format      = nullptr;
+    QComboBox*                                           encoding    = nullptr;
+    QPlainTextEdit*                                      input       = nullptr;
+    QPlainTextEdit*                                      output      = nullptr;
+    QTextBrowser*                                        diagnostics = nullptr;
+    QProcess*                                            environment = nullptr;
+    QLabel*                                              status      = nullptr;
+    QPlainTextEdit*                                      ports       = nullptr;
+    QVBoxLayout*                                         properties  = nullptr;
+    SettingsFormWidget*                                  formWidget  = nullptr;
+    SettingsFormModel*                                   form        = nullptr;
+    std::unique_ptr<Settings>                            settings;
+    std::shared_ptr<const SettingsSchema>                schema;
+    std::shared_ptr<std::atomic_bool>                    cancelled;
+    bool                                                 busy     = false;
+    bool                                                 released = false;
+    QVariantMap                                          source() const
     {
         QVariantMap result = originalSource;
         result.remove("description");
@@ -417,7 +344,7 @@ struct CodeflowEditorDialog::Data
         result.insert("startupTimeoutMs", startupTimeout->value());
         result.insert("timeoutMs", packetTimeout->value());
         result.insert("stopTimeoutMs", stopTimeout->value());
-        result.insert("python", python->text());
+        result.insert(tools->runtimeKey, runtime->text());
         result.insert("className", className->text());
         result.insert("directory", workspaceDirectory.isEmpty() ? directory : workspaceDirectory);
         return result;
@@ -477,18 +404,28 @@ struct CodeflowEditorDialog::Data
         html.replace(lines, "<a href=\"line:\\1\">line \\1</a>");
         diagnostics->setHtml("<pre>" + html + "</pre>");
     }
-    Data(SettingsWidgetRegistry& registry, Apply callback) : widgets(registry), apply(std::move(callback))
+    Data(std::shared_ptr<const ProcessorCatalog::SourceTools> sourceTools,
+         ProcessorRegistry&                                   processors,
+         SettingsWidgetRegistry&                              registry,
+         Apply                                                callback) :
+        tools(std::move(sourceTools)), registry(processors), widgets(registry), apply(std::move(callback))
     {
     }
 };
 
-CodeflowEditorDialog::CodeflowEditorDialog(QVariantMap             definition,
-                                           SettingsWidgetRegistry& widgets,
-                                           Apply                   apply,
-                                           QWidget*                parent) :
-    QDialog(parent), _data(std::make_unique<Data>(widgets, std::move(apply)))
+SourceEditorDialog::SourceEditorDialog(QVariantMap                                          definition,
+                                       std::shared_ptr<const ProcessorCatalog::SourceTools> tools,
+                                       ProcessorRegistry&                                   registry,
+                                       SettingsWidgetRegistry&                              widgets,
+                                       Apply                                                apply,
+                                       QWidget*                                             parent) :
+    QDialog(parent), _data(std::make_unique<Data>(std::move(tools), registry, widgets, std::move(apply)))
 {
-    auto& d    = *_data;
+    auto& d = *_data;
+    if (!d.tools || !d.tools->inspect || !d.tools->definition)
+    {
+        throw std::invalid_argument("Source editor requires registered source tools");
+    }
     d.baseline = definition;
     d.id       = definition.value("id").toString();
     if (d.id.isEmpty())
@@ -496,7 +433,7 @@ CodeflowEditorDialog::CodeflowEditorDialog(QVariantMap             definition,
         d.id = QUuid::createUuid().toString(QUuid::WithoutBraces);
     }
     d.originalSource = definition.value("source").toMap();
-    setWindowTitle(tr("Codeflow editor"));
+    setWindowTitle(d.tools->title);
     resize(1180, 800);
     auto* layout  = new QVBoxLayout(this);
     auto* toolbar = new QToolBar(this);
@@ -542,10 +479,14 @@ CodeflowEditorDialog::CodeflowEditorDialog(QVariantMap             definition,
     auto* fields = new QFormLayout;
     d.fields     = fields;
     fields->setLabelAlignment(Qt::AlignRight);
-    d.name      = new QLineEdit(definition.value("name", "Codeflow 1").toString(), this);
+    d.name      = new QLineEdit(definition.value("name", d.tools->title).toString(), this);
     d.file      = new QLineEdit(d.originalSource.value("file").toString(), this);
-    d.python    = new QLineEdit(d.originalSource.value("python", Codeflow::defaultPython()).toString(), this);
-    d.className = new QLineEdit(d.originalSource.value("className", "Codeflow").toString(), this);
+    d.runtime   = new QLineEdit(d.originalSource
+                                    .value(d.tools->runtimeKey,
+                                           d.tools->defaultRuntime ? d.tools->defaultRuntime() : QString {})
+                                    .toString(),
+                                this);
+    d.className = new QLineEdit(d.originalSource.value("className", d.tools->defaultClass).toString(), this);
     fields->addRow(tr("Display name:"), d.name);
     const auto browseRow = [this](QLineEdit* edit, std::function<void()> browse) {
         auto* row = new QWidget(this);
@@ -560,9 +501,9 @@ CodeflowEditorDialog::CodeflowEditorDialog(QVariantMap             definition,
     fields->addRow(tr("Source file:"), browseRow(d.file, [this] {
                        auto&         state = *_data;
                        const QString path  = QFileDialog::getOpenFileName(this,
-                                                                          tr("Open Python source"),
+                                                                          tr("Open source"),
                                                                           state.directory,
-                                                                          tr("Python (*.py);;All files (*)"));
+                                                                          state.tools->fileFilter);
                        if (path.isEmpty())
                        {
                            return;
@@ -586,13 +527,13 @@ CodeflowEditorDialog::CodeflowEditorDialog(QVariantMap             definition,
                        state.editor->setPlainText(QString::fromUtf8(bytes));
                        state.editor->document()->setModified(false);
                    }));
-    fields->addRow(tr("Python executable:"), browseRow(d.python, [this] {
+    fields->addRow(d.tools->runtimeTitle + ":", browseRow(d.runtime, [this] {
                        const QString path = QFileDialog::getOpenFileName(this,
-                                                                         tr("Select Python executable"),
+                                                                         tr("Select runtime executable"),
                                                                          _data->directory);
                        if (!path.isEmpty())
                        {
-                           _data->python->setText(path);
+                           _data->runtime->setText(path);
                        }
                    }));
     fields->addRow(tr("Processor class:"), d.className);
@@ -619,14 +560,14 @@ CodeflowEditorDialog::CodeflowEditorDialog(QVariantMap             definition,
     fields->addRow(tr("Runtime limits:"), runtime);
     layout->addLayout(fields);
     auto* environmentActions = new QHBoxLayout;
-    auto* venv               = new QPushButton(tr("Create virtual environment…"), this);
-    auto* packages           = new QPushButton(tr("Install local packages…"), this);
-    environmentActions->addWidget(venv);
-    environmentActions->addWidget(packages);
+    for (int index = 0; index < d.tools->environmentActions.size(); ++index)
+    {
+        auto* button = new QPushButton(d.tools->environmentActions[index].title, this);
+        environmentActions->addWidget(button);
+        connect(button, &QPushButton::clicked, this, [this, index] { _environment(index); });
+    }
     environmentActions->addStretch();
     layout->addLayout(environmentActions);
-    connect(venv, &QPushButton::clicked, this, [this] { _environment(false); });
-    connect(packages, &QPushButton::clicked, this, [this] { _environment(true); });
     auto* find   = new QHBoxLayout;
     auto* search = new QLineEdit(this);
     search->setPlaceholderText(tr("Find (literal, case sensitive)"));
@@ -643,8 +584,13 @@ CodeflowEditorDialog::CodeflowEditorDialog(QVariantMap             definition,
     layout->addLayout(find);
     auto* vertical   = new QSplitter(Qt::Vertical, this);
     auto* horizontal = new QSplitter(Qt::Horizontal, vertical);
-    d.editor         = new PythonEditor(horizontal);
-    d.editor->setPlainText(d.originalSource.value("code", Codeflow::templateSource()).toString());
+    d.editor         = new CodeEditor(*d.tools, horizontal);
+    if (d.tools->highlighter)
+    {
+        d.highlighter = d.tools->highlighter(d.editor->document());
+    }
+    d.editor->setPlainText(
+        d.originalSource.value("code", d.tools->templateSource ? d.tools->templateSource(2) : QString {}).toString());
     d.editor->document()->setModified(false);
     auto* preview      = new QTabWidget(horizontal);
     auto* propertyHost = new QWidget(preview);
@@ -707,7 +653,7 @@ CodeflowEditorDialog::CodeflowEditorDialog(QVariantMap             definition,
     layout->addWidget(close, 0, Qt::AlignRight);
     connect(close, &QPushButton::clicked, this, &QDialog::close);
     connect(d.editor->document(), &QTextDocument::modificationChanged, this, [this](bool dirty) {
-        setWindowTitle(tr("Codeflow editor") + (dirty ? " *" : ""));
+        setWindowTitle(_data->tools->title + (dirty ? " *" : ""));
     });
     connect(next, &QPushButton::clicked, this, [this, search] {
         if (!_data->editor->find(search->text()))
@@ -748,16 +694,16 @@ CodeflowEditorDialog::CodeflowEditorDialog(QVariantMap             definition,
         search->setFocus();
         search->selectAll();
     });
-    d.editor->setObjectName("codeflowSource");
-    d.name->setObjectName("codeflowName");
-    d.file->setObjectName("codeflowFile");
-    d.python->setObjectName("codeflowPython");
-    d.className->setObjectName("codeflowClass");
-    d.status->setObjectName("codeflowStatus");
-    d.diagnostics->setObjectName("codeflowDiagnostics");
-    d.input->setObjectName("codeflowInput");
-    d.output->setObjectName("codeflowOutput");
-    d.ports->setObjectName("codeflowPorts");
+    d.editor->setObjectName("sourceSource");
+    d.name->setObjectName("sourceName");
+    d.file->setObjectName("sourceFile");
+    d.runtime->setObjectName("sourceRuntime");
+    d.className->setObjectName("sourceClass");
+    d.status->setObjectName("sourceStatus");
+    d.diagnostics->setObjectName("sourceDiagnostics");
+    d.input->setObjectName("sourceInput");
+    d.output->setObjectName("sourceOutput");
+    d.ports->setObjectName("sourcePorts");
     if (!d.file->text().isEmpty() && QDir::isAbsolutePath(d.file->text()))
     {
         QFile source(d.file->text());
@@ -781,7 +727,7 @@ CodeflowEditorDialog::CodeflowEditorDialog(QVariantMap             definition,
     }
     d.cleanMetadata = d.metadata();
 }
-CodeflowEditorDialog::~CodeflowEditorDialog()
+SourceEditorDialog::~SourceEditorDialog()
 {
     if (_data->cancelled)
     {
@@ -793,11 +739,15 @@ CodeflowEditorDialog::~CodeflowEditorDialog()
     }
     releaseEditors();
 }
-void CodeflowEditorDialog::setInlineMode(int channels)
+QString SourceEditorDialog::helpTopic() const
+{
+    return _data->tools->helpTopic;
+}
+void SourceEditorDialog::setInlineMode(int channels)
 {
     if (channels != 1 && channels != 2)
     {
-        qWarning("Inline Codeflow requires one or two channels");
+        qWarning("Inline source processor requires one or two channels");
         return;
     }
     auto&      d     = *_data;
@@ -811,30 +761,30 @@ void CodeflowEditorDialog::setInlineMode(int channels)
     d.name->setReadOnly(true);
     d.restart->setVisible(false);
     d.checkedDigest.clear();
-    d.status->setText(tr("Inline Python source — changes apply to the diagram draft."));
+    d.status->setText(tr("Inline %1 — changes apply to the diagram draft.").arg(d.tools->inlineTitle));
     if (clean)
     {
         d.cleanMetadata = d.metadata();
     }
 }
-void CodeflowEditorDialog::setDefinitions(QVariantMap definitions)
+void SourceEditorDialog::setDefinitions(QVariantMap definitions)
 {
     _data->testDefinitions = std::move(definitions);
 }
-void CodeflowEditorDialog::setDefaultDirectory(QString directory)
+void SourceEditorDialog::setDefaultDirectory(QString directory)
 {
     const bool wasClean = !_data->isDirty();
     _data->directory    = std::move(directory);
     if (!_data->inlineChannels && _data->file->text().isEmpty())
     {
-        _data->file->setText(QDir(_data->directory).filePath(_data->id + "/main.py"));
+        _data->file->setText(QDir(_data->directory).filePath(_data->id + "/" + _data->tools->defaultFile));
     }
     if (wasClean)
     {
         _data->cleanMetadata = _data->metadata();
     }
 }
-void CodeflowEditorDialog::setWorkspaceDirectory(QString directory)
+void SourceEditorDialog::setWorkspaceDirectory(QString directory)
 {
     const bool wasClean       = !_data->isDirty();
     _data->workspaceDirectory = std::move(directory);
@@ -863,11 +813,11 @@ void CodeflowEditorDialog::setWorkspaceDirectory(QString directory)
         _data->cleanMetadata = _data->metadata();
     }
 }
-QVariantMap CodeflowEditorDialog::definition() const
+QVariantMap SourceEditorDialog::definition() const
 {
     return _data->baseline;
 }
-void CodeflowEditorDialog::releaseEditors()
+void SourceEditorDialog::releaseEditors()
 {
     _data->released = true;
     if (_data->cancelled)
@@ -881,13 +831,15 @@ void CodeflowEditorDialog::releaseEditors()
         if (job && !job->wait(qMax(0, 2000 - int(shutdown.elapsed()))))
         {
             qCritical(
-                "Codeflow worker exceeded the 2-second shutdown grace; retaining runtime ownership until it quiesces");
+                "Source worker exceeded the 2-second shutdown grace; retaining runtime ownership until it quiesces");
             // Destruction/plugin unload cannot abandon a running Core invocation.
             // Ordinary window close is bounded and vetoes closure instead.
             job->wait();
         }
     }
     _data->jobs.clear();
+    delete _data->highlighter;
+    _data->highlighter = nullptr;
     delete _data->formWidget;
     _data->formWidget = nullptr;
     delete _data->form;
@@ -896,16 +848,16 @@ void CodeflowEditorDialog::releaseEditors()
     _data->settings.reset();
     _data->released = true;
 }
-void CodeflowEditorDialog::reject()
+void SourceEditorDialog::reject()
 {
     close();
 }
-void CodeflowEditorDialog::closeEvent(QCloseEvent* event)
+void SourceEditorDialog::closeEvent(QCloseEvent* event)
 {
     if (_data->isDirty()
         && QMessageBox::question(this,
-                                 tr("Close Codeflow editor"),
-                                 tr("Discard unapplied Codeflow changes?"),
+                                 tr("Close source editor"),
+                                 tr("Discard unapplied source processor changes?"),
                                  QMessageBox::Yes | QMessageBox::No,
                                  QMessageBox::No)
                != QMessageBox::Yes)
@@ -923,7 +875,7 @@ void CodeflowEditorDialog::closeEvent(QCloseEvent* event)
     {
         if (job && !job->wait(qMax(0, 2000 - int(shutdown.elapsed()))))
         {
-            _data->message(tr("Codeflow shutdown is still pending. Close again after cancellation finishes."));
+            _data->message(tr("Source editor shutdown is still pending. Close again after cancellation finishes."));
             event->ignore();
             return;
         }
@@ -941,7 +893,7 @@ void CodeflowEditorDialog::closeEvent(QCloseEvent* event)
     event->accept();
     QDialog::done(QDialog::Rejected);
 }
-void CodeflowEditorDialog::_check(bool applyAfter)
+void SourceEditorDialog::_check(bool applyAfter)
 {
     auto& d = *_data;
     if (d.busy || d.released)
@@ -955,21 +907,38 @@ void CodeflowEditorDialog::_check(bool applyAfter)
     }
     d.busy      = true;
     d.cancelled = std::make_shared<std::atomic_bool>(false);
-    d.status->setText(tr("Checking in an isolated Python process…"));
+    d.status->setText(tr("Checking source…"));
     const QVariantMap source    = d.source();
     const QByteArray  revision  = d.revision();
     auto              result    = std::make_shared<QVariantMap>();
     auto              error     = std::make_shared<QString>();
     const auto        cancelled = d.cancelled;
-    auto*             thread    = QThread::create(
-        [source, result, error, cancelled] { *result = Codeflow::inspect(source, error.get(), cancelled); });
+    auto*             thread    = QThread::create([tools = d.tools, source, result, error, cancelled] {
+        try
+        {
+            *result = tools->inspect(source, error.get(), cancelled);
+        }
+        catch (const std::exception& failure)
+        {
+            *error = QString::fromUtf8(failure.what());
+        }
+        catch (...)
+        {
+            *error = QStringLiteral("Source provider inspection failed with an unknown exception");
+        }
+    });
     d.jobs.append(thread);
     connect(thread, &QThread::finished, thread, &QObject::deleteLater);
     connect(thread, &QThread::finished, this, [this, result, error, revision, applyAfter, cancelled] {
         auto& state = *_data;
         state.busy  = false;
-        if (state.released || cancelled->load())
+        if (state.released)
         {
+            return;
+        }
+        if (cancelled->load())
+        {
+            state.status->setText(tr("Source operation cancelled."));
             return;
         }
         if (!error->isEmpty())
@@ -994,7 +963,7 @@ void CodeflowEditorDialog::_check(bool applyAfter)
         }
         state.description   = *result;
         state.checkedDigest = revision;
-        state.message(tr("Descriptor check succeeded. Module top-level code ran in the selected interpreter."));
+        state.message(tr("Source descriptor check succeeded."));
         state.status->setText(
             (state.inlineChannels ? tr("Checked inline draft %1") : tr("Checked draft revision %1 — not published"))
                 .arg(QString::fromLatin1(revision.toHex().left(12))));
@@ -1005,7 +974,7 @@ void CodeflowEditorDialog::_check(bool applyAfter)
     });
     thread->start();
 }
-void CodeflowEditorDialog::_preview(const QVariantMap& description)
+void SourceEditorDialog::_preview(const QVariantMap& description)
 {
     auto&       d        = *_data;
     const bool  hadForm  = d.form != nullptr;
@@ -1021,10 +990,10 @@ void CodeflowEditorDialog::_preview(const QVariantMap& description)
         }
     }
     const QVariantMap envelope {
-        {    "version",                           1},
-        {       "type", "termaster.settings-schema"},
-        {"description",       "Codeflow properties"},
-        {    "content", description.value("schema")}
+        {    "version",                             1},
+        {       "type",   "termaster.settings-schema"},
+        {"description", "Source processor properties"},
+        {    "content",   description.value("schema")}
     };
     auto schema = std::make_shared<SettingsSchema>(SettingsSchema::serializeValue(envelope));
     delete d.formWidget;
@@ -1073,15 +1042,12 @@ void CodeflowEditorDialog::_preview(const QVariantMap& description)
         }
     }
 }
-bool CodeflowEditorDialog::_save()
+bool SourceEditorDialog::_save()
 {
     auto& d = *_data;
     if (d.file->text().isEmpty())
     {
-        const QString file = QFileDialog::getSaveFileName(this,
-                                                          tr("Save Python source"),
-                                                          d.directory,
-                                                          tr("Python (*.py)"));
+        const QString file = QFileDialog::getSaveFileName(this, tr("Save source"), d.directory, d.tools->fileFilter);
         if (file.isEmpty())
         {
             return false;
@@ -1135,7 +1101,7 @@ bool CodeflowEditorDialog::_save()
     d.status->setText(tr("Source saved. Apply publishes a checked revision."));
     return true;
 }
-void CodeflowEditorDialog::_apply()
+void SourceEditorDialog::_apply()
 {
     auto& d = *_data;
     if (d.revision() != d.checkedDigest || !d.form || !d.form->isValid())
@@ -1147,21 +1113,24 @@ void CodeflowEditorDialog::_apply()
         && (d.description.value("inputs").toList().size() != d.inlineChannels
             || d.description.value("outputs").toList().size() != d.inlineChannels))
     {
-        d.message(tr("Inline Python interface must remain %1 input(s) and %1 output(s).").arg(d.inlineChannels));
+        d.message(tr("Inline source interface must remain %1 input(s) and %1 output(s).").arg(d.inlineChannels));
         return;
     }
-    if (d.inlineChannels && !d.description.value("nodes").toMap().isEmpty())
+    if (d.inlineChannels && d.tools->validateInline)
     {
-        d.message(tr(
-            "Declared Node children require a published workspace Codeflow. Inline Python Code uses only Python modules and handlers."));
-        return;
+        QString error;
+        if (!d.tools->validateInline(d.description, &error))
+        {
+            d.message(error);
+            return;
+        }
     }
     if (!d.inlineChannels && !_save())
     {
         return;
     }
     auto       candidate = d.baseline;
-    const auto generated = Codeflow::definition(d.id, d.name->text().trimmed(), d.source(), d.description);
+    const auto generated = d.tools->definition(d.id, d.name->text().trimmed(), d.source(), d.description);
     for (auto it = generated.begin(); it != generated.end(); ++it)
     {
         candidate.insert(it.key(), it.value());
@@ -1196,7 +1165,7 @@ void CodeflowEditorDialog::_apply()
             tr("Applied to diagram draft") :
             tr("Published catalog revision %1").arg(QString::fromLatin1(d.checkedDigest.toHex().left(12))));
 }
-void CodeflowEditorDialog::_test()
+void SourceEditorDialog::_test()
 {
     auto& d = *_data;
     if (d.busy || d.released)
@@ -1235,26 +1204,63 @@ void CodeflowEditorDialog::_test()
         d.message(tr("Test packet exceeds 2 MiB."));
         return;
     }
+    auto       source = d.source();
+    const auto testId = QStringLiteral("source-editor-fixture-") + QUuid::createUuid().toString(QUuid::WithoutBraces);
+    auto       definition = d.tools->definition(testId, d.name->text(), source, d.description);
+    source                = definition.value("source").toMap();
+    source.remove("digest");
+    definition.insert("source", source);
+    auto definitions = d.testDefinitions;
+    definitions.insert(testId, definition);
+    QString prepareError;
+    auto    scope = d.registry.scoped(definitions, &prepareError, true);
+    if (!scope)
+    {
+        d.message(prepareError);
+        return;
+    }
+    const auto prepared = scope->prepare(testId, d.form->values(), Processor::Limits {}, &prepareError);
+    if (!prepared)
+    {
+        d.message(prepareError);
+        return;
+    }
     d.busy               = true;
     d.cancelled          = std::make_shared<std::atomic_bool>(false);
     const auto cancelled = d.cancelled;
-    auto       source    = d.source();
-    source.insert("testDefinitions", d.testDefinitions);
-    const auto values = d.form->values();
-    const int  port   = d.port->currentData().toInt();
-    auto       result = std::make_shared<QVariantMap>();
-    auto       error  = std::make_shared<QString>();
+    const int  port      = d.port->currentData().toInt();
+    const auto directory = d.workspaceDirectory.isEmpty() ? d.directory : d.workspaceDirectory;
+    const int  duration  = d.startupTimeout->value() + d.packetTimeout->value();
+    auto       result    = std::make_shared<QVariantMap>();
+    auto       error     = std::make_shared<QString>();
     d.status->setText(tr("Testing a separate instance…"));
-    auto* thread = QThread::create([source, values, port, bytes, result, error, cancelled] {
-        *result = Codeflow::test(source, values, port, bytes, error.get(), cancelled);
-    });
+    auto* thread = QThread::create(
+        [tools = d.tools, prepared, directory, duration, port, bytes, result, error, cancelled] {
+            try
+            {
+                *result = ProcessorFixture::run(prepared, directory, port, bytes, duration, error.get(), cancelled);
+            }
+            catch (const std::exception& failure)
+            {
+                *error = QString::fromUtf8(failure.what());
+            }
+            catch (...)
+            {
+                *error = QStringLiteral("Source fixture failed with an unknown exception");
+            }
+        });
     d.jobs.append(thread);
     connect(thread, &QThread::finished, thread, &QObject::deleteLater);
     connect(thread, &QThread::finished, this, [this, result, error, cancelled] {
         auto& state = *_data;
         state.busy  = false;
-        if (state.released || cancelled->load())
+        if (state.released)
         {
+            return;
+        }
+        if (cancelled->load())
+        {
+            state.status->setText(tr("Source operation cancelled."));
             return;
         }
         state.output->clear();
@@ -1286,44 +1292,39 @@ void CodeflowEditorDialog::_test()
     });
     thread->start();
 }
-void CodeflowEditorDialog::_environment(bool install)
+void SourceEditorDialog::_environment(int index)
 {
     auto& d = *_data;
-    if (d.environment)
+    if (d.environment || index < 0 || index >= d.tools->environmentActions.size())
     {
-        d.message(tr("An environment action is already running."));
         return;
     }
-    QStringList arguments;
+    const auto& action = d.tools->environmentActions[index];
     QString     target;
-    if (install)
+    QStringList files;
+    if (action.directory)
     {
-        const QStringList files = QFileDialog::getOpenFileNames(this,
-                                                                tr("Install local Python distributions"),
-                                                                d.directory,
-                                                                tr("Python packages (*.whl *.zip *.gz)"));
-        if (files.isEmpty())
-        {
-            return;
-        }
-        arguments  = {"-m", "pip", "install", "--no-index", "--no-deps", "--"};
-        arguments += files;
-    }
-    else
-    {
-        target = QFileDialog::getExistingDirectory(this, tr("Virtual environment directory"), d.directory);
+        target = QFileDialog::getExistingDirectory(this, action.title, d.directory);
         if (target.isEmpty())
         {
             return;
         }
-        arguments = {"-m", "venv", target};
     }
-    auto* process = new QProcess(this);
-    d.environment = process;
+    else
+    {
+        files = QFileDialog::getOpenFileNames(this, action.title, d.directory, action.fileFilter);
+        if (files.isEmpty())
+        {
+            return;
+        }
+    }
+    const auto arguments = action.arguments ? action.arguments(target, files) : QStringList {};
+    auto*      process   = new QProcess(this);
+    d.environment        = process;
     process->setProcessChannelMode(QProcess::MergedChannels);
     connect(process, &QProcess::readyReadStandardOutput, this, [this, process] {
-        const QString text = _data->diagnostics->toPlainText() + QString::fromUtf8(process->readAllStandardOutput());
-        _data->message(text.right(65536));
+        _data->message(
+            (_data->diagnostics->toPlainText() + QString::fromUtf8(process->readAllStandardOutput())).right(65536));
     });
     connect(process, &QProcess::errorOccurred, this, [this, process](QProcess::ProcessError error) {
         _data->message(process->errorString());
@@ -1333,19 +1334,23 @@ void CodeflowEditorDialog::_environment(bool install)
             process->deleteLater();
         }
     });
-    connect(process, &QProcess::finished, this, [this, process, target](int code, QProcess::ExitStatus) {
-        _data->status->setText(tr("Environment action exited with code %1").arg(code));
-        if (code == 0 && !target.isEmpty())
-        {
-#ifdef Q_OS_WIN
-            _data->python->setText(QDir(target).filePath("Scripts/python.exe"));
-#else
-            _data->python->setText(QDir(target).filePath("bin/python"));
-#endif
-        }
-        _data->environment = nullptr;
-        process->deleteLater();
-    });
-    d.message(tr("Explicit environment action using %1").arg(d.python->text()));
-    process->start(d.python->text(), arguments);
+    connect(process,
+            &QProcess::finished,
+            this,
+            [this, process, tools = d.tools, index, target](int code, QProcess::ExitStatus) {
+                _data->status->setText(tr("Environment action exited with code %1").arg(code));
+                const auto& action = tools->environmentActions[index];
+                if (code == 0 && action.resultingExecutable)
+                {
+                    const auto executable = action.resultingExecutable(target);
+                    if (!executable.isEmpty())
+                    {
+                        _data->runtime->setText(executable);
+                    }
+                }
+                _data->environment = nullptr;
+                process->deleteLater();
+            });
+    d.message(tr("Explicit environment action using %1").arg(d.runtime->text()));
+    process->start(d.runtime->text(), arguments);
 }

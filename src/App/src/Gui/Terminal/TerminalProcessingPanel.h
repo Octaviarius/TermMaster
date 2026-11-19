@@ -13,7 +13,7 @@ class ProcessorRegistry;
 class SettingsWidgetRegistry;
 class ProcessingRouter;
 class LineflowEditorDialog;
-class CodeflowEditorDialog;
+class SourceEditorDialog;
 class QComboBox;
 class ProcessorSelector;
 class ProcessorFavorites;
@@ -49,7 +49,7 @@ protected:
 private:
     struct NodeDraft;
     QString                                 _workspaceDirectory;
-    QList<QPointer<CodeflowEditorDialog>>   _codeEditors;
+    QList<QPointer<SourceEditorDialog>>     _codeEditors;
     QHash<QObject*, QPointer<QToolButton>>  _resetControls;
     ProcessorRegistry&                      _registry;
     SettingsWidgetRegistry&                 _editors;

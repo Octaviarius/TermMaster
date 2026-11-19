@@ -22,24 +22,18 @@ include(cmake/Valijson.cmake)
 include(cmake/Pcre2.cmake)
 include(cmake/Fmt.cmake)
 include(cmake/Help.cmake)
-find_package(Python3 COMPONENTS Interpreter QUIET)
-add_custom_target(PythonRuntime ALL
-    COMMAND "${CMAKE_COMMAND}" -E copy_directory
-        "${CMAKE_CURRENT_SOURCE_DIR}/src/Python/Runtime"
-        "${CMAKE_BINARY_DIR}/Python"
-    VERBATIM
-)
-install(DIRECTORY "${CMAKE_CURRENT_SOURCE_DIR}/src/Python/Runtime/"
-    DESTINATION Python
-    FILES_MATCHING PATTERN "*.py"
-)
-
 add_subdirectory(tools/HelpCompiler)
 add_subdirectory(src)
 add_subdirectory(components/yaml-cpp)
 
+option(TERMASTER_BUILD_EMBEDDED_PYTHON_PROTOTYPE "Build the embedded Python comparison prototype" OFF)
+if(TERMASTER_BUILD_EMBEDDED_PYTHON_PROTOTYPE)
+    enable_testing()
+    add_subdirectory(tools/benchmarks/CodeflowEmbedded)
+endif()
+
 option(TERMASTER_BUILD_CODEFLOW_BENCHMARKS "Build Codeflow process benchmarks" OFF)
-if(TERMASTER_BUILD_CODEFLOW_BENCHMARKS)
+if(TERMASTER_BUILD_CODEFLOW_BENCHMARKS AND TARGET PythonProcessorBackend)
     add_subdirectory(tools/benchmarks/Codeflow)
 endif()
 

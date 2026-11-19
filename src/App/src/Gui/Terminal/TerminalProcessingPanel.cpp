@@ -2,9 +2,9 @@
 
 #include "../../Processing/TerminalProcessing.h"
 #include "../../Terminal/ProcessingRouter.h"
-#include "../Processing/CodeflowEditorDialog.h"
 #include "../Processing/LineflowEditorDialog.h"
 #include "../Processing/ProcessorSelector.h"
+#include "../Processing/SourceEditorDialog.h"
 
 #include <QComboBox>
 #include <QEvent>
@@ -21,7 +21,6 @@
 #include <Termaster/Core/Gui/Settings/SettingsFieldEditor.h>
 #include <Termaster/Core/Gui/Settings/SettingsFormModel.h>
 #include <Termaster/Core/Gui/Settings/SettingsWidgetRegistry.h>
-#include <Termaster/Core/Processing/Codeflow.h>
 #include <Termaster/Core/Processing/ProcessorRefactoring.h>
 #include <Termaster/Core/Processing/ProcessorRegistry.h>
 #include <Termaster/Core/Settings.h>
@@ -691,15 +690,16 @@ void TerminalProcessingPanel::_showProperties()
                                                                               node->local->node({})));
             auto* model = node->model.get();
             _nodes.push_back(std::move(node));
-            if (Codeflow::isInline(property.type))
+            if (!registry->sourceKind(property.type).isEmpty()
+                && registry->type(property.type)->editor.value("inlineCode").toBool())
             {
                 const auto metadata = registry->type(property.type);
                 const int  channels = metadata ? metadata->inputCount : 1;
                 const int  editRow  = _table->rowCount();
                 _table->insertRow(editRow);
                 _table->setSpan(editRow, 0, 1, 2);
-                auto* edit = new QPushButton(tr("Edit Python Code…"), _table);
-                edit->setObjectName("editPythonCode_" + property.path);
+                auto* edit = new QPushButton(tr("Edit source…"), _table);
+                edit->setObjectName("editSourceCode_" + property.path);
                 _table->setCellWidget(editRow, 0, edit);
                 connect(edit,
                         &QPushButton::clicked,
@@ -811,7 +811,7 @@ void TerminalProcessingPanel::_editInline(const QString&     path,
     }
     if (!target)
     {
-        _error->setText(tr("The Python Code occurrence is no longer selected."));
+        _error->setText(tr("The source occurrence is no longer selected."));
         return;
     }
     auto          expected  = std::make_shared<QVariantMap>(target->local->values());
@@ -822,14 +822,21 @@ void TerminalProcessingPanel::_editInline(const QString&     path,
     {
         effective.insert(it.key(), it.value());
     }
-    const auto definition = Codeflow::inlineDefinition("terminal-inline-" + path, title, channels, effective);
+    const auto tools = _registry.sourceTools(_registry.sourceKind(type));
+    if (!tools)
+    {
+        return;
+    }
+    const auto definition = tools->inlineDefinition("terminal-inline-" + path, title, channels, effective);
     const QPointer<TerminalProcessingPanel> self(this);
-    auto*                                   editor = new CodeflowEditorDialog(
+    auto*                                   editor = new SourceEditorDialog(
         definition,
+        tools,
+        _registry,
         _editors,
-        [self, path, type, selection, expected, inherited](const QVariantMap&,
-                                                           const QVariantMap& candidate,
-                                                           QString*           error) {
+        [self, path, type, selection, expected, inherited, tools](const QVariantMap&,
+                                                                  const QVariantMap& candidate,
+                                                                  QString*           error) {
             if (!self)
             {
                 return false;
@@ -859,11 +866,11 @@ void TerminalProcessingPanel::_editInline(const QString&     path,
             {
                 if (error)
                 {
-                    *error = QObject::tr("The Python Code occurrence changed or was removed.");
+                    *error = QObject::tr("The source occurrence changed or was removed.");
                 }
                 return false;
             }
-            const auto changes = Codeflow::inlineConfiguration(candidate);
+            const auto changes = tools->inlineConfiguration(candidate);
             if (!target->local->applyValues(changes, {}, error))
             {
                 return false;
@@ -879,7 +886,7 @@ void TerminalProcessingPanel::_editInline(const QString&     path,
         this);
     editor->setInlineMode(channels);
     editor->setWorkspaceDirectory(_workspaceDirectory);
-    editor->setObjectName("terminalInlinePythonEditor");
+    editor->setObjectName("terminalInlineSourceEditor");
     editor->setAttribute(Qt::WA_DeleteOnClose);
     _codeEditors.append(editor);
     editor->show();

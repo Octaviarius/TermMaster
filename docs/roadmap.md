@@ -771,3 +771,14 @@ Priorities are ordered by dependency; reusable one-line compositions remain supp
 - [x] Reuse the Python editor without requiring file saves or reusable catalog publication.
 - [x] Verify inline editing, persistence boundaries, binary processing and native rendering.
 - [x] Build final Release and Debug applications.
+
+
+## FLOW-33: Python plugin and embedded execution comparison
+
+- [x] Move Python host/protocol, SDK, inspection, highlighting, environment commands and help into an optional PythonProcessor plugin.
+- [x] Keep App's SourceEditorDialog language-neutral, with leased provider services and a non-Python reuse fixture.
+- [x] Preserve workspace/inline Python APIs, diagram-owned helpers, cancellation, publication and unload safety.
+- [x] Prototype cooperative embedded CPython with the same declarative node API and owned binary packets.
+- [x] Compare native/pipes/embedded direct and threaded execution in three clean Release runs, recording cold initialization and limitations.
+- [x] Verify real plugin enable/disable, partial factory retirement and native 100%/200% editor presentation.
+- [x] Complete the final Release suite and Debug builds with and without the bundled Python plugin.

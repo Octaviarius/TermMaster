@@ -349,6 +349,10 @@ public:
         _instance->setOutputHandler({});
         _instance->setErrorHandler({});
     }
+    QString diagnostics() const override
+    {
+        return _instance->diagnostics();
+    }
     QVariantMap configuration() const override
     {
         return copyValue(_instance->configuration()).toMap();
@@ -1220,7 +1224,9 @@ bool ProcessorRegistry::publishDefinitions(const QString& owner, const QList<Def
     return true;
 }
 
-std::unique_ptr<ProcessorRegistry> ProcessorRegistry::scoped(const QVariantMap& definitions, QString* error) const
+std::unique_ptr<ProcessorRegistry> ProcessorRegistry::scoped(const QVariantMap& definitions,
+                                                             QString*           error,
+                                                             bool               replaceSaved) const
 {
     const auto parsed = parseDefinitions(definitions, error);
     if (!parsed)
@@ -1229,7 +1235,7 @@ std::unique_ptr<ProcessorRegistry> ProcessorRegistry::scoped(const QVariantMap& 
     }
     for (const auto& definition : *parsed)
     {
-        if (_entries.contains(definition.id))
+        if (_entries.contains(definition.id) && (!replaceSaved || !_entries.value(definition.id)->saved))
         {
             fail(error, "Duplicate processor ID: " + definition.id);
             return {};
@@ -1251,6 +1257,13 @@ std::unique_ptr<ProcessorRegistry> ProcessorRegistry::scoped(const QVariantMap& 
     };
     pin(result->_entries);
     pin(result->_providers);
+    if (replaceSaved)
+    {
+        for (const auto& definition : *parsed)
+        {
+            result->_entries.remove(definition.id);
+        }
+    }
     if (!result->publishDefinitions("terminal.inplace", *parsed, error))
     {
         return {};
@@ -1327,6 +1340,46 @@ void ProcessorRegistry::registerProvider(const QString& owner, const QString& id
     entry->provider = std::move(provider);
     _providers.insert(owned(id), std::move(entry));
     emit changed();
+}
+
+std::shared_ptr<const ProcessorCatalog::SourceTools> ProcessorRegistry::sourceTools(const QString& kind) const
+{
+    const auto entry = _providers.value(kind);
+    if (!entry || !entry->provider.sourceTools)
+    {
+        return {};
+    }
+    ++entry->instances;
+    return std::shared_ptr<const ProcessorCatalog::SourceTools>(new ProcessorCatalog::SourceTools(
+                                                                    *entry->provider.sourceTools),
+                                                                [entry](const ProcessorCatalog::SourceTools* tools) {
+                                                                    delete tools;
+                                                                    --entry->instances;
+                                                                });
+}
+
+QStringList ProcessorRegistry::sourceKinds() const
+{
+    QStringList result;
+    for (auto it = _providers.cbegin(); it != _providers.cend(); ++it)
+    {
+        if (it.value()->provider.sourceTools)
+        {
+            result.append(it.key());
+        }
+    }
+    return result;
+}
+
+QString ProcessorRegistry::sourceKind(const QString& id) const
+{
+    const auto metadata = type(id);
+    if (!metadata)
+    {
+        return {};
+    }
+    const auto kind = metadata->editor.value("sourceKind", metadata->kind).toString();
+    return _providers.contains(kind) && _providers.value(kind)->provider.sourceTools ? kind : QString {};
 }
 
 bool ProcessorRegistry::unregisterProvider(const QString& owner, const QString& id, QString* error)
@@ -1957,7 +2010,10 @@ std::shared_ptr<Processor> ProcessorRegistry::_create(const Type::Factory&      
     std::unique_ptr<Processor> instance;
     try
     {
-        instance = hold->factory(configuration, limits, error);
+        auto runtimeLimits        = limits;
+        runtimeLimits.executionId = executionContext.id;
+        runtimeLimits.directory   = executionContext.directory;
+        instance                  = hold->factory(configuration, runtimeLimits, error);
     }
     catch (const std::exception& exception)
     {

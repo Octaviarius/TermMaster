@@ -1,8 +1,10 @@
-#include "Gui/Processing/CodeflowEditorDialog.h"
+#include "Codeflow.h"
+#include "Gui/Processing/SourceEditorDialog.h"
 #include "Gui/Terminal/TerminalController.h"
 
 #include <QApplication>
 #include <QDir>
+#include <QDirIterator>
 #include <QFile>
 #include <QFileInfo>
 #include <QLabel>
@@ -23,7 +25,6 @@
 #include <Termaster/Core/Gui/Help/HelpBrowser.h>
 #include <Termaster/Core/Gui/Terminal/TerminalDisplay.h>
 #include <Termaster/Core/Plugin/PluginManager.h>
-#include <Termaster/Core/Processing/Codeflow.h>
 #include <Termaster/Core/Workspace.h>
 
 /** Loopback-only acceptance of the application-owned Codeflow lifecycle. */
@@ -37,6 +38,43 @@ public:
 
 private:
     App& _app;
+
+    Q_SLOT void initTestCase()
+    {
+        const auto   source      = QFileInfo(TERMASTER_PYTHON_PLUGIN_FILE).absolutePath();
+        const auto   destination = QDir(_app.plugins().directory()).filePath("PythonProcessor/bin");
+        QDirIterator files(source, QDir::Files, QDirIterator::Subdirectories);
+        while (files.hasNext())
+        {
+            const auto file   = files.next();
+            const auto target = QDir(destination).filePath(QDir(source).relativeFilePath(file));
+            QVERIFY(QDir().mkpath(QFileInfo(target).absolutePath()));
+            QVERIFY2(QFile::copy(file, target), qPrintable(target));
+        }
+        QString error;
+        QVERIFY2(_app.plugins().rescan(&error), qPrintable(error));
+        QVERIFY2(_app.plugins().setEnabled("PythonProcessor", true, &error), qPrintable(error));
+        QVERIFY(_app.plugins().processors().sourceTools("codeflow"));
+    }
+
+    Q_SLOT void sourceServiceLeaseBlocksUnloadAndCommandsFollowPlugin()
+    {
+        auto& manager = _app.plugins();
+        auto  lease   = manager.processors().sourceTools("codeflow");
+        QVERIFY(lease);
+        QString error;
+        QVERIFY(!manager.setEnabled("PythonProcessor", false, &error));
+        QVERIFY(!error.isEmpty());
+        QCOMPARE(lease->templateSource(1), Codeflow::templateSource(1));
+        lease.reset();
+        QVERIFY2(manager.setEnabled("PythonProcessor", false, &error), qPrintable(error));
+        QVERIFY(!manager.processors().sourceTools("codeflow"));
+        QVERIFY(!manager.processors().type("native.python-code"));
+        QVERIFY(!_app.commands().find("Workspace.Codeflow"));
+        QVERIFY2(manager.setEnabled("PythonProcessor", true, &error), qPrintable(error));
+        QVERIFY(manager.processors().sourceTools("codeflow"));
+        QVERIFY(_app.commands().find("Workspace.Codeflow"));
+    }
 
     Q_SLOT void workspaceActionPublishesAndUpdatesManagedSource()
     {
@@ -52,7 +90,7 @@ private:
         auto* open = command->actions().first();
         QVERIFY(open->isEnabled());
         open->trigger();
-        QPointer<CodeflowEditorDialog> editor = _app.mainWindow().findChild<CodeflowEditorDialog*>();
+        QPointer<SourceEditorDialog> editor = _app.mainWindow().findChild<SourceEditorDialog*>();
         QVERIFY(editor);
         QTRY_VERIFY(editor->isVisible());
         QAction* helpAction = nullptr;
@@ -70,10 +108,10 @@ private:
         QTRY_COMPARE(help->currentTopic(), QString("processing.codeflow"));
         help->window()->hide();
         editor->activateWindow();
-        auto* source = editor->findChild<QPlainTextEdit*>("codeflowSource");
-        auto* name   = editor->findChild<QLineEdit*>("codeflowName");
-        auto* file   = editor->findChild<QLineEdit*>("codeflowFile");
-        auto* status = editor->findChild<QLabel*>("codeflowStatus");
+        auto* source = editor->findChild<QPlainTextEdit*>("sourceSource");
+        auto* name   = editor->findChild<QLineEdit*>("sourceName");
+        auto* file   = editor->findChild<QLineEdit*>("sourceFile");
+        auto* status = editor->findChild<QLabel*>("sourceStatus");
         QVERIFY(source && name && file && status);
         QAction* apply = nullptr;
         for (auto* action : editor->findChildren<QAction*>())
@@ -118,7 +156,7 @@ private:
                                      || status->text().startsWith("Partial save"),
                                  10000);
         QVERIFY2(status->text().startsWith("Published catalog revision"),
-                 qPrintable(editor->findChild<QTextEdit*>("codeflowDiagnostics")->toPlainText()));
+                 qPrintable(editor->findChild<QTextEdit*>("sourceDiagnostics")->toPlainText()));
         QCOMPARE(_app.workspace()->processorDefinitions().value(id).toMap().value("name").toString(),
                  QString("Updated from workspace action"));
         const auto updatedDefinition = _app.workspace()->processorDefinitions().value(id).toMap();

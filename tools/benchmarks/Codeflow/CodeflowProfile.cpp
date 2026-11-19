@@ -1,3 +1,5 @@
+#include "Codeflow.h"
+
 #include <QCoreApplication>
 #include <QElapsedTimer>
 #include <QEventLoop>
@@ -5,7 +7,6 @@
 #include <QPointer>
 #include <QTextStream>
 #include <QTimer>
-#include <Termaster/Core/Processing/Codeflow.h>
 #include <Termaster/Core/Processing/NativeProcessors.h>
 #include <Termaster/Core/Processing/ThreadedProcessor.h>
 #include <algorithm>
