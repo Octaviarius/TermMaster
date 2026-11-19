@@ -814,3 +814,13 @@ Implemented; final verification is recorded in docs/settings-forms.md.
 - [x] Preserve source editing and execution behavior using standard Qt layouts.
 - [x] Pass both affected Release suites and inspect native 100%/200% editable and inline headers.
 - [x] Build the final Debug application.
+
+
+## HELP-3: Codeflow reference and native widget examples
+
+- [x] Add grouped single-click reference navigation and responsive article/example panes.
+- [x] Add twelve Codeflow chapters, eleven complete examples and bundled illustrations.
+- [x] Document all fifteen builtin widgets, exact options and plugin-owned editor boundaries.
+- [x] Build isolated native previews from validated schema metadata without running scripts.
+- [x] Add native maximize/full-screen controls and responsive illustrations.
+- [x] Complete Release examples, lifecycle/context tests, native 100%/200% visual checks and Debug build.

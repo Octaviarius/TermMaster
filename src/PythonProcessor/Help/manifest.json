@@ -1,15 +1,359 @@
 {
   "version": 1,
   "type": "termaster.help",
-  "description": "Python processing help",
+  "description": "Python Codeflow reference and executable examples",
   "content": {
+    "category": "Development",
     "topics": [
       {
         "id": "processing.codeflow",
         "title": "Python Codeflow",
         "parent": "",
         "file": "Codeflow.md"
+      },
+      {
+        "id": "processing.codeflow.quickstart",
+        "title": "First 1×1 processor",
+        "parent": "processing.codeflow",
+        "file": "Quickstart.md",
+        "preview": {
+          "schema": {
+            "$schema": "http://json-schema.org/draft-07/schema#",
+            "type": "object",
+            "properties": {
+              "prefix": {
+                "type": "string",
+                "title": "Prefix",
+                "default": "",
+                "x-settings-path": "prefix",
+                "x-order": 0,
+                "description": "UTF-8 prefix for each packet"
+              }
+            },
+            "required": [
+              "prefix"
+            ]
+          },
+          "values": {
+            "prefix": ""
+          },
+          "code": "from termaster import Processor, Property, Input, Output, handles\n\nclass Codeflow(Processor):\n    prefix = Property(str, default=\"\", title=\"Prefix\", help=\"UTF-8 prefix for each packet\")\n    incoming = Input(bytes, title=\"Data\")\n    outgoing = Output(bytes, title=\"Data\")\n\n    @handles(incoming, output=outgoing)\n    def process(self, data):\n        return self.prefix.encode(\"utf-8\") + data\n",
+          "language": "python"
+        }
+      },
+      {
+        "id": "processing.codeflow.paired",
+        "title": "Paired 2×2 Rx and Tx",
+        "parent": "processing.codeflow",
+        "file": "Paired.md",
+        "preview": {
+          "schema": {
+            "$schema": "http://json-schema.org/draft-07/schema#",
+            "type": "object",
+            "properties": {
+              "rx_prefix": {
+                "type": "string",
+                "title": "Rx prefix",
+                "default": "",
+                "x-settings-path": "rx_prefix",
+                "x-order": 0,
+                "x-group": "Receive"
+              },
+              "tx_prefix": {
+                "type": "string",
+                "title": "Tx prefix",
+                "default": "",
+                "x-settings-path": "tx_prefix",
+                "x-order": 1,
+                "x-group": "Transmit"
+              }
+            },
+            "required": [
+              "rx_prefix",
+              "tx_prefix"
+            ]
+          },
+          "values": {
+            "rx_prefix": "",
+            "tx_prefix": ""
+          },
+          "code": "from termaster import Processor, Property, Input, Output, handles\n\nclass Codeflow(Processor):\n    rx_prefix = Property(str, default=\"\", title=\"Rx prefix\", group=\"Receive\", order=0)\n    tx_prefix = Property(str, default=\"\", title=\"Tx prefix\", group=\"Transmit\", order=1)\n    receive = Input(bytes, title=\"Device → terminal\", flow=\"rx\")\n    transmit = Input(bytes, title=\"Terminal → device\", flow=\"tx\")\n    received = Output(bytes, title=\"Processed Rx\", flow=\"rx\")\n    transmitted = Output(bytes, title=\"Processed Tx\", flow=\"tx\")\n\n    @handles(receive, output=received)\n    def on_receive(self, data):\n        return self.rx_prefix.encode(\"utf-8\") + data\n\n    @handles(transmit, output=transmitted)\n    def on_transmit(self, data):\n        return self.tx_prefix.encode(\"utf-8\") + data\n",
+          "language": "python"
+        }
+      },
+      {
+        "id": "processing.codeflow.properties",
+        "title": "Property reference and native editors",
+        "parent": "processing.codeflow",
+        "file": "Properties.md",
+        "preview": {
+          "schema": {
+            "$schema": "http://json-schema.org/draft-07/schema#",
+            "type": "object",
+            "properties": {
+              "enabled": {
+                "type": "boolean",
+                "title": "Enabled",
+                "default": true,
+                "x-settings-path": "enabled",
+                "x-order": 0,
+                "x-group": "General"
+              },
+              "count": {
+                "type": "integer",
+                "title": "Count",
+                "default": 2,
+                "x-settings-path": "count",
+                "x-order": 1,
+                "minimum": 0,
+                "maximum": 16,
+                "multipleOf": 2,
+                "x-group": "General"
+              },
+              "ratio": {
+                "type": "number",
+                "title": "Ratio",
+                "default": 1.5,
+                "x-settings-path": "ratio",
+                "x-order": 2,
+                "minimum": 0.0,
+                "maximum": 4.0,
+                "multipleOf": 0.5,
+                "x-group": "General"
+              },
+              "label": {
+                "type": "string",
+                "title": "Label",
+                "default": "demo",
+                "x-settings-path": "label",
+                "x-order": 3,
+                "description": "A short label",
+                "x-group": "General"
+              },
+              "encoding": {
+                "type": "string",
+                "title": "Encoding",
+                "default": "hex",
+                "x-settings-path": "encoding",
+                "x-order": 4,
+                "x-group": "General",
+                "enum": [
+                  "hex",
+                  "text"
+                ]
+              },
+              "style": {
+                "type": "string",
+                "title": "Style",
+                "default": "compact",
+                "x-settings-path": "style",
+                "x-order": 5,
+                "x-group": "General",
+                "enum": [
+                  "compact",
+                  "wide"
+                ],
+                "x-widget-options": {
+                  "variantTitles": {
+                    "compact": "Compact view",
+                    "wide": "Wide view"
+                  }
+                }
+              },
+              "source": {
+                "type": "string",
+                "title": "Source",
+                "default": "input.bin",
+                "x-settings-path": "source",
+                "x-order": 6,
+                "x-group": "Files",
+                "x-widget": "filePath",
+                "x-widget-options": {
+                  "mode": "open",
+                  "filter": "Binary (*.bin);;All files (*)"
+                }
+              },
+              "target": {
+                "type": "string",
+                "title": "Target",
+                "default": "output.bin",
+                "x-settings-path": "target",
+                "x-order": 7,
+                "x-group": "Files",
+                "x-widget": "filePath",
+                "x-widget-options": {
+                  "mode": "save"
+                }
+              },
+              "folder": {
+                "type": "string",
+                "title": "Folder",
+                "default": ".",
+                "x-settings-path": "folder",
+                "x-order": 8,
+                "x-group": "Files",
+                "x-widget": "directoryPath"
+              },
+              "note": {
+                "type": "string",
+                "title": "Note",
+                "default": "Ready",
+                "x-settings-path": "note",
+                "x-order": 9,
+                "x-group": "General",
+                "x-widget": "multiline",
+                "readOnly": true
+              }
+            },
+            "required": [
+              "enabled",
+              "count",
+              "ratio",
+              "label",
+              "encoding",
+              "style",
+              "source",
+              "target",
+              "folder",
+              "note"
+            ]
+          },
+          "values": {
+            "enabled": true,
+            "count": 2,
+            "ratio": 1.5,
+            "label": "demo",
+            "encoding": "hex",
+            "style": "compact",
+            "source": "input.bin",
+            "target": "output.bin",
+            "folder": ".",
+            "note": "Ready"
+          },
+          "code": "from enum import Enum\nfrom pathlib import Path\nfrom termaster import Processor, Property, Input, Output, handles, processor\n\nclass Encoding(Enum):\n    HEX = \"hex\"\n    TEXT = \"text\"\n\n@processor(title=\"Property showcase\", group=\"Examples\", help=\"Typed declarations\")\nclass Codeflow(Processor):\n    enabled = Property(bool, default=True, title=\"Enabled\", group=\"General\", order=0)\n    count = Property(int, default=2, minimum=0, maximum=16, step=2, group=\"General\", order=1)\n    ratio = Property(float, default=1.5, minimum=0.0, maximum=4.0, step=0.5, group=\"General\", order=2)\n    label = Property(str, default=\"demo\", help=\"A short label\", group=\"General\", order=3)\n    encoding = Property(Encoding, default=Encoding.HEX, group=\"General\", order=4)\n    style = Property(str, default=\"compact\", choices=[\"compact\", \"wide\"], variantTitles={\"compact\": \"Compact view\", \"wide\": \"Wide view\"}, group=\"General\", order=5)\n    source = Property(Path, default=\"input.bin\", mode=\"open\", filter=\"Binary (*.bin);;All files (*)\", group=\"Files\", order=6)\n    target = Property(Path, default=\"output.bin\", mode=\"save\", group=\"Files\", order=7)\n    folder = Property(Path, default=\".\", kind=\"directory\", group=\"Files\", order=8)\n    note = Property(str, default=\"Ready\", widget=\"multiline\", read_only=True, group=\"General\", order=9)\n    incoming = Input()\n    outgoing = Output()\n\n    @handles(incoming, output=outgoing)\n    def process(self, data):\n        return data if self.enabled else None\n",
+          "language": "python"
+        }
+      },
+      {
+        "id": "processing.codeflow.conditions",
+        "title": "Conditional properties",
+        "parent": "processing.codeflow",
+        "file": "Conditions.md",
+        "preview": {
+          "schema": {
+            "$schema": "http://json-schema.org/draft-07/schema#",
+            "type": "object",
+            "properties": {
+              "mode": {
+                "type": "string",
+                "title": "Mode",
+                "default": "fixed",
+                "x-settings-path": "mode",
+                "x-order": 0,
+                "enum": [
+                  "fixed",
+                  "plain"
+                ],
+                "x-widget-options": {
+                  "variantTitles": {
+                    "fixed": "Fixed prefix",
+                    "plain": "Pass through"
+                  }
+                }
+              }
+            },
+            "required": [
+              "mode"
+            ],
+            "oneOf": [
+              {
+                "title": "fixed",
+                "properties": {
+                  "mode": {
+                    "const": "fixed"
+                  },
+                  "prefix": {
+                    "type": "string",
+                    "title": "Prefix",
+                    "default": "RX:",
+                    "x-settings-path": "prefix",
+                    "x-order": 1,
+                    "description": "Used only in fixed mode"
+                  }
+                },
+                "required": [
+                  "mode",
+                  "prefix"
+                ]
+              },
+              {
+                "title": "plain",
+                "properties": {
+                  "mode": {
+                    "const": "plain"
+                  }
+                },
+                "required": [
+                  "mode"
+                ]
+              }
+            ]
+          },
+          "values": {
+            "mode": "fixed",
+            "prefix": "RX:"
+          },
+          "code": "from termaster import Processor, Property, Input, Output, handles\n\nclass Codeflow(Processor):\n    mode = Property(str, default=\"fixed\", choices=[\"fixed\", \"plain\"], variantTitles={\"fixed\": \"Fixed prefix\", \"plain\": \"Pass through\"})\n    prefix = Property(str, default=\"RX:\", when=mode.is_(\"fixed\"), help=\"Used only in fixed mode\")\n    incoming = Input()\n    outgoing = Output()\n\n    @handles(incoming, output=outgoing)\n    def process(self, data):\n        if self.mode == \"fixed\":\n            return self.prefix.encode(\"utf-8\") + data\n        return data\n",
+          "language": "python"
+        }
+      },
+      {
+        "id": "processing.codeflow.packets",
+        "title": "Packets, handlers and explicit output",
+        "parent": "processing.codeflow",
+        "file": "Packets.md"
+      },
+      {
+        "id": "processing.codeflow.lifecycle",
+        "title": "Lifecycle, tasks, timers and logging",
+        "parent": "processing.codeflow",
+        "file": "Lifecycle.md"
+      },
+      {
+        "id": "processing.codeflow.children",
+        "title": "Declared catalog children with Node",
+        "parent": "processing.codeflow",
+        "file": "Children.md"
+      },
+      {
+        "id": "processing.codeflow.execution",
+        "title": "Execution modes, environments and imports",
+        "parent": "processing.codeflow",
+        "file": "Execution.md"
+      },
+      {
+        "id": "processing.codeflow.editor",
+        "title": "Editor, testing and publication",
+        "parent": "processing.codeflow",
+        "file": "Editor.md"
+      },
+      {
+        "id": "processing.codeflow.recipes",
+        "title": "Complete processing recipes",
+        "parent": "processing.codeflow",
+        "file": "Recipes.md"
+      },
+      {
+        "id": "processing.codeflow.troubleshooting",
+        "title": "Errors and troubleshooting",
+        "parent": "processing.codeflow",
+        "file": "Troubleshooting.md"
       }
+    ],
+    "assets": [
+      "Images/SourceEditor-100.png",
+      "Images/InlineSourceHeader-100.png",
+      "Images/PacketFlow.png"
     ]
   }
 }

@@ -1,0 +1,198 @@
+"""Compile and run trusted compiled-help examples with bounded synthetic fixtures.
+
+Each Markdown Python fence runs in a separate process with a wall-clock timeout.
+No user code, package installation, devices or external network are involved.
+"""
+import asyncio
+import inspect
+import json
+from pathlib import Path
+import re
+import subprocess
+import sys
+import unittest
+
+ROOT = Path(__file__).resolve().parents[3]
+HELP = ROOT / "src" / "PythonProcessor" / "Help"
+sys.path.insert(0, str(ROOT / "src" / "PythonProcessor" / "Runtime"))
+from termaster import Processor
+from termaster.Sdk import ChildPacket, Context, Output, describe, descriptors
+
+
+def blocks(path):
+    return re.findall(r"^```python\r?\n(.*?)^```\s*$", path.read_text(encoding="utf-8"), re.M | re.S)
+
+
+async def maybe(value):
+    if inspect.isawaitable(value):
+        return await value
+    return value
+
+
+async def exercise(filename, index):
+    source = blocks(HELP / filename)[index]
+    scope = {"__name__": "help_example"}
+    exec(compile(source, filename, "exec"), scope)
+    cls = scope["Codeflow"]
+    assert issubclass(cls, Processor)
+    assert cls.__init__ is Processor.__init__
+    description = describe(cls)
+    outputs = list(descriptors(cls, Output).values())
+    published = []
+    logs = []
+    child_calls = []
+
+    async def child(node, data, port):
+        child_calls.append((node.id, data, port))
+        assert len(data) < 65536
+        if node.id == "native.hex-encoder":
+            return [ChildPacket(data.hex().encode("ascii"), 0)]
+        if node.id == "native.pacer":
+            assert node.configuration == {"byteDelayMs": 10}
+            return [ChildPacket(data, 0)]
+        assert node.id == "workspace.my-paired-lineflow"
+        return [ChildPacket(data, port)]
+
+    context = Context(lambda output, data, request: published.append((outputs.index(output), data, request)),
+                      child, lambda level, message: logs.append((level, message)),
+                      {"maxBytes": 65536, "maxChunks": 1024})
+    instance = cls(context=context, directory=str(ROOT))
+    await maybe(instance.start())
+
+    async def invoke(data, port=0):
+        published.clear()
+        await instance._invoke(port, data, 17)
+        assert all(request == 17 for _, _, request in published)
+        return [(p, d) for p, d, _ in published]
+
+    try:
+        if filename == "Quickstart.md":
+            assert await invoke(b"\0\xff") == [(0, b"\0\xff")]
+            assert await invoke(b"") == [(0, b"")]
+            configured = cls(parameters={"prefix": "RX:"}, context=context)
+            published.clear()
+            await configured._invoke(0, b"hello", 17)
+            assert published == [(0, b"RX:hello", 17)]
+        elif filename == "Paired.md":
+            for port in (0, 1):
+                assert await invoke(b"\0\xff", port) == [(port, b"\0\xff")]
+                assert await invoke(b"", port) == [(port, b"")]
+            assert [p["flow"] for p in description["inputs"]] == ["rx", "tx"]
+        elif filename == "Properties.md":
+            assert await invoke(b"\0\xff") == [(0, b"\0\xff")]
+            assert instance.source == ROOT / "input.bin"
+            assert instance.encoding.value == "hex"
+            schema = description["schema"]["properties"]
+            assert schema["style"]["x-widget-options"]["variantTitles"] == {"compact": "Compact view", "wide": "Wide view"}
+            assert schema["note"]["readOnly"]
+            disabled = cls(parameters={"enabled": False}, context=context)
+            published.clear()
+            await disabled._invoke(0, b"x", 17)
+            assert not published
+        elif filename == "Conditions.md":
+            assert await invoke(b"\0") == [(0, b"RX:\0")]
+            plain = cls(parameters={"mode": "plain", "prefix": "retained"}, context=context)
+            published.clear()
+            await plain._invoke(0, b"\0", 17)
+            assert published == [(0, b"\0", 17)]
+            assert plain.prefix == "retained"
+        elif filename == "Packets.md":
+            assert await invoke(b"\0\xff") == [(0, b""), (0, b"\0\xff")]
+            assert await invoke(b"") == [(0, b""), (0, b"")]
+            if index == 0:
+                assert await invoke(b"drop") == []
+        elif filename == "Lifecycle.md":
+            assert await invoke(b"\0") == [(0, b"\0")]
+            await asyncio.sleep(0.03)
+            assert instance.count == 1
+            assert any(message == "Timer fired" for _, message in logs)
+            assert context._tasks
+        elif filename == "Children.md":
+            if index == 0:
+                assert await invoke(b"\0\xff") == [(0, b"00ff")]
+                assert [call[0] for call in child_calls] == ["native.hex-encoder", "native.pacer"]
+            else:
+                for port in (0, 1):
+                    assert await invoke(b"\0\xff", port) == [(port, b"\0\xff")]
+                assert [call[2] for call in child_calls] == [0, 1]
+        elif filename == "Recipes.md":
+            if index == 0:
+                assert await invoke(b"a\0") == []
+                assert await invoke(b"b\n") == [(0, b"a\0b\n")]
+                assert await invoke(b"x\ny\n") == [(0, b"x\n"), (0, b"y\n")]
+                assert await invoke(b"") == []
+                await invoke(b"a" * instance.limit)
+                try:
+                    await invoke(b"!")
+                except ValueError as error:
+                    assert "buffer limit" in str(error)
+                else:
+                    raise AssertionError("unbounded recipe buffer")
+                assert not instance.pending
+            else:
+                assert await invoke(b"\0\xff") == [(0, b"00 FF")]
+                assert await invoke(b"") == [(0, b"")]
+        else:
+            raise AssertionError("Add explicit behavior checks for new example " + filename)
+    finally:
+        await context.close()
+        await maybe(instance.stop())
+        assert context.cancelled
+        assert not context._tasks
+    if filename == "Lifecycle.md":
+        messages = [message for _, message in logs]
+        assert "Background task drained" in messages
+        assert "Stopped after 1 packets" in messages
+
+
+class HelpExamplesTests(unittest.TestCase):
+    def test_all_python_fences_compile_and_run(self):
+        count = 0
+        for path in sorted(HELP.glob("*.md")):
+            for index, source in enumerate(blocks(path)):
+                with self.subTest(page=path.name, example=index):
+                    compile(source, path.name, "exec")
+                    result = subprocess.run([sys.executable, "-B", str(Path(__file__).resolve()),
+                                             "--example", path.name, str(index)],
+                                            capture_output=True, text=True, timeout=10)
+                    self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+                count += 1
+        self.assertGreaterEqual(count, 10)
+
+    def test_manifest_previews_match_real_sdk(self):
+        manifest = json.loads((HELP / "manifest.json").read_text(encoding="utf-8"))
+        self.assertLess((HELP / "manifest.json").stat().st_size, 256 * 1024)
+        topics = manifest["content"]["topics"]
+        ids = {topic["id"] for topic in topics}
+        self.assertEqual(len(ids), len(topics))
+        self.assertEqual(manifest["content"]["category"], "Development")
+        preview_count = 0
+        for topic in topics:
+            self.assertTrue((HELP / topic["file"]).is_file())
+            self.assertTrue(not topic["parent"] or topic["parent"] in ids)
+            preview = topic.get("preview")
+            if preview:
+                self.assertLess(len(json.dumps(preview).encode()), 64 * 1024)
+                scope = {}
+                exec(compile(preview["code"], topic["file"], "exec"), scope)
+                actual = describe(scope["Codeflow"])
+                self.assertEqual(preview["schema"], actual["schema"])
+                self.assertEqual(preview["values"], actual["defaults"])
+                self.assertEqual(preview["language"], "python")
+                self.assertIn(preview["code"].strip(), blocks(HELP / topic["file"])[0])
+                preview_count += 1
+            for target in re.findall(r"\]\(([^)]+)\)", (HELP / topic["file"]).read_text(encoding="utf-8")):
+                if target.startswith("help:processing.codeflow"):
+                    self.assertIn(target[5:], ids)
+                elif not target.startswith("help:"):
+                    self.assertTrue((HELP / target).is_file(), target)
+        self.assertGreaterEqual(preview_count, 3)
+        for asset in manifest["content"]["assets"]:
+            self.assertTrue((HELP / asset).is_file())
+
+
+if __name__ == "__main__":
+    if len(sys.argv) == 4 and sys.argv[1] == "--example":
+        asyncio.run(asyncio.wait_for(exercise(sys.argv[2], int(sys.argv[3])), timeout=5))
+    else:
+        unittest.main()

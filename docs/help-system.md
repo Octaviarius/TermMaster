@@ -1,12 +1,12 @@
 # Contextual help and third-party notices
 
-Status: HELP-1 implements compiled, offline module help and contextual navigation.
+Status: HELP-1 supplies compiled offline module help; HELP-3 adds the grouped reference, Codeflow manual and interactive widget catalogue.
 
 ## Sources, compilation and presentation
 
 Each module owns `Help/manifest.json`, Markdown topics and declared local images.
 The version 1 `termaster.help` JSON envelope contains `content/topics` entries
-with stable `id`, `title`, optional `parent` and relative `file`, plus an optional
+with stable `id`, `title`, optional `parent`, optional `category` and relative `file`, plus an optional
 `content/assets` list. Paths cannot escape the source root, including through
 symlinks. Source assembly is bounded to 1,024 entries and 16 MiB; individual pages
 are limited to 256 KiB. Topic IDs are independent of titles and file names.
@@ -30,7 +30,7 @@ independently built plugins. Doxygen remains an optional separate API workflow;
 it is not needed to build or read the packaged user/developer help.
 
 App owns HelpController, the Help menu command and the help window. Core's
-HelpBrowser uses QHelpEngine, native Contents/Search widgets and QTextBrowser,
+HelpBrowser uses QHelpEngine, a grouped native QTreeWidget, Qt Help Search and QTextBrowser,
 without WebEngine, a custom full-text index or a database service. Qt Help's
 collection and search files live in an owned temporary directory. Full-text
 indexing is local and asynchronous; page Find and Back/Forward use native Qt
@@ -169,3 +169,80 @@ No real-device or external-network acceptance was used. Runtime-generated privat
 schema pages are available through context help; they are not added to the
 compiled full-text index. Distribution requires the QCH files and the selected
 Qt runtime alongside the application and module libraries.
+
+
+## HELP-3: Reference and isolated examples
+
+The reference groups topics into Getting started, Terminals, Data processing,
+Development and Reference. A category can be declared once on manifest content
+and overridden per topic. A different category takes precedence over a topic's
+parent. Topic selection opens immediately on one click or keyboard selection;
+Back/Forward, contextual F1 and Qt Help full-text search remain available.
+
+The nonmodal help window has native minimize/maximize controls and a size grip.
+F11 and the visible footer action toggle full screen. Article and example panes
+use standard splitters. Ctrl++/Ctrl+- zoom article text; local images fit the
+available article width without upscaling. Color accents, section headings,
+separators and themed code/table surfaces distinguish the panes.
+
+`HelpCompiler` includes `navigation.json` in each QCH under `/doc/`. This version
+1 `termaster.help-navigation` envelope contains bounded topic IDs, titles,
+parents, categories, hashed HTML filenames and optional copied preview metadata.
+It is generated from the same validated source snapshots as the HTML. Ordinary
+external QCH packages can still use the Qt table of contents. No extra runtime
+source files or database service are required.
+
+A topic may declare `preview` with a flat Draft 7 `schema`, initial property-keyed
+`values`, read-only example `code` and `language` (`python` or `yaml`). The schema
+is the content of an ordinary settings-schema envelope. Compiler validation uses
+SettingsSchema, including schema bounds, exact numeric validation and reference
+restrictions. Preview metadata is limited to 64 KiB, 32 fields and the overall
+16 MiB source snapshot; compiled navigation is limited to 4 MiB per package.
+The browser revalidates the descriptor before creating any editors.
+
+Examples own a private Settings object, SettingsFormModel and builtins-only
+SettingsWidgetRegistry. Values map through each field's x-settings-path; no Apply
+or synchronization action is provided. Switching pages destroys the form/model
+before their backing settings. Removing a package also clears its preview before
+unregistering documentation. No plugin factory is called, Python source is never
+executed, no device is opened and no persistent settings file is created. File
+chooser controls permit explicit browsing but do not read or create selected
+files. Code can be copied into the real editor for an explicit Check/Test.
+
+The Python module owns twelve Codeflow chapters: introduction, first 1x1 node,
+paired Rx/Tx, Property metadata, conditional fields, packets/handlers, async
+lifecycle, declared child nodes, execution/imports/environments, editor workflow,
+recipes and troubleshooting. Eleven complete examples are run in bounded
+synthetic subprocess fixtures against the actual SDK. Four preview schemas and
+defaults are checked against SDK.describe. The Core catalogue documents all
+fifteen builtin widget IDs and domain-specific plugin/application editors,
+including consumed options, Python limitations, full YAML descriptors and native
+reference pictures. Auxiliary previews remain root presentation rather than
+fake persisted properties.
+
+
+### HELP-3 acceptance
+
+Verified on Windows with Qt 6.12.0 / MSVC 2022 x64:
+
+- All 73 Release CTest suites pass, including PythonHelpExamplesTests, the actual
+  Python plugin editor integration, source bounds/atomic replacement, all fifteen
+  native previews, context navigation and asynchronous search/snapshot shutdown.
+- Eleven complete Python examples compile and execute using synthetic binary,
+  NUL/empty, paired, buffering and lifecycle fixtures; child-node examples use
+  explicitly simulated child responses rather than claiming real graph acceptance.
+- Native Windows captures at 100% and 200% cover the catalogue, hexadecimal/path
+  fields, terminal appearance preview and Codeflow Property showcase. One-click
+  navigation, responsive images and preview creation also pass at both scales.
+- Native App contextual help preserves settings/Lineflow drafts; native window
+  minimize/maximize flags, F11 enter/exit and package ownership pass. Existing
+  host bitmap-font warnings occur during font enumeration at 200%; controls and
+  text remain readable. Mixed-monitor transfers were not exercised.
+- Release and Debug application targets build with all compiled help packages.
+  Debug runtime tests are intentionally not used for acceptance.
+
+Reference captures are under `docs/images/help-reference/100` and `200`.
+Preview source is read-only, not an in-help execution environment. Unsupported
+Property/editor options and Embedded limitations are documented rather than
+implemented by this documentation task. No real-device/network tests or package
+installation were performed.
