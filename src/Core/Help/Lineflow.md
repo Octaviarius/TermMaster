@@ -13,14 +13,18 @@ Initial/Device and Final/Terminal boundary controls select recording settings wi
 Double-click a composition, or press its compact editor button, to open its editor. [Tap](help:processing.tap) processes copies in a private single-line branch while forwarding original packets unchanged.
 
 
-## Terminal property tree
+## Terminal property sections
 
 The terminal processing properties show nested composition occurrences as a
-collapsible tree. Each occurrence owns its groups and declared fields, including
+flat table with collapsible section headers. Each occurrence owns its groups and declared fields, including
 boundary recording settings. Repeated blocks retain independent terminal
 settings. Expand or collapse sections without losing drafts or reset state.
 Per-field Reset restores the inherited value in the draft; Apply commits changes
 and Revert discards unapplied edits.
+
+Section headers span the full table width; rows stay aligned without tree indentation.
+Nested headers show slash-separated paths. Click a header once to toggle its fields,
+or use Collapse all / Expand all.
 
 Slash-separated group labels and field titles form presentation sections beneath
 the occurrence. Python Property groups and native C++ settings-schema `x-group`
@@ -29,5 +33,5 @@ settings paths or occurrence addresses. Complex object/array values keep their
 YAML or custom editor.
 
 Inline source parameter controls use the last Check/Apply metadata, or initial
-template metadata. Opening the tree does not execute source. **Edit source…**
+template metadata. Opening properties does not execute source. **Edit source…**
 remains available for nodes with no declared parameters.
