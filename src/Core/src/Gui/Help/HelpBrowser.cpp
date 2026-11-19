@@ -42,6 +42,7 @@
 #include <QUuid>
 #include <QVBoxLayout>
 #include <Termaster/Core/Gui/Help/HelpBrowser.h>
+#include <Termaster/Core/Gui/Help/HelpCodeFormatter.h>
 #include <Termaster/Core/Gui/Icons.h>
 #include <Termaster/Core/Gui/Settings/SettingsFormModel.h>
 #include <Termaster/Core/Gui/Settings/SettingsFormWidget.h>
@@ -278,6 +279,7 @@ struct HelpBrowser::Data
         QString     category;
         QUrl        url;
         QJsonObject preview;
+        QJsonArray  codeBlocks;
     };
     QTreeWidget*              contents      = nullptr;
     QWidget*                  inspector     = nullptr;
@@ -433,7 +435,8 @@ HelpBrowser::HelpBrowser(QWidget* parent) : QWidget(parent), _data(std::make_uni
     _data->code->setStyleSheet(
         QString("QPlainTextEdit { background: %1; color: %2; border: 1px solid %3; border-radius: 5px; padding: 8px; }")
             .arg(codeBackground, ink, dark ? "#37485d" : "#d6e2ef"));
-    _data->code->setFont(QFontDatabase::systemFont(QFontDatabase::FixedFont));
+    _data->code->setFont(HelpCodeFormatter::font());
+    _data->code->setTabStopDistance(QFontMetricsF(_data->code->font()).horizontalAdvance(QLatin1Char(' ')) * 4);
     _data->code->setLineWrapMode(QPlainTextEdit::NoWrap);
     inspectorLayout->addWidget(_data->code, 1);
     auto* previewLabel = new QLabel(tr("Live preview"), _data->inspector);
@@ -680,6 +683,10 @@ void HelpBrowser::openGenerated(const QString& id, const QString& title, const Q
                          QTextDocument::MarkdownFeatures(QTextDocument::MarkdownDialectGitHub)
                              | QTextDocument::MarkdownNoHTML);
     document.setMetaInformation(QTextDocument::DocumentTitle, title.left(1024));
+    document.setDefaultFont(_data->text->font());
+    HelpCodeFormatter::article(document,
+                               HelpCodeFormatter::codeBlocks(document),
+                               palette().color(QPalette::Base).lightnessF() < 0.5);
     const auto url = generatedUrl(id.left(256));
     _data->text->putGenerated(url, document.toHtml().toUtf8());
     _data->topicIds.insert(documentUrl(url), QString(id.constData(), id.size()));
@@ -779,6 +786,9 @@ void HelpBrowser::_updatePreview(const QUrl& source)
     _clearPreview();
     const auto url   = documentUrl(source.isEmpty() ? _data->text->source() : source);
     const auto topic = _data->topics.value(url);
+    HelpCodeFormatter::article(*_data->text->document(),
+                               topic.codeBlocks,
+                               palette().color(QPalette::Base).lightnessF() < 0.5);
     if (!topic.id.isEmpty())
     {
         _data->currentTopic = topic.id;
@@ -803,6 +813,9 @@ void HelpBrowser::_updatePreview(const QUrl& source)
         return;
     }
     _data->code->setPlainText(topic.preview.value("code").toString());
+    HelpCodeFormatter::example(*_data->code->document(),
+                               topic.preview.value("language").toString(),
+                               palette().color(QPalette::Base).lightnessF() < 0.5);
     _data->inspector->show();
     try
     {
@@ -925,7 +938,12 @@ void HelpBrowser::_rebuildNavigation()
                 preview = {};
             }
             const auto category = record.value("category").toString();
-            _data->topics.insert(url, {id, title, record.value("parent").toString(), category, url, preview});
+            auto       blocks   = record.value("codeBlocks").toArray();
+            if (blocks.size() > 1024 || QJsonDocument(blocks).toJson(QJsonDocument::Compact).size() > 512 * 1024)
+            {
+                blocks = {};
+            }
+            _data->topics.insert(url, {id, title, record.value("parent").toString(), category, url, preview, blocks});
             auto* item = new QTreeWidgetItem(QStringList {title});
             item->setData(0, Qt::UserRole, url);
             item->setToolTip(0, title);

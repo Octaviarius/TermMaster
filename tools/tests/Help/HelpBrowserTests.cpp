@@ -1,8 +1,11 @@
 #include <QApplication>
+#include <QClipboard>
 #include <QDir>
 #include <QElapsedTimer>
 #include <QFile>
 #include <QFileInfo>
+#include <QFontDatabase>
+#include <QFontInfo>
 #include <QHelpContentWidget>
 #include <QHelpEngine>
 #include <QHelpLink>
@@ -22,12 +25,15 @@
 #include <QTemporaryDir>
 #include <QTextBlock>
 #include <QTextBrowser>
+#include <QTextCursor>
+#include <QTextDocument>
 #include <QTextFragment>
 #include <QTextImageFormat>
 #include <QToolButton>
 #include <QTreeWidget>
 #include <QtTest>
 #include <Termaster/Core/Gui/Help/HelpBrowser.h>
+#include <Termaster/Core/Gui/Help/HelpCodeFormatter.h>
 #include <Termaster/Core/Gui/Settings/SettingsFieldEditor.h>
 #include <Termaster/Core/Gui/Settings/SettingsFormModel.h>
 #include <Termaster/Core/Gui/Settings/SettingsFormWidget.h>
@@ -78,6 +84,9 @@ private slots:
     void initTestCase();
     void compiledMetadataAndNativeReference();
     void nativeFullTextSearch();
+    void fencedCodeExtractionAndLexing();
+    void compiledAndExampleCodeFormatting();
+    void allCompiledCodeBlocksRetainText();
     void groupedSingleClickNavigation();
     void isolatedNativePreview();
     void imagesFitArticleWidth();
@@ -97,6 +106,162 @@ void HelpBrowserTests::initTestCase()
     QVERIFY2(QFileInfo::exists(pluginDocumentation()), qPrintable(pluginDocumentation()));
     QVERIFY(!QHelpEngine::namespaceName(mainDocumentation()).isEmpty());
     QVERIFY(!QHelpEngine::namespaceName(pluginDocumentation()).isEmpty());
+}
+
+namespace
+{
+QTextCharFormat characterFormat(QTextDocument& document, const QString& text)
+{
+    const int position = document.toPlainText().indexOf(text);
+    if (position < 0)
+    {
+        return {};
+    }
+    QTextCursor cursor(&document);
+    cursor.setPosition(position);
+    cursor.movePosition(QTextCursor::NextCharacter, QTextCursor::KeepAnchor);
+    return cursor.charFormat();
+}
+
+void verifyMonospace(const QTextCharFormat& format)
+{
+    // The offscreen platform has no installed fonts on this Windows kit.
+    // Actual glyph metrics are verified by the same tests on the native platform.
+    if (QFontDatabase::families().isEmpty())
+    {
+        QVERIFY(format.font().fixedPitch());
+        return;
+    }
+    const QFontInfo info(format.font());
+    QVERIFY2(info.fixedPitch(), qPrintable(info.family()));
+    const QFontMetricsF metrics(format.font());
+    QVERIFY(qAbs(metrics.horizontalAdvance("iiii") - metrics.horizontalAdvance("WWWW")) < 0.1);
+}
+} // namespace
+
+void HelpBrowserTests::fencedCodeExtractionAndLexing()
+{
+    const QString markdown
+        = "# Article\n\n```python\nfrom pathlib import Path\nvalue = \"# not a comment\"\n# comment\n```\n\nBody\n\n```yaml\nenabled: true\nnote: |\n  # scalar text\n# comment\n```\n";
+    QTextDocument source;
+    source.setMarkdown(markdown);
+    const auto blocks = HelpCodeFormatter::codeBlocks(source);
+    QCOMPARE(blocks.size(), 2);
+    QCOMPARE(blocks.first().toObject().value("language").toString(), QString("python"));
+    QCOMPARE(blocks.last().toObject().value("language").toString(), QString("yaml"));
+    QVERIFY(blocks.first().toObject().value("text").toString().contains("\n# comment"));
+    for (bool dark : {false, true})
+    {
+        QTextDocument python;
+        const QString pythonText
+            = "from pathlib import Path\nvalue = \"# string\"\n# comment\ntext = \"\"\"multi\n# still string\n\"\"\"\ncount = 123\n";
+        python.setPlainText(pythonText);
+        HelpCodeFormatter::example(python, "python", dark);
+        QCOMPARE(python.toPlainText(), pythonText);
+        verifyMonospace(characterFormat(python, "from"));
+        const auto keyword = characterFormat(python, "from").foreground().color();
+        const auto comment = characterFormat(python, "# comment").foreground().color();
+        const auto quoted  = characterFormat(python, "# string").foreground().color();
+        QVERIFY(keyword != comment);
+        QVERIFY(quoted != comment);
+        QCOMPARE(characterFormat(python, "# still string").foreground().color(), quoted);
+        QVERIFY(characterFormat(python, "123").foreground().color() != keyword);
+
+        QTextDocument yaml;
+        const QString yamlText
+            = "enabled: true\ncount: 123\nquoted: \"# string\"\nnote: |\n  # scalar text\n# comment\nnext: false\n";
+        yaml.setPlainText(yamlText);
+        HelpCodeFormatter::example(yaml, "yaml", dark);
+        QCOMPARE(yaml.toPlainText(), yamlText);
+        verifyMonospace(characterFormat(yaml, "enabled"));
+        QVERIFY(characterFormat(yaml, "enabled").foreground().color()
+                != characterFormat(yaml, "true").foreground().color());
+        QCOMPARE(characterFormat(yaml, "# scalar text").foreground().color(),
+                 characterFormat(yaml, "# string").foreground().color());
+        QVERIFY(characterFormat(yaml, "# comment").foreground().color()
+                != characterFormat(yaml, "# string").foreground().color());
+        QCOMPARE(characterFormat(yaml, "next").foreground().color(),
+                 characterFormat(yaml, "enabled").foreground().color());
+    }
+}
+
+void HelpBrowserTests::compiledAndExampleCodeFormatting()
+{
+    HelpBrowser browser;
+    QVERIFY(browser.addDocumentation(mainDocumentation()));
+    QVERIFY(browser.openTopic("widget.hexInteger"));
+    auto* article = reader(browser)->document();
+    QVERIFY(article->toPlainText().contains("version: 1\ntype: termaster.settings-schema"));
+    verifyMonospace(characterFormat(*article, "version:"));
+    verifyMonospace(characterFormat(*article, "from pathlib"));
+    QVERIFY(characterFormat(*article, "version:").foreground().color()
+            != characterFormat(*article, "from pathlib").foreground().color());
+    auto* example = browser.findChild<QPlainTextEdit*>("helpExample");
+    QVERIFY(example);
+    QVERIFY(example->isReadOnly());
+    verifyMonospace(characterFormat(*example->document(), "from pathlib"));
+    QCOMPARE(characterFormat(*example->document(), "from pathlib").foreground().color(),
+             characterFormat(*article, "from pathlib").foreground().color());
+    const auto original = example->toPlainText();
+    browser.findChild<QToolButton*>("helpCopyExample")->click();
+    QCOMPARE(QApplication::clipboard()->text(), original);
+    QVERIFY(browser.openTopic("widget.terminalPreview"));
+    verifyMonospace(characterFormat(*example->document(), "version:"));
+    QCOMPARE(characterFormat(*example->document(), "version:").foreground().color(),
+             characterFormat(*article, "version:").foreground().color());
+    reader(browser)->backward();
+    QCOMPARE(browser.currentTopic(), QString("widget.hexInteger"));
+    verifyMonospace(characterFormat(*article, "from pathlib"));
+    QCOMPARE(example->toPlainText(), original);
+    browser.openGenerated("generated-syntax", "Generated", "```python\nreturn 42\n```\n");
+    verifyMonospace(characterFormat(*article, "return"));
+    QVERIFY(characterFormat(*article, "return").foreground().color()
+            != characterFormat(*article, "42").foreground().color());
+}
+
+void HelpBrowserTests::allCompiledCodeBlocksRetainText()
+{
+    HelpBrowser browser;
+    QVERIFY(browser.addDocumentation(mainDocumentation()));
+#ifdef HELP_PYTHON_QCH
+    QVERIFY(browser.addDocumentation(QString::fromUtf8(HELP_PYTHON_QCH)));
+#endif
+    int count = 0;
+    for (const auto& nameSpace : browser.namespaces())
+    {
+        const QUrl index("qthelp://" + nameSpace + "/doc/navigation.json");
+        const auto topics = QJsonDocument::fromJson(browser.engine().fileData(index))
+                                .object()
+                                .value("content")
+                                .toObject()
+                                .value("topics")
+                                .toArray();
+        for (const auto& item : topics)
+        {
+            const auto topic  = item.toObject();
+            const auto blocks = topic.value("codeBlocks").toArray();
+            if (blocks.isEmpty())
+            {
+                continue;
+            }
+            QVERIFY(browser.openTopic(topic.value("id").toString()));
+            for (const auto& item : blocks)
+            {
+                const auto block    = item.toObject();
+                const auto language = block.value("language").toString();
+                if (language != "python" && language != "yaml")
+                {
+                    continue;
+                }
+                const auto code = block.value("text").toString();
+                QVERIFY2(reader(browser)->toPlainText().contains(code),
+                         qPrintable(topic.value("id").toString() + ": " + code.left(80)));
+                verifyMonospace(characterFormat(*reader(browser)->document(), code));
+                ++count;
+            }
+        }
+    }
+    QVERIFY(count >= 20);
 }
 
 void HelpBrowserTests::compiledMetadataAndNativeReference()
@@ -332,7 +497,8 @@ void HelpBrowserTests::captureReferencePages()
                              "widget.hexInteger",
                              "widget.filePath",
                              "widget.terminalPreview",
-                             "processing.codeflow.properties"};
+                             "processing.codeflow.properties",
+                             "processing.codeflow.quickstart"};
     for (const auto& id : pages)
     {
         if (browser.engine().documentsForIdentifier(id).isEmpty())
@@ -340,6 +506,11 @@ void HelpBrowserTests::captureReferencePages()
             continue;
         }
         QVERIFY(browser.openTopic(id));
+        if (id == "processing.codeflow.quickstart")
+        {
+            reader(browser)->moveCursor(QTextCursor::End);
+            reader(browser)->ensureCursorVisible();
+        }
         QApplication::processEvents();
         QTest::qWait(150);
         auto filename = id;

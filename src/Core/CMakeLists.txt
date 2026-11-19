@@ -15,6 +15,8 @@ qt_add_library(${PROJECT_NAME} STATIC
     src/Help/HelpSource.cpp
     inc/Termaster/Core/Gui/Help/HelpBrowser.h
     src/Gui/Help/HelpBrowser.cpp
+    inc/Termaster/Core/Gui/Help/HelpCodeFormatter.h
+    src/Gui/Help/HelpCodeFormatter.cpp
     inc/Termaster/Core/Logging/Logger.h
     inc/Termaster/Core/Logging/Logging.h
     src/Logging/Logger.cpp
