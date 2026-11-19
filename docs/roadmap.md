@@ -878,3 +878,8 @@ and [property-opening records](benchmarks/property-opening/README.md).
 
 - [x] Highlight Parameter and Value with a soft blue background, blue border and dark text.
 - [x] Inspect native Release captures at 100% and 200% scale and build Release and Debug.
+
+## FLOW-40: Classic blue property header
+
+- [x] Use the system highlight blue and highlighted text for property column headers.
+- [x] Review the native Release capture and complete Release/Debug builds.
