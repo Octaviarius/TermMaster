@@ -210,8 +210,8 @@ private slots:
                 }
             }
             QVERIFY(countItem);
-            QCOMPARE(countItem->parent()->text(0), QString("MoreData"));
-            QCOMPARE(countItem->parent()->parent()->text(0), QString("CustomProto"));
+            QCOMPARE(countItem->parent()->data(0, Qt::AccessibleTextRole).toString(), QString("MoreData"));
+            QCOMPARE(countItem->parent()->parent()->data(0, Qt::AccessibleTextRole).toString(), QString("CustomProto"));
             auto* count = panel.propertiesWidget()->findChild<SettingsFieldEditor*>(first + "/count");
             QVERIFY(count);
             QCOMPARE(count->value().toInt(), 13);

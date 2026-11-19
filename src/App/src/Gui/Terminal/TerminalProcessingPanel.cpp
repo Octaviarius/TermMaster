@@ -158,11 +158,13 @@ TerminalProcessingPanel::TerminalProcessingPanel(ProcessorRegistry&      registr
     _table->setObjectName("processingPropertyTable");
     _table->setHeaderLabels({tr("Parameter"), tr("Value")});
     _table->header()->setSectionResizeMode(0, QHeaderView::ResizeToContents);
-    _table->setIndentation(12);
+    _table->setIndentation(0);
+    _table->setItemsExpandable(false);
+    _table->setExpandsOnDoubleClick(false);
     _table->header()->setSectionResizeMode(1, QHeaderView::Stretch);
     _table->setColumnCount(2);
     _table->setSortingEnabled(false);
-    _table->setRootIsDecorated(true);
+    _table->setRootIsDecorated(false);
     _table->setSelectionMode(QAbstractItemView::NoSelection);
     _table->setEditTriggers(QAbstractItemView::NoEditTriggers);
     auto* folds = new QHBoxLayout;
@@ -678,25 +680,68 @@ void TerminalProcessingPanel::_showProperties()
     {
         QHash<QString, QTreeWidgetItem*> branches;
         const auto                       metadata     = registry->type(id);
-        auto*                            root         = new QTreeWidgetItem(_table, {metadata ? metadata->title : id});
         const auto                       selectionKey = selection.value("type").toString();
         auto branch = [&](QTreeWidgetItem* parent, const QString& key, const QString& title) {
             if (auto* existing = branches.value(key))
             {
                 return existing;
             }
-            auto*      item      = new QTreeWidgetItem(parent, {title});
+            auto* item = new QTreeWidgetItem(parent);
+            item->setData(0, Qt::AccessibleTextRole, title);
             const auto stableKey = selectionKey + "/" + key;
             item->setData(0, Qt::UserRole, stableKey);
             item->setExpanded(_expansion.value(stableKey, true));
-            auto font = item->font(0);
+            item->setFirstColumnSpanned(true);
+            auto* headerCell    = new QWidget(_table);
+            auto  headerPalette = headerCell->palette();
+            headerPalette.setBrush(QPalette::Window, palette().alternateBase());
+            headerCell->setPalette(headerPalette);
+            headerCell->setBackgroundRole(QPalette::Window);
+            headerCell->setAutoFillBackground(true);
+            item->setBackground(0, palette().alternateBase());
+            auto* headerLayout = new QHBoxLayout(headerCell);
+            headerLayout->setContentsMargins(0, 0, 0, 0);
+            auto* section = new QToolButton(headerCell);
+            headerLayout->addWidget(section, 0, Qt::AlignLeft);
+            headerLayout->addStretch();
+            section->setAutoRaise(true);
+            section->setObjectName("processingSection_" + key);
+            QStringList captions {title};
+            for (auto* ancestor = parent; ancestor && ancestor != _table->invisibleRootItem();
+                 ancestor       = ancestor->parent())
+            {
+                captions.prepend(ancestor->data(0, Qt::AccessibleTextRole).toString());
+            }
+            section->setText(captions.join(" / "));
+            section->setToolTip(section->text());
+            section->setToolButtonStyle(Qt::ToolButtonTextBesideIcon);
+            section->setSizePolicy(QSizePolicy::Maximum, QSizePolicy::Fixed);
+            section->setArrowType(item->isExpanded() ? Qt::DownArrow : Qt::RightArrow);
+            auto font = section->font();
             font.setBold(true);
-            item->setFont(0, font);
+            section->setFont(font);
+            headerCell->ensurePolished();
+            section->ensurePolished();
+            headerLayout->activate();
+            item->setSizeHint(0, headerCell->sizeHint());
+            _table->setItemWidget(item, 0, headerCell);
+            connect(section, &QToolButton::clicked, _table, [item] { item->setExpanded(!item->isExpanded()); });
+            const auto update = [section, item](QTreeWidgetItem* changed) {
+                if (changed == item)
+                {
+                    section->setArrowType(item->isExpanded() ? Qt::DownArrow : Qt::RightArrow);
+                }
+            };
+            connect(_table, &QTreeWidget::itemExpanded, section, update);
+            connect(_table, &QTreeWidget::itemCollapsed, section, update);
             branches.insert(key, item);
             return item;
         };
-        root->setData(0, Qt::UserRole, selectionKey + "/root");
-        root->setExpanded(_expansion.value(selectionKey + "/root", true));
+        auto* root = _table->invisibleRootItem();
+        if (properties->size() == 1 && properties->first().path.isEmpty())
+        {
+            root = branch(root, "block:", metadata ? metadata->title : id);
+        }
         branches.insert("block:", root);
         for (const auto& property : *properties)
         {
@@ -744,7 +789,10 @@ void TerminalProcessingPanel::_showProperties()
                 auto*      editItem = new QTreeWidgetItem(header);
                 auto*      edit     = new QPushButton(tr("Edit source\u2026"), _table);
                 edit->setObjectName("editSourceCode_" + property.path);
-                _table->setItemWidget(editItem, 1, edit);
+                edit->ensurePolished();
+                editItem->setFirstColumnSpanned(true);
+                editItem->setSizeHint(0, edit->sizeHint());
+                _table->setItemWidget(editItem, 0, edit);
                 connect(edit,
                         &QPushButton::clicked,
                         this,
@@ -780,7 +828,7 @@ void TerminalProcessingPanel::_showProperties()
                 }
                 if (!captions.isEmpty())
                 {
-                    parent->setText(0, captions.last());
+                    parent->setData(0, Qt::AccessibleTextRole, captions.last());
                 }
                 groups.insert(id, parent);
                 return parent;
@@ -805,8 +853,7 @@ void TerminalProcessingPanel::_showProperties()
                 auto* fieldItem = new QTreeWidgetItem(parent, {captions.isEmpty() ? field.key : captions.last()});
                 fieldItem->setTextAlignment(0, Qt::AlignRight | Qt::AlignVCenter);
                 fieldItem->setToolTip(0, field.description);
-                auto* cell = new QWidget(_table);
-                _table->setItemWidget(fieldItem, 1, cell);
+                auto* cell   = new QWidget(_table);
                 auto* layout = new QHBoxLayout(cell);
                 layout->setContentsMargins(2, 1, 2, 1);
                 auto* editor = _editors.create(field, cell);
@@ -833,7 +880,19 @@ void TerminalProcessingPanel::_showProperties()
                 {
                     layout->addStretch();
                 }
-                fieldItem->setSizeHint(1, cell->sizeHint());
+                cell->ensurePolished();
+                for (auto* child : cell->findChildren<QWidget*>())
+                {
+                    child->ensurePolished();
+                }
+                layout->activate();
+                const auto preferred = cell->sizeHint().expandedTo(cell->minimumSizeHint());
+                cell->setMinimumHeight(preferred.height());
+                fieldItem->setSizeHint(0,
+                                       QSize(_table->fontMetrics().horizontalAdvance(fieldItem->text(0)) + 8,
+                                             preferred.height()));
+                fieldItem->setSizeHint(1, preferred);
+                _table->setItemWidget(fieldItem, 1, cell);
                 fieldItem->setHidden(!model->isActive(field.key));
                 connect(model, &SettingsFormModel::validationChanged, cell, [model, fieldItem, key = field.key] {
                     fieldItem->setHidden(!model->isActive(key));
@@ -864,6 +923,7 @@ void TerminalProcessingPanel::_showProperties()
                 });
             }
         }
+        _table->doItemsLayout();
     }
     catch (const std::exception& exception)
     {
