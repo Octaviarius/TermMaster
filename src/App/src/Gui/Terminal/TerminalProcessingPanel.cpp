@@ -13,9 +13,10 @@
 #include <QLabel>
 #include <QPushButton>
 #include <QSignalBlocker>
-#include <QTableWidget>
 #include <QTimer>
 #include <QToolButton>
+#include <QTreeWidget>
+#include <QTreeWidgetItemIterator>
 #include <QVBoxLayout>
 #include <Termaster/Core/Gui/Icons.h>
 #include <Termaster/Core/Gui/Settings/SettingsFieldEditor.h>
@@ -153,15 +154,39 @@ TerminalProcessingPanel::TerminalProcessingPanel(ProcessorRegistry&      registr
     _properties->setMinimumWidth(300);
     auto* layout = new QVBoxLayout(_properties);
     layout->setContentsMargins(6, 4, 6, 4);
-    _table = new QTableWidget(0, 2, _properties);
+    _table = new QTreeWidget(_properties);
     _table->setObjectName("processingPropertyTable");
-    _table->setHorizontalHeaderLabels({tr("Parameter"), tr("Value")});
-    _table->horizontalHeader()->setSectionResizeMode(0, QHeaderView::Interactive);
-    _table->setColumnWidth(0, 150);
-    _table->horizontalHeader()->setSectionResizeMode(1, QHeaderView::Stretch);
-    _table->verticalHeader()->hide();
+    _table->setHeaderLabels({tr("Parameter"), tr("Value")});
+    _table->header()->setSectionResizeMode(0, QHeaderView::ResizeToContents);
+    _table->setIndentation(12);
+    _table->header()->setSectionResizeMode(1, QHeaderView::Stretch);
+    _table->setColumnCount(2);
+    _table->setSortingEnabled(false);
+    _table->setRootIsDecorated(true);
     _table->setSelectionMode(QAbstractItemView::NoSelection);
     _table->setEditTriggers(QAbstractItemView::NoEditTriggers);
+    auto* folds = new QHBoxLayout;
+    folds->addStretch();
+    for (const bool expand : {false, true})
+    {
+        auto* button = new QToolButton(_properties);
+        button->setObjectName(expand ? "processingExpandAll" : "processingCollapseAll");
+        button->setIcon(Icons::icon(expand ? "chevron-down" : "chevron-up"));
+        button->setToolButtonStyle(Qt::ToolButtonIconOnly);
+        button->setToolTip(expand ? tr("Expand all properties") : tr("Collapse all properties"));
+        folds->addWidget(button);
+        connect(button, &QToolButton::clicked, _table, [this, expand] {
+            if (expand)
+            {
+                _table->expandAll();
+            }
+            else
+            {
+                _table->collapseAll();
+            }
+        });
+    }
+    layout->addLayout(folds);
     layout->addWidget(_table, 1);
     _status = new QLabel(_properties);
     _status->setObjectName("processingDiagnostics");
@@ -403,22 +428,28 @@ bool TerminalProcessingPanel::eventFilter(QObject* watched, QEvent* event)
 void TerminalProcessingPanel::_clearRows()
 {
     _resetControls.clear();
-    for (int row = 0; row < _table->rowCount(); ++row)
+    for (QTreeWidgetItemIterator it(_table); *it; ++it)
     {
+        auto*      item = *it;
+        const auto key  = item->data(0, Qt::UserRole).toString();
+        if (!key.isEmpty())
+        {
+            _expansion.insert(key, item->isExpanded());
+        }
         for (int column = 0; column < _table->columnCount(); ++column)
         {
-            if (auto* widget = _table->cellWidget(row, column))
+            if (auto* widget = _table->itemWidget(item, column))
             {
                 for (auto* child : widget->findChildren<QObject*>())
                 {
                     QObject::disconnect(child, nullptr, this, nullptr);
                 }
-                _table->removeCellWidget(row, column);
+                _table->removeItemWidget(item, column);
                 delete widget;
             }
         }
     }
-    _table->setRowCount(0);
+    _table->clear();
 }
 
 void TerminalProcessingPanel::_mode(const QString& mode)
@@ -491,7 +522,7 @@ void TerminalProcessingPanel::_editInplace()
             {
                 if (error && error->isEmpty())
                 {
-                    *error = QObject::tr("The Inplace root must retain its %1 × %1 topology").arg(channels);
+                    *error = QObject::tr("The Inplace root must retain its %1 \u00d7 %1 topology").arg(channels);
                 }
                 return false;
             }
@@ -547,7 +578,7 @@ void TerminalProcessingPanel::_editInplace()
         this);
     editor->setWorkspaceDirectory(_workspaceDirectory);
     editor->setObjectName("inplaceLineflowEditor");
-    editor->setWindowTitle(tr("Inplace · %1").arg(key));
+    editor->setWindowTitle(tr("Inplace \u00b7 %1").arg(key));
     connect(editor,
             &LineflowEditorDialog::compositionEditorRequested,
             this,
@@ -645,25 +676,40 @@ void TerminalProcessingPanel::_showProperties()
     }
     try
     {
+        QHash<QString, QTreeWidgetItem*> branches;
+        const auto                       metadata     = registry->type(id);
+        auto*                            root         = new QTreeWidgetItem(_table, {metadata ? metadata->title : id});
+        const auto                       selectionKey = selection.value("type").toString();
+        auto branch = [&](QTreeWidgetItem* parent, const QString& key, const QString& title) {
+            if (auto* existing = branches.value(key))
+            {
+                return existing;
+            }
+            auto*      item      = new QTreeWidgetItem(parent, {title});
+            const auto stableKey = selectionKey + "/" + key;
+            item->setData(0, Qt::UserRole, stableKey);
+            item->setExpanded(_expansion.value(stableKey, true));
+            auto font = item->font(0);
+            font.setBold(true);
+            item->setFont(0, font);
+            branches.insert(key, item);
+            return item;
+        };
+        root->setData(0, Qt::UserRole, selectionKey + "/root");
+        root->setExpanded(_expansion.value(selectionKey + "/root", true));
+        branches.insert("block:", root);
         for (const auto& property : *properties)
         {
-            const auto row = _table->rowCount();
-            _table->insertRow(row);
-            auto       label   = property.path.isEmpty() ? property.title : property.path;
-            const auto segment = property.path.section('/', -1);
-            if (segment == "@initial" || segment == "@final")
+            auto*      header = root;
+            QString    path;
+            const auto segments = property.path.split('/', Qt::SkipEmptyParts);
+            for (const auto& segment : segments)
             {
-                const auto parent = property.path.section('/', 0, -2);
-                label             = parent.isEmpty() ? property.title : parent + " / " + property.title;
+                path             = path.isEmpty() ? segment : path + "/" + segment;
+                const auto title = segment == "@initial" || segment == "@final" ? property.title : segment;
+                header           = branch(header, "block:" + path, title);
             }
-            auto* header = new QTableWidgetItem(label);
-            header->setToolTip(property.path + "\n" + property.type);
-            auto font = header->font();
-            font.setBold(true);
-            header->setFont(font);
-            header->setBackground(palette().alternateBase());
-            _table->setItem(row, 0, header);
-            _table->setSpan(row, 0, 1, 2);
+            header->setToolTip(0, property.path + "\n" + property.type);
             if (property.settingsSchema.isEmpty())
             {
                 continue;
@@ -695,12 +741,10 @@ void TerminalProcessingPanel::_showProperties()
             {
                 const auto metadata = registry->type(property.type);
                 const int  channels = metadata ? metadata->inputCount : 1;
-                const int  editRow  = _table->rowCount();
-                _table->insertRow(editRow);
-                _table->setSpan(editRow, 0, 1, 2);
-                auto* edit = new QPushButton(tr("Edit source…"), _table);
+                auto*      editItem = new QTreeWidgetItem(header);
+                auto*      edit     = new QPushButton(tr("Edit source\u2026"), _table);
                 edit->setObjectName("editSourceCode_" + property.path);
-                _table->setCellWidget(editRow, 0, edit);
+                _table->setItemWidget(editItem, 1, edit);
                 connect(edit,
                         &QPushButton::clicked,
                         this,
@@ -713,16 +757,56 @@ void TerminalProcessingPanel::_showProperties()
                             _editInline(path, type, title, channels, configuration);
                         });
             }
+            QHash<QString, QTreeWidgetItem*> groups;
+            groups.insert({}, header);
+            auto groupBranch = [&](const QString& id, const QString& title) {
+                auto*      parent   = header;
+                const auto ids      = id.split('/', Qt::SkipEmptyParts);
+                auto       captions = title.split('/', Qt::SkipEmptyParts);
+                if (captions.size() <= 1)
+                {
+                    captions = ids;
+                    if (!captions.isEmpty() && !title.isEmpty())
+                    {
+                        captions.last() = title;
+                    }
+                }
+                QString groupPath;
+                for (qsizetype index = 0; index < captions.size(); ++index)
+                {
+                    const auto segment = ids.size() == captions.size() ? ids[index] : captions[index];
+                    groupPath          = groupPath.isEmpty() ? segment : groupPath + "/" + segment;
+                    parent             = branch(parent, "group:" + property.path + ":" + groupPath, captions[index]);
+                }
+                if (!captions.isEmpty())
+                {
+                    parent->setText(0, captions.last());
+                }
+                groups.insert(id, parent);
+                return parent;
+            };
+            for (const auto& group : schema->groups())
+            {
+                groupBranch(group.id, group.title);
+            }
             for (const auto& field : schema->fields())
             {
-                const auto fieldRow = _table->rowCount();
-                _table->insertRow(fieldRow);
-                auto* label = new QTableWidgetItem(field.title.isEmpty() ? field.key : field.title);
-                label->setTextAlignment(Qt::AlignRight | Qt::AlignVCenter);
-                label->setToolTip(field.description);
-                _table->setItem(fieldRow, 0, label);
+                auto*      parent   = groups.contains(field.group) ? groups.value(field.group) :
+                                                                     groupBranch(field.group, field.group);
+                const auto captions = (field.title.isEmpty() ? field.key : field.title).split('/', Qt::SkipEmptyParts);
+                QString    captionPath;
+                for (qsizetype index = 0; index + 1 < captions.size(); ++index)
+                {
+                    captionPath += "/" + captions[index];
+                    parent       = branch(parent,
+                                          "caption:" + property.path + ":" + field.group + ":" + captionPath,
+                                          captions[index]);
+                }
+                auto* fieldItem = new QTreeWidgetItem(parent, {captions.isEmpty() ? field.key : captions.last()});
+                fieldItem->setTextAlignment(0, Qt::AlignRight | Qt::AlignVCenter);
+                fieldItem->setToolTip(0, field.description);
                 auto* cell = new QWidget(_table);
-                _table->setCellWidget(fieldRow, 1, cell);
+                _table->setItemWidget(fieldItem, 1, cell);
                 auto* layout = new QHBoxLayout(cell);
                 layout->setContentsMargins(2, 1, 2, 1);
                 auto* editor = _editors.create(field, cell);
@@ -749,10 +833,10 @@ void TerminalProcessingPanel::_showProperties()
                 {
                     layout->addStretch();
                 }
-                _table->setRowHeight(fieldRow, cell->sizeHint().height());
-                _table->setRowHidden(fieldRow, !model->isActive(field.key));
-                connect(model, &SettingsFormModel::validationChanged, cell, [this, model, fieldRow, key = field.key] {
-                    _table->setRowHidden(fieldRow, !model->isActive(key));
+                fieldItem->setSizeHint(1, cell->sizeHint());
+                fieldItem->setHidden(!model->isActive(field.key));
+                connect(model, &SettingsFormModel::validationChanged, cell, [model, fieldItem, key = field.key] {
+                    fieldItem->setHidden(!model->isActive(key));
                 });
                 connect(editor, &SettingsFieldEditor::valueChanged, this, [this, editor, model, field, reset] {
                     if (_updating)
@@ -880,7 +964,7 @@ void TerminalProcessingPanel::_editInline(const QString&     path,
             {
                 return false;
             }
-            self->_error->clear();
+            self->_showProperties();
             return true;
         },
         this);
@@ -913,6 +997,6 @@ void TerminalProcessingPanel::_diagnostics()
             detail.append(title + ": " + value.lastError);
         }
     }
-    _status->setText(text.join(QStringLiteral("  ·  ")));
+    _status->setText(text.join(QStringLiteral("  \u00b7  ")));
     _status->setToolTip(detail.join('\n'));
 }

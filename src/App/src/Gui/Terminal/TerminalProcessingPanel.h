@@ -17,7 +17,7 @@ class SourceEditorDialog;
 class QComboBox;
 class ProcessorSelector;
 class ProcessorFavorites;
-class QTableWidget;
+class QTreeWidget;
 class QLabel;
 class QPushButton;
 class QToolButton;
@@ -48,6 +48,7 @@ protected:
 
 private:
     struct NodeDraft;
+    QHash<QString, bool>                    _expansion;
     QString                                 _workspaceDirectory;
     QList<QPointer<SourceEditorDialog>>     _codeEditors;
     QHash<QObject*, QPointer<QToolButton>>  _resetControls;
@@ -63,7 +64,7 @@ private:
     QToolButton*                            _inplaceButton;
     QPointer<LineflowEditorDialog>          _inplaceEditor;
     QPointer<QWidget>                       _properties;
-    QTableWidget*                           _table;
+    QTreeWidget*                            _table;
     QLabel*                                 _error;
     QLabel*                                 _status;
     QPushButton*                            _applyButton;

@@ -2,6 +2,8 @@
 #include "Gui/Processing/LineflowCanvas.h"
 #include "Gui/Processing/LineflowEditorDialog.h"
 #include "Gui/Processing/SourceEditorDialog.h"
+#include "Gui/Terminal/TerminalProcessingPanel.h"
+#include "Terminal/ProcessingRouter.h"
 
 #include <QAction>
 #include <QDir>
@@ -15,8 +17,10 @@
 #include <QTemporaryDir>
 #include <QTest>
 #include <QTextEdit>
+#include <QToolButton>
 #include <QTreeWidget>
 #include <QTreeWidgetItemIterator>
+#include <Termaster/Core/Gui/Settings/SettingsFieldEditor.h>
 #include <Termaster/Core/Gui/Settings/SettingsFormModel.h>
 #include <Termaster/Core/Processing/NativeProcessors.h>
 
@@ -147,7 +151,9 @@ private slots:
         QCOMPARE(openEditor(dialog, 0), editor);
         QCOMPARE(dialog.findChildren<SourceEditorDialog*>("inlineSourceEditor").size(), 1);
         auto code = Codeflow::templateSource(channels);
-        code.replace("    prefix =", "    count = Property(int, default=7)\n    prefix =");
+        code.replace(
+            "    prefix =",
+            "    count = Property(int, default=7, group=\"CustomProto/MoreData\", title=\"Block 69\")\n    prefix =");
         editor->findChild<QPlainTextEdit*>("sourceSource")->setPlainText(code);
         QVERIFY(action(*editor, "Check"));
         action(*editor, "Check")->trigger();
@@ -172,6 +178,74 @@ private slots:
         const auto configuration = dialog.model().node("root", first).value("configuration").toMap();
         QCOMPARE(configuration.value("parameters").toMap().value("count").toInt(), 13);
         QCOMPARE(configuration.value("source").toMap().value("code").toString(), code);
+
+        if (channels == 2 && commitParent)
+        {
+            auto scoped = registry.scoped(dialog.model().definitions(), &error);
+            QVERIFY2(scoped, qPrintable(error));
+            ProcessingRouter        router;
+            QVariantMap             applied;
+            TerminalProcessingPanel panel(*scoped,
+                                          widgets,
+                                          router,
+                                          {
+                                              {    "mode",                     "lineflow"},
+                                              {"lineflow", QVariantMap {{"type", "root"}}}
+            },
+                                          [&](const QVariantMap&, const QVariantMap& candidate, QString*) {
+                                              applied = candidate;
+                                              return true;
+                                          });
+            panel.propertiesWidget()->show();
+            panel.findChild<QToolButton*>("processingPropertiesToggle")->setChecked(true);
+            auto* tree = panel.propertiesWidget()->findChild<QTreeWidget*>("processingPropertyTable");
+            QVERIFY(tree);
+            QTreeWidgetItem* countItem = nullptr;
+            for (QTreeWidgetItemIterator it(tree); *it; ++it)
+            {
+                if ((*it)->text(0) == "Block 69")
+                {
+                    countItem = *it;
+                    break;
+                }
+            }
+            QVERIFY(countItem);
+            QCOMPARE(countItem->parent()->text(0), QString("MoreData"));
+            QCOMPARE(countItem->parent()->parent()->text(0), QString("CustomProto"));
+            auto* count = panel.propertiesWidget()->findChild<SettingsFieldEditor*>(first + "/count");
+            QVERIFY(count);
+            QCOMPARE(count->value().toInt(), 13);
+            const auto capture = qEnvironmentVariable("TERMASTER_PROPERTY_TREE_CAPTURE");
+            if (!capture.isEmpty())
+            {
+                QVERIFY(QDir().mkpath(capture));
+                panel.propertiesWidget()->resize(600, 800);
+                tree->scrollToItem(countItem, QAbstractItemView::PositionAtCenter);
+                panel.propertiesWidget()->raise();
+                QTest::qWait(100);
+                QVERIFY(panel.propertiesWidget()->grab().save(QDir(capture).filePath("PythonProperties.png")));
+            }
+
+            count->setValue(19);
+            emit count->valueChanged();
+            tree->collapseAll();
+            tree->expandAll();
+            QVERIFY2(panel.applyDraft(&error), qPrintable(error));
+            QCOMPARE(applied.value("lineflow")
+                         .toMap()
+                         .value("overrides")
+                         .toMap()
+                         .value(first)
+                         .toMap()
+                         .value("parameters")
+                         .toMap()
+                         .value("count")
+                         .toInt(),
+                     19);
+            QVERIFY(
+                !applied.value("lineflow").toMap().value("overrides").toMap().value(first).toMap().contains("source"));
+        }
+
         QVERIFY(!configuration.value("source").toMap().contains("file"));
         QCOMPARE(dialog.model().node("root", second), secondBefore);
         QCOMPARE(dialog.model().definitions().size(), 1);
