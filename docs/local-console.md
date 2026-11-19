@@ -13,8 +13,8 @@ and launches it again. Terminal settings contain the executable, a YAML argument
 array, working directory and environment overrides. An empty executable selects
 PowerShell 7, Windows PowerShell or cmd on Windows, and `$SHELL` or `/bin/sh` on
 Unix. Installed bash, ash and other shells can be selected by executable/path.
-The shell executable uses the `consoleShellSelector` x-widget: an editable combo
-with common platform commands. Windows suggestions include `pwsh.exe`,
+The shell executable uses the shared `filePath` x-widget: an editable text field
+and small icon-only chooser, with completion for common platform commands. Windows suggestions include `pwsh.exe`,
 `powershell.exe`, `cmd.exe`, `wsl.exe`, `bash.exe`, `sh.exe` and `ash.exe`; Unix
 suggestions include `bash`, `sh`, `zsh`, `fish`, `dash`, `ash` and `pwsh`.
 Suggestions do not imply installation. Any executable or script path can be entered
@@ -136,10 +136,10 @@ editor was rendered with the Windows Qt platform at 100% and 200% scaling; its
 synthetic environment values. The POSIX implementation has not been built or run
 on this Windows host.
 
-The editable shell selector was checked for preset selection, arbitrary manual
-paths, empty/automatic values, unchanged-draft loading and invalid-value
-preservation. A [1280 × 800 popup capture](images/local-console/ShellSelector.png)
-shows the actual Windows widget with synthetic configuration.
+The shared path input preserves platform suggestions through text completion,
+arbitrary manual paths, empty/automatic values and unchanged draft loading.
+Program NUL validation remains part of the console schema. Current SET-39 captures
+and verification are recorded in the settings-form documentation.
 
 Administrator-host verification adds bounded/fragmented protocol checks and an
 actual helper/ConPTY round trip at the test process's existing privilege level.

@@ -20,6 +20,7 @@
 #include <QCheckBox>
 #include <QClipboard>
 #include <QComboBox>
+#include <QCompleter>
 #include <QDialog>
 #include <QDialogButtonBox>
 #include <QDir>
@@ -82,6 +83,7 @@
 #include <Termaster/Core/Gui/Action/MenubarActionContainer.h>
 #include <Termaster/Core/Gui/Action/ToolbarActionContainer.h>
 #include <Termaster/Core/Gui/Help/HelpBrowser.h>
+#include <Termaster/Core/Gui/Path/PathInput.h>
 #include <Termaster/Core/Gui/Settings/SettingsFormModel.h>
 #include <Termaster/Core/Gui/Settings/SettingsFormWidget.h>
 #include <Termaster/Core/Gui/Settings/SettingsWidgetRegistry.h>
@@ -4430,18 +4432,14 @@ content:
             QVERIFY(!form->visibleFields().contains("environment"));
             dialog->resize(1280, 800);
             QTest::qWait(100);
-            auto* combo = dialog->findChild<QComboBox*>("consoleShellCombo");
-            QVERIFY(combo && combo->isEditable());
-            combo->showPopup();
+            auto* input = form->editor("program")->findChild<PathInput*>();
+            QVERIFY(input);
+            QVERIFY(input->lineEdit()->completer());
+            input->lineEdit()->completer()->complete();
             QTest::qWait(100);
-            auto     image = dialog->grab();
-            QPainter painter(&image);
-            auto*    popup = combo->view()->window();
-            painter.drawPixmap(popup->mapToGlobal(QPoint()) - dialog->mapToGlobal(QPoint()), popup->grab());
-            painter.end();
+            auto image = dialog->grab();
             QVERIFY(QDir().mkpath(launchCapture));
-            QVERIFY(image.save(QDir(launchCapture).filePath("ShellSelector.png")));
-            combo->hidePopup();
+            QVERIFY(image.save(QDir(launchCapture).filePath("ShellPathInput.png")));
             return;
         }
         _app.mainWindow().activateWindow();
@@ -4464,10 +4462,23 @@ content:
         QTRY_VERIFY(_app.mainWindow().findChild<SettingsDialog*>());
         auto* settings = _app.mainWindow().findChild<SettingsDialog*>();
         QVERIFY(settings->pageModel("terminal.connection"));
-        auto* shell = settings->findChild<QComboBox*>("consoleShellCombo");
-        QVERIFY(shell && shell->isEditable());
-        QCOMPARE(shell->currentText(), transport.value("program").toString());
+        SettingsFormWidget* launchForm = nullptr;
+        for (auto* candidate : settings->findChildren<SettingsFormWidget*>())
+        {
+            if (candidate->editor("program"))
+            {
+                launchForm = candidate;
+            }
+        }
+        QVERIFY(launchForm);
+        auto* shell = launchForm->editor("program")->findChild<PathInput*>();
+        QVERIFY(shell && !shell->lineEdit()->isReadOnly());
+        QCOMPARE(shell->path(), transport.value("program").toString());
         auto* consoleModel = settings->pageModel("terminal.connection");
+        consoleModel->setValue("program", QString("invalid") + QChar(QChar::Null));
+        QVERIFY(!consoleModel->isValid());
+        consoleModel->setValue("program", transport.value("program"));
+        QVERIFY(consoleModel->isValid());
         QCOMPARE(consoleModel->value("runAsAdministrator").toBool(), false);
         consoleModel->setValue("runAsAdministrator", true);
         QVERIFY(consoleModel->isValid());

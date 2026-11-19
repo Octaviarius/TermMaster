@@ -7,6 +7,7 @@
 #include <QDir>
 #include <QElapsedTimer>
 #include <QFile>
+#include <QFileDialog>
 #include <QFileInfo>
 #include <QLabel>
 #include <QLineEdit>
@@ -22,7 +23,9 @@
 #include <QTextEdit>
 #include <QTextLayout>
 #include <QTimer>
+#include <QToolButton>
 #include <QtTest>
+#include <Termaster/Core/Gui/Path/PathInput.h>
 #include <Termaster/Core/Gui/Settings/SettingsFormWidget.h>
 #include <Termaster/Core/Processing/NativeProcessors.h>
 #include <stdexcept>
@@ -614,6 +617,109 @@ private slots:
         QVERIFY2(elapsed.elapsed() < 500, "Closing waited for the Python worker");
         // Allow the context-bound completion to arrive after destruction.
         QTest::qWait(350);
+    }
+
+    void commonPathInputsCancelWithoutChangingDraftOrDisk()
+    {
+        QTemporaryDir directory;
+        QVERIFY(directory.isValid());
+        const QString    path = directory.filePath("untouched.py");
+        const QByteArray original("# source must remain untouched\n");
+        QFile            file(path);
+        QVERIFY(file.open(QIODevice::WriteOnly));
+        QCOMPARE(file.write(original), original.size());
+        file.close();
+
+        SettingsWidgetRegistry widgets;
+        ProcessorRegistry      registry;
+        Codeflow::registerProvider(registry);
+        int        inspections = 0;
+        auto       tools       = std::make_shared<ProcessorCatalog::SourceTools>(*registry.sourceTools("codeflow"));
+        const auto inspect     = tools->inspect;
+        tools->inspect         = [&inspections, inspect](const QVariantMap&                source,
+                                                         QString*                          error,
+                                                         std::shared_ptr<std::atomic_bool> cancelled) {
+            ++inspections;
+            return inspect(source, error, cancelled);
+        };
+        int                publications = 0;
+        SourceEditorDialog dialog(fixture(),
+                                  tools,
+                                  registry,
+                                  widgets,
+                                  [&publications](const QVariantMap&, const QVariantMap&, QString*) {
+                                      ++publications;
+                                      return true;
+                                  });
+        dialog.setDefaultDirectory(directory.path());
+        auto* editor = sourceEditor(dialog);
+        QVERIFY(editor);
+        editor->setPlainText("# retained draft\n");
+        editor->document()->setModified(true);
+        auto* sourceField  = field(dialog, "sourceFile", 1);
+        auto* runtimeField = field(dialog, "sourceRuntime", 2);
+        QVERIFY(sourceField);
+        QVERIFY(runtimeField);
+        auto* source  = qobject_cast<PathInput*>(sourceField->parentWidget());
+        auto* runtime = qobject_cast<PathInput*>(runtimeField->parentWidget());
+        QVERIFY(source);
+        QVERIFY(runtime);
+        source->setPath(path);
+        const QString sourceBefore  = source->path();
+        const QString runtimeBefore = runtime->path();
+        const QString draft         = editor->toPlainText();
+        dialog.show();
+
+        const bool nativeDisabled = QApplication::testAttribute(Qt::AA_DontUseNativeDialogs);
+        QApplication::setAttribute(Qt::AA_DontUseNativeDialogs, true);
+        for (auto* input : {source, runtime})
+        {
+            auto* button = input->findChild<QToolButton*>();
+            QVERIFY(button);
+            QVERIFY(button->text().isEmpty());
+            QVERIFY(!button->icon().isNull());
+            QVERIFY(!button->toolTip().isEmpty());
+            QVERIFY(button->sizeHint().width() <= input->lineEdit()->sizeHint().height() * 2);
+            bool   cancelled = false;
+            QTimer cancel;
+            connect(&cancel, &QTimer::timeout, &dialog, [&cancelled] {
+                if (auto* picker = qobject_cast<QFileDialog*>(QApplication::activeModalWidget()))
+                {
+                    cancelled = true;
+                    picker->reject();
+                }
+            });
+            cancel.start(10);
+            button->click();
+            QTRY_VERIFY(cancelled);
+            cancel.stop();
+        }
+        QApplication::setAttribute(Qt::AA_DontUseNativeDialogs, nativeDisabled);
+        bool   discardCancelled = false;
+        QTimer discard;
+        connect(&discard, &QTimer::timeout, &dialog, [&discardCancelled] {
+            if (auto* question = qobject_cast<QMessageBox*>(QApplication::activeModalWidget()))
+            {
+                discardCancelled = true;
+                question->done(QMessageBox::No);
+            }
+        });
+        discard.start(10);
+        QVERIFY(QMetaObject::invokeMethod(source,
+                                          "pathSelected",
+                                          Qt::DirectConnection,
+                                          Q_ARG(QString, directory.filePath("other.py"))));
+        discard.stop();
+        QVERIFY(discardCancelled);
+        QCOMPARE(source->path(), sourceBefore);
+        QCOMPARE(runtime->path(), runtimeBefore);
+        QCOMPARE(editor->toPlainText(), draft);
+        QVERIFY(editor->document()->isModified());
+        QCOMPARE(publications, 0);
+        QCOMPARE(inspections, 0);
+        QVERIFY(file.open(QIODevice::ReadOnly));
+        QCOMPARE(file.readAll(), original);
+        editor->document()->setModified(false);
     }
 
     void sourceSavePreservesUtf8AndRejectsExternalConflict()

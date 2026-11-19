@@ -20,8 +20,15 @@ content:
       type: string
       default: ''
       maxLength: 32767
+      pattern: '^[^\x00]*$'
       x-settings-path: transport/program
-      x-widget: consoleShellSelector
+      x-widget: filePath
+      x-widget-options:
+        title: Select shell executable
+        placeholder: Automatic (leave empty)
+        suggestions:
+          windows: [pwsh.exe, powershell.exe, cmd.exe, wsl.exe, bash.exe, sh.exe, ash.exe]
+          unix: [bash, sh, zsh, fish, dash, ash, pwsh]
       x-group: launch
       x-order: 0
     arguments:

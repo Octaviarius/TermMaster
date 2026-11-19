@@ -6,6 +6,8 @@
 #include <QCheckBox>
 #include <QColorDialog>
 #include <QComboBox>
+#include <QCompleter>
+#include <QDir>
 #include <QDoubleSpinBox>
 #include <QFile>
 #include <QFileDialog>
@@ -24,6 +26,7 @@
 #include <QTimer>
 #include <QToolButton>
 #include <QtTest>
+#include <Termaster/Core/Gui/Path/PathInput.h>
 #include <Termaster/Core/Gui/Settings/SettingsFormWidget.h>
 #include <Termaster/Core/Gui/Terminal/TerminalDisplay.h>
 #include <Termaster/Core/Processing/NativeProcessors.h>
@@ -120,6 +123,7 @@ private:
             auto* line   = editor->findChild<QLineEdit*>("pathText");
             auto* browse = editor->findChild<QToolButton*>("browsePath");
             QVERIFY(line && browse);
+            QVERIFY(editor->findChild<PathInput*>());
             QCOMPARE(editor->primaryControl(), line);
             line->setText("manual Unicode путь/{direction}.txt");
             QCOMPARE(editor->value().toString(), line->text());
@@ -158,6 +162,99 @@ private:
             QVERIFY(owned);
             editor.reset();
             QVERIFY(owned.isNull());
+        }
+    }
+
+    Q_SLOT void sharedPathInputKeepsRawPathsAndSeparatesSelection()
+    {
+        QTemporaryDir temporary;
+        QVERIFY(temporary.isValid());
+        PathInput::Options options;
+        options.mode              = PathInput::Mode::SaveFile;
+        options.baseDirectory     = temporary.path();
+        options.suggestions       = {"relative.txt", "other.txt"};
+        options.placeholderText   = "Output path";
+        options.updateOnSelection = false;
+        PathInput input(options);
+        input.show();
+        QSignalSpy changes(&input, &PathInput::pathChanged);
+        QSignalSpy selections(&input, &PathInput::pathSelected);
+        input.setPath("relative.txt");
+        input.setPath("relative.txt");
+        QCOMPARE(changes.size(), 1);
+        QCOMPARE(input.lineEdit()->placeholderText(), options.placeholderText);
+        QVERIFY(input.lineEdit()->completer());
+        QCOMPARE(input.lineEdit()->completer()->completionMode(), QCompleter::PopupCompletion);
+        auto* browse = input.findChild<QToolButton*>("browsePath");
+        QVERIFY(browse);
+        QTRY_COMPARE(browse->height(), SettingsFieldEditor::controlVisualHeight(input.lineEdit()));
+        QCOMPARE(browse->width(), browse->height());
+        browse->click();
+        auto* dialog = input.findChild<QFileDialog*>("pathDialog");
+        QVERIFY(dialog);
+        QCOMPARE(dialog->directory().absolutePath(), QDir(temporary.path()).absolutePath());
+        QVERIFY(dialog->testOption(QFileDialog::DontConfirmOverwrite));
+        browse->click();
+        QCOMPARE(input.findChildren<QFileDialog*>("pathDialog").size(), 1);
+        QVERIFY(QMetaObject::invokeMethod(dialog, "reject"));
+        QTRY_VERIFY(!input.findChild<QFileDialog*>("pathDialog"));
+        QCOMPARE(input.path(), "relative.txt");
+        QCOMPARE(changes.size(), 1);
+        QCOMPARE(selections.size(), 0);
+        browse->click();
+        dialog = input.findChild<QFileDialog*>("pathDialog");
+        QVERIFY(dialog);
+        const QString selected = temporary.filePath("selected.txt");
+        dialog->selectFile(selected);
+        QVERIFY(QMetaObject::invokeMethod(dialog, "accept"));
+        QTRY_VERIFY(!input.findChild<QFileDialog*>("pathDialog"));
+        QCOMPARE(selections.size(), 1);
+        QCOMPARE(selections.at(0).at(0).toString(), selected);
+        QCOMPARE(input.path(), "relative.txt");
+        QCOMPARE(changes.size(), 1);
+        QVERIFY(!QFile::exists(selected));
+        input.setReadOnly(true);
+        QVERIFY(input.lineEdit()->isReadOnly());
+        QVERIFY(!browse->isEnabled());
+        browse->click();
+        QVERIFY(!input.findChild<QFileDialog*>("pathDialog"));
+    }
+
+    Q_SLOT void pathSettingsAdapterPreservesUntouchedVariants()
+    {
+        SettingsSchema::Field field;
+        field.widget   = "filePath";
+        field.readOnly = true;
+        field.definition.insert("maxLength", 3);
+        field.presentation.insert("placeholder", "Shell");
+        field.presentation.insert("suggestions", QStringList {"pwsh", "cmd"});
+        SettingsWidgetRegistry registry;
+        auto                   editor = std::unique_ptr<SettingsFieldEditor>(registry.create(field, nullptr));
+        auto*                  input  = editor->findChild<PathInput*>();
+        QVERIFY(input);
+        QVERIFY(input->lineEdit()->isReadOnly());
+        QCOMPARE(input->lineEdit()->maxLength(), 3);
+        QCOMPARE(input->lineEdit()->placeholderText(), "Shell");
+        QVERIFY(input->lineEdit()->completer());
+        QCOMPARE(input->lineEdit()->completer()->model()->rowCount(), 2);
+        field.presentation.insert("suggestions",
+                                  QVariantMap {
+                                      {"windows", QStringList {"pwsh", "cmd"}},
+                                      {   "unix",     QStringList {"/bin/sh"}}
+        });
+        auto  platformEditor = std::unique_ptr<SettingsFieldEditor>(registry.create(field, nullptr));
+        auto* platformInput  = platformEditor->findChild<PathInput*>();
+        QVERIFY(platformInput);
+        QVERIFY(platformInput->lineEdit()->completer());
+#ifdef Q_OS_WIN
+        QCOMPARE(platformInput->lineEdit()->completer()->model()->rowCount(), 2);
+#else
+        QCOMPARE(platformInput->lineEdit()->completer()->model()->rowCount(), 1);
+#endif
+        for (const QVariant& original : {QVariant {}, QVariant(42), QVariant(QString("long raw path"))})
+        {
+            editor->setValue(original);
+            QCOMPARE(editor->value(), original);
         }
     }
 

@@ -467,3 +467,13 @@ inspected at 100% and 200%, including the inline occurrence header. See the
 [editable header](images/source-editor/SourceEditorHeader-100.png),
 [200% header](images/source-editor/SourceEditorHeader-200.png) and
 [inline header](images/source-editor/InlineSourceHeader-100.png).
+
+
+### SET-39: Shared source/runtime path fields
+
+Source file and runtime executable now use the same Core PathInput as generated
+settings. Both provide raw text and a small monochrome folder button. Their chooser
+starting directory follows the workspace first, then the editor's default directory.
+Source-file selection is deferred until discard confirmation, read bounds and load
+succeed; cancel/rejection leaves the previous file and code intact. Save remains an
+explicit owner operation. Generic providers retain their file filter and runtime key.

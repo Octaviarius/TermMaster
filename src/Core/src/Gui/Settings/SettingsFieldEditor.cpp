@@ -5,6 +5,7 @@
 #include <QLineEdit>
 #include <QStyle>
 #include <QStyleOptionButton>
+#include <Termaster/Core/Gui/Path/PathInput.h>
 #include <Termaster/Core/Gui/Settings/SettingsFieldEditor.h>
 #include <algorithm>
 
@@ -14,6 +15,10 @@ QWidget* SettingsFieldEditor::primaryControl() const
     {
         if (auto* control = layout()->itemAt(0)->widget())
         {
+            if (const auto* path = qobject_cast<const PathInput*>(control))
+            {
+                return path->lineEdit();
+            }
             return control;
         }
     }
