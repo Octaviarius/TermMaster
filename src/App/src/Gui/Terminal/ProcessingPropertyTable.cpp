@@ -12,7 +12,7 @@ ProcessingPropertyTable::ProcessingPropertyTable(QWidget* parent) : QTableWidget
     setHorizontalHeaderLabels({tr("Parameter"), tr("Value")});
     horizontalHeader()->setStyleSheet(
         "QHeaderView::section { background-color: palette(highlight); color: palette(highlighted-text); "
-        "border: 1px solid palette(highlight); padding: 4px 6px; font-weight: bold; }");
+        "border: none; border-right: 1px solid palette(highlighted-text); border-bottom: 1px solid palette(highlighted-text); padding: 1px 6px; font-weight: bold; }");
     horizontalHeader()->setSectionResizeMode(0, QHeaderView::ResizeToContents);
     horizontalHeader()->setSectionResizeMode(1, QHeaderView::Stretch);
     verticalHeader()->hide();

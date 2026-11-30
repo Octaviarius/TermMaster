@@ -883,3 +883,9 @@ and [property-opening records](benchmarks/property-opening/README.md).
 
 - [x] Use the system highlight blue and highlighted text for property column headers.
 - [x] Review the native Release capture and complete Release/Debug builds.
+
+## FLOW-41: Compact property column headers
+
+- [x] Reduce vertical header padding and add contrasting column and bottom separators.
+- [x] Build Release and review the native visual capture.
+- [x] Update Debug executable after the running application releases its file (LNK1168).
