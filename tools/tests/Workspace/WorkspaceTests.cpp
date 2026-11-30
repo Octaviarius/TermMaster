@@ -3,6 +3,7 @@
 #include <QFile>
 #include <QTemporaryDir>
 #include <QtTest>
+#include <Termaster/Core/SaveQueue.h>
 #include <Termaster/Core/SettingsSchema.h>
 #include <Termaster/Core/Workspace.h>
 #include <Termaster/Core/WorkspaceFileTransaction.h>
@@ -41,6 +42,39 @@ class WorkspaceTests : public QObject
 {
     Q_OBJECT
 private slots:
+    void asyncStateSavePreservesNewerEditsAndExplicitSync()
+    {
+        QTemporaryDir temporary;
+        SaveQueue     queue;
+        Settings      base(temporary.filePath("base.yaml"));
+        Workspace     workspace(Path(temporary.filePath("workspace.yaml")), base.node(""));
+        QVERIFY(workspace.create("Async"));
+        QVERIFY(workspace.state().setValue("example", 1));
+        QVERIFY(workspace.syncAsync(queue));
+        QVERIFY(workspace.state().setValue("example", 2));
+        queue.flush();
+        QVERIFY(workspace.isDirty());
+        QVERIFY(workspace.sync());
+        Workspace saved(workspace.filePath(), base.node(""));
+        QVERIFY(saved.load());
+        QCOMPARE(saved.state().value("example").toInt(), 2);
+        QVERIFY(workspace.state().setValue("example", 3));
+        QVERIFY(workspace.syncAsync(queue));
+        const QVariantMap definition {
+            {    "id",          "queued"},
+            {  "name",          "Queued"},
+            {  "kind", "future.provider"},
+            {"source",    QVariantMap {}}
+        };
+        QVERIFY(workspace.setProcessorDefinition("queued", definition));
+        QVERIFY(workspace.sync());
+        queue.flush();
+        QVERIFY(saved.load());
+        QCOMPARE(saved.state().value("example").toInt(), 3);
+        QVERIFY(saved.processorDefinitions().contains("queued"));
+        QVERIFY(!QFileInfo::exists(WorkspaceFileTransaction::journalPath(workspace.filePath())));
+    }
+
     void cleanSyncStillChecksValidatorAndPendingJournal()
     {
         QTemporaryDir temporary;

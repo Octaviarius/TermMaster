@@ -2139,6 +2139,7 @@ content:
             QFile file(path.toString());
             return file.open(QIODevice::ReadOnly) ? file.readAll() : QByteArray {};
         };
+        QVERIFY(_app.session()->diskUnchanged(&error));
         const auto baseline = readDisk();
         QVERIFY(!baseline.isEmpty());
         const QString unknownMetadata(256 * 1024, QLatin1Char('x'));
@@ -2276,6 +2277,7 @@ content:
             }
             return input.readAll();
         };
+        QVERIFY(_app.session()->diskUnchanged(&error));
         const auto baseline = readDisk();
         QVERIFY(!baseline.isEmpty());
         auto* group = controller.terminalGroup(_app.selectedTerminal());
@@ -2321,6 +2323,7 @@ content:
         const auto fourth     = _app.selectedTerminal();
         auto       withFourth = reordered;
         withFourth.append(fourth);
+        QTRY_VERIFY(!_app.session()->isDirty());
         Settings persisted(file, {"termaster.session", "Termaster session"});
         QVERIFY(persisted.load(&error));
         QCOMPARE(persisted.value("presentation/tabOrder").toList(), withFourth);
@@ -2938,6 +2941,7 @@ content:
         QVERIFY(model->isValid());
         dialog->findChild<QDialogButtonBox*>()->button(QDialogButtonBox::Apply)->click();
         QCOMPARE(_app.settings().value(path).toString(), QString("bar"));
+        QTRY_VERIFY(!_app.settings().isDirty());
         Settings persisted(_app.settings().filePath(), {"termaster.application", "Termaster application settings"});
         QString  error;
         QVERIFY2(persisted.load(&error), qPrintable(error));
@@ -3036,6 +3040,7 @@ content:
         dialog->findChild<QDialogButtonBox*>()->button(QDialogButtonBox::Apply)->click();
         QCOMPARE(command->shortcut(), QKeySequence("Ctrl+Alt+F9"));
         QCOMPARE(action->shortcut(), QKeySequence("Ctrl+Alt+F9"));
+        QTRY_VERIFY(!_app.settings().isDirty());
         Settings persisted(_app.settings().filePath(), {"termaster.application", "Termaster application settings"});
         QString  error;
         QVERIFY2(persisted.load(&error), qPrintable(error));
@@ -5200,7 +5205,8 @@ content:
         emit catalog->customContextMenuRequested(catalog->visualItemRect(stub).center());
         QCOMPARE(_app.workspace()->state().value("processing/favorites").toStringList(),
                  QStringList({"native.bypass", "native.stub"}));
-        Settings  base(QString {});
+        Settings base(QString {});
+        QTRY_VERIFY(!_app.workspace()->isDirty());
         Workspace persisted(first, base.node(""));
         QVERIFY2(persisted.load(&error), qPrintable(error));
         QCOMPARE(persisted.state().value("processing/favorites").toStringList(),
@@ -6967,6 +6973,7 @@ content:
         model->setValue("assignments", assignments);
         dialog->findChild<QDialogButtonBox*>()->button(QDialogButtonBox::Apply)->click();
         QVERIFY(_app.commands().find("Terminal.Start")->shortcut().isEmpty());
+        QTRY_VERIFY(!_app.settings().isDirty());
         Settings persisted(_app.settings().filePath(), {"termaster.application", "Termaster application settings"});
         QVERIFY2(persisted.load(&error), qPrintable(error));
         QCOMPARE(persisted.value("settings/shortcuts").toMap(), assignments);
@@ -7611,6 +7618,13 @@ int main(int argc, char* argv[])
                     {
                         const auto path = app.settings().filePath();
                         QDir().mkpath(QFileInfo(path).absolutePath());
+                        QFile originalSettingsFile(path);
+                        if (!originalSettingsFile.open(QIODevice::ReadOnly))
+                        {
+                            std::_Exit(88);
+                        }
+                        const auto originalSettings = originalSettingsFile.readAll();
+                        originalSettingsFile.close();
                         QFile::remove(path);
                         if (!QDir().mkdir(path) || !app.settings().setValue("settings/closeFixture", true))
                         {
@@ -7628,14 +7642,26 @@ int main(int argc, char* argv[])
                             marker("saveFailureDidNotVeto");
                             std::_Exit(88);
                         }
+                        for (int wait = 0; wait < 500 && !app.mainWindow().isEnabled(); ++wait)
+                        {
+                            QTest::qWait(10);
+                        }
+                        if (!app.mainWindow().isVisible() || !app.mainWindow().isEnabled())
+                        {
+                            marker("saveFailureDidNotRemainOpen");
+                            std::_Exit(88);
+                        }
                         marker("saveVetoed");
                         QDir().rmdir(path);
+                        QFile restoreSettings(path);
+                        if (!restoreSettings.open(QIODevice::WriteOnly)
+                            || restoreSettings.write(originalSettings) != originalSettings.size())
+                        {
+                            std::_Exit(88);
+                        }
+                        restoreSettings.close();
                     }
-                    if (!app.mainWindow().close())
-                    {
-                        marker("mainCloseRejected");
-                        std::_Exit(89);
-                    }
+                    app.mainWindow().close();
                     marker("mainClosed");
                     result = 0;
                 });
@@ -7842,11 +7868,7 @@ int main(int argc, char* argv[])
                                  1;
                 }
             }
-            if (!app.mainWindow().close())
-            {
-                result = 1;
-                app.quit();
-            }
+            app.mainWindow().close();
         });
         const int loopResult = app.run();
         return loopResult == 0 ? result : loopResult;

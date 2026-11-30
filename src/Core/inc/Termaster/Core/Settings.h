@@ -4,10 +4,12 @@
 #include <QString>
 #include <QStringList>
 #include <QVariant>
+#include <functional>
 #include <memory>
 #include <optional>
 
 class Path;
+class SaveQueue;
 
 /**
  * Owns a bounded YAML settings document with explicit load and atomic persistence.
@@ -62,6 +64,10 @@ public:
     bool load(QString* error = nullptr);
     /** Persists pending changes atomically; failures retain the dirty cache. */
     bool sync(QString* error = nullptr);
+    /** Queues an immutable snapshot. Success means accepted, not yet durable.
+     * Queue must outlive this owner; errors are reported by its error handler.
+     */
+    bool syncAsync(SaveQueue& queue, QString* error = nullptr, std::function<QString()> beforeWrite = {});
 
     bool        contains(const QString& key) const;
     QVariant    value(const QString& key, const QVariant& fallback = {}) const;

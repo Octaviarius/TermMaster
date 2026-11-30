@@ -12,6 +12,7 @@
 #include <optional>
 
 class MainWindow;
+class SaveQueue;
 class ActionContainer;
 class QMainWindow;
 class DetachedTerminalWindow;
@@ -46,6 +47,7 @@ public:
     ~TerminalController() override;
     Q_DISABLE_COPY_MOVE(TerminalController)
 
+    void                    setSaveQueue(SaveQueue& queue);
     void                    setProcessorRegistry(ProcessorRegistry& registry);
     void                    setProcessorFavorites(ProcessorFavorites& favorites);
     void                    setSession(Session* session);
@@ -133,6 +135,7 @@ private:
         QPointer<QAction> action;
         ActionContainer*  menu = nullptr;
     };
+    QPointer<SaveQueue>                         _saveQueue;
     MainWindow&                                 _window;
     CommandRegistry&                            _commands;
     SettingsWidgetRegistry&                     _editors;

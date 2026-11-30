@@ -21,6 +21,8 @@ public:
     bool load(QString* error = nullptr);
     bool create(const QString& name, QString* error = nullptr);
     bool sync(QString* error = nullptr);
+    /** Asynchronous single-file state/settings save; processor edits require sync(). */
+    bool syncAsync(SaveQueue& queue, QString* error = nullptr);
     /** Validates and serializes a transaction candidate without changing files or borrowed views. */
     std::optional<QByteArray> prepareProcessorDefinitions(const QVariantMap& values, QString* error = nullptr) const;
     using ProcessorFiles = QMap<QString, QByteArray>;
@@ -72,11 +74,11 @@ private:
     bool                                              _processorsPublished = false;
     std::function<bool(const QVariantMap&, QString*)> _processorValidator;
     bool                _validate(const Settings& settings, const Path& file, QString* error) const;
-    bool                _readProcessorFiles(const Path&     file,
+    static bool         _readProcessorFiles(const Path&     file,
                                             QVariantMap&    values,
                                             ProcessorFiles& files,
                                             QString*        error,
-                                            bool            parse = true) const;
+                                            bool            parse = true);
     bool                _validateProcessors(const QVariantMap& values, QString* error) const;
     void                _publishProcessors();
     std::optional<Path> _directory(const QString& key) const;

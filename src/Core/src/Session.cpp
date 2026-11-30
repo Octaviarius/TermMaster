@@ -361,6 +361,25 @@ bool Session::sync(QString* error)
     }
     return _validate(*_settings, error) && _settings->sync(error);
 }
+bool Session::syncAsync(SaveQueue& queue, QString* error)
+{
+    qCDebug(storageTrace) << "Session sync requested";
+    if (error)
+    {
+        error->clear();
+    }
+    const QFileInfo manifestInfo(filePath().toString());
+    if (manifestInfo.exists() || manifestInfo.isSymLink())
+    {
+        const auto directory = _directory.canonical(error);
+        const auto manifest  = filePath().canonical(error);
+        if (!directory || !manifest || !manifest->relativeTo(*directory))
+        {
+            return fail(error, "Session document escapes its directory");
+        }
+    }
+    return _validate(*_settings, error) && _settings->syncAsync(queue, error);
+}
 QString Session::id() const
 {
     return _settings->value("id").toString();

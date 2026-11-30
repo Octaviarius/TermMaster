@@ -50,6 +50,7 @@
 #include <Termaster/Core/Processing/LineflowEndpoint.h>
 #include <Termaster/Core/Processing/ProcessorRegistry.h>
 #include <Termaster/Core/Processing/ThreadedProcessor.h>
+#include <Termaster/Core/SaveQueue.h>
 #include <Termaster/Core/Session.h>
 #include <Termaster/Core/SettingsSchema.h>
 #include <Termaster/Core/Terminal/CommandInput.h>
@@ -470,6 +471,11 @@ TerminalController::TerminalController(MainWindow&                 window,
     close.trigger = [this] { closeSelectedTerminal(); };
     registerAction(std::move(close));
 }
+void TerminalController::setSaveQueue(SaveQueue& queue)
+{
+    _saveQueue = &queue;
+}
+
 TerminalController::~TerminalController()
 {
     closeAll();
@@ -1302,7 +1308,7 @@ bool TerminalController::createTerminal(const QString&     type,
     auto       presentation  = _session->presentation();
     const bool hadOrder      = presentation.contains("tabOrder");
     const auto previousOrder = presentation.value("tabOrder");
-    if (!_rememberTabOrder(error) || !_session->sync(error))
+    if (!_rememberTabOrder(error) || !(_saveQueue ? _session->syncAsync(*_saveQueue, error) : _session->sync(error)))
     {
         _close(id);
         _session->objects().remove(id);
@@ -4438,7 +4444,7 @@ bool TerminalController::saveSettings(SettingsDialog& dialog, QString* error)
     {
         return false;
     }
-    if (!_session->sync(error))
+    if (!(changed || !_saveQueue ? _session->sync(error) : _session->syncAsync(*_saveQueue, error)))
     {
         _session->objects().setValue(id, original);
         return false;

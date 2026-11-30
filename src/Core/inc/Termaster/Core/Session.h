@@ -14,6 +14,8 @@ public:
     bool load(QString* error = nullptr);
     bool create(const QString& id, const QString& name, QString* error = nullptr);
     bool sync(QString* error = nullptr);
+    /** Queues a validated snapshot; completion failures are reported by the queue. */
+    bool syncAsync(SaveQueue& queue, QString* error = nullptr);
     /** Validates and serializes a transaction candidate without changing files or borrowed views. */
     std::optional<QByteArray> prepareObjects(const QVariantMap& values, QString* error = nullptr) const;
     /** Adopts an already persisted candidate without I/O, retaining borrowed settings views. */
