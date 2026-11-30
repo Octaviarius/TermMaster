@@ -889,3 +889,14 @@ and [property-opening records](benchmarks/property-opening/README.md).
 - [x] Reduce vertical header padding and add contrasting column and bottom separators.
 - [x] Build Release and review the native visual capture.
 - [x] Update Debug executable after the running application releases its file (LNK1168).
+
+## PERF-42: Asynchronous ordinary persistence
+
+- [x] Add a bounded ordered save worker with owner-thread completions and explicit draining.
+- [x] Queue revision-aware settings, session and unchanged-processor workspace snapshots.
+- [x] Route terminal creation, Save/Apply commands and favorites through the shared queue.
+- [x] Keep main-window close responsive while saving and retain the window on write failure.
+- [x] Complete nine Release durability/lifecycle suites and repeated isolated timing probes.
+- [ ] Finish Debug linking after the running executable is released (LNK1168).
+
+Scope and synchronous durability boundaries are documented in [application performance](application-performance.md#perf-42-queued-single-document-persistence).

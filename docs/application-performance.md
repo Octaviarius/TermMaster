@@ -845,3 +845,57 @@ Release suites pass, with host/opt-in skips retained in the
 dragging and 100%/200% captures passed; the
 [100%](images/performance/TerminalWorkersNative100.png) and
 [200%](images/performance/TerminalWorkersNative200.png) captures were inspected.
+
+
+## PERF-42: Queued single-document persistence
+
+Ordinary terminal creation, unchanged-backend terminal preferences, session and
+workspace Save commands, generated settings Apply, and processor favorites enqueue
+immutable settings snapshots in one application-owned `SaveQueue`. The queue owns
+one worker, accepts at most 128 pending/completed jobs plus an executing job, and
+performs bounded baseline verification followed by `QSaveFile` atomic replacement.
+Queue acceptance is not a durability acknowledgement. Duplicate in-flight requests
+for the same document revision do not append another snapshot.
+
+Live YAML/settings views remain on their owning thread. A completion updates the
+disk baseline and clears dirty state only for the matching current revision; it
+never adopts an old document over current edits. Errors retain dirty data and
+report the concrete path/cause through the application message surface and logger.
+External disk changes are rejected by asynchronous writes. Explicit retry through
+existing synchronous APIs retains their existing documented overwrite semantics.
+
+Workspace state/preferences use a single-document atomic save only when processor
+definitions are unchanged. Their worker also checks the external processor-file
+inventory and rejects interrupted processor transaction journals. Publishing,
+refactoring and deleting processor definitions retain the existing journaled
+multi-file transaction and rollback API. Explicit session/workspace replacement,
+backend replacement, plugin removal and synchronous save APIs drain earlier jobs
+before their durability-sensitive operations. These explicit barriers can still
+wait for disk I/O; they are not claimed to be asynchronous transactions.
+
+Main-window closure captures connection/presentation state before closing devices,
+queues settings/session/workspace snapshots and returns to the Qt event loop.
+Controls are temporarily disabled while painting and queued events continue.
+A completion barrier closes the window only after writes succeed and current
+revisions are clean. Failure keeps the window open and re-enables controls. Owner
+and queue destruction can drain/join without relying on GUI callback delivery.
+
+YAML validation/serialization and lexical/canonical session path checks remain on
+the owner thread. The change removes ordinary physical disk-write stalls, not
+all possible GUI computation costs. It does not move raw terminal recordings or
+multi-file processor transactions into this queue.
+
+On 2026-11-30 the disconnected small-workspace Release smoke probe measured
+Serial creation at 25.738/26.540 ms before and 12.089/11.798 ms after queued
+persistence. Final asynchronous close requests returned in 1.442/1.379 ms;
+both processes then exited normally after their saves completed. These small
+samples describe API latency, not disk throughput or a universal speedup.
+Original source hashes remained unchanged. See [measurement summary](benchmarks/async-persistence/Summary.json).
+
+Release verification passed SettingsTests, WorkspaceTests, SessionTests, AppTests,
+LineflowPersistenceTests, TerminalProcessingTests, InlinePythonCodeTests,
+CodeflowAppTests and CodeflowEditorTests. Coverage includes write failures,
+external changes, revision ordering, bounded queue saturation, completion-created
+jobs, destruction drains, a GUI timer while the worker is blocked, and process
+closure with empty/split/detached/console/nested-processing windows and failed
+save followed by a successful retry.

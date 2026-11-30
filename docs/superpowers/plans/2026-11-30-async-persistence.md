@@ -8,9 +8,9 @@
 
 ## Tasks
 
-- [ ] Implement and test one bounded ordered worker queue, owner-thread completions, responsive queued work and explicit draining.
-- [ ] Add revision-aware Settings and Session async requests; test mutation during saves, ordering, failure, synchronous barriers and destruction.
-- [ ] Route ordinary terminal creation, session save commands and application settings writes through the shared queue. Keep explicit transactional operations on durability barriers.
+- [x] Implement and test one bounded ordered worker queue, owner-thread completions, responsive queued work and explicit draining.
+- [x] Add revision-aware Settings and Session async requests; test mutation during saves, ordering, failure, synchronous barriers and destruction.
+- [x] Route ordinary terminal creation, session save commands and application settings writes through the shared queue. Keep explicit transactional operations on durability barriers.
 - [ ] Run affected Release tests, compare terminal creation timings and build Release/Debug. Record limitations and merge the focused feature into dev.
 
 ## Review focus
@@ -20,3 +20,5 @@
 - Failed writes retain current in-memory data and report the file path/cause.
 - Switching/destroying document owners must drain without requiring the GUI event loop.
 - Queue capacity is bounded; rejected requests leave data dirty and report an error.
+
+Verification status: nine affected Release suites and repeated isolated timing probes passed. Debug compilation completed; final executable linking is blocked by the running Debug application (LNK1168).
