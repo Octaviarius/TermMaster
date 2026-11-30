@@ -373,6 +373,38 @@ bool Workspace::captureDiskBaseline(QString* error)
     return true;
 }
 
+bool Workspace::syncAsync(SaveQueue& queue, QString* error)
+{
+    if (_processors->isDirty())
+    {
+        return fail(error, "Processor edits require an explicit workspace transaction");
+    }
+    if (!_validate(*_settings, _file, error) || !_validateProcessors(processorDefinitions().values(), error))
+    {
+        return false;
+    }
+    const auto file          = _file;
+    const auto expectedFiles = _processorDisk;
+    return _settings->syncAsync(queue, error, [file, expectedFiles] {
+        const auto journal = WorkspaceFileTransaction::journalPath(file);
+        if (QFileInfo::exists(journal) || QFileInfo(journal).isSymLink())
+        {
+            return QStringLiteral("Cannot save %1: interrupted processor transaction requires recovery")
+                .arg(file.toString());
+        }
+        QVariantMap    values;
+        ProcessorFiles files;
+        QString        error;
+        if (!_readProcessorFiles(file, values, files, &error, false))
+        {
+            return QStringLiteral("Cannot save %1: %2").arg(file.toString(), error);
+        }
+        return files == expectedFiles ?
+                   QString {} :
+                   QStringLiteral("Cannot save %1: processor files changed externally").arg(file.toString());
+    });
+}
+
 bool Workspace::sync(QString* error)
 {
     qCDebug(storageTrace) << "Workspace sync requested";
@@ -856,7 +888,7 @@ bool Workspace::_readProcessorFiles(const Path&     file,
                                     QVariantMap&    values,
                                     ProcessorFiles& files,
                                     QString*        error,
-                                    bool            parse) const
+                                    bool            parse)
 {
     const auto    workspacePath = QDir::fromNativeSeparators(file.toString());
     const QString root          = workspacePath + ".d/processors";

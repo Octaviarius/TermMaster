@@ -3,10 +3,12 @@
 #include <QFile>
 #include <QFileInfo>
 #include <QLoggingCategory>
+#include <QPointer>
 #include <QRegularExpression>
 #include <QSaveFile>
 #include <QSet>
 #include <Termaster/Core/Path.h>
+#include <Termaster/Core/SaveQueue.h>
 #include <Termaster/Core/Settings.h>
 #include <cmath>
 #include <limits>
@@ -444,6 +446,11 @@ bool update(YAML::Node node, const QStringList& parts, qsizetype index, const YA
 
 struct Settings::Data
 {
+    QPointer<SaveQueue>  queue;
+    quint64              revision       = 0;
+    quint64              queuedRevision = 0;
+    QByteArray           queuedDigest;
+    int                  pending = 0;
     QString              path;
     Info                 expectedInfo;
     YAML::Node           root {YAML::NodeType::Map};
@@ -473,7 +480,13 @@ Settings::Settings(const Path& filePath, Info info) : Settings(filePath.toString
 {
 }
 
-Settings::~Settings() = default;
+Settings::~Settings()
+{
+    if (_data->queue)
+    {
+        _data->queue->flush();
+    }
+}
 
 QString Settings::filePath() const
 {
@@ -498,6 +511,10 @@ bool Settings::isDirty() const
 
 bool Settings::load(QString* error)
 {
+    if (_data->queue)
+    {
+        _data->queue->flush();
+    }
     qCDebug(storageTrace) << "Settings load requested";
     if (error)
     {
@@ -537,6 +554,7 @@ bool Settings::load(QString* error)
             validateEnvelope(root, _data->expectedInfo);
         }
         _data->root.reset(root);
+        ++_data->revision;
         _data->dirty             = false;
         _data->diskDigest        = QCryptographicHash::hash(diskBytes, QCryptographicHash::Sha256);
         _data->diskExists        = diskExists;
@@ -552,6 +570,10 @@ bool Settings::load(QString* error)
 
 bool Settings::sync(QString* error)
 {
+    if (_data->queue)
+    {
+        _data->queue->flush();
+    }
     qCDebug(storageTrace) << "Settings sync requested";
     if (error)
     {
@@ -585,6 +607,108 @@ bool Settings::sync(QString* error)
     {
         qCWarning(storageLog) << "Settings write failed";
         return failure(error, "write", _data->path, exception);
+    }
+}
+
+bool Settings::syncAsync(SaveQueue& queue, QString* error, std::function<QString()> beforeWrite)
+{
+    if (error)
+    {
+        error->clear();
+    }
+    if (_data->queue && _data->queue != &queue)
+    {
+        _data->queue->flush();
+    }
+    try
+    {
+        validatePath(_data->path);
+        if ((!_data->dirty && !beforeWrite) || (_data->pending && _data->queuedRevision == _data->revision))
+        {
+            return true;
+        }
+        const auto               bytes          = serialize(_data->root);
+        const auto               path           = _data->path;
+        const auto               revision       = _data->revision;
+        const std::weak_ptr<int> lifetime       = _data->lifetime;
+        const auto               digest         = QCryptographicHash::hash(bytes, QCryptographicHash::Sha256);
+        const auto               expectedDigest = _data->pending ? _data->queuedDigest : _data->diskDigest;
+        const bool               expectedExists = _data->pending || _data->diskExists;
+        const bool               baselineKnown  = _data->pending || _data->diskBaselineKnown;
+        if (!queue.enqueue(
+                [path, bytes, expectedDigest, expectedExists, baselineKnown, beforeWrite = std::move(beforeWrite)] {
+                    if (beforeWrite)
+                    {
+                        const auto failure = beforeWrite();
+                        if (!failure.isEmpty())
+                        {
+                            return failure;
+                        }
+                    }
+                    if (baselineKnown)
+                    {
+                        QFile      previous(path);
+                        const bool exists = previous.exists() || QFileInfo(path).isSymLink();
+                        QByteArray original;
+                        if (exists)
+                        {
+                            if (!previous.open(QIODevice::ReadOnly))
+                            {
+                                return QStringLiteral("Cannot verify %1: %2").arg(path, previous.errorString());
+                            }
+                            original = previous.read(MaxSettingsBytes + 1);
+                            if (previous.error() != QFileDevice::NoError || original.size() > MaxSettingsBytes)
+                            {
+                                return QStringLiteral("Cannot read bounded save baseline for %1").arg(path);
+                            }
+                        }
+                        if (exists != expectedExists
+                            || QCryptographicHash::hash(original, QCryptographicHash::Sha256) != expectedDigest)
+                        {
+                            return QStringLiteral("Cannot save %1: file changed externally").arg(path);
+                        }
+                    }
+                    if (!QDir().mkpath(QFileInfo(path).absolutePath()))
+                    {
+                        return QStringLiteral("Cannot create settings directory for %1").arg(path);
+                    }
+                    QSaveFile file(path);
+                    if (!file.open(QIODevice::WriteOnly) || file.write(bytes) != bytes.size() || !file.commit())
+                    {
+                        return QStringLiteral("Cannot save %1: %2").arg(path, file.errorString());
+                    }
+                    return QString {};
+                },
+                [this, lifetime, revision, bytes](const QString& failure) {
+                    if (lifetime.expired())
+                    {
+                        return;
+                    }
+                    --_data->pending;
+                    if (failure.isEmpty())
+                    {
+                        _data->diskDigest        = QCryptographicHash::hash(bytes, QCryptographicHash::Sha256);
+                        _data->diskExists        = true;
+                        _data->diskBaselineKnown = true;
+                        if (revision == _data->revision)
+                        {
+                            _data->dirty = false;
+                        }
+                    }
+                },
+                error))
+        {
+            return false;
+        }
+        _data->queue          = &queue;
+        _data->queuedRevision = revision;
+        _data->queuedDigest   = digest;
+        ++_data->pending;
+        return true;
+    }
+    catch (const std::exception& exception)
+    {
+        return failure(error, "prepare background write of", _data->path, exception);
     }
 }
 
@@ -635,6 +759,10 @@ std::optional<QByteArray> Settings::serializedContent(const QVariantMap& values,
 
 bool Settings::replaceSerialized(const QByteArray& bytes, QString* error, bool dirty)
 {
+    if (_data->queue)
+    {
+        _data->queue->flush();
+    }
     if (error)
     {
         error->clear();
@@ -655,6 +783,7 @@ bool Settings::replaceSerialized(const QByteArray& bytes, QString* error, bool d
         validateTree(root, remaining);
         validateEnvelope(root, _data->expectedInfo);
         _data->root.reset(root);
+        ++_data->revision;
         _data->dirty = dirty;
         if (!dirty)
         {
@@ -672,6 +801,10 @@ bool Settings::replaceSerialized(const QByteArray& bytes, QString* error, bool d
 
 bool Settings::diskUnchanged(QString* error) const
 {
+    if (_data->queue)
+    {
+        _data->queue->flush();
+    }
     if (error)
     {
         error->clear();
@@ -712,6 +845,10 @@ bool Settings::diskUnchanged(QString* error) const
 
 bool Settings::captureDiskBaseline(QString* error)
 {
+    if (_data->queue)
+    {
+        _data->queue->flush();
+    }
     if (error)
     {
         error->clear();
@@ -844,6 +981,7 @@ bool Settings::applyValues(QVariantMap values, QStringList removed, QString* err
         {
             serialize(candidate);
             _data->root.reset(candidate);
+            ++_data->revision;
             _data->dirty = true;
         }
         return true;

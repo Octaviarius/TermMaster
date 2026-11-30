@@ -1,11 +1,16 @@
 #include <QFile>
+#include <QScopeGuard>
 #include <QTemporaryDir>
+#include <QTimer>
 #include <QtTest>
+#include <Termaster/Core/SaveQueue.h>
 #include <Termaster/Core/Settings.h>
 #include <Termaster/Core/SettingsOverlay.h>
+#include <atomic>
 #include <cmath>
 #include <limits>
 #include <memory>
+#include <semaphore>
 #include <yaml-cpp/yaml.h>
 
 namespace
@@ -47,6 +52,151 @@ class SettingsTests : public QObject
     Q_OBJECT
 
 private:
+    Q_SLOT void asynchronousSavesPreserveNewerEditsAndDurabilityBarriers()
+    {
+        QTemporaryDir directory;
+        SaveQueue     queue;
+        Settings      settings(directory.filePath("async.yaml"));
+        QVERIFY(settings.setValue("value", 1));
+        QVERIFY(settings.syncAsync(queue));
+        QVERIFY(settings.setValue("value", 2));
+        queue.flush();
+        QVERIFY(settings.isDirty());
+        QCOMPARE(settings.value("value").toInt(), 2);
+        Settings saved(settings.filePath());
+        QVERIFY(saved.load());
+        QCOMPARE(saved.value("value").toInt(), 1);
+        QVERIFY(settings.syncAsync(queue));
+        QVERIFY(settings.setValue("value", 3));
+        QVERIFY(settings.sync());
+        queue.flush();
+        QVERIFY(saved.load());
+        QCOMPARE(saved.value("value").toInt(), 3);
+        QVERIFY(!settings.isDirty());
+    }
+
+    Q_SLOT void asynchronousWritesOrderAndDrainOnDestruction()
+    {
+        QTemporaryDir directory;
+        SaveQueue     queue;
+        const auto    path = directory.filePath("ordered.yaml");
+        {
+            Settings settings(path);
+            for (int value = 0; value < 32; ++value)
+            {
+                QVERIFY(settings.setValue("value", value));
+                QVERIFY(settings.syncAsync(queue));
+            }
+        }
+        Settings saved(path);
+        QVERIFY(saved.load());
+        QCOMPARE(saved.value("value").toInt(), 31);
+    }
+
+    Q_SLOT void asynchronousWritesRejectExternalChanges()
+    {
+        QTemporaryDir directory;
+        SaveQueue     queue;
+        QString       failure;
+        queue.setErrorHandler([&](const QString& error) { failure = error; });
+        Settings settings(directory.filePath("external.yaml"));
+        QVERIFY(settings.setValue("value", 1));
+        QVERIFY(settings.sync());
+        const auto external = envelope("value: 999");
+        QVERIFY(writeFile(settings.filePath(), external));
+        QVERIFY(settings.setValue("value", 2));
+        QVERIFY(settings.syncAsync(queue));
+        queue.flush();
+        QVERIFY(settings.isDirty());
+        QVERIFY(failure.contains("changed externally"));
+        QCOMPARE(readFile(settings.filePath()), external);
+    }
+
+    Q_SLOT void asynchronousWriteFailureRetainsDirtyOwner()
+    {
+        QTemporaryDir directory;
+        SaveQueue     queue;
+        QString       failure;
+        queue.setErrorHandler([&](const QString& error) { failure = error; });
+        Settings settings(directory.path());
+        QVERIFY(settings.setValue("value", 1));
+        QVERIFY(settings.syncAsync(queue));
+        queue.flush();
+        QVERIFY(settings.isDirty());
+        QVERIFY(failure.contains(directory.path()));
+        QVERIFY(!settings.sync());
+    }
+
+    Q_SLOT void saveQueueBoundsPendingWorkAndDrainsFollowupJobs()
+    {
+        SaveQueue                  queue;
+        std::counting_semaphore<4> release(0);
+        const auto                 drain   = qScopeGuard([&] {
+            release.release();
+            queue.flush();
+        });
+        std::atomic_bool           entered = false;
+        QVERIFY(queue.enqueue(
+            [&] {
+                entered = true;
+                release.acquire();
+                return QString {};
+            },
+            {}));
+        QTRY_VERIFY(entered.load());
+        int completions = 0;
+        for (int index = 0; index < 128; ++index)
+        {
+            QVERIFY(queue.enqueue([] { return QString {}; }, [&](const QString&) { ++completions; }));
+        }
+        QString error;
+        QVERIFY(!queue.enqueue([] { return QString {}; }, {}, &error));
+        QVERIFY(!error.isEmpty());
+        release.release();
+        queue.flush();
+        QCOMPARE(completions, 128);
+        bool followup = false;
+        QVERIFY(queue.enqueue([] { return QString {}; },
+                              [&](const QString&) {
+                                  QVERIFY(queue.enqueue([] { return QString {}; },
+                                                        [&](const QString&) { followup = true; }));
+                              }));
+        queue.flush();
+        QVERIFY(followup);
+    }
+
+    Q_SLOT void saveQueueKeepsGuiResponsiveAndCompletesOnOwnerThread()
+    {
+        SaveQueue                  queue;
+        std::counting_semaphore<4> release(0);
+        std::atomic_bool           entered   = false;
+        bool                       completed = false;
+        const auto                 drain     = qScopeGuard([&] {
+            release.release();
+            queue.flush();
+        });
+        auto*                      owner     = QThread::currentThread();
+        QVERIFY(queue.enqueue(
+            [&] {
+                entered = true;
+                release.acquire();
+                return QString {};
+            },
+            [&](const QString& error) {
+                QCOMPARE(QThread::currentThread(), owner);
+                QVERIFY(error.isEmpty());
+                completed = true;
+            }));
+        QTRY_VERIFY(entered.load());
+        bool timerFired = false;
+        QTimer::singleShot(0, [&] {
+            timerFired = true;
+            release.release();
+        });
+        QTRY_VERIFY(timerFired);
+        QTRY_VERIFY(completed);
+    }
+
     Q_SLOT void overlayPathReadsMatchMergedValues()
     {
         QTemporaryDir directory;

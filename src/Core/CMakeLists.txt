@@ -60,6 +60,8 @@ qt_add_library(${PROJECT_NAME} STATIC
     src/Gui/Action/ToolbarActionContainer.cpp
     inc/Termaster/Core/Settings.h
     src/Settings.cpp
+    inc/Termaster/Core/SaveQueue.h
+    src/SaveQueue.cpp
     inc/Termaster/Core/SettingsSchema.h
     src/SettingsSchema.cpp
     inc/Termaster/Core/Gui/Settings/SettingsFieldEditor.h
