@@ -58,6 +58,21 @@ private slots:
         Workspace saved(workspace.filePath(), base.node(""));
         QVERIFY(saved.load());
         QCOMPARE(saved.state().value("example").toInt(), 2);
+        QVERIFY(workspace.state().setValue("example", 3));
+        QVERIFY(workspace.syncAsync(queue));
+        const QVariantMap definition {
+            {    "id",          "queued"},
+            {  "name",          "Queued"},
+            {  "kind", "future.provider"},
+            {"source",    QVariantMap {}}
+        };
+        QVERIFY(workspace.setProcessorDefinition("queued", definition));
+        QVERIFY(workspace.sync());
+        queue.flush();
+        QVERIFY(saved.load());
+        QCOMPARE(saved.state().value("example").toInt(), 3);
+        QVERIFY(saved.processorDefinitions().contains("queued"));
+        QVERIFY(!QFileInfo::exists(WorkspaceFileTransaction::journalPath(workspace.filePath())));
     }
 
     void cleanSyncStillChecksValidatorAndPendingJournal()

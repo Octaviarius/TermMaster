@@ -236,3 +236,10 @@ last checkpoint and stacks before identifying the failed operation. See
 [FLOW-38 evidence](../../../docs/benchmarks/property-opening/README.md) for the
 reproduced baseline and repeated post-change checks. Report these as GUI
 responsiveness acceptance, not transport throughput.
+
+
+With queued ordinary persistence, `terminal.add.serial` measures request/UI
+construction latency and excludes the later disk commit. Main-window stages
+ending in `.request` measure accepted asynchronous close requests; full normal
+process exit remains the runner's completion criterion. Explicit `session.sync`
+and `saveSession` API probes still include their synchronous durability barriers.

@@ -101,7 +101,6 @@ private:
     bool     _ensureApplicationSettings(QString* error);
     bool     _rememberWorkspace(const Path& file, QString* error);
     bool     _activateWorkspace(std::unique_ptr<Workspace> workspace, QString* error);
-    bool     _saveChanges(QString* error);
     void     _updateWorkspace();
     bool     _prepareWorkspaceProcessors(Workspace& workspace, QString* error);
     void     _bindWorkspaceProcessors();

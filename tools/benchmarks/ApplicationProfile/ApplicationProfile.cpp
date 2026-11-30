@@ -1319,18 +1319,27 @@ int main(int argc, char** argv)
                     {           "ok",         terminal > 0}
                 });
                 saveReport();
-                measure("window.close.loaded", [&](QString&) { return app.mainWindow().close(); });
+                measure("window.close.loaded.request", [&](QString&) {
+                    app.mainWindow().close();
+                    return !app.mainWindow().isEnabled() || !app.mainWindow().isVisible();
+                });
                 return;
             }
             if (qEnvironmentVariableIsSet("TERMASTER_PROFILE_DOCK_ONLY"))
             {
                 dockProbe(app);
-                measure("window.close.loaded", [&](QString&) { return app.mainWindow().close(); });
+                measure("window.close.loaded.request", [&](QString&) {
+                    app.mainWindow().close();
+                    return !app.mainWindow().isEnabled() || !app.mainWindow().isVisible();
+                });
                 return;
             }
             if (qEnvironmentVariableIsSet("TERMASTER_PROFILE_CLOSE_ONLY"))
             {
-                measure("window.close.loaded", [&](QString&) { return app.mainWindow().close(); });
+                measure("window.close.loaded.request", [&](QString&) {
+                    app.mainWindow().close();
+                    return !app.mainWindow().isEnabled() || !app.mainWindow().isVisible();
+                });
                 return;
             }
             if (qEnvironmentVariableIsSet("TERMASTER_PROFILE_DISPLAY_COMPARE"))
@@ -1349,7 +1358,10 @@ int main(int argc, char** argv)
                     {"stage", "compare.target"},
                     {   "ok",            found}
                 });
-                measure("window.close.loaded", [&](QString&) { return app.mainWindow().close(); });
+                measure("window.close.loaded.request", [&](QString&) {
+                    app.mainWindow().close();
+                    return !app.mainWindow().isEnabled() || !app.mainWindow().isVisible();
+                });
                 return;
             }
             for (int i = 0; i < 20; ++i)
@@ -1396,7 +1408,10 @@ int main(int argc, char** argv)
                     }
                     break;
                 }
-                measure("window.close.loaded", [&](QString&) { return app.mainWindow().close(); });
+                measure("window.close.loaded.request", [&](QString&) {
+                    app.mainWindow().close();
+                    return !app.mainWindow().isEnabled() || !app.mainWindow().isVisible();
+                });
                 ApplicationProfileTrace::store().dump();
                 return;
             }
@@ -1482,10 +1497,11 @@ int main(int argc, char** argv)
                 serialProbe();
             }
             measure("workspace.close", [&](QString& e) { return app.closeWorkspace(&e); });
-            measure("window.close", [&](QString& e) {
-                if (!app.mainWindow().close())
+            measure("window.close.request", [&](QString& e) {
+                app.mainWindow().close();
+                if (app.mainWindow().isEnabled() && app.mainWindow().isVisible())
                 {
-                    e = "close rejected";
+                    e = "close request rejected";
                     return false;
                 }
                 return true;

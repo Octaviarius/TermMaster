@@ -47,6 +47,7 @@
 #include <Termaster/Core/Plugin/PluginManager.h>
 #include <Termaster/Core/Processing/NativeProcessors.h>
 #include <Termaster/Core/Processing/ProcessorRegistry.h>
+#include <Termaster/Core/SaveQueue.h>
 #include <Termaster/Core/Session.h>
 #include <Termaster/Core/Settings.h>
 #include <Termaster/Core/SettingsOverlay.h>
@@ -97,6 +98,7 @@ Q_LOGGING_CATEGORY(appSessionTrace, "termaster.app.session.trace", QtInfoMsg)
 
 struct App::Data
 {
+    SaveQueue                                       saves;
     ApplicationPaths                                paths;
     Logging                                         logging;
     Settings                                        defaults {QString {}};
@@ -134,6 +136,10 @@ struct App::Data
     QPointer<QAction>                               fullScreenAction;
     std::array<QPointer<QAction>, 10>               recentWorkspaces;
     std::array<QPointer<QAction>, 10>               recentSessions;
+    bool                                            closePending = false;
+    bool                                            closeReady   = false;
+    bool                                            shuttingDown = false;
+    QString                                         saveFailure;
     bool                                            settingsLoaded        = false;
     bool                                            applyingConfiguration = false;
     // Shutdown may still use commands, views, workspace and settings.
@@ -196,6 +202,11 @@ App::App(int& argc, char** argv, const Options& options) : QApplication(argc, ar
     setWindowIcon(QIcon(":/Termaster/App/IconOrange.png"));
 
     _data = std::make_unique<Data>(options);
+    _data->saves.setErrorHandler([this](const QString& error) {
+        _data->saveFailure = error;
+        qCWarning(appSettingsTrace).noquote() << error;
+        _data->window->showMessage(error);
+    });
     registerNativeProcessors(_data->plugins.processors(), "core.processing");
     _data->settingsWidgets.registerWidget("commandShortcuts", [this](const SettingsSchema::Field&, QWidget* parent) {
         return new ShortcutEditor(_data->commands, _data->shortcuts, parent);
@@ -244,6 +255,7 @@ App::App(int& argc, char** argv, const Options& options) : QApplication(argc, ar
             }
         },
         this);
+    _data->terminals->setSaveQueue(_data->saves);
     _data->terminals->setProcessorRegistry(_data->plugins.processors());
     connect(_data->terminals.get(),
             &TerminalController::compositionEditorRequested,
@@ -289,6 +301,9 @@ App::App(int& argc, char** argv, const Options& options) : QApplication(argc, ar
 
 App::~App()
 {
+    _data->shuttingDown = true;
+    _data->saves.flush();
+    _data->saves.setErrorHandler({});
     _data->help.reset();
     _closeSourceEditors();
     delete _data->lineflowWindow.data();
@@ -591,11 +606,59 @@ bool App::eventFilter(QObject* watched, QEvent* event)
 {
     if (watched == _data->window.get() && event->type() == QEvent::Close)
     {
-        QString error;
-        if (!_saveChanges(&error))
+        if (!_data->closeReady)
         {
             static_cast<QCloseEvent*>(event)->ignore();
-            _showError(error);
+            if (_data->closePending)
+            {
+                return true;
+            }
+            QString error;
+            _data->saveFailure.clear();
+            if (_data->lineflowWindow
+                && !_data->settings.setValue("settings/ui/lineflow/docks",
+                                             QString::fromLatin1(_data->lineflowWindow->dockLayout().toBase64()),
+                                             &error))
+            {
+                _showError(error);
+                return true;
+            }
+            if ((_data->session
+                 && !(_data->terminals->capturePresentation(&error) && _data->session->syncAsync(_data->saves, &error)))
+                || (_data->workspace && !_data->workspace->syncAsync(_data->saves, &error))
+                || !_data->settings.syncAsync(_data->saves, &error))
+            {
+                _showError(error);
+                return true;
+            }
+            _data->closePending = true;
+            _data->window->setEnabled(false);
+            _data->window->showMessage(tr("Saving…"));
+            if (!_data->saves.enqueue([] { return QString {}; },
+                                      [this](const QString&) {
+                                          if (_data->shuttingDown)
+                                          {
+                                              return;
+                                          }
+                                          _data->closePending = false;
+                                          _data->window->setEnabled(true);
+                                          if (!_data->saveFailure.isEmpty())
+                                          {
+                                              _data->window->showMessage(_data->saveFailure);
+                                              return;
+                                          }
+                                          // A state callback may have changed a newer revision during I/O.
+                                          _data->closeReady = !_data->settings.isDirty()
+                                                           && (!_data->session || !_data->session->isDirty())
+                                                           && (!_data->workspace || !_data->workspace->isDirty());
+                                          _data->window->close();
+                                      },
+                                      &error))
+            {
+                _data->closePending = false;
+                _data->window->setEnabled(true);
+                _showError(error);
+            }
             return true;
         }
 
@@ -646,7 +709,10 @@ void App::_setupActions()
     _data->saveAction->setToolTip(tr("Save the current workspace"));
     connect(_data->saveAction, &QAction::triggered, this, [this]() {
         QString error;
-        if (!saveWorkspace(&error))
+        if (!_data->workspace
+            || (_data->session
+                && !(_data->terminals->capturePresentation(&error) && _data->session->syncAsync(_data->saves, &error)))
+            || !_data->workspace->syncAsync(_data->saves, &error))
         {
             _showError(error);
         }
@@ -723,7 +789,8 @@ void App::_setupActions()
     _data->saveSessionAction->setToolTip(tr("Save the current session"));
     connect(_data->saveSessionAction, &QAction::triggered, this, [this] {
         QString error;
-        if (!saveSession(&error))
+        if (!_data->session
+            || !(_data->terminals->capturePresentation(&error) && _data->session->syncAsync(_data->saves, &error)))
         {
             _showError(error);
         }
@@ -1294,23 +1361,6 @@ bool App::_activateWorkspace(std::unique_ptr<Workspace> candidate, QString* erro
     return true;
 }
 
-bool App::_saveChanges(QString* error)
-{
-    if (_data->lineflowWindow
-        && !_data->settings.setValue("settings/ui/lineflow/docks",
-                                     QString::fromLatin1(_data->lineflowWindow->dockLayout().toBase64()),
-                                     error))
-    {
-        return false;
-    }
-
-    if (_data->workspace && !saveWorkspace(error))
-    {
-        return false;
-    }
-    return !_data->settings.isDirty() || _data->settings.sync(error);
-}
-
 bool App::_prepareWorkspaceProcessors(Workspace& workspace, QString* error)
 {
     const auto validate = [this](const QVariantMap& values, QString* error) {
@@ -1338,7 +1388,7 @@ void App::_bindWorkspaceProcessors()
             }
             return false;
         }
-        return workspace->sync(error);
+        return workspace->syncAsync(_data->saves, error);
     });
     _data->terminals->setProcessorFavorites(*_data->processorFavorites);
 
@@ -2006,7 +2056,7 @@ void App::_showSettings(SettingsContext context)
                         }
                         return false;
                     }
-                    if (!_data->settings.sync(error))
+                    if (!_data->settings.syncAsync(_data->saves, error))
                     {
                         return false;
                     }
@@ -2014,14 +2064,15 @@ void App::_showSettings(SettingsContext context)
                 }
                 if (context == SettingsContext::Workspace)
                 {
-                    return _data->workspace && _data->workspace->sync(error);
+                    return _data->workspace && _data->workspace->syncAsync(_data->saves, error);
                 }
                 if (context == SettingsContext::Terminal)
                 {
                     auto* dialog = _data->settingsWindows.value(context).data();
                     return dialog && _data->terminals->saveSettings(*dialog, error);
                 }
-                return _data->session && (_data->terminals->capturePresentation(error) && _data->session->sync(error));
+                return _data->session
+                    && (_data->terminals->capturePresentation(error) && _data->session->syncAsync(_data->saves, error));
             },
             context == SettingsContext::Terminal ? _data->terminals->selectedWindow() : _data->window.get());
         dialog->setAttribute(Qt::WA_DeleteOnClose);
