@@ -31,11 +31,10 @@ content:
   properties:
     format:
       type: string
-      title: Date/time format
+      title: Date and time format
       description: "Qt date/time format for {datetime}: yyyy-MM-dd HH:mm:ss.zzz. Single-quoted words are literal. Unused variables are not evaluated."
       maxLength: 512
       default: 'yyyy-MM-dd HH:mm:ss.zzz'
-      x-group: timestamp
       x-order: 1
     timeZone:
       type: string
@@ -45,7 +44,6 @@ content:
       x-widget-options:
         variantTitles: {local: Local, utc: UTC}
       default: local
-      x-group: timestamp
       x-order: 2
     template:
       type: string
@@ -53,11 +51,7 @@ content:
       description: 'Fields: {datetime}, {unix:.6f}, {unix_ms}, {unix_us}, {unix_ns}, {steady:.6f}, {steady_ms}, {steady_us}, {steady_ns}, {index:03}, {packet}. steady measures boot-relative time including sleep. Braces: {{ }}. Byte escapes: \e \r \n \t \0 \\ \xHH. ANSI example: \e[90m[{datetime}]\e[0m {packet}.'
       maxLength: 4096
       default: '[{datetime}] {packet}'
-      x-group: timestamp
       x-order: 3
-  x-groups:
-    - id: timestamp
-      title: Timestamp
 )";
 }
 
