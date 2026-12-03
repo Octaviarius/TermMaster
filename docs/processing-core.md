@@ -567,3 +567,9 @@ was updated for the Date/time format caption; the help suites and five final
 affected suites passed. Native capture checks passed at both scales. Automated
 descriptor comparison confirmed unchanged enum values, defaults and numeric
 constraints. Final Release and Debug application builds completed.
+
+### FLOW-43: Flat Timestamp properties
+
+Timestamp fields appear directly under the node in the terminal property table.
+The Date and time format caption avoids the slash used for property hierarchy.
+Existing setting keys and the live preview are retained.
