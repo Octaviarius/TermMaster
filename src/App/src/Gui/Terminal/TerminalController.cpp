@@ -741,7 +741,10 @@ bool TerminalController::eventFilter(QObject* watched, QEvent* event)
     }
     auto*              key = static_cast<QKeyEvent*>(event);
     const QKeySequence pressed(key->keyCombination());
-    if ((key->modifiers() & (Qt::ControlModifier | Qt::ShiftModifier)) == (Qt::ControlModifier | Qt::ShiftModifier))
+    const auto         modifiers   = key->modifiers();
+    const bool         altShortcut = modifiers.testFlag(Qt::AltModifier) && !modifiers.testFlag(Qt::ControlModifier);
+    if (altShortcut
+        || (modifiers & (Qt::ControlModifier | Qt::ShiftModifier)) == (Qt::ControlModifier | Qt::ShiftModifier))
     {
         _shortcutCandidate    = display;
         _shortcutCandidateKey = key->key();

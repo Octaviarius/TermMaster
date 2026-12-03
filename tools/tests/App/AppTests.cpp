@@ -6853,6 +6853,16 @@ content:
         display->setFocus();
         QTRY_COMPARE(QApplication::activeWindow(), &_app.mainWindow());
         QTRY_VERIFY(display->hasFocus());
+        // Qt sees Cyrillic keys during ShortcutOverride and resolves the Latin
+        // shortcut only after the focused terminal leaves the event unclaimed.
+        for (const auto letter : {u'С', u'М', u'Ч'})
+        {
+            QKeyEvent overrideEvent(QEvent::ShortcutOverride, letter, Qt::AltModifier, QString(QChar(letter)));
+            overrideEvent.ignore();
+            QApplication::sendEvent(display, &overrideEvent);
+            QVERIFY(!overrideEvent.isAccepted());
+        }
+
         constexpr auto connectionModifiers = Qt::ControlModifier | Qt::ShiftModifier;
         QSignalSpy     output(display, &TerminalDisplay::outputBytes);
         const auto     toggleInput = [&] {

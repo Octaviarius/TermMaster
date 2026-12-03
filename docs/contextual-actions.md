@@ -139,3 +139,7 @@ passed at scale factors 1 and 2; menu references show the new bulk group at
 [100%](images/terminal-controls/1x/TerminalMenu.png) and
 [200%](images/terminal-controls/2x/TerminalMenu.png). No hardware or external
 network connection is needed for these added checks.
+
+Terminal displays leave Alt shortcuts to Qt's layout-aware shortcut matching.
+Unbound Alt input is still delivered to the terminal. Ctrl+Alt remains available
+for AltGr input unless an explicit shortcut claims it.
