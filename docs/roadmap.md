@@ -919,7 +919,7 @@ checking it off. Keep the outstanding PERF-42 Debug link check visible separatel
 - [x] **TERM-47 Periodic sender Stop behavior** (P2 · V-02)
   Confirm periodic Stop visibility and align the
   assertion and capture. Verify cancellation without replay in both test paths.
-- [ ] **BUILD-3 Standalone ProcessingProfile linkage** (P2 · V-03)
+- [x] **BUILD-3 Standalone ProcessingProfile linkage** (P2 · V-03)
   Resolve standalone ProcessingProfile Qt Help
   linkage and reproduce all 205 records with the documented build commands.
 - [ ] **DOCS-1 Connection retry and processing mode guidance** (P2 · A-05)

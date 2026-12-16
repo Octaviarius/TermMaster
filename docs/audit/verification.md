@@ -25,7 +25,11 @@ one synthetic CRLF command, a visible enabled Stop, cancellation and no replay
 past the next interval. Release passed ordinary offscreen and capture-enabled
 offscreen and native Windows runs at 100% and native Windows at 200%.
 
-**V-03, reproduced.** The documented standalone ProcessingProfile link failed with 39 unresolved symbols involving Qt Help after Core linked HelpBrowser. Passing Qt6Help.lib at configure time fixed the diagnostic build. No production CMake target was changed. The optional benchmark graph gained AuditProfile.
+**V-03, resolved in BUILD-3.** The original standalone link failed on Qt Help
+symbols from Core. ProcessingProfile now links Qt6::Help directly. A fresh Ninja
+Release configuration with the existing MSVC Core archive needed no linker
+override. All 41 cases ran five times and all 205 records matched the original
+[baseline](benchmarks/Native.csv) outside the elapsed time column.
 
 ## Commands
 
@@ -76,11 +80,11 @@ try {
 The final probe also records post-load switching. Compare that variant to Full.json. Gui1–3 were collected before the extra switches. Soak private memory is sampled every 100 rounds within each 250-round block. Application data, workspaces and session files use temporary directories. The restart subprocess receives only a marked synthetic fixture with all connected snapshots false.
 
 ```powershell
-cmake -S tools/benchmarks/ProcessingProfile -B build/AuditNative -G Ninja `
-    -DCMAKE_BUILD_TYPE=Release -DCMAKE_PREFIX_PATH=$env:TERMASTER_QT_ROOT `
-    "-DCMAKE_EXE_LINKER_FLAGS=$env:TERMASTER_QT_ROOT/lib/Qt6Help.lib"
-cmake --build build/AuditNative
-& build/AuditNative/ProcessingProfile.exe > build/Native.csv
+cmake --build $b --target Core
+cmake -S tools/benchmarks/ProcessingProfile -B build/Phase1Native -G Ninja `
+    -DCMAKE_BUILD_TYPE=Release -DCMAKE_PREFIX_PATH=$env:TERMASTER_QT_ROOT
+cmake --build build/Phase1Native
+& build/Phase1Native/ProcessingProfile.exe > build/Native.csv
 & "$b/CodeflowProfile.exe" > build/Codeflow.json
 & "$b/benchmarks/CodeflowEmbedded/CodeflowEmbeddedProfile.exe" --iterations 500 > build/Embedded.json
 ```
