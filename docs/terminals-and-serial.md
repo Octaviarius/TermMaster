@@ -33,13 +33,8 @@ PluginManager remains responsible for dependencies and reverse-order shutdown.
 Each session object has a stable UUID, mutable human-readable name, terminal type,
 plugin ID and settings map. Empty creation names use the first available `Terminal N`
 name. Unknown or unavailable object types remain persisted and inactive.
-Saving a session snapshots each live terminal's requested connection as a boolean
-`objects/<id>/connected` before devices are closed. Loading the session or enabling
-its plugin reconstructs recognized terminals, then resumes saved connection requests.
-New terminals and absent flags remain disconnected. Opening, failed and temporarily
-unavailable devices retain an active request and resume the backend's retry policy.
-Explicit Stop, a naturally exited console process or closing a tab clears the request. Closing a tab
-releases runtime resources and retains its saved definition for session reopening.
+Session restoration follows [APP-35](#app-35-persist-requested-connection-state).
+Closing a tab releases runtime resources and retains its saved definition for reopening.
 Session/workspace replacement releases runtime objects before their settings owners.
 
 Effective settings are borrowed live overlays:
@@ -289,8 +284,8 @@ I/O, resource release and pending-byte handling remain backend responsibilities.
 
 Stop clears intent before closing the backend and cancels the timer. Runtime
 removal, session/workspace closure and module unload destroy the timer before
-releasing the device. Intent is runtime state. Session restoration requests Start only for terminals
-whose saved actual connection was open. Automatic recovery never replays
+releasing the device. [APP-35](#app-35-persist-requested-connection-state)
+defines which requests resume on restoration. Automatic recovery never replays
 keyboard data or pending output from the broken connection.
 
 The selected terminal's Start action is disabled while connection is requested;
@@ -368,13 +363,8 @@ Native 1280 × 800 references: [Terminal menu](images/TerminalMenu.png) and
 
 ## APP-32: Connection snapshots
 
-Session save, workspace replacement and normal application exit snapshot actual
-connections before releasing runtime devices. A closed view explicitly clears its
-snapshot; temporarily unavailable providers retain their saved values. Restoring
-opens only newly reconstructed terminals after layout, callbacks and processing
-are ready. Failed restoration follows the existing backend retry/error contract;
-it does not prevent other terminals from restoring or replay pending output.
-Snapshots contain no transport payload, screen history or queued sends.
+Historical milestone. [APP-35](#app-35-persist-requested-connection-state)
+supersedes the original open-state criterion for restoration.
 
 Verification uses synthetic devices for mixed open/closed/failed/closed-view
 sessions, provider unload/reload and process-exit persistence with detached tabs.
@@ -387,15 +377,21 @@ No hardware or external network was used.
 
 ## APP-35: Persist requested connection state
 
-Connection snapshots now persist the existing runtime request rather than testing
-whether the backend is physically Open. A requested but unavailable port therefore
-resumes connection attempts after session/workspace restoration. The `connected`
-boolean remains the single persisted flag; no parallel actual-state field or
-compatibility reader is introduced. Physical state remains transient diagnostics.
+Session save, workspace replacement and normal exit capture each live terminal's
+connection request in `objects/<id>/connected` before releasing devices. An opening,
+failed or temporarily unavailable device retains an active request. An unavailable
+provider keeps its saved value. Physical state is transient. Snapshots exclude
+payloads, screen history and queued sends.
 
-Release acceptance covers first-open failure, retries after workspace reopening,
-successful recovery when the synthetic device becomes available, explicit Stop
-remaining disabled across another reopen, mixed open/failed/closed views and
-provider unload/reload. No payload is replayed during recovery. A previously saved
-false flag does not contain enough information to reconstruct discarded intent;
-starting that terminal again establishes the request for future saves.
+After session load or provider activation, resume a saved true request once the
+terminal layout, callbacks and processing are ready. Retry failures independently
+without replaying output. New terminals and absent flags start disconnected.
+Explicit Stop, natural console exit and closing a view clear the request.
+
+[Failed first open and workspace reopen](../tools/tests/App/AppTests.cpp#L7122)
+covers retry, recovery and Stop across another reopen. See also
+[mixed requests and provider reload](../tools/tests/App/AppTests.cpp#L7180)
+and [process exit persistence](../tools/tests/App/AppTests.cpp#L548).
+
+A previously saved false flag cannot recover discarded intent. Starting the
+terminal again establishes the request for future saves.

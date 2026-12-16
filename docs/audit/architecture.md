@@ -63,7 +63,11 @@ The scan found 75 **overlapping** ten-line windows repeated across files after e
 
 ### Documentation drift and tests
 
-[Terminal processing](../terminal-processing.md) matches the executable. The repository instructions still describe separate Simplex/Duplex settings. Likewise [connection intent](../terminals-and-serial.md#app-35-persist-requested-connection-state) and the device-loss tests describe desired state and automatic retry. Older actual-connected wording in the same document and AGENTS is unsafe guidance when diagnosing restoration. Align instructions and screenshots before designing new persistence behavior. Preserve the current format. The standalone ProcessingProfile target also needs a Qt Help link with this Core archive (V-03).
+DOCS-1 resolved the AUDIT-1 guidance conflicts in [repository instructions](../../AGENTS.md).
+The active contracts cover [2x2 terminal selection](../terminal-processing.md)
+and [saved retry intent](../terminals-and-serial.md#app-35-persist-requested-connection-state).
+APP-32 describes historical behavior. BUILD-3 resolved the separate
+[Qt Help linkage issue](verification.md) in ProcessingProfile.
 
 [Release verification](verification.md) covers parser, screen, graphics, transports, lifecycle, graph limits, schema, transaction, plugin and GUI boundaries. The opt-in capture failures show why a passed default suite alone cannot establish visual coverage. The most useful additions are a deferred-delete editor reopen test, blocked-factory responsiveness check, memory and close budgets for filled history, and a public plugin consumer test that exercises the same ten authoring examples through registration and unload.
 

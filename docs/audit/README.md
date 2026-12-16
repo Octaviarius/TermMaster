@@ -4,6 +4,11 @@
 
 Baseline `284db50`. Windows Release, Qt 6.12.0 and MSVC x64. No production source, UI, data format or runtime architecture changes. All findings refer to this checkout and synthetic fixtures.
 
+The assessment below records the original baseline. Phase 1 resolved
+[the three diagnostic failures](verification.md#optional-capture-and-diagnostic-failures)
+and [the guidance conflict](architecture.md#documentation-drift-and-tests).
+Track subsequent changes in the [roadmap](../roadmap.md#audit-follow-up).
+
 ## Decision summary
 
 | Area | Expert score | Reason and evidence |

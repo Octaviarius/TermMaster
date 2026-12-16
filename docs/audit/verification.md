@@ -9,11 +9,14 @@
 - A separate native Windows run at each of 100%, 125%, 150% and 200% returned QtTest totals of 8/8 AppTests, 4/4 TerminalProcessingTests and 3/3 LineflowEditorTests including setup/cleanup. Another 100% run passed 12/12 lifecycle, shortcuts, settings, help, retry and node-removal cases including setup/cleanup. Native processing and Codeflow captures passed separately.
 - All 10 Python and 10 native transformations were verified again during review. All four Qt SVG atlases were reproduced byte-for-byte. The static scan covers production .cpp files only.
 
+The phase 1 Release rerun passed 73 of 73 CTest suites in 122.27 s.
+The opt-in capture and standalone checks below ran separately.
+
 ## Optional capture and diagnostic failures
 
 **V-01, reproduced in AUDIT-1 and resolved in FLOW-44.** The opt-in `TERMASTER_INPLACE_CAPTURE` path exited with Windows access violation 0xc0000005 when run alone. Four combined scale runs stopped in the same case after the processing strip was saved and before InplaceEditor.png. The combined offscreen suite exited 0xc0000374, which is not independently attributed to one assertion. A separate local CDB run reached a first-chance access violation in `Qt6Widgets!QWidget::grab+0x4c` called by AppTests. Release symbols did not resolve the exact calling source line. No dump, user paths or process memory are included.
 
-The [fixture](../../tools/tests/App/AppTests.cpp#L6632) now waits for destruction
+The [fixture](../../tools/tests/App/AppTests.cpp#L6653) now waits for destruction
 through QPointer before reopening. The ordinary test checks a fresh visible editor
 and the capture checks it again after event processing. Release passed 20 consecutive
 isolated captures each on Windows and offscreen Qt. The original crash was isolated
