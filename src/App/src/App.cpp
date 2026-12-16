@@ -14,7 +14,9 @@
 #include "Gui/Terminal/TerminalController.h"
 #include "Processing/WorkspaceProcessingEdit.h"
 
+#include <QCache>
 #include <QCloseEvent>
+#include <QCryptographicHash>
 #include <QDialog>
 #include <QDir>
 #include <QElapsedTimer>
@@ -60,31 +62,83 @@
 
 namespace
 {
-std::optional<QString> nextSessionName(Workspace& workspace, QString* error)
+struct SessionLabel
+{
+    QByteArray digest;
+    QString    name;
+};
+
+using SessionLabels = QCache<QString, SessionLabel>;
+
+std::optional<QString> sessionLabel(Workspace&     workspace,
+                                    SessionLabels& cache,
+                                    const QString& id,
+                                    const Path&    directory,
+                                    QString*       error)
+{
+    const auto path = directory.join("session.yaml").toString();
+    const auto key  = id + "/" + path;
+    QByteArray digest;
+    // Cache labels only for small regular manifests. A timestamp alone misses
+    // same-size edits on filesystems with coarse modification times.
+    const QFileInfo info(path);
+    if (info.isFile() && !info.isSymLink() && !info.isJunction())
+    {
+        QFile file(path);
+        if (file.open(QIODevice::ReadOnly))
+        {
+            constexpr int limit = 64 * 1024;
+            const auto    bytes = file.read(limit + 1);
+            if (file.error() == QFileDevice::NoError && bytes.size() <= limit)
+            {
+                digest = QCryptographicHash::hash(bytes, QCryptographicHash::Sha256);
+                if (const auto* cached = cache.object(key); cached && cached->digest == digest)
+                {
+                    return cached->name;
+                }
+            }
+        }
+    }
+
+    Session session(directory, workspace.settings());
+    if (!session.load(error))
+    {
+        return std::nullopt;
+    }
+    if (session.id() != id)
+    {
+        if (error)
+        {
+            *error = QObject::tr("Session document ID does not match its catalog entry: %1").arg(id);
+        }
+        return std::nullopt;
+    }
+    QFile verified(path);
+    if (!digest.isEmpty() && verified.open(QIODevice::ReadOnly)
+        && QCryptographicHash::hash(verified.read(65537), QCryptographicHash::Sha256) == digest
+        && verified.error() == QFileDevice::NoError && session.diskUnchanged())
+    {
+        cache.insert(key, new SessionLabel {digest, session.name()});
+    }
+    return session.name();
+}
+
+std::optional<QString> nextSessionName(Workspace& workspace, SessionLabels& cache, QString* error)
 {
     QSet<QString> occupied;
-    const auto    entries = workspace.sessions().values();
+    const auto    entries = workspace.sessionDirectories(error);
+    if (entries.size() != workspace.sessions().values().size())
+    {
+        return std::nullopt;
+    }
     for (auto entry = entries.cbegin(); entry != entries.cend(); ++entry)
     {
-        const auto directory = workspace.sessionDirectory(entry.key(), error);
-        if (!directory)
+        const auto label = sessionLabel(workspace, cache, entry.key(), entry.value(), error);
+        if (!label)
         {
             return std::nullopt;
         }
-        Session session(*directory, workspace.settings());
-        if (!session.load(error))
-        {
-            return std::nullopt;
-        }
-        if (session.id() != entry.key())
-        {
-            if (error)
-            {
-                *error = QObject::tr("Session document ID does not match its catalog entry: %1").arg(entry.key());
-            }
-            return std::nullopt;
-        }
-        occupied.insert(session.name());
+        occupied.insert(*label);
     }
     return numberedName("Session", occupied);
 }
@@ -100,6 +154,7 @@ Q_LOGGING_CATEGORY(appSessionTrace, "termaster.app.session.trace", QtInfoMsg)
 struct App::Data
 {
     SaveQueue                                       saves;
+    SessionLabels                                   labels {512};
     ApplicationPaths                                paths;
     Logging                                         logging;
     Settings                                        defaults {QString {}};
@@ -1723,7 +1778,7 @@ bool App::createSession(const QString& requestedName, QString* error)
     {
         return false;
     }
-    const auto generated = requestedName.isEmpty() ? nextSessionName(*_data->workspace, error) :
+    const auto generated = requestedName.isEmpty() ? nextSessionName(*_data->workspace, _data->labels, error) :
                                                      std::optional<QString>(requestedName);
     if (!generated)
     {
@@ -1999,7 +2054,7 @@ void App::_chooseNewSession()
         return;
     }
     QString    error;
-    const auto defaultName = nextSessionName(*_data->workspace, &error);
+    const auto defaultName = nextSessionName(*_data->workspace, _data->labels, &error);
     if (!defaultName)
     {
         _showError(error);
@@ -2028,26 +2083,17 @@ void App::_chooseSession()
     {
         return;
     }
-    const auto ids = _data->workspace->sessionIds();
-    if (ids.isEmpty())
+    const auto catalog = _data->workspace->sessionDirectories();
+    if (catalog.isEmpty())
     {
         _data->window->showMessage(tr("This workspace has no saved sessions."));
         return;
     }
     QList<SessionPicker::Entry> entries;
-    for (const auto& id : ids)
+    for (auto entry = catalog.cbegin(); entry != catalog.cend(); ++entry)
     {
-        QString name = tr("Unavailable session");
-        if (const auto directory = _data->workspace->sessionDirectory(id))
-        {
-            Session candidate(*directory, _data->workspace->settings());
-            QString error;
-            if (candidate.load(&error))
-            {
-                name = candidate.name();
-            }
-        }
-        entries.append({name, id});
+        const auto name = sessionLabel(*_data->workspace, _data->labels, entry.key(), entry.value(), nullptr);
+        entries.append({name.value_or(tr("Unavailable session")), entry.key()});
     }
     SessionPicker picker(entries, _data->window.get());
     if (picker.exec() != QDialog::Accepted)

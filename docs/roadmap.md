@@ -969,7 +969,7 @@ Use the same host, build flags, traffic and view counts for comparisons.
 
 #### Session catalog
 
-- [ ] **PERF-49 Session selection and name generation** (P1 · P-05)
+- [x] **PERF-49 Session selection and name generation** (P1 · P-05)
   Reduce warm median time for both selection and
   name generation below 75 ms at 100 sessions. Revalidate path and UUID on open.
   Cover duplicate names, external renames, missing, unreadable and corrupt files.

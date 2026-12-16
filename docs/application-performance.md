@@ -975,3 +975,15 @@ retained its original pointer and the borrowed one copied once at admission.
 Qt 6 raw views and literals have zero capacity. Oversized allocations also copy
 to avoid retaining a large reserve. The trace excludes provider internals.
 Routing, threaded processor, catalog and gate suites passed.
+
+## PERF-49 · reuse validated session labels across prompts
+
+The session catalog resolves its common root once per enumeration. Up to 512
+labels are cached by path, ID and SHA-256 for regular manifests up to 64 KiB.
+Opening a different session still validates its current directory, document
+and identity. Large documents use the ordinary load path.
+Windows Release AuditProfile with TERMASTER_AUDIT_CATALOG=1 measured warm
+medians of 67.1 ms for Open and 65.5 ms for New at 100 sessions. The initial
+picker took 157.3 ms. Four App cases and the workspace and session suites
+covered same-size renames, duplicate names, wrong IDs, corrupt data,
+non-file paths and missing files.
