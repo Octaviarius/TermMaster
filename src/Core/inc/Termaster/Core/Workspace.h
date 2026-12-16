@@ -54,6 +54,7 @@ public:
     Q_SIGNAL void       processorsChanged();
     Path                sessionsDirectory() const;
     QStringList         sessionIds() const;
+    QMap<QString, Path> sessionDirectories(QString* error = nullptr) const;
     std::optional<Path> sessionDirectory(const QString& id, QString* error = nullptr) const;
     bool                registerSession(const QString& id, const Path& directory, QString* error = nullptr);
     /** Removes catalog and history references without deleting session files. */

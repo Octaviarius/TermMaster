@@ -69,7 +69,10 @@ std::optional<QString> resolvedMissingPath(QString path, QString* error)
     return QDir::cleanPath(canonical + "/" + suffix.join('/'));
 }
 
-std::optional<Path> catalogDirectory(const Path& file, const QVariant& value, QString* error)
+std::optional<Path> catalogDirectory(const Path&     file,
+                                     const QVariant& value,
+                                     QString*        error,
+                                     const QString&  resolvedRoot = {})
 {
     if (value.typeId() != QMetaType::QString)
     {
@@ -87,7 +90,8 @@ std::optional<Path> catalogDirectory(const Path& file, const QVariant& value, QS
     }
     const auto root          = file.parent().join("sessions");
     const auto path          = file.parent().join(relative).absolute();
-    const auto canonicalRoot = resolvedMissingPath(root.toString(), error);
+    const auto canonicalRoot = resolvedRoot.isEmpty() ? resolvedMissingPath(root.toString(), error) :
+                                                        std::optional<QString>(resolvedRoot);
     const auto canonicalPath = resolvedMissingPath(path.toString(), error);
     if (!canonicalRoot || !canonicalPath)
     {
@@ -614,14 +618,34 @@ Path Workspace::sessionsDirectory() const
 
 QStringList Workspace::sessionIds() const
 {
-    QStringList result;
-    const auto  entries = _settings->value("sessions").toMap();
+    return sessionDirectories().keys();
+}
+
+QMap<QString, Path> Workspace::sessionDirectories(QString* error) const
+{
+    if (error)
+    {
+        error->clear();
+    }
+    QMap<QString, Path> result;
+    const auto          entries = _settings->value("sessions").toMap();
+    if (entries.isEmpty())
+    {
+        return result;
+    }
+    const auto root = resolvedMissingPath(sessionsDirectory().toString(), error);
+    if (!root)
+    {
+        return result;
+    }
     for (auto entry = entries.cbegin(); entry != entries.cend(); ++entry)
     {
-        if (validSessionId(entry.key(), nullptr) && entry.value().typeId() == QMetaType::QVariantMap
-            && catalogDirectory(_file, entry.value().toMap().value("directory"), nullptr))
+        if (validSessionId(entry.key(), error))
         {
-            result.append(entry.key());
+            if (const auto path = catalogDirectory(_file, entry.value().toMap().value("directory"), error, *root))
+            {
+                result.insert(entry.key(), *path);
+            }
         }
     }
     return result;

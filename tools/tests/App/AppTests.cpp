@@ -7393,6 +7393,56 @@ content:
         QCOMPARE(probe->attempts.load(), closedAttempts);
     }
 
+    Q_SLOT void catalogRefreshesExternalEditsAndRejectsBrokenIdentities()
+    {
+        QTemporaryDir temporary;
+        QString       error;
+        const auto    cleanup = qScopeGuard([&] { _closeTemporaryWorkspace(); });
+        QVERIFY(_app.createWorkspace(Path(temporary.filePath("Labels.termaster")), "Labels", &error));
+        QVERIFY(_app.createSession("Session 1", &error));
+        const auto id   = _app.session()->id();
+        const auto path = _app.session()->filePath().toString();
+        QVERIFY(_app.closeSession(&error));
+        auto label = [&] {
+            QString observed;
+            QTimer::singleShot(0, this, [&] {
+                auto* picker = qobject_cast<QDialog*>(QApplication::activeModalWidget());
+                QVERIFY(picker);
+                if (auto* combo = picker->findChild<QComboBox*>("sessionChoice"))
+                {
+                    observed = combo->currentText();
+                }
+                picker->reject();
+            });
+            _app.commands().find("Session.Open")->actions().first()->trigger();
+            return observed;
+        };
+        QCOMPARE(label(), QString("Session 1"));
+        QFile file(path);
+        QVERIFY(file.open(QIODevice::ReadOnly));
+        const auto original = file.readAll();
+        file.close();
+        auto replace = [&](const QByteArray& bytes) {
+            QVERIFY(file.open(QIODevice::WriteOnly | QIODevice::Truncate));
+            QCOMPARE(file.write(bytes), bytes.size());
+            file.close();
+        };
+        replace(QByteArray(original).replace("Session 1", "Session 2"));
+        QCOMPARE(label(), QString("Session 2"));
+        replace(QByteArray(original).replace(id.toUtf8(), QUuid::createUuid().toString(QUuid::WithoutBraces).toUtf8()));
+        QCOMPARE(label(), QString("Unavailable session"));
+        QVERIFY(!_app.openSession(id, &error));
+        replace("broken: [");
+        QCOMPARE(label(), QString("Unavailable session"));
+        QVERIFY(!_app.createSession({}, &error));
+        QVERIFY(file.remove());
+        QVERIFY(QDir().mkdir(path));
+        QCOMPARE(label(), QString("Unavailable session"));
+        QVERIFY(!_app.openSession(id, &error));
+        QVERIFY(QDir().rmdir(path));
+        QCOMPARE(label(), QString("Unavailable session"));
+    }
+
     Q_SLOT void pluginWindowLifecycle()
     {
         auto* action = _app.commands().find("Application.Plugins")->actions().first();
