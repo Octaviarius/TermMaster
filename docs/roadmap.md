@@ -1013,7 +1013,7 @@ run the independent evaluations in phase 4.
 
 ### Phase 3. Refine workflows and simplify implementation
 
-- [ ] **PERF-50 Lineflow dispatch throughput** (P2 · LF-01)
+- [x] **PERF-50 Lineflow dispatch throughput** (P2 · LF-01)
   Use FLOW-48 to profile one and two nodes.
   Consider opt-in batching only for compatible workloads with at least 20%
   throughput gain, preserved packet boundaries, output order and cancellation.

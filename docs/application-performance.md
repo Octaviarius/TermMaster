@@ -987,3 +987,20 @@ medians of 67.1 ms for Open and 65.5 ms for New at 100 sessions. The initial
 picker took 157.3 ms. Four App cases and the workspace and session suites
 covered same-size renames, duplicate names, wrong IDs, corrupt data,
 non-file paths and missing files.
+
+## PERF-50 · compare matched one and two node Lineflow dispatch
+
+Run `tools/benchmarks/CodeflowEmbedded/RunComparison.py <exe> --dispatch
+--iterations 300 --output <local.json>` with the Release CodeflowEmbeddedProfile.
+The [48 medians](audit/benchmarks/Dispatch.json) use three rotated backend
+orders. The one-node and two-node cases both run through Lineflow with
+native Bypass or the public Pass.py example. Direct and threaded cases
+check one numbered binary packet at a time, output bytes, lane, count and
+cancellation. Paired controls remain outside this table.
+
+At 16 bytes, threaded one/two-node rates in packets/s were 5348/5245 native,
+3564/2666 embedded and 1981/1218 process. At 1 KiB they were 5178/5268,
+3316/2613 and 1994/1226. Second-node cost dominates packet-size differences
+for Python in this range. These serial measurements establish no compatible
+batching gain of 20% or cancellation parity with outstanding batches. Keep
+the existing single-packet contract and backend selection.
