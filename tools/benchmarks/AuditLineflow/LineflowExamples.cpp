@@ -163,12 +163,17 @@ int main(int argc, char** argv)
                                                       QByteArray("abZ\0\n", 5);
         QList<Processor::Chunk> result;
         QString                 failure;
-        auto                    invoke = [&](QByteArray data, int port = 0) {
+        int                     completions = 0;
+        auto                    invoke      = [&](QByteArray data, int port = 0) {
+            completions = 0;
             result.clear();
             failure.clear();
             return instance->accept({std::move(data), port},
                                     {[&](Processor::Chunk c) { result.append(std::move(c)); },
-                                     [&](QString e) { failure = e; }});
+                                     [&](QString e) {
+                                         ++completions;
+                                         failure = e;
+                                     }});
         };
         invoke(payload);
         const QList<QByteArray> expected = {payload,
@@ -181,7 +186,7 @@ int main(int argc, char** argv)
                                             QByteArray("Q:") + payload,
                                             payload.toUpper(),
                                             payload};
-        if (!failure.isEmpty() || result.size() != 1 || result[0].bytes != expected[kind])
+        if (completions != 1 || !failure.isEmpty() || result.size() != 1 || result[0].bytes != expected[kind])
         {
             return 10 + kind;
         }
@@ -239,7 +244,7 @@ int main(int argc, char** argv)
         if (kind == 3)
         {
             invoke("#drop");
-            if (!result.isEmpty())
+            if (completions != 1 || !result.isEmpty())
             {
                 return 33;
             }
@@ -259,6 +264,15 @@ int main(int argc, char** argv)
         }
         if (kind == 4)
         {
+            invoke("first\nsecond\n");
+            if (completions != 1 || result.size() != 2 || result[0].bytes != "first\n" || result[1].bytes != "second\n")
+            {
+                return 47;
+            }
+            if (invoke("ignored", 1) != Processor::AcceptResult::Rejected || completions || !result.isEmpty())
+            {
+                return 48;
+            }
             invoke(QByteArray(65536, 'x'));
             if (!failure.isEmpty() || !result.isEmpty())
             {
@@ -320,9 +334,28 @@ int main(int argc, char** argv)
                 return 46;
             }
         }
+        if (kind == 4)
+        {
+            int  delivered    = 0;
+            int  acknowledged = 0;
+            bool blocked      = false;
+            completions       = 0;
+            instance->accept({"\nend\n"},
+                             {[&](Processor::Chunk) {
+                                  ++delivered;
+                                  blocked = instance->accept({"nested"}, {{}, [&](QString) { ++completions; }})
+                                         == Processor::AcceptResult::WouldBlock;
+                                  instance->cancel([&] { ++acknowledged; });
+                              },
+                              [&](QString) { ++completions; }});
+            if (!blocked || delivered != 1 || acknowledged != 1 || completions)
+            {
+                return 49;
+            }
+        }
         bool cancelled = false;
         instance->cancel([&] { cancelled = true; });
-        if (!cancelled || invoke(payload) != Processor::AcceptResult::Rejected)
+        if (!cancelled || invoke(payload) != Processor::AcceptResult::Rejected || completions || !result.isEmpty())
         {
             return 40;
         }

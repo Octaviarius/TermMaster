@@ -3,15 +3,15 @@
 #include <Termaster/Core/Plugin/HostedPlugin.h>
 #include <Termaster/Core/Plugin/Plugin.h>
 #include <Termaster/Core/Plugin/PluginHost.h>
+#include <Termaster/Core/Processing/SynchronousProcessor.h>
 #include <algorithm>
 #include <exception>
 
-class Example final : public Processor
+class Example final : public SynchronousProcessor
 {
 public:
     Example(int kind, const Limits& limits) :
-        _kind(kind), _bytes(std::min<qsizetype>(limits.maxBytes, 65536)),
-        _chunks(std::min<qsizetype>(limits.maxChunks, 1024))
+        SynchronousProcessor(_bounded(limits)), _kind(kind), _bytes(_bounded(limits).maxBytes)
     {
     }
     QVariantMap configuration() const override
@@ -33,15 +33,52 @@ public:
     {
         return _diagnostic;
     }
-    AcceptResult accept(Chunk input, Callbacks callbacks) override
+    void setPrefix(QByteArray prefix)
     {
-        if (_stopped || input.port < 0 || input.port >= inputCount() || input.bytes.size() > _bytes)
+        _prefix = std::move(prefix);
+    }
+    void setCheck(bool check)
+    {
+        _check = check;
+    }
+    static bool verify(const QByteArray& data)
+    {
+        if (data.isEmpty())
         {
-            return AcceptResult::Rejected;
+            return false;
         }
-        auto              data = std::move(input.bytes);
-        QString           error;
-        QList<QByteArray> outputs;
+        unsigned char sum = 0;
+        for (auto byte : data.first(data.size() - 1))
+        {
+            sum += static_cast<unsigned char>(byte);
+        }
+        return sum == static_cast<unsigned char>(data.back());
+    }
+
+private:
+    int        _kind;
+    qsizetype  _bytes;
+    QByteArray _pending;
+    QByteArray _prefix = "P:";
+    QString    _diagnostic;
+    bool       _check = false;
+
+    static Limits _bounded(Limits limits)
+    {
+        limits.maxBytes  = std::min<qsizetype>(limits.maxBytes, 65536);
+        limits.maxChunks = std::min<qsizetype>(limits.maxChunks, 1024);
+        return limits;
+    }
+
+    void _reset() noexcept override
+    {
+        _pending.clear();
+    }
+
+    QString _process(Chunk input, Output& outputs) override
+    {
+        auto    data = std::move(input.bytes);
+        QString error;
         switch (_kind)
         {
             case 0:
@@ -78,14 +115,13 @@ public:
                     {
                         break;
                     }
-                    if (outputs.size() >= _chunks)
+                    const auto offset = start + (_kind == 5 ? 1 : 0);
+                    if (!outputs.append(_pending.mid(offset, end - offset)))
                     {
                         _pending.clear();
                         error = QString::fromLatin1("frame count limit exceeded, buffer reset");
                         break;
                     }
-                    const auto offset = start + (_kind == 5 ? 1 : 0);
-                    outputs.append(_pending.mid(offset, end - offset));
                     start = end;
                 }
                 if (error.isEmpty())
@@ -121,7 +157,7 @@ public:
                 outputs.append(_prefix + data);
                 break;
             case 8:
-                outputs.append(input.port == 0 ? data.toUpper() : data.toLower());
+                outputs.append(input.port == 0 ? data.toUpper() : data.toLower(), input.port);
                 break;
             case 9:
                 if (data.startsWith('!'))
@@ -135,66 +171,8 @@ public:
                 }
                 break;
         }
-        qsizetype remaining = _bytes;
-        for (const auto& output : outputs)
-        {
-            if (output.size() > remaining)
-            {
-                error = QString::fromLatin1("output limit exceeded");
-                break;
-            }
-            remaining -= output.size();
-        }
-        if (error.isEmpty())
-        {
-            for (auto& output : outputs)
-            {
-                callbacks.output({std::move(output), input.port});
-            }
-        }
-        callbacks.completed(error);
-        return AcceptResult::Accepted;
+        return error;
     }
-    void cancel(std::function<void()> ready) override
-    {
-        _stopped = true;
-        _pending.clear();
-        if (ready)
-        {
-            ready();
-        }
-    }
-    void setPrefix(QByteArray prefix)
-    {
-        _prefix = std::move(prefix);
-    }
-    void setCheck(bool check)
-    {
-        _check = check;
-    }
-    static bool verify(const QByteArray& data)
-    {
-        if (data.isEmpty())
-        {
-            return false;
-        }
-        unsigned char sum = 0;
-        for (auto byte : data.first(data.size() - 1))
-        {
-            sum += static_cast<unsigned char>(byte);
-        }
-        return sum == static_cast<unsigned char>(data.back());
-    }
-
-private:
-    int        _kind;
-    qsizetype  _bytes;
-    qsizetype  _chunks;
-    QByteArray _pending;
-    QByteArray _prefix = "P:";
-    QString    _diagnostic;
-    bool       _stopped = false;
-    bool       _check   = false;
 };
 
 class VectorPlugin final : public QObject, public Plugin, public HostedPlugin
