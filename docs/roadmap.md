@@ -997,7 +997,7 @@ run the independent evaluations in phase 4.
 
 #### Lineflow authoring
 
-- [ ] **FLOW-47 Bounded processor state and overflow handling** (P1 · LF-03)
+- [x] **FLOW-47 Bounded processor state and overflow handling** (P1 · LF-03)
   Define bounded pending state and explicit
   overflow handling. Test missing delimiters at the limit and one byte beyond,
   split frames, empty payloads and cancellation without silent loss.

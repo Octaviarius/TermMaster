@@ -477,3 +477,17 @@ starting directory follows the workspace first, then the editor's default direct
 Source-file selection is deferred until discard confirmation, read bounds and load
 succeed; cancel/rejection leaves the previous file and code intact. Save remains an
 explicit owner operation. Generic providers retain their file filter and runtime key.
+
+## FLOW-47 · bound partial frame state and report overflow
+
+Use `BoundedFrameBuffer()` for LF-inclusive frames or
+`BoundedFrameBuffer(delimiter=None)` for unsigned one-byte lengths. Call
+`feed(data)` per packet and `reset()` on stop. Defaults bound the sum of
+pending and incoming bytes to 65,536 and the result to 1,024 frames. An
+overflow resets pending state and raises ValueError without partial delivery.
+A protocol requiring resynchronization must explicitly restore a frame boundary.
+This helper imposes no general heap quota.
+
+The C++ example uses the same reset and error policy. Both ten-case matrices
+and 17 SDK checks passed, including missing delimiters, limit plus one, split
+frames, NUL, empty payloads, excessive counts and cancellation.
