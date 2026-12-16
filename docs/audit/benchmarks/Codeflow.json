@@ -1,0 +1,85 @@
+{
+    "cases": {
+        "native.bypass": {
+            "1KiB": {
+                "elapsedMs": 149.3813,
+                "p50packetms": 0.1294,
+                "p95packetms": 0.1931,
+                "packetBytes": 1024,
+                "packets": 1000,
+                "packetsps": 6694.278333365688,
+                "throughputMiBps": 6.53738118492743
+            },
+            "64KiB": {
+                "elapsedMs": 24.1825,
+                "p50packetms": 0.209,
+                "p95packetms": 0.2724,
+                "packetBytes": 65536,
+                "packets": 100,
+                "packetsps": 4135.221751266411,
+                "throughputMiBps": 258.4513594541507
+            },
+            "startupms": 1.2237,
+            "stopms": 2.77
+        },
+        "shared": {
+            "1KiB": {
+                "elapsedMs": 840.454,
+                "p50packetms": 0.806,
+                "p95packetms": 0.9799,
+                "packetBytes": 1024,
+                "packets": 1000,
+                "packetsps": 1189.8331140074295,
+                "throughputMiBps": 1.1619464003978803
+            },
+            "64KiB": {
+                "elapsedMs": 126.1194,
+                "p50packetms": 1.1997,
+                "p95packetms": 1.4827,
+                "packetBytes": 65536,
+                "packets": 100,
+                "packetsps": 792.899427050874,
+                "throughputMiBps": 49.556214190679626
+            },
+            "startupms": 140.5776,
+            "stopms": 4.0744
+        },
+        "single": {
+            "1KiB": {
+                "elapsedMs": 469.8126,
+                "p50packetms": 0.4306,
+                "p95packetms": 0.6382,
+                "packetBytes": 1024,
+                "packets": 1000,
+                "packetsps": 2128.5082605277084,
+                "throughputMiBps": 2.0786213481715903
+            },
+            "64KiB": {
+                "elapsedMs": 60.5055,
+                "p50packetms": 0.5631,
+                "p95packetms": 0.6925,
+                "packetBytes": 65536,
+                "packets": 100,
+                "packetsps": 1652.7423126823182,
+                "throughputMiBps": 103.29639454264489
+            },
+            "coldimportms": 0.0714,
+            "startupms": 144.1331,
+            "stopms": 5.0639
+        }
+    },
+    "coldDescribeMs": 146.1768,
+    "configuration": "Release",
+    "measurement": "single-run synthetic sequential packets",
+    "pairedRxTx": {
+        "elapsedMs": 206.6712,
+        "maxCompletionSkewMs": 1.6905000000000001,
+        "p50packetms": 0.6502,
+        "p95packetms": 1.1381,
+        "packetsps": 2419.301770154719,
+        "rxPackets": 250,
+        "txPackets": 250
+    },
+    "python": "python3.13.exe",
+    "totalms": 2689.3012
+}

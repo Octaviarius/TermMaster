@@ -1,0 +1,602 @@
+{
+    "buttons": [
+        [
+            "",
+            16,
+            16,
+            true,
+            0
+        ],
+        [
+            "",
+            16,
+            16,
+            true,
+            0
+        ],
+        [
+            "Close terminal",
+            16,
+            16,
+            true,
+            0
+        ],
+        [
+            "Show hidden terminal tabs",
+            18,
+            35,
+            true,
+            1
+        ],
+        [
+            "Buffered input",
+            26,
+            24,
+            true,
+            0
+        ],
+        [
+            "Send file",
+            26,
+            24,
+            true,
+            0
+        ],
+        [
+            "Processing",
+            26,
+            24,
+            true,
+            0
+        ],
+        [
+            "Drag the entire terminal group; release outside to open a new window",
+            26,
+            24,
+            true,
+            1
+        ],
+        [
+            "Connect",
+            26,
+            24,
+            true,
+            0
+        ],
+        [
+            "Disconnect",
+            26,
+            24,
+            false,
+            0
+        ],
+        [
+            "Reconnect",
+            26,
+            24,
+            false,
+            0
+        ],
+        [
+            "Local echo",
+            26,
+            24,
+            true,
+            0
+        ],
+        [
+            "Wrap lines",
+            26,
+            24,
+            true,
+            0
+        ],
+        [
+            "Settings",
+            26,
+            24,
+            true,
+            0
+        ]
+    ],
+    "cellBytes": 128,
+    "closedMiB": 59.84765625,
+    "constructMs": 92.9363,
+    "emptyMiB": 20.6328125,
+    "lifecycle": [
+        {
+            "add": 12.1202,
+            "afterMiB": 177.78515625,
+            "afterRestore": 2,
+            "beforeMiB": 24.1171875,
+            "close": 4.6144,
+            "closeWorkspace": 26.7987,
+            "columns": 108,
+            "history": 7768,
+            "restore": 35.0308,
+            "saveSession": 7.1535,
+            "saveWorkspace": 9.1059,
+            "secondClose": 66.3557,
+            "secondRestore": 42.8441,
+            "tabs": 1
+        },
+        {
+            "add": 15.4132,
+            "afterMiB": 1277.55859375,
+            "afterRestore": 9,
+            "beforeMiB": 40.31640625,
+            "close": 6.0575,
+            "closeWorkspace": 37.3867,
+            "columns": 108,
+            "history": 7768,
+            "restore": 92.9641,
+            "saveSession": 7.6826,
+            "saveWorkspace": 9.3816,
+            "secondClose": 423.466,
+            "secondRestore": 93.325,
+            "switchMs": [
+                2.7713,
+                3.1669,
+                3.2748,
+                3.3878
+            ],
+            "tabs": 8
+        },
+        {
+            "add": 21.2785,
+            "afterMiB": 5041.5078125,
+            "afterRestore": 33,
+            "beforeMiB": 96.12890625,
+            "close": 8.3449,
+            "closeWorkspace": 88.8702,
+            "columns": 108,
+            "history": 7768,
+            "restore": 274.3912,
+            "saveSession": 10.2719,
+            "saveWorkspace": 11.1238,
+            "secondClose": 2462.461,
+            "secondRestore": 291.6915,
+            "switchMs": [
+                3.4813,
+                4.1953,
+                5.159,
+                9.2019
+            ],
+            "tabs": 32
+        }
+    ],
+    "loopMs": 358.0155,
+    "menus": {
+        "&Edit": [
+            [
+                "&Undo",
+                "Ctrl+Shift+Z",
+                false
+            ],
+            [
+                "&Redo",
+                "Ctrl+Shift+Y",
+                false
+            ],
+            [
+                "Cu&t",
+                "Alt+X",
+                false
+            ],
+            [
+                "&Copy",
+                "Alt+C",
+                false
+            ],
+            [
+                "&Paste",
+                "Alt+V",
+                false
+            ],
+            [
+                "Select &All",
+                "Ctrl+Shift+A",
+                false
+            ]
+        ],
+        "&File": [
+            [
+                "&New workspace…",
+                "Ctrl+Shift+N",
+                true
+            ],
+            [
+                "&Open workspace…",
+                "Ctrl+Shift+O",
+                true
+            ],
+            [
+                "&Save workspace",
+                "Ctrl+Shift+F2",
+                true
+            ],
+            [
+                "&Close workspace",
+                "Ctrl+Shift+W",
+                true
+            ],
+            [
+                "Workspace settings…",
+                "",
+                true
+            ],
+            [
+                "Recent &workspaces",
+                "",
+                true
+            ],
+            [
+                "E&xit",
+                "Ctrl+Shift+Q",
+                true
+            ]
+        ],
+        "&Help": [
+            [
+                "Help contents",
+                "F1",
+                true
+            ],
+            [
+                "&About Termaster",
+                "",
+                true
+            ],
+            [
+                "Third-party &components…",
+                "",
+                true
+            ]
+        ],
+        "&Session": [
+            [
+                "New &session…",
+                "",
+                true
+            ],
+            [
+                "Open session…",
+                "",
+                true
+            ],
+            [
+                "Save session",
+                "",
+                true
+            ],
+            [
+                "Close session",
+                "",
+                true
+            ],
+            [
+                "Rename session…",
+                "",
+                true
+            ],
+            [
+                "Recent &sessions",
+                "",
+                true
+            ],
+            [
+                "Session settings…",
+                "",
+                true
+            ]
+        ],
+        "&Terminal": [
+            [
+                "New console",
+                "",
+                true
+            ],
+            [
+                "New serial",
+                "",
+                true
+            ],
+            [
+                "New socket",
+                "",
+                true
+            ],
+            [
+                "Start all",
+                "Ctrl+Alt+Shift+S",
+                true
+            ],
+            [
+                "Stop all",
+                "Ctrl+Alt+Shift+X",
+                false
+            ],
+            [
+                "Connect",
+                "Ctrl+Shift+S",
+                true
+            ],
+            [
+                "Disconnect",
+                "Ctrl+Shift+X",
+                false
+            ],
+            [
+                "Reconnect",
+                "Ctrl+Shift+R",
+                false
+            ],
+            [
+                "Move to new window",
+                "",
+                true
+            ],
+            [
+                "Close",
+                "",
+                true
+            ],
+            [
+                "Local echo",
+                "Ctrl+Shift+E",
+                true
+            ],
+            [
+                "Buffered input",
+                "Ctrl+Shift+B",
+                true
+            ],
+            [
+                "Send file...",
+                "",
+                true
+            ],
+            [
+                "Clear screen",
+                "",
+                true
+            ],
+            [
+                "Processing",
+                "",
+                true
+            ],
+            [
+                "Refresh user environment for next launch",
+                "",
+                true
+            ],
+            [
+                "Settings...",
+                "",
+                true
+            ]
+        ],
+        "&Tools": [
+            [
+                "&Settings…",
+                "Ctrl+Shift+,",
+                true
+            ],
+            [
+                "&Plugins…",
+                "",
+                true
+            ],
+            [
+                "Lineflow editor…",
+                "",
+                true
+            ],
+            [
+                "New Codeflow…",
+                "",
+                true
+            ]
+        ],
+        "V&iew": [
+            [
+                "Wrap lines",
+                "",
+                true
+            ],
+            [
+                "Status bar",
+                "",
+                true
+            ],
+            [
+                "&Full screen",
+                "F11",
+                true
+            ]
+        ]
+    },
+    "stream": [
+        {
+            "bytes": 64,
+            "cpuMs": 171.875,
+            "dispatchMs": [
+                0.0721,
+                0.1161,
+                0.1606,
+                0.2169
+            ],
+            "paints": 200,
+            "privateMiB": [
+                25.53125,
+                27.36328125
+            ],
+            "receiveMs": [
+                0.0698,
+                0.1118,
+                0.1424,
+                0.1649
+            ],
+            "rounds": 200,
+            "tabs": 1,
+            "turnMs": [
+                0.9026,
+                2.8062,
+                3.0302,
+                3.5796
+            ],
+            "wallMs": 271.3762
+        },
+        {
+            "bytes": 4096,
+            "cpuMs": 468.75,
+            "dispatchMs": [
+                1.4609,
+                1.604,
+                1.6834,
+                2.1505
+            ],
+            "paints": 200,
+            "privateMiB": [
+                102.68359375,
+                177.78515625
+            ],
+            "receiveMs": [
+                1.4589,
+                1.6019,
+                1.6808,
+                2.1481
+            ],
+            "rounds": 200,
+            "tabs": 1,
+            "turnMs": [
+                2.3216,
+                2.5318,
+                2.6771,
+                3.1707
+            ],
+            "wallMs": 470.3588
+        },
+        {
+            "bytes": 64,
+            "cpuMs": 250,
+            "dispatchMs": [
+                0.4208,
+                0.5351,
+                0.6691,
+                1.4224
+            ],
+            "paints": 201,
+            "privateMiB": [
+                50.890625,
+                64.921875
+            ],
+            "receiveMs": [
+                0.4184,
+                0.5317,
+                0.6652,
+                1.4192
+            ],
+            "rounds": 200,
+            "tabs": 8,
+            "turnMs": [
+                1.1953,
+                1.4785,
+                2.0859,
+                11.462
+            ],
+            "wallMs": 244.3057
+        },
+        {
+            "bytes": 4096,
+            "cpuMs": 2531.25,
+            "dispatchMs": [
+                11.6785,
+                12.4732,
+                16.0277,
+                17.1603
+            ],
+            "paints": 203,
+            "privateMiB": [
+                672.5,
+                1277.55859375
+            ],
+            "receiveMs": [
+                11.6752,
+                12.4646,
+                16.0181,
+                17.1567
+            ],
+            "rounds": 200,
+            "tabs": 8,
+            "turnMs": [
+                12.7544,
+                14.2873,
+                17.8521,
+                23.5154
+            ],
+            "wallMs": 2598.2582
+        },
+        {
+            "bytes": 64,
+            "cpuMs": 562.5,
+            "dispatchMs": [
+                1.9771,
+                2.2849,
+                2.4883,
+                2.8829
+            ],
+            "paints": 200,
+            "privateMiB": [
+                137.94921875,
+                193.328125
+            ],
+            "receiveMs": [
+                1.971,
+                2.2449,
+                2.4836,
+                2.8335
+            ],
+            "rounds": 200,
+            "tabs": 32,
+            "turnMs": [
+                3.0397,
+                3.8034,
+                4.3137,
+                4.5856
+            ],
+            "wallMs": 591.8701
+        },
+        {
+            "bytes": 4096,
+            "cpuMs": 10640.625,
+            "dispatchMs": [
+                50.1179,
+                60.4765,
+                63.8977,
+                68.5534
+            ],
+            "paints": 221,
+            "privateMiB": [
+                2620.20703125,
+                5041.5078125
+            ],
+            "receiveMs": [
+                50.1014,
+                60.455,
+                63.8839,
+                68.5404
+            ],
+            "rounds": 200,
+            "tabs": 32,
+            "turnMs": [
+                52.5109,
+                63.1337,
+                69.5915,
+                80.9921
+            ],
+            "wallMs": 10700.337
+        }
+    ]
+}

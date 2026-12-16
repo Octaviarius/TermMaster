@@ -1,0 +1,402 @@
+{
+  "cppFiles": 143,
+  "physicalLines": 60807,
+  "largest": [
+    [
+      "src/App/src/Gui/Terminal/TerminalController.cpp",
+      4721
+    ],
+    [
+      "src/Core/src/Processing/ProcessorRegistry.cpp",
+      2736
+    ],
+    [
+      "src/App/src/App.cpp",
+      2201
+    ],
+    [
+      "src/Core/src/Terminal/TerminalScreen.cpp",
+      2039
+    ],
+    [
+      "src/Core/src/Gui/Terminal/TerminalDisplay.cpp",
+      1466
+    ],
+    [
+      "src/App/src/Gui/Processing/SourceEditorDialog.cpp",
+      1462
+    ],
+    [
+      "src/PythonProcessor/src/Codeflow.cpp",
+      1416
+    ],
+    [
+      "src/App/src/Gui/Processing/LineflowEditorDialog.cpp",
+      1322
+    ],
+    [
+      "src/Core/src/Settings.cpp",
+      1149
+    ],
+    [
+      "src/App/src/Gui/Processing/LineflowEditorModel.cpp",
+      1146
+    ],
+    [
+      "src/Core/src/Plugin/PluginManager.cpp",
+      1141
+    ],
+    [
+      "src/ConsoleTerminal/src/ConsoleDevice.cpp",
+      1121
+    ]
+  ],
+  "matched": 1638,
+  "branchRanking": [
+    {
+      "file": "src/Core/src/Terminal/TerminalScreen.cpp",
+      "symbol": "TerminalScreen::_csi",
+      "brace": 1281,
+      "lines": 409,
+      "decisionsPlusOne": 165,
+      "nestingWeighted": 382
+    },
+    {
+      "file": "src/Core/src/Terminal/TerminalInput.cpp",
+      "symbol": "TerminalInput::key",
+      "brace": 170,
+      "lines": 275,
+      "decisionsPlusOne": 156,
+      "nestingWeighted": 307
+    },
+    {
+      "file": "src/App/src/Gui/Terminal/TerminalController.cpp",
+      "symbol": "TerminalController::_materialize",
+      "brace": 1335,
+      "lines": 502,
+      "decisionsPlusOne": 100,
+      "nestingWeighted": 208
+    },
+    {
+      "file": "src/App/src/Gui/Terminal/TerminalController.cpp",
+      "symbol": "TerminalController::moveGroup",
+      "brace": 2502,
+      "lines": 228,
+      "decisionsPlusOne": 92,
+      "nestingWeighted": 155
+    },
+    {
+      "file": "src/App/src/Processing/WorkspaceProcessingEdit.cpp",
+      "symbol": "WorkspaceProcessingEdit::apply",
+      "brace": 138,
+      "lines": 289,
+      "decisionsPlusOne": 87,
+      "nestingWeighted": 215
+    },
+    {
+      "file": "src/Core/src/Processing/ProcessorRegistry.cpp",
+      "symbol": "ProcessorRegistry::properties",
+      "brace": 1688,
+      "lines": 377,
+      "decisionsPlusOne": 86,
+      "nestingWeighted": 379
+    },
+    {
+      "file": "src/Core/src/Terminal/TerminalGraphics.cpp",
+      "symbol": "TerminalGraphics::_kitty",
+      "brace": 276,
+      "lines": 242,
+      "decisionsPlusOne": 81,
+      "nestingWeighted": 150
+    },
+    {
+      "file": "src/Core/src/Processing/Lineflow.cpp",
+      "symbol": "Lineflow::prepare",
+      "brace": 200,
+      "lines": 235,
+      "decisionsPlusOne": 75,
+      "nestingWeighted": 197
+    },
+    {
+      "file": "src/Core/src/Processing/ProcessorRefactoring.cpp",
+      "symbol": "ProcessorRefactoring::transform",
+      "brace": 73,
+      "lines": 340,
+      "decisionsPlusOne": 74,
+      "nestingWeighted": 267
+    },
+    {
+      "file": "src/Core/src/Processing/ProcessorRegistry.cpp",
+      "symbol": "ProcessorRegistry::_definitionEntry",
+      "brace": 674,
+      "lines": 180,
+      "decisionsPlusOne": 74,
+      "nestingWeighted": 159
+    },
+    {
+      "file": "src/Core/src/Terminal/VtParser.cpp",
+      "symbol": "VtParser::receive",
+      "brace": 6,
+      "lines": 214,
+      "decisionsPlusOne": 74,
+      "nestingWeighted": 191
+    },
+    {
+      "file": "src/Core/src/Processing/ProcessorBlocks.cpp",
+      "symbol": "ProcessorBlocks::validate",
+      "brace": 38,
+      "lines": 187,
+      "decisionsPlusOne": 72,
+      "nestingWeighted": 190
+    },
+    {
+      "file": "src/Core/src/Terminal/TerminalScreen.cpp",
+      "symbol": "TerminalScreen::_sequence",
+      "brace": 1038,
+      "lines": 242,
+      "decisionsPlusOne": 68,
+      "nestingWeighted": 199
+    },
+    {
+      "file": "src/Core/src/Processing/ProcessorRegistry.cpp",
+      "symbol": "ProcessorRegistry::_prepare",
+      "brace": 2310,
+      "lines": 418,
+      "decisionsPlusOne": 64,
+      "nestingWeighted": 179
+    },
+    {
+      "file": "src/App/src/Gui/Terminal/TerminalController.cpp",
+      "symbol": "TerminalController::moveTerminal",
+      "brace": 2297,
+      "lines": 200,
+      "decisionsPlusOne": 63,
+      "nestingWeighted": 80
+    },
+    {
+      "file": "src/Core/src/SettingsSchema.cpp",
+      "symbol": "SettingsSchema::SettingsSchema",
+      "brace": 594,
+      "lines": 323,
+      "decisionsPlusOne": 62,
+      "nestingWeighted": 219
+    },
+    {
+      "file": "src/Core/src/Processing/Nodes/PatternFramer.cpp",
+      "symbol": "PatternFramer::create",
+      "brace": 338,
+      "lines": 204,
+      "decisionsPlusOne": 60,
+      "nestingWeighted": 129
+    },
+    {
+      "file": "src/App/src/Gui/Terminal/TerminalWorkspace.cpp",
+      "symbol": "TerminalWorkspace::transferGroup",
+      "brace": 448,
+      "lines": 193,
+      "decisionsPlusOne": 57,
+      "nestingWeighted": 89
+    },
+    {
+      "file": "src/Core/src/Processing/ProcessorRegistry.cpp",
+      "symbol": "ProcessorRegistry::_parseDefinitions",
+      "brace": 867,
+      "lines": 162,
+      "decisionsPlusOne": 56,
+      "nestingWeighted": 182
+    },
+    {
+      "file": "src/Core/src/Terminal/TerminalScreen.cpp",
+      "symbol": "TerminalScreen::_sgr",
+      "brace": 1691,
+      "lines": 177,
+      "decisionsPlusOne": 55,
+      "nestingWeighted": 129
+    }
+  ],
+  "nestedRanking": [
+    {
+      "file": "src/Core/src/Terminal/TerminalScreen.cpp",
+      "symbol": "TerminalScreen::_csi",
+      "brace": 1281,
+      "lines": 409,
+      "decisionsPlusOne": 165,
+      "nestingWeighted": 382
+    },
+    {
+      "file": "src/Core/src/Processing/ProcessorRegistry.cpp",
+      "symbol": "ProcessorRegistry::properties",
+      "brace": 1688,
+      "lines": 377,
+      "decisionsPlusOne": 86,
+      "nestingWeighted": 379
+    },
+    {
+      "file": "src/Core/src/Terminal/TerminalInput.cpp",
+      "symbol": "TerminalInput::key",
+      "brace": 170,
+      "lines": 275,
+      "decisionsPlusOne": 156,
+      "nestingWeighted": 307
+    },
+    {
+      "file": "src/Core/src/Processing/ProcessorRefactoring.cpp",
+      "symbol": "ProcessorRefactoring::transform",
+      "brace": 73,
+      "lines": 340,
+      "decisionsPlusOne": 74,
+      "nestingWeighted": 267
+    },
+    {
+      "file": "src/Core/src/SettingsSchema.cpp",
+      "symbol": "SettingsSchema::SettingsSchema",
+      "brace": 594,
+      "lines": 323,
+      "decisionsPlusOne": 62,
+      "nestingWeighted": 219
+    },
+    {
+      "file": "src/App/src/Processing/WorkspaceProcessingEdit.cpp",
+      "symbol": "WorkspaceProcessingEdit::apply",
+      "brace": 138,
+      "lines": 289,
+      "decisionsPlusOne": 87,
+      "nestingWeighted": 215
+    },
+    {
+      "file": "src/App/src/Gui/Terminal/TerminalController.cpp",
+      "symbol": "TerminalController::_materialize",
+      "brace": 1335,
+      "lines": 502,
+      "decisionsPlusOne": 100,
+      "nestingWeighted": 208
+    },
+    {
+      "file": "src/Core/src/Terminal/TerminalScreen.cpp",
+      "symbol": "TerminalScreen::_sequence",
+      "brace": 1038,
+      "lines": 242,
+      "decisionsPlusOne": 68,
+      "nestingWeighted": 199
+    },
+    {
+      "file": "src/Core/src/Processing/Lineflow.cpp",
+      "symbol": "Lineflow::prepare",
+      "brace": 200,
+      "lines": 235,
+      "decisionsPlusOne": 75,
+      "nestingWeighted": 197
+    },
+    {
+      "file": "src/Core/src/Terminal/TerminalGraphics.cpp",
+      "symbol": "TerminalGraphics::_sixel",
+      "brace": 520,
+      "lines": 186,
+      "decisionsPlusOne": 52,
+      "nestingWeighted": 195
+    },
+    {
+      "file": "src/Core/src/Terminal/VtParser.cpp",
+      "symbol": "VtParser::receive",
+      "brace": 6,
+      "lines": 214,
+      "decisionsPlusOne": 74,
+      "nestingWeighted": 191
+    },
+    {
+      "file": "src/Core/src/Processing/ProcessorBlocks.cpp",
+      "symbol": "ProcessorBlocks::validate",
+      "brace": 38,
+      "lines": 187,
+      "decisionsPlusOne": 72,
+      "nestingWeighted": 190
+    }
+  ],
+  "repeatedWindows": 75,
+  "examples": [
+    [
+      [
+        "src/ConsoleTerminal/src/ConsolePlugin.cpp",
+        88
+      ],
+      [
+        "src/SerialTerminal/src/SerialPlugin.cpp",
+        76
+      ],
+      [
+        "src/SocketTerminal/src/SocketPlugin.cpp",
+        62
+      ]
+    ],
+    [
+      [
+        "src/ConsoleTerminal/src/ConsolePlugin.cpp",
+        89
+      ],
+      [
+        "src/SerialTerminal/src/SerialPlugin.cpp",
+        77
+      ],
+      [
+        "src/SocketTerminal/src/SocketPlugin.cpp",
+        63
+      ]
+    ],
+    [
+      [
+        "src/ConsoleTerminal/src/ConsolePlugin.cpp",
+        90
+      ],
+      [
+        "src/SerialTerminal/src/SerialPlugin.cpp",
+        78
+      ],
+      [
+        "src/SocketTerminal/src/SocketPlugin.cpp",
+        64
+      ]
+    ],
+    [
+      [
+        "src/ConsoleTerminal/src/ConsolePlugin.cpp",
+        92
+      ],
+      [
+        "src/SerialTerminal/src/SerialPlugin.cpp",
+        80
+      ],
+      [
+        "src/SocketTerminal/src/SocketPlugin.cpp",
+        66
+      ]
+    ],
+    [
+      [
+        "src/ConsoleTerminal/src/ConsolePlugin.cpp",
+        94
+      ],
+      [
+        "src/SerialTerminal/src/SerialPlugin.cpp",
+        82
+      ],
+      [
+        "src/SocketTerminal/src/SocketPlugin.cpp",
+        68
+      ]
+    ],
+    [
+      [
+        "src/ConsoleTerminal/src/ConsolePlugin.cpp",
+        95
+      ],
+      [
+        "src/SerialTerminal/src/SerialPlugin.cpp",
+        83
+      ],
+      [
+        "src/SocketTerminal/src/SocketPlugin.cpp",
+        69
+      ]
+    ]
+  ]
+}

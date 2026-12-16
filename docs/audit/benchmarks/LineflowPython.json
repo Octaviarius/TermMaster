@@ -1,0 +1,112 @@
+[
+  {
+    "case": "Pass",
+    "iterations": 1000,
+    "p50_us": 223.8,
+    "p95_us": 267.0,
+    "p99_us": 305.3,
+    "packets_s": 4430.711208901831,
+    "create_ms": 115.3717,
+    "working_set_bytes": 27787264,
+    "peak_working_set_bytes": 27787264
+  },
+  {
+    "case": "Upper",
+    "iterations": 1000,
+    "p50_us": 223.5,
+    "p95_us": 258.9,
+    "p99_us": 279.4,
+    "packets_s": 4448.327339953631,
+    "create_ms": 117.3259,
+    "working_set_bytes": 27607040,
+    "peak_working_set_bytes": 27607040
+  },
+  {
+    "case": "Replace",
+    "iterations": 1000,
+    "p50_us": 224.7,
+    "p95_us": 266.1,
+    "p99_us": 297.3,
+    "packets_s": 4395.623717027327,
+    "create_ms": 117.2261,
+    "working_set_bytes": 27676672,
+    "peak_working_set_bytes": 27676672
+  },
+  {
+    "case": "Filter",
+    "iterations": 1000,
+    "p50_us": 235.1,
+    "p95_us": 352.4,
+    "p99_us": 399.5,
+    "packets_s": 4067.209828981961,
+    "create_ms": 111.9129,
+    "working_set_bytes": 27607040,
+    "peak_working_set_bytes": 27607040
+  },
+  {
+    "case": "Delimiter",
+    "iterations": 1000,
+    "p50_us": 249.0,
+    "p95_us": 353.7,
+    "p99_us": 401.9,
+    "packets_s": 3845.3034425079068,
+    "create_ms": 111.384,
+    "working_set_bytes": 27684864,
+    "peak_working_set_bytes": 27684864
+  },
+  {
+    "case": "Binary",
+    "iterations": 1000,
+    "p50_us": 237.8,
+    "p95_us": 291.7,
+    "p99_us": 338.3,
+    "packets_s": 4121.574919722025,
+    "create_ms": 114.3848,
+    "working_set_bytes": 27746304,
+    "peak_working_set_bytes": 27746304
+  },
+  {
+    "case": "Checksum",
+    "iterations": 1000,
+    "p50_us": 234.3,
+    "p95_us": 275.2,
+    "p99_us": 332.3,
+    "packets_s": 4220.0592074306805,
+    "create_ms": 119.2559,
+    "working_set_bytes": 27901952,
+    "peak_working_set_bytes": 27901952
+  },
+  {
+    "case": "Parameters",
+    "iterations": 1000,
+    "p50_us": 238.3,
+    "p95_us": 292.5,
+    "p99_us": 347.0,
+    "packets_s": 4141.045672006821,
+    "create_ms": 124.2555,
+    "working_set_bytes": 27521024,
+    "peak_working_set_bytes": 27521024
+  },
+  {
+    "case": "Duplex",
+    "iterations": 1000,
+    "p50_us": 253.3,
+    "p95_us": 320.2,
+    "p99_us": 354.7,
+    "packets_s": 3870.2506219492752,
+    "create_ms": 130.7298,
+    "working_set_bytes": 27660288,
+    "peak_working_set_bytes": 27660288
+  },
+  {
+    "case": "Diagnostics",
+    "iterations": 1000,
+    "p50_us": 245.6,
+    "p95_us": 305.1,
+    "p99_us": 355.0,
+    "packets_s": 4015.0290567652837,
+    "create_ms": 124.9502,
+    "working_set_bytes": 28020736,
+    "peak_working_set_bytes": 28020736
+  }
+]
