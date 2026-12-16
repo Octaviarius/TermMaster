@@ -9,6 +9,7 @@
 #include <QStandardItemModel>
 #include <QStyle>
 #include <QStyleFactory>
+#include <QStyleHints>
 #include <QStyledItemDelegate>
 #include <QSvgRenderer>
 #include <QTest>
@@ -363,10 +364,15 @@ private:
     Q_SLOT void nativeToolbarAndMenu()
     {
         const auto original = QApplication::palette();
-        const auto restore  = qScopeGuard([&] { QApplication::setPalette(original); });
+        const auto scheme   = QApplication::styleHints()->colorScheme();
+        const auto restore  = qScopeGuard([&] {
+            QApplication::styleHints()->setColorScheme(scheme);
+            QApplication::setPalette(original);
+        });
         const auto capture  = qEnvironmentVariable("TERMASTER_APP_GUI_CAPTURE");
         for (const auto dark : {false, true})
         {
+            QApplication::styleHints()->setColorScheme(dark ? Qt::ColorScheme::Dark : Qt::ColorScheme::Light);
             auto palette = original;
             if (dark)
             {
@@ -393,12 +399,12 @@ private:
                 {   "square-terminal",  "New console"},
                 {             "cable",   "New serial"},
                 {           "network",   "New socket"},
-                {              "plug",      "Connect"},
-                {            "unplug",   "Disconnect"},
+                {              "play",      "Connect"},
+                {            "square",   "Disconnect"},
                 {         "rotate-cw",      "Restart"},
                 {            "eraser", "Clear screen"},
                 {"sliders-horizontal",     "Settings"},
-                {                 "x",        "Close"}
+                {                 "x",   "Close view"}
             };
             for (int index = 0; index < actions.size(); ++index)
             {

@@ -1,4 +1,5 @@
 #include "../SettingsVariantFixture.h"
+#include "CommandIconReferences.h"
 #include "Gui/Help/HelpController.h"
 #include "Gui/Main/MainWindow.h"
 #include "Gui/Processing/LineflowEditorDialog.h"
@@ -4627,6 +4628,13 @@ content:
                     QApplication::setPalette(palette);
                     QCoreApplication::processEvents();
                     const auto suffix = scheme == Qt::ColorScheme::Dark ? "Dark.png" : "Light.png";
+                    if (console)
+                    {
+                        QVERIFY(saveCommandIcons(_app.commands(),
+                                                 QDir(capture),
+                                                 suffix,
+                                                 _app.mainWindow().devicePixelRatioF()));
+                    }
                     QVERIFY(_app.mainWindow().grab().save(QDir(capture).filePath(QString(type) + suffix)));
                 }
             }
