@@ -90,6 +90,7 @@ private:
     struct Data;
     std::unique_ptr<Data> _data;
 
+    bool     _finishWorkspaceClose(QString* error);
     void     _setupActions();
     void     _showPluginManager();
     void     _showLineflowEditor();

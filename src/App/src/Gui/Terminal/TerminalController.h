@@ -8,6 +8,7 @@
 #include <Termaster/Core/Processing/Processor.h>
 #include <Termaster/Core/SettingsOverlay.h>
 #include <array>
+#include <functional>
 #include <map>
 #include <optional>
 
@@ -52,6 +53,7 @@ public:
     void                    setProcessorFavorites(ProcessorFavorites& favorites);
     void                    setSession(Session* session);
     void                    closeAll();
+    void                    drainIdleViews(std::function<void()> finished);
     TerminalTabGroup*       terminalGroup(const QString& id) const;
     bool                    moveTerminal(const QString&    id,
                                          TerminalTabGroup* target,

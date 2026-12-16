@@ -945,7 +945,7 @@ Use the same host, build flags, traffic and view counts for comparisons.
   Instrument worker joins and PERF-42 save drains.
   Detect a two-second synthetic stall without logging payloads. Retain plugin
   leases until completion and exclude callbacks after teardown.
-- [ ] **PERF-45 Responsive workspace shutdown** (P1 · P-03)
+- [x] **PERF-45 Responsive workspace shutdown** (P1 · P-03)
   Use PERF-44 to separate capture, save, join and
   destruction costs. Optimize the measured bottleneck and repeat after PERF-43.
   Across five loaded closes target median below 1 s and heartbeat p95 below

@@ -397,13 +397,50 @@ void exercise(App& app, const Path& file, QJsonObject& report)
         row.insert("columns", displays.first()->terminalSize().width());
         row.insert("afterMiB", memory());
         time("add", add);
+        // The selected-view command requires an active window after workspace restoration.
+        window.activateWindow();
+        QElapsedTimer focus;
+        focus.start();
+        while (!window.isActiveWindow() && focus.elapsed() < 2000)
+        {
+            QApplication::processEvents(QEventLoop::AllEvents, 10);
+        }
+        check(window.isActiveWindow());
         time("close", [&] {
             controller.closeSelectedTerminal();
             return app.terminalIds().size() == n;
         });
         QApplication::sendPostedEvents(nullptr, QEvent::DeferredDelete);
 
-        time("secondClose", [&] { return app.closeWorkspace(&error); });
+        if (qEnvironmentVariableIsSet("TERMASTER_AUDIT_CLOSE"))
+        {
+            QList<double> gaps;
+            QElapsedTimer beat;
+            QTimer        heartbeat;
+            QObject::connect(&heartbeat, &QTimer::timeout, &heartbeat, [&] {
+                gaps.append(ms(beat));
+                beat.restart();
+            });
+            heartbeat.start(1);
+            beat.start();
+            time("secondClose", [&] {
+                QEventLoop loop;
+                QObject::connect(&app, &App::workspaceChanged, &loop, &QEventLoop::quit);
+                QTimer::singleShot(5000, &loop, &QEventLoop::quit);
+                app.commands().find("Workspace.Close")->actions().first()->trigger();
+                if (app.workspace())
+                {
+                    loop.exec();
+                }
+                return !app.workspace();
+            });
+            gaps.append(ms(beat));
+            row.insert("closeHeartbeatMs", percentiles(gaps));
+        }
+        else
+        {
+            time("secondClose", [&] { return app.closeWorkspace(&error); });
+        }
         time("secondRestore", [&] { return app.openWorkspace(file, &error); });
         row.insert("afterRestore", int(app.terminalIds().size()));
         lifecycle.append(row);

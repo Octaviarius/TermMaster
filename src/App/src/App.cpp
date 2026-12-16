@@ -17,6 +17,7 @@
 #include <QCloseEvent>
 #include <QDialog>
 #include <QDir>
+#include <QElapsedTimer>
 #include <QFile>
 #include <QFileDialog>
 #include <QFileInfo>
@@ -553,11 +554,18 @@ bool App::saveWorkspace(QString* error)
         }
         return false;
     }
-    if ((_data->session && !(_data->terminals->capturePresentation(error) && _data->session->sync(error)))
-        || !_data->workspace->sync(error))
+    QElapsedTimer timer;
+    timer.start();
+    if (_data->session && !_data->terminals->capturePresentation(error))
     {
         return false;
     }
+    const auto captureMs = timer.restart();
+    if ((_data->session && !_data->session->sync(error)) || !_data->workspace->sync(error))
+    {
+        return false;
+    }
+    qCDebug(appWorkspaceTrace) << "Workspace capture ms" << captureMs << "sync ms" << timer.elapsed();
     _updateSessionPresentation();
     return true;
 }
@@ -577,6 +585,11 @@ bool App::closeWorkspace(QString* error)
     {
         return false;
     }
+    return _finishWorkspaceClose(error);
+}
+
+bool App::_finishWorkspaceClose(QString* error)
+{
     const bool hadSession = bool(_data->session);
     _data->terminals->setSession(nullptr);
     _closeSettings(SettingsContext::Session);
@@ -725,11 +738,32 @@ void App::_setupActions()
                                     "workspace");
     _data->closeAction->setToolTip(tr("Close the current workspace"));
     connect(_data->closeAction, &QAction::triggered, this, [this]() {
+        if (_data->closePending || !_data->workspace)
+        {
+            return;
+        }
         QString error;
-        if (!closeWorkspace(&error))
+        if (!saveWorkspace(&error))
         {
             _showError(error);
+            return;
         }
+        _data->closePending = true;
+        _data->window->setEnabled(false);
+        _data->window->showMessage(tr("Closing workspace…"));
+        QElapsedTimer timer;
+        timer.start();
+        _data->terminals->drainIdleViews([this, target = QPointer<Workspace>(workspace()), active = session(), timer] {
+            QString failure;
+            if (target && target == workspace() && active == session())
+            {
+                _finishWorkspaceClose(&failure);
+            }
+            qCDebug(appWorkspaceTrace) << "Workspace teardown ms" << timer.elapsed();
+            _data->closePending = false;
+            _data->window->setEnabled(true);
+            _data->window->showMessage(failure);
+        });
     });
     for (std::size_t index = 0; index < _data->recentWorkspaces.size(); ++index)
     {
