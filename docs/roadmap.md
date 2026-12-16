@@ -958,7 +958,7 @@ Use the same host, build flags, traffic and view counts for comparisons.
   receiving 4 KiB each. Target heartbeat p95 below 16.7 ms at 90% or more of
   baseline throughput. Keep a direct-call control and verify order, packet counts
   and parser replies.
-- [ ] **PERF-47 Terminal layout cache efficiency** (P2 · P-04)
+- [x] **PERF-47 Terminal layout cache efficiency** (P2 · P-04)
   After PERF-46, profile layout rebuilds and cache
   hits. Accept a cache or indexing change only with at least 20% lower warm CPU
   cost, at most 5% miss regression and rendering parity at four scales.
