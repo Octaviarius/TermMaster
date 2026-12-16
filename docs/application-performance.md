@@ -913,3 +913,11 @@ The repeated ASCII fixture favors sharing. Distinct content may save nothing.
 The 4 KiB burst took 10.60 s before and 11.09–11.20 s after.
 Screen, display, input and terminal processing suites passed, including
 wide and combining cells, style equality, selection, resize and recording.
+
+## PERF-44 · measure transport shutdown and save drains
+
+Shutdown reports drain and native join durations in milliseconds after 250 ms.
+SaveQueue measures the entire completion loop outside callback locks. No packet
+or path data is logged. SettingsTests and ThreadedSerialDeviceTests passed
+with two-second synthetic waits, completion checks, native TLS teardown and
+suppression of late errors. Warnings report completed waits, not stuck threads.

@@ -1,4 +1,5 @@
 #include <QCoreApplication>
+#include <QRegularExpression>
 #include <QSemaphore>
 #include <QTest>
 #include <QThread>
@@ -586,6 +587,29 @@ private slots:
             QCOMPARE(probe.destroyed.load(), 1);
             QCOMPARE(probe.wrongThread.load(), 0);
         }
+    }
+
+    void slowShutdownReportsWaitAndDropsCallbacks()
+    {
+        WorkerDevice::Probe probe;
+        int                 callbacks = 0;
+        {
+            ThreadedSerialDevice    device([&] { return std::make_unique<WorkerDevice>(probe, false, true); });
+            SerialDevice::Callbacks handlers;
+            handlers.error = [&](const QString&) { ++callbacks; };
+            device.setCallbacks(handlers);
+            QVERIFY(device.open({
+                {"slow", true},
+                {"fail", true}
+            }));
+            QVERIFY(probe.openEntered.tryAcquire(1, 2000));
+            QTest::ignoreMessage(QtWarningMsg,
+                                 QRegularExpression("Slow transport shutdown, drain ms [0-9]+ join ms [0-9]+"));
+        }
+        QCoreApplication::processEvents();
+        QCOMPARE(callbacks, 0);
+        QVERIFY(probe.tlsCompleted.load());
+        QCOMPARE(probe.destroyed.load(), 1);
     }
 
     void destructionWaitsForNativeThreadLocalTeardown()
