@@ -1,5 +1,6 @@
 #include "Vectors.h"
 
+#include <QJsonDocument>
 #include <Termaster/Core/Plugin/HostedPlugin.h>
 #include <Termaster/Core/Plugin/Plugin.h>
 #include <Termaster/Core/Plugin/PluginHost.h>
@@ -10,16 +11,15 @@
 class Example final : public SynchronousProcessor
 {
 public:
-    Example(int kind, const Limits& limits) :
-        SynchronousProcessor(_bounded(limits)), _kind(kind), _bytes(_bounded(limits).maxBytes)
+    Example(int kind, const Limits& limits, QVariantMap configuration) :
+        SynchronousProcessor(_bounded(limits)), _kind(kind), _bytes(_bounded(limits).maxBytes),
+        _configuration(std::move(configuration)), _prefix(_configuration.value("prefix").toString().toUtf8()),
+        _check(_configuration.value("check").toBool())
     {
     }
     QVariantMap configuration() const override
     {
-        return {
-            {"prefix", _prefix},
-            { "check",  _check}
-        };
+        return _configuration;
     }
     int inputCount() const override
     {
@@ -32,14 +32,6 @@ public:
     QString diagnostics() const override
     {
         return _diagnostic;
-    }
-    void setPrefix(QByteArray prefix)
-    {
-        _prefix = std::move(prefix);
-    }
-    void setCheck(bool check)
-    {
-        _check = check;
     }
     static bool verify(const QByteArray& data)
     {
@@ -56,12 +48,13 @@ public:
     }
 
 private:
-    int        _kind;
-    qsizetype  _bytes;
-    QByteArray _pending;
-    QByteArray _prefix = "P:";
-    QString    _diagnostic;
-    bool       _check = false;
+    int         _kind;
+    qsizetype   _bytes;
+    QByteArray  _pending;
+    QVariantMap _configuration;
+    QByteArray  _prefix;
+    QString     _diagnostic;
+    bool        _check = false;
 
     static Limits _bounded(Limits limits)
     {
@@ -212,29 +205,72 @@ public:
                 type.title      = names[kind];
                 type.group      = "Packet examples";
                 type.inputCount = type.outputCount = kind == 8 ? 2 : 1;
-                type.settingsSchema
-                    = "version: 1\ntype: termaster.settings-schema\ndescription: Packet example\ncontent:\n  type: object\n  properties: ";
-                type.settingsSchema += kind == 7 ? "{prefix: {type: string, default: 'P:', maxLength: 256}}\n" :
-                                       kind == 6 ? "{check: {type: boolean, default: false}}\n" :
-                                                   "{}\n";
-                type.create          = [kind](const QVariantMap&       config,
-                                              const Processor::Limits& limits,
-                                              QString*                 why) -> std::unique_ptr<Processor> {
-                    const auto prefix = config.value("prefix", "P:");
-                    const auto check  = config.value("check", false);
-                    if (limits.maxBytes < 1 || limits.maxChunks < 1 || prefix.typeId() != QMetaType::QString
-                        || prefix.toString().size() > 256 || check.typeId() != QMetaType::Bool)
+                QVariantMap properties;
+                if (kind == 7)
+                {
+                    properties.insert("prefix",
+                                      QVariantMap {
+                                          {     "type", "string"},
+                                          {  "default",     "P:"},
+                                          {"maxLength",      256}
+                    });
+                }
+                if (kind == 6)
+                {
+                    properties.insert("check",
+                                      QVariantMap {
+                                          {   "type", "boolean"},
+                                          {"default",     false}
+                    });
+                }
+                for (auto it = properties.cbegin(); it != properties.cend(); ++it)
+                {
+                    type.defaults.insert(it.key(), it.value().toMap().value("default"));
+                }
+                const QVariantMap document {
+                    {    "version",                                                            1},
+                    {       "type",                                  "termaster.settings-schema"},
+                    {"description",                                             "Packet example"},
+                    {    "content", QVariantMap {{"type", "object"}, {"properties", properties}}}
+                };
+                type.settingsSchema = QJsonDocument::fromVariant(document).toJson(QJsonDocument::Compact);
+                type.create         = [kind, properties](const QVariantMap&       config,
+                                                         const Processor::Limits& limits,
+                                                         QString*                 why) -> std::unique_ptr<Processor> {
+                    if (limits.maxBytes < 1 || limits.maxChunks < 1)
                     {
                         if (why)
                         {
-                            *why = QString::fromLatin1("Invalid packet example parameters or limits");
+                            *why = QString::fromLatin1("Invalid packet example limits");
                         }
                         return {};
                     }
-                    auto instance = std::make_unique<Example>(kind, limits);
-                    instance->setPrefix(prefix.toString().toUtf8());
-                    instance->setCheck(check.toBool());
-                    return instance;
+                    QVariantMap resolved = config;
+                    for (auto it = properties.cbegin(); it != properties.cend(); ++it)
+                    {
+                        const auto field    = it.value().toMap();
+                        const auto fallback = field.value("default");
+                        const auto value    = config.value(it.key(), fallback);
+                        if (value.typeId() != fallback.typeId())
+                        {
+                            if (why)
+                            {
+                                *why = it.key() + " must be " + field.value("type").toString();
+                            }
+                            return {};
+                        }
+                        if (field.contains("maxLength")
+                            && value.toString().toUcs4().size() > field.value("maxLength").toInt())
+                        {
+                            if (why)
+                            {
+                                *why = it.key() + " exceeds maxLength " + field.value("maxLength").toString();
+                            }
+                            return {};
+                        }
+                        resolved.insert(it.key(), value);
+                    }
+                    return std::make_unique<Example>(kind, limits, std::move(resolved));
                 };
                 const auto id = type.id;
                 _host->registerProcessorType(std::move(type));

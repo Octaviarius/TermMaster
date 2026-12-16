@@ -74,3 +74,16 @@ Cancellation during output suppresses further callbacks and acknowledges after
 the handler and output callback return. The ten native vectors exercise the
 adapter, including empty packets, drop, split frames, overflow, nested admission,
 repeated cancellation and unload.
+
+## FLOW-50 · align example schemas and parameter validation
+
+Parameters accepts a UTF-8 prefix with a default of `P:` and a limit of 256
+Unicode code points. Python Property(max_length=256) generates maxLength and
+checks the default and supplied string. Checksum accepts a boolean check
+flag defaulting to false. The native example derives defaults and factory
+checks from the property maps serialized into its schema. Unknown native
+settings survive configuration round trips. Python rejects undeclared
+handler arguments, so preserve unrelated settings in the enclosing document.
+
+Standalone checks cover missing values, integer type mismatches, the Unicode
+boundary and overflow. Existing CodeflowTests cover unknown outer settings.

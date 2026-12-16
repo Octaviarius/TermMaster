@@ -146,6 +146,80 @@ int main(int argc, char** argv)
         {
             return 4;
         }
+        const auto schema = QJsonDocument::fromJson(type.settingsSchema)
+                                .object()["content"]
+                                .toObject()["properties"]
+                                .toObject();
+        if (schema.size() != type.defaults.size())
+        {
+            return 50;
+        }
+        for (auto it = type.defaults.cbegin(); it != type.defaults.cend(); ++it)
+        {
+            if (schema[it.key()].toObject()["default"].toVariant() != it.value())
+            {
+                return 51;
+            }
+        }
+        QVariantMap extra {
+            {"future", QVariantMap {{"flag", true}}}
+        };
+        auto probe = type.create(extra, {}, &error);
+        if (!probe)
+        {
+            return 52;
+        }
+        auto expectedConfig = type.defaults;
+        expectedConfig.insert(extra);
+        if (probe->configuration() != expectedConfig)
+        {
+            return 53;
+        }
+        probe->cancel({});
+        probe.reset();
+        if (kind == 7 || kind == 6)
+        {
+            const QString name = kind == 7 ? "prefix" : "check";
+            if (type.create(
+                    {
+                        {name, 1}
+            },
+                    {},
+                    &error)
+                || !error.contains(name))
+            {
+                return 54;
+            }
+            if (kind == 7)
+            {
+                const auto prefix = QString::fromUtf8("😀").repeated(256);
+                if (schema[name].toObject()["maxLength"].toInt() != 256)
+                {
+                    return 55;
+                }
+                auto limit = type.create(
+                    {
+                        {name, prefix}
+                },
+                    {},
+                    &error);
+                if (!limit || limit->configuration().value(name) != prefix)
+                {
+                    return 56;
+                }
+                limit->cancel({});
+                if (type.create(
+                        {
+                            {name, prefix + "x"}
+                },
+                        {},
+                        &error)
+                    || !error.contains("maxLength"))
+                {
+                    return 57;
+                }
+            }
+        }
         auto instance = type.create(kind == 7 ?
                                         QVariantMap {
                                             {"prefix", "Q:"}

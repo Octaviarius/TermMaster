@@ -25,6 +25,28 @@ def memory(pid):
     if not ok: raise ctypes.WinError()
     return info.working, info.peak
 names = "Pass Upper Replace Filter Delimiter Binary Checksum Parameters Duplex Diagnostics".split()
+def check_parameters():
+    for name, defaults, expected in (("Parameters", {"prefix": "P:"}, b"P:x"),
+                                     ("Checksum", {"check": False}, b"xx")):
+        path = Path(__file__).with_name(name + ".py")
+        for parameters in ({}, defaults):
+            with PacketRunner(path, parameters=parameters) as client:
+                assert client.packet(b"x") == [(0, expected)]
+    path = Path(__file__).with_name("Parameters.py")
+    prefix = "😀" * 256
+    with PacketRunner(path, parameters={"prefix": prefix}) as client:
+        assert client.packet(b"") == [(0, prefix.encode())]
+    for name, config, reason in (("Parameters", {"prefix": prefix + "x"}, "maxLength"),
+                                 ("Parameters", {"prefix": 1}, "must be str"),
+                                 ("Checksum", {"check": 1}, "must be bool")):
+        try:
+            with PacketRunner(path.with_name(name + ".py"), parameters=config):
+                raise AssertionError("invalid parameter accepted")
+        except (ValueError, RuntimeError) as error:
+            assert reason in str(error), error
+
+
+check_parameters()
 rows = []
 for name in names:
     source = Path(__file__).with_name(name + ".py")
