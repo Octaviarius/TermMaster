@@ -1,0 +1,182 @@
+{
+    "cellBytes": 128,
+    "closedMiB": 39.52734375,
+    "constructMs": 97.1473,
+    "emptyMiB": 20.6953125,
+    "lifecycle": [
+        {
+            "closeSession": 41.7817,
+            "closeWorkspace": 26.937,
+            "openSession": 43.1971,
+            "restart": [
+                {
+                    "ok": true,
+                    "stage": "app.construct",
+                    "wallMs": 100.6563
+                },
+                {
+                    "ok": true,
+                    "stage": "app.start.to.eventloop",
+                    "wallMs": 405.7732
+                },
+                {
+                    "cpuMs": 15.625,
+                    "error": "",
+                    "fromProcessMainMs": 415.4827,
+                    "ok": true,
+                    "paintEvents": 4,
+                    "privateMiB": 22.65234375,
+                    "stage": "app.restored.first.presentation",
+                    "wallMs": 9.6803
+                },
+                {
+                    "cpuMs": 0,
+                    "error": "",
+                    "ok": true,
+                    "privateMiB": 22.6640625,
+                    "stage": "workspace.open.restore",
+                    "wallMs": 13.0026
+                },
+                {
+                    "ok": true,
+                    "stage": "fixture",
+                    "terminalCount": 1
+                },
+                {
+                    "cpuMs": 0,
+                    "error": "",
+                    "ok": true,
+                    "privateMiB": 22.69921875,
+                    "stage": "window.close.loaded.request",
+                    "wallMs": 2.662
+                },
+                {
+                    "ok": true,
+                    "stage": "app.destruct",
+                    "wallMs": 72.1224
+                }
+            ],
+            "restore": 36.3159,
+            "saveSession": 7.575,
+            "saveWorkspace": 9.6653,
+            "tabs": 1
+        },
+        {
+            "closeSession": 53.7833,
+            "closeWorkspace": 39.6557,
+            "openSession": 91.9428,
+            "restart": [
+                {
+                    "ok": true,
+                    "stage": "app.construct",
+                    "wallMs": 90.7211
+                },
+                {
+                    "ok": true,
+                    "stage": "app.start.to.eventloop",
+                    "wallMs": 425.3686
+                },
+                {
+                    "cpuMs": 15.625,
+                    "error": "",
+                    "fromProcessMainMs": 437.9108,
+                    "ok": true,
+                    "paintEvents": 4,
+                    "privateMiB": 33.88671875,
+                    "stage": "app.restored.first.presentation",
+                    "wallMs": 12.5185
+                },
+                {
+                    "cpuMs": 0,
+                    "error": "",
+                    "ok": true,
+                    "privateMiB": 33.88671875,
+                    "stage": "workspace.open.restore",
+                    "wallMs": 11.972
+                },
+                {
+                    "ok": true,
+                    "stage": "fixture",
+                    "terminalCount": 8
+                },
+                {
+                    "cpuMs": 0,
+                    "error": "",
+                    "ok": true,
+                    "privateMiB": 33.88671875,
+                    "stage": "window.close.loaded.request",
+                    "wallMs": 5.4718
+                },
+                {
+                    "ok": true,
+                    "stage": "app.destruct",
+                    "wallMs": 88.7855
+                }
+            ],
+            "restore": 86.5252,
+            "saveSession": 7.5792,
+            "saveWorkspace": 8.3619,
+            "tabs": 8
+        },
+        {
+            "closeSession": 123.1591,
+            "closeWorkspace": 92.9628,
+            "openSession": 327.8928,
+            "restart": [
+                {
+                    "ok": true,
+                    "stage": "app.construct",
+                    "wallMs": 90.8991
+                },
+                {
+                    "ok": true,
+                    "stage": "app.start.to.eventloop",
+                    "wallMs": 547.8905
+                },
+                {
+                    "cpuMs": 31.25,
+                    "error": "",
+                    "fromProcessMainMs": 574.4526,
+                    "ok": true,
+                    "paintEvents": 4,
+                    "privateMiB": 73.3984375,
+                    "stage": "app.restored.first.presentation",
+                    "wallMs": 26.5345
+                },
+                {
+                    "cpuMs": 0,
+                    "error": "",
+                    "ok": true,
+                    "privateMiB": 73.3984375,
+                    "stage": "workspace.open.restore",
+                    "wallMs": 12.1724
+                },
+                {
+                    "ok": true,
+                    "stage": "fixture",
+                    "terminalCount": 32
+                },
+                {
+                    "cpuMs": 15.625,
+                    "error": "",
+                    "ok": true,
+                    "privateMiB": 73.41015625,
+                    "stage": "window.close.loaded.request",
+                    "wallMs": 15.5454
+                },
+                {
+                    "ok": true,
+                    "stage": "app.destruct",
+                    "wallMs": 73.6431
+                }
+            ],
+            "restore": 299.8328,
+            "saveSession": 9.8114,
+            "saveWorkspace": 11.094,
+            "tabs": 32
+        }
+    ],
+    "loopMs": 380.8997,
+    "stream": [
+    ]
+}

@@ -25,3 +25,15 @@ endif()
 target_include_directories(ApplicationProfile PRIVATE
     "${CMAKE_SOURCE_DIR}/src/App/src"
 )
+
+add_executable(AuditProfile EXCLUDE_FROM_ALL
+    AuditProfile.cpp
+)
+target_link_libraries(AuditProfile PRIVATE
+    App
+    psapi
+)
+target_compile_features(AuditProfile PRIVATE cxx_std_20)
+target_include_directories(AuditProfile PRIVATE
+    "${CMAKE_SOURCE_DIR}/src/App/src"
+)
