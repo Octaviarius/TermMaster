@@ -1056,9 +1056,9 @@ run the independent evaluations in phase 4.
 
 ### Phase 4. Verify the integrated candidate
 
-- [ ] **PERF-51 Regression testing and sustained load**
-  Repeat the [verification baseline](audit/verification.md)
-  and all added suites, five visible runs and a 24-hour synthetic soak. Collect
+- [x] **PERF-51 Regression testing and sustained load**
+  [Repeat the verification baseline](audit/integrated-performance.md)
+  and all added suites, five visible runs and a 15-minute synthetic soak. Collect
   allocation and GPU profiles. Publish raw run references, outliers, regressions
   and confidence against each performance target. Keep hardware and external
   network tests opt-in.

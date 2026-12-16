@@ -243,3 +243,73 @@ construction latency and excludes the later disk commit. Main-window stages
 ending in `.request` measure accepted asynchronous close requests; full normal
 process exit remains the runner's completion criterion. Explicit `session.sync`
 and `saveSession` API probes still include their synchronous durability barriers.
+
+## Integrated Windows verification
+
+Use the [Release kit and opt-in test configuration](../../../docs/audit/verification.md#commands).
+Run one timing probe at a time in a fresh PowerShell session with an interactive
+desktop. The foreground runs need the native window for focus and painting.
+Clear any existing TERMASTER_AUDIT_* variables in the probe shell first. An
+empty value still enables a presence-based switch.
+
+```powershell
+$env:QT_QPA_PLATFORM = 'windows'
+$env:QT_SCALE_FACTOR = '1'
+$d = (New-Item -ItemType Directory build/Verification).FullName
+function Invoke-AuditProfile([string]$name, [string]$mode, [string]$value='1') {
+    $key = "TERMASTER_AUDIT_$mode"
+    if ($mode) { [Environment]::SetEnvironmentVariable($key,$value) }
+    try {
+        & "$b/AuditProfile.exe" > "$d/$name.json"
+        if ($LASTEXITCODE) { throw "Probe failed for $name" }
+    } finally {
+        if ($mode) { Remove-Item -LiteralPath "Env:$key" }
+    }
+}
+Invoke-AuditProfile Short SHORT_HISTORY
+foreach ($i in 1..5) {
+    Invoke-AuditProfile "Visible$i"
+    Invoke-AuditProfile "Close$i" CLOSE
+    if ($i -le 3) { Invoke-AuditProfile "Queued$i" QUEUED }
+}
+Invoke-AuditProfile Sessions SESSIONS
+Invoke-AuditProfile Catalog CATALOG
+foreach ($scale in '1','1.25','1.5','2') {
+    $env:QT_SCALE_FACTOR = $scale
+    foreach ($i in 1..3) {
+        Invoke-AuditProfile "Layout$scale-$i" LAYOUT "$d/Layout$scale-$i.png"
+    }
+}
+$env:QT_SCALE_FACTOR = '1'
+Invoke-AuditProfile Heap HEAP
+$tools = "tools/benchmarks/ApplicationProfile"
+& "$tools/MeasureGpu.ps1" -Executable "$b/AuditProfile.exe" -Directory $d
+python "$tools/RunSoak.py" "$b/AuditProfile.exe" "$d/ShortSoak"
+python "$tools/RunSoak.py" "$b/AuditProfile.exe" "$d/QuarterHour" --seconds 900
+```
+
+Check the 32-view lifecycle row for 108 columns, 7,768 history rows and 33
+restored definitions. Each 4 KiB stream must include 6,400 packets and visible
+paint events. The Close probe exercises the command and samples timer gaps.
+The direct and queued probes use the synchronous workspace close control.
+Percentile arrays hold p50, p95, p99 and maximum in order.
+
+Keep instrumented runs separate. HeapWalk records busy entries on the default
+Windows process heap before and after each load. Each pair is a block count
+and byte sum. The five inclusive upper bounds are 64, 256, 1,024, 4,096 and
+unbounded. These are live snapshots. They exclude other heaps and direct
+virtual allocations and cannot attribute allocation churn to call sites.
+The GPU sampler records WDDM counters filtered to the probe PID, plus
+adapter-wide NVIDIA counters where available. Engine sums can exceed 100%.
+A missing PID instance means no attributable sample. Desktop composition and
+other applications can affect adapter results.
+
+The soak launches one hidden process with a temporary workspace. Each 250-packet
+block appends one flushed JSON line. QueryUnbiasedInterruptTime excludes Windows
+sleep and hibernation. The requested duration must be 1–86,400 seconds. Use a
+fresh directory for every run. A normal run requires a zero exit and a
+Summary.json with matching journal digest, duration, block count and close
+measurement. The summary groups blocks by their start hour. For an explicitly
+shortened interval, summarize_journal can verify a complete prefix independently.
+A stopped process supplies no close measurement. Never concatenate interrupted
+runs to establish continuous coverage.

@@ -265,6 +265,88 @@ QJsonArray catalog(App& app)
     return rows;
 }
 
+// Walk the default process heap only in the separate allocation probe.
+// Never allocate, log or invoke Qt while holding its lock.
+QJsonObject heapProfile()
+{
+    auto               heap = GetProcessHeap();
+    PROCESS_HEAP_ENTRY entry {};
+    quint64            counts[5] {};
+    quint64            bytes[5] {};
+    check(HeapLock(heap));
+    while (HeapWalk(heap, &entry))
+    {
+        if (entry.wFlags & PROCESS_HEAP_ENTRY_BUSY)
+        {
+            const auto size = entry.cbData;
+            const auto bin  = size <= 64 ? 0 : size <= 256 ? 1 : size <= 1024 ? 2 : size <= 4096 ? 3 : 4;
+            ++counts[bin];
+            bytes[bin] += size;
+        }
+    }
+    const auto status = GetLastError();
+    check(HeapUnlock(heap));
+    check(status == ERROR_NO_MORE_ITEMS);
+
+    QJsonArray buckets;
+    for (int i = 0; i < 5; ++i)
+    {
+        buckets.append(QJsonArray {qint64(counts[i]), qint64(bytes[i])});
+    }
+    return {
+        {      "busy",  buckets},
+        {"privateMiB", memory()}
+    };
+}
+
+qint64 activeMs()
+{
+    ULONGLONG ticks = 0;
+    check(QueryUnbiasedInterruptTime(&ticks));
+    return qint64(ticks / 10000);
+}
+
+void soak(const QList<TerminalDisplay*>& displays, QJsonObject& report)
+{
+    QFile      log(qEnvironmentVariable("TERMASTER_AUDIT_JOURNAL"));
+    const bool journal = !log.fileName().isEmpty();
+    const int  seconds = qEnvironmentVariable("TERMASTER_AUDIT_SECONDS", "90").toInt();
+    check(seconds > 0 && seconds <= 86400 && (journal || seconds <= 90));
+    if (journal)
+    {
+        check(log.open(QIODevice::WriteOnly | QIODevice::NewOnly), log.errorString());
+    }
+
+    QJsonArray runs;
+    const auto start   = activeMs();
+    qint64     blocks  = 0;
+    qint64     elapsed = 0;
+    while (elapsed < seconds * 1000)
+    {
+        auto run = stream(displays, 4096, 250);
+        elapsed  = activeMs() - start;
+        run.insert("history", displays.first()->historyLineCount());
+        run.insert("elapsedMs", elapsed);
+        ++blocks;
+        if (journal)
+        {
+            run.insert("block", blocks);
+            const auto line = QJsonDocument(run).toJson(QJsonDocument::Compact) + '\n';
+            check(log.write(line) == line.size() && log.flush(), log.errorString());
+        }
+        else
+        {
+            runs.append(run);
+        }
+    }
+    if (!journal)
+    {
+        report.insert("soak", runs);
+    }
+    report.insert("blocks", blocks);
+    report.insert("activeMs", elapsed);
+}
+
 void exercise(App& app, const Path& file, QJsonObject& report)
 {
     auto&   controller = static_cast<TerminalController&>(app.pluginHost());
@@ -430,22 +512,17 @@ void exercise(App& app, const Path& file, QJsonObject& report)
             inspect(window, report);
             if (qEnvironmentVariableIsSet("TERMASTER_AUDIT_SOAK"))
             {
-                auto*         display = displays.first();
-                QElapsedTimer clock;
-                clock.start();
-                while (clock.elapsed() < 90000)
-                {
-                    auto run = stream(displays, 4096, 250);
-                    run.insert("history", display->historyLineCount());
-                    run.insert("elapsedMs", ms(clock));
-                    workloads.append(run);
-                }
-                report.insert("soak", workloads);
+                soak(displays, report);
                 check(app.closeWorkspace(&error), error);
                 QApplication::sendPostedEvents(nullptr, QEvent::DeferredDelete);
                 report.insert("closedMiB", memory());
                 return;
             }
+        }
+        const bool allocations = qEnvironmentVariableIsSet("TERMASTER_AUDIT_HEAP");
+        if (allocations)
+        {
+            row.insert("beforeHeap", heapProfile());
         }
         row.insert("beforeMiB", memory());
         for (int bytes : {64, 4096})
@@ -468,6 +545,10 @@ void exercise(App& app, const Path& file, QJsonObject& report)
         }
         row.insert("columns", displays.first()->terminalSize().width());
         row.insert("afterMiB", memory());
+        if (allocations)
+        {
+            row.insert("afterHeap", heapProfile());
+        }
         time("add", add);
         // The selected-view command requires an active window after workspace restoration.
         window.activateWindow();
