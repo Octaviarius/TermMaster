@@ -49,7 +49,7 @@ ActionLayoutEditor::ActionLayoutEditor(QWidget* parent) : SettingsFieldEditor(pa
         {   "command:Terminal.Processing",                          tr("Processing")},
         {       "command:Terminal.Detach",                  tr("Move to new window")},
         {       "command:Terminal.Attach",             tr("Return to terminal tabs")},
-        {    "command:Terminal.CloseView",                      tr("Close terminal")}
+        {    "command:Terminal.CloseView",                          tr("Close view")}
     };
     for (const auto& choice : choices)
     {

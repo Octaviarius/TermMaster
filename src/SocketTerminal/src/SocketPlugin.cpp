@@ -139,7 +139,7 @@ void SocketPlugin::_registerActions()
         {   "Socket.Connect",      "Connect", "connection",               "play",    Role::Connect},
         {"Socket.Disconnect",   "Disconnect", "connection",             "square", Role::Disconnect},
         { "Socket.Reconnect",    "Reconnect", "connection",          "rotate-cw",    Role::Restart},
-        {     "Socket.Close",        "Close", "management",                  "x",      Role::Close},
+        {     "Socket.Close",   "Close view", "management",                  "x",      Role::Close},
         {     "Socket.Clear", "Clear screen",     "output",             "eraser",      Role::Clear},
         {  "Socket.Settings",  "Settings...",   "settings", "sliders-horizontal",   Role::Settings}
     };

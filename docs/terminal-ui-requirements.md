@@ -125,3 +125,12 @@ and panel identity. Context menus omit bulk actions and follow window order.
 Windows Release controls, mixed-state bulk and detached shortcut tests passed
 without wrong-target actions. Main and context captures were inspected.
 Default and rebound shortcuts are unchanged.
+
+## UI-48 · explain close view and session restoration
+
+Close view disconnects the terminal, clears connection intent and retains
+the session object. Reopening the session restores it disconnected. Close
+session clears automatic restoration while Exit retains it. Bundled commands,
+fallback actions and tab buttons share these semantics. Native Windows menu,
+object retention, restoration and bulk command checks passed. The bulk fixture
+reactivates the window after its retry wait before invoking a focused command.

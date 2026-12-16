@@ -1025,7 +1025,7 @@ run the independent evaluations in phase 4.
   Cross-check schema, defaults and runtime
   validation in the public examples. Match host type and boundary errors and
   round-trip unknown fields.
-- [ ] **UI-48 Close view and session restoration** (P2 · UX-01)
+- [x] **UI-48 Close view and session restoration** (P2 · UX-01)
   After UI-46, clarify Close view and explain
   restoration. Test object retention and clearing of connection intent.
 - [ ] **UI-49 Session identity, favorites and reset scope** (P2 · UX-06)

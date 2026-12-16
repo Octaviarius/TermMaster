@@ -317,8 +317,9 @@ void TerminalTabGroup::setTabPresentation(int            index,
 
         auto* close = iconButton("terminalTabClose");
         close->setIcon(Icons::icon("x"));
-        close->setToolTip(tr("Close terminal"));
-        close->setAccessibleName(tr("Close terminal"));
+        close->setToolTip(tr("Close view and disconnect. The terminal reopens disconnected with the session."));
+        close->setAccessibleName(tr("Close view"));
+        close->setAccessibleDescription(close->toolTip());
         row->addWidget(close, 0, Qt::AlignTop);
         connect(close, &QToolButton::clicked, header, [this, header] {
             auto* currentBar = _tabs->tabBar();

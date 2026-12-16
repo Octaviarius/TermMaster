@@ -464,7 +464,7 @@ TerminalController::TerminalController(MainWindow&                 window,
 
     Action close;
     close.id       = "Terminal.CloseView";
-    close.title    = tr("Close terminal");
+    close.title    = tr("Close view");
     close.iconName = "x";
     close.group    = "management";
     close.role     = Action::Role::Additional;
@@ -970,7 +970,10 @@ void TerminalController::_registerAction(Action action, ActionContainer* menu)
     try
     {
         presentation = command->newAction(&_window);
-        presentation->setToolTip(action.title);
+        presentation->setToolTip(
+            action.role == Action::Role::Close || id == "Terminal.CloseView" ?
+                tr("Close view and disconnect. The terminal reopens disconnected with the session.") :
+                action.title);
         if (menu)
         {
             menu->addAction(presentation, action.group);
@@ -3375,6 +3378,10 @@ void TerminalController::_refreshGroupControls(TerminalTabGroup* group)
                 continue;
             }
             action = command->newAction(guarded);
+            if (item.action)
+            {
+                action->setToolTip(item.action->toolTip());
+            }
             action->setObjectName(commandId);
             action->setShortcutContext(Qt::WidgetShortcut);
             guarded->setAction(commandId, action);
@@ -3605,6 +3612,10 @@ void TerminalController::_refreshWindowActions(DetachedTerminalWindow* window)
                 continue;
             }
             action = command->newAction(host);
+            if (item.action)
+            {
+                action->setToolTip(item.action->toolTip());
+            }
             action->setObjectName(id);
             action->setShortcutContext(Qt::WindowShortcut);
             host->addAction(action);
@@ -3701,6 +3712,7 @@ void TerminalController::_showGroupMenu(const QString& id, const QPoint& positio
     auto* menu = new QMenu(group);
     menu->setAttribute(Qt::WA_DeleteOnClose);
     menu->setObjectName("terminalTabMenu");
+    menu->setToolTipsVisible(true);
     const auto validTarget = [self, group, panel, id] {
         if (!self || !group || !panel || group->tabs().currentWidget() != panel)
         {

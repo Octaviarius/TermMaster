@@ -158,7 +158,7 @@ void SerialPlugin::_registerActions()
         {   "Serial.Connect",      "Connect", "connection",               "play",    Role::Connect},
         {"Serial.Disconnect",   "Disconnect", "connection",             "square", Role::Disconnect},
         { "Serial.Reconnect",    "Reconnect", "connection",          "rotate-cw",    Role::Restart},
-        {     "Serial.Close",        "Close", "management",                  "x",      Role::Close},
+        {     "Serial.Close",   "Close view", "management",                  "x",      Role::Close},
         {     "Serial.Clear", "Clear screen",     "output",             "eraser",      Role::Clear},
         {  "Serial.Settings",  "Settings...",   "settings", "sliders-horizontal",   Role::Settings}
     };
