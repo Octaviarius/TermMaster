@@ -195,8 +195,14 @@ private:
                                                    QString*         error,
                                                    TerminalDisplay* display = nullptr,
                                                    CommandEditor*   editor  = nullptr);
+    std::unique_ptr<Runtime>          _prepareTerminal(const QString&   id,
+                                                       QString*         error,
+                                                       TerminalDisplay* retainedDisplay = nullptr,
+                                                       CommandEditor*   retainedEditor  = nullptr);
+    void                              _bindTerminal(Runtime& prepared);
+    void                              _publishTerminal(std::unique_ptr<Runtime> terminal);
     void                              _restore();
-    bool                              _rememberTabOrder(QString* error = nullptr);
+    bool                              _rememberTabOrder(QString* error = nullptr, const QString& pending = {});
     void                              _registerAction(Action action, ActionContainer* menu);
     void                              _beginBatch();
     void                              _endBatch();

@@ -1040,7 +1040,7 @@ run the independent evaluations in phase 4.
   after UI-46, FLOW-45, UI-47 and FLOW-46. Explain topology, disambiguate reused symbols
   and test disabled visibility at four scales in both palettes. Preserve approved
   shapes pending review.
-- [ ] **APP-38 Terminal creation and rollback** (P2 · A-01)
+- [x] **APP-38 Terminal creation and rollback** (P2 · A-01)
   After lifecycle checks in PERF-45, inject failures
   at terminal creation boundaries before extracting preparation and binding.
   Require no partial view publication or duplicate signals in 100 reopen cycles.
