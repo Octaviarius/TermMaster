@@ -267,3 +267,13 @@ The active selection and pending properties survive blocked switches.
 Windows TerminalProcessingTests passed 24 cases including both captures,
 single-lane edits, Bypass retention and failed publication. The 1100×650
 capture was inspected. Independent novice evaluation remains in phase 4.
+
+## UI-47 · separate connection retry and processing fault details
+
+The group status bar shows Reconnecting during the retry wait. An independent
+Rx/Tx fault button opens the current terminal's diagnostics and reveals the
+matching node section when the reported path matches the active property model.
+Unknown paths fall back to lane state. No provider error payload is displayed
+by these controls. Native Rx, Tx and retry captures were inspected. Both HEX
+faults preserved the open transport and blocked traffic until explicit recovery.
+Initial invalid graphs also rejected traffic.

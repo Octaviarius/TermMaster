@@ -38,6 +38,7 @@ public:
     ~TerminalProcessingPanel() override;
     Q_SIGNAL void compositionEditorRequested(const QString& id, const QString& kind);
     QWidget*      propertiesWidget() const;
+    void          showFault();
     void          setConfiguration(const QVariantMap& configuration);
     void          releaseEditors();
     void          setWorkspaceDirectory(QString directory);

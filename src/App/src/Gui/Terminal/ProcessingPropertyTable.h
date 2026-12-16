@@ -21,6 +21,7 @@ public:
     void                 setRowWidget(int entry, int column, QWidget* widget);
     void                 setFieldActive(int entry, bool active);
     void                 populate();
+    bool                 revealSection(const QString& key);
     void                 setSectionsExpanded(bool expanded);
     QHash<QString, bool> sectionStates() const;
     void                 clearRows();

@@ -24,9 +24,11 @@
 #include <QFontMetrics>
 #include <QHash>
 #include <QKeyEvent>
+#include <QLabel>
 #include <QLoggingCategory>
 #include <QMenu>
 #include <QMessageBox>
+#include <QPushButton>
 #include <QSaveFile>
 #include <QScopeGuard>
 #include <QScopedValueRollback>
@@ -1687,7 +1689,8 @@ bool TerminalController::_materialize(const QString&   id,
                 return;
             }
             const QPointer<TerminalController> self(this);
-            it->second->lastError = error;
+            Q_UNUSED(error)
+            Q_UNUSED(direction)
             if (it->second->processing->diagnostics(ProcessingRouter::Direction::Tx).state
                 == ProcessingRouter::State::Failed)
             {
@@ -1697,10 +1700,7 @@ bool TerminalController::_materialize(const QString&   id,
             {
                 return;
             }
-            _showTerminalMessage(id,
-                                 (direction == ProcessingRouter::Direction::Rx ? tr("Rx processing: ") :
-                                                                                 tr("Tx processing: "))
-                                     + error);
+            refreshTerminalActions();
         },
         Qt::QueuedConnection);
     connect(_terminals.at(id)->sender.get(), &TerminalSendQueue::changed, router, [router] {
@@ -3454,6 +3454,50 @@ void TerminalController::_refreshGroupControls(TerminalTabGroup* group)
             return;
         }
     }
+    auto& statusBar = group->statusBar();
+    auto* retry     = statusBar.findChild<QLabel*>("connectionRetry");
+    if (!retry)
+    {
+        retry = new QLabel(tr("Reconnecting…"), &statusBar);
+        retry->setObjectName("connectionRetry");
+        statusBar.addPermanentWidget(retry);
+    }
+    auto* fault = statusBar.findChild<QPushButton*>("processingFault");
+    if (!fault)
+    {
+        fault = new QPushButton(&statusBar);
+        fault->setObjectName("processingFault");
+        statusBar.addPermanentWidget(fault);
+        connect(fault, &QPushButton::clicked, this, [this, guarded] {
+            auto* active = guarded ? guarded->tabs().currentWidget() : nullptr;
+            if (!active)
+            {
+                return;
+            }
+            const auto it = _terminals.find(active->property("terminalId").toString());
+            if (it != _terminals.end() && it->second->panel == active && it->second->processingPanel)
+            {
+                it->second->processingPanel->showFault();
+            }
+        });
+    }
+    const auto  current = _terminals.find(id);
+    const auto* runtime = current == _terminals.end() ? nullptr : current->second.get();
+    retry->setVisible(runtime && runtime->connectionRequested && runtime->reconnect.isActive());
+    const auto failed = [runtime](ProcessingRouter::Direction lane) {
+        return runtime && runtime->processing
+            && runtime->processing->diagnostics(lane).state == ProcessingRouter::State::Failed;
+    };
+    const bool rxFailed = failed(ProcessingRouter::Direction::Rx);
+    const bool txFailed = failed(ProcessingRouter::Direction::Tx);
+    fault->setVisible(rxFailed || txFailed);
+    if (rxFailed || txFailed)
+    {
+        fault->setText(rxFailed && txFailed ? tr("Rx/Tx fault · Details") :
+                       rxFailed             ? tr("Rx fault · Details") :
+                                              tr("Tx fault · Details"));
+    }
+
     const bool secondary = group->window() != &_window;
     const auto toolbar   = _surfaceCommands("toolbar", secondary);
     const auto status    = _surfaceCommands("status", secondary);
@@ -4411,6 +4455,10 @@ bool TerminalController::_applyProcessing(const QString&     id,
     live->processingConfiguration = configuration;
     live->advanced->setProcessingRouter(TerminalProcessing::mode(configuration) == "bypass" ? nullptr :
                                                                                               live->processing.get());
+    if (self)
+    {
+        self->refreshTerminalActions();
+    }
     return true;
 }
 
