@@ -11,6 +11,7 @@
 #include <QDragMoveEvent>
 #include <QDropEvent>
 #include <QHBoxLayout>
+#include <QKeyEvent>
 #include <QLabel>
 #include <QMenu>
 #include <QMimeData>
@@ -108,6 +109,18 @@ public:
         return sizeHint();
     }
 
+protected:
+    void keyPressEvent(QKeyEvent* event) override
+    {
+        if (menu() && (event->key() == Qt::Key_Space || event->key() == Qt::Key_Down || event->key() == Qt::Key_Return))
+        {
+            event->accept();
+            menu()->popup(mapToGlobal(QPoint(0, height())));
+            return;
+        }
+        QToolButton::keyPressEvent(event);
+    }
+
 private:
     // The owning tab widget keeps its bar alive for the button's lifetime.
     QTabBar* _tabBar;
@@ -150,6 +163,7 @@ TerminalTabGroup::TerminalTabGroup(QString id, QWidget* parent) :
     _hiddenTabsButton = new HiddenTabsButton(_tabs);
     _hiddenTabsButton->setObjectName("terminalHiddenTabsButton");
     _hiddenTabsButton->setAutoRaise(true);
+    _hiddenTabsButton->setFocusPolicy(Qt::TabFocus);
     _hiddenTabsButton->setIcon(Icons::icon("chevron-down"));
     _hiddenTabsButton->setIconSize(QSize(16, 16));
     _hiddenTabsButton->setStyleSheet("QToolButton::menu-indicator { image: none; }");
@@ -317,6 +331,7 @@ void TerminalTabGroup::setTabPresentation(int            index,
 
         auto* close = iconButton("terminalTabClose");
         close->setIcon(Icons::icon("x"));
+        close->setFixedSize(24, 20);
         close->setToolTip(tr("Close view and disconnect. The terminal reopens disconnected with the session."));
         close->setAccessibleName(tr("Close view"));
         close->setAccessibleDescription(close->toolTip());

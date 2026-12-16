@@ -1,6 +1,7 @@
 #include "ShortcutEditor.h"
 
 #include <QAbstractTableModel>
+#include <QCollator>
 #include <QHBoxLayout>
 #include <QHeaderView>
 #include <QKeySequenceEdit>
@@ -13,6 +14,7 @@
 #include <QVBoxLayout>
 #include <Termaster/Core/CommandRegistry.h>
 #include <Termaster/Core/CommandShortcuts.h>
+#include <algorithm>
 
 class ShortcutModel final : public QAbstractTableModel
 {
@@ -110,6 +112,9 @@ public:
         {
             _ids.append(command->name());
         }
+        QCollator collator(QLocale::English);
+        collator.setNumericMode(true);
+        std::sort(_ids.begin(), _ids.end(), collator);
         endResetModel();
     }
 

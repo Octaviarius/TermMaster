@@ -777,6 +777,81 @@ private:
         QTest::qWait(80);
     }
 
+    Q_SLOT void overflowCloseAndFocus_data()
+    {
+        QTest::addColumn<int>("width");
+        for (const int width : {420, 680, 960, 1280})
+        {
+            QTest::addRow("width-%d", width) << width;
+        }
+    }
+
+    Q_SLOT void overflowCloseAndFocus()
+    {
+        QFETCH(int, width);
+        TerminalWorkspace workspace;
+        workspace.resize(width, 420);
+        auto* group = workspace.initialGroup();
+        auto* tabs  = &group->tabs();
+        for (int i = 0; i < 16; ++i)
+        {
+            auto* page = new QWidget;
+            page->setFocusPolicy(Qt::StrongFocus);
+            page->setProperty("terminalId", QString::number(i));
+            tabs->addTab(page, QString());
+            // Keep the first two tabs fully visible beside the Fusion scroll controls.
+            const bool compact = width == 420 && i < 2;
+            group->setTabPresentation(i,
+                                      QString(compact ? "T%1" : "Terminal %1").arg(i),
+                                      compact ? "Port" : "Endpoint",
+                                      {},
+                                      {});
+        }
+        workspace.show();
+        workspace.activateWindow();
+        QTRY_VERIFY(workspace.isActiveWindow());
+        auto* bar    = tabs->tabBar();
+        auto* header = bar->tabButton(1, QTabBar::LeftSide);
+        QVERIFY(header);
+        auto* close = header->findChild<QToolButton*>("terminalTabClose");
+        QVERIFY(close);
+        QCOMPARE(close->iconSize(), QSize(16, 16));
+        QCOMPARE(close->size(), QSize(24, 20));
+        const QRect bounds(close->mapTo(bar, QPoint()), close->size());
+        QVERIFY(bar->tabRect(1).contains(bounds));
+        QVERIFY(!bounds.intersects(bar->tabRect(0)));
+        QVERIFY(!bounds.intersects(bar->tabRect(2)));
+        QSignalSpy closed(group, &TerminalTabGroup::closeRequested);
+        for (const auto point : {QPoint(1, 1), QPoint(22, 18)})
+        {
+            QTRY_COMPARE_WITH_TIMEOUT(bar->childAt(close->mapTo(bar, point)), close, 1000);
+            QTest::mouseClick(close, Qt::LeftButton, Qt::NoModifier, point);
+            QCOMPARE(closed.count(), 1);
+            QCOMPARE(closed.takeFirst().first().toString(), QString("1"));
+            QCOMPARE(tabs->currentIndex(), 0);
+        }
+
+        auto* button = group->findChild<QToolButton*>("terminalHiddenTabsButton");
+        QVERIFY(button && button->menu());
+        QVERIFY(button->focusPolicy() & Qt::TabFocus);
+        button->setFocus(Qt::TabFocusReason);
+        QTRY_VERIFY(button->hasFocus());
+        auto* menu = button->menu();
+        QTest::keyClick(button, Qt::Key_Space);
+        QTRY_VERIFY_WITH_TIMEOUT(menu->isVisible(), 1000);
+        const auto actions = menu->actions();
+        QVERIFY(!actions.isEmpty());
+        for (int i = 0; i < actions.size() && menu->activeAction() != actions.last(); ++i)
+        {
+            QTest::keyClick(menu, Qt::Key_Down);
+        }
+        QCOMPARE(menu->activeAction(), actions.last());
+        QTest::keyClick(menu, Qt::Key_Return);
+        QTRY_COMPARE_WITH_TIMEOUT(tabs->currentIndex(), 15, 1000);
+        QTRY_VERIFY_WITH_TIMEOUT(tabs->currentWidget()->hasFocus(), 1000);
+        QVERIFY(closed.isEmpty());
+    }
+
     Q_SLOT void terminalGroupFrameAndOverflowNavigation()
     {
         TerminalWorkspace workspace;
@@ -2999,6 +3074,18 @@ content:
         auto* table    = dialog->findChild<QTableView*>("shortcutTable");
         auto* sequence = dialog->findChild<QKeySequenceEdit*>("shortcutSequence");
         QVERIFY(search && table && sequence);
+        for (const auto& scope : {QString("Workspace"), QString("Session")})
+        {
+            search->setText(scope + ".Recent.");
+            QCOMPARE(table->model()->rowCount(), 10);
+            for (int row = 0; row < 10; ++row)
+            {
+                QCOMPARE(table->model()->index(row, 0).data().toString(),
+                         scope + ".Recent." + QString::number(row + 1));
+                QCOMPARE(table->model()->index(row, 1).data().toString(),
+                         QString("Open recent %1 %2").arg(scope.toLower()).arg(row + 1));
+            }
+        }
         search->setText("Fixture.Shortcut");
         QCOMPARE(table->model()->rowCount(), 1);
         table->selectRow(0);
