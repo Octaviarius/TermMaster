@@ -58,3 +58,19 @@ then destroy each instance before shutdown. Shutdown unregisters the factories.
 Detach the host and catalog before unloading the DLL. The runner checks these
 steps and exits with an error on failure. Full application discovery, settings
 forms and transport integration are outside this fixture.
+
+## FLOW-49 · export a bounded synchronous C++ processor adapter
+
+Include `<Termaster/Core/Processing/SynchronousProcessor.h>`, derive from
+SynchronousProcessor, pass factory limits to its constructor and implement
+configuration() and _process(Chunk, Output&). Append zero or more owned packets
+to Output in order, then return an empty QString on success or an error string
+to discard the staged output. Bound temporary allocations and retained state
+inside the handler. Release partial frames in _reset().
+
+Use the QObject owner thread and keep the plugin loaded through the enclosing
+call. A busy invocation blocks nested admission. Rejected calls have no callbacks.
+Cancellation during output suppresses further callbacks and acknowledges after
+the handler and output callback return. The ten native vectors exercise the
+adapter, including empty packets, drop, split frames, overflow, nested admission,
+repeated cancellation and unload.

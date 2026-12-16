@@ -8,6 +8,7 @@ foreach(api_header IN ITEMS
     Plugin/PluginHost.h
     Terminal/SerialDevice.h
     Processing/Processor.h
+    Processing/SynchronousProcessor.h
     Processing/ProcessorCatalog.h
 )
     configure_file(

@@ -79,6 +79,7 @@ qt_add_library(${PROJECT_NAME} STATIC
     inc/Termaster/Core/Processing/ProcessorFixture.h
     src/Processing/ProcessorFixture.cpp
     inc/Termaster/Core/Processing/Processor.h
+    inc/Termaster/Core/Processing/SynchronousProcessor.h
     inc/Termaster/Core/Processing/ProcessorCatalog.h
     inc/Termaster/Core/Processing/ProcessorRegistry.h
     src/Processing/ProcessorRegistry.cpp

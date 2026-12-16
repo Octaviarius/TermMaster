@@ -1017,7 +1017,7 @@ run the independent evaluations in phase 4.
   Use FLOW-48 to profile one and two nodes.
   Consider opt-in batching only for compatible workloads with at least 20%
   throughput gain, preserved packet boundaries, output order and cancellation.
-- [ ] **FLOW-49 Synchronous C++ processor adapter** (P2 · LF-02)
+- [x] **FLOW-49 Synchronous C++ processor adapter** (P2 · LF-02)
   Build on the C++ example in FLOW-48 with a
   synchronous adapter or template. Verify exactly one completion for pass, drop
   and multiple outputs, no consumption on rejection and safe unload.
