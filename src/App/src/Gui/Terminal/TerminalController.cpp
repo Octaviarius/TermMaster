@@ -17,6 +17,7 @@
 #include <QApplication>
 #include <QDesktopServices>
 #include <QDir>
+#include <QElapsedTimer>
 #include <QEvent>
 #include <QFile>
 #include <QFileDialog>
@@ -507,6 +508,44 @@ void TerminalController::setSession(Session* session)
     _layoutRestored = false;
     _restore();
 }
+void TerminalController::drainIdleViews(std::function<void()> finished)
+{
+    // Do not yield between saving intent and stopping live producers.
+    if (_terminals.size() < 2 || !_windows.empty()
+        || std::any_of(_terminals.begin(), _terminals.end(), [](const auto& entry) {
+               const auto& runtime = *entry.second;
+               return runtime.connectionRequested || runtime.device->state() != SerialDevice::State::Closed;
+           }))
+    {
+        finished();
+        return;
+    }
+
+    _beginBatch();
+    auto* timer = new QTimer(this);
+    connect(timer, &QTimer::timeout, this, [this, timer, session = _session, finished = std::move(finished)] {
+        QElapsedTimer slice;
+        slice.start();
+        const QPointer<TerminalController> self(this);
+        while (_session == session && !_terminals.empty())
+        {
+            _close(_terminals.begin()->first, true);
+            if (!self || slice.elapsed() >= 8)
+            {
+                return;
+            }
+        }
+        timer->stop();
+        timer->deleteLater();
+        _endBatch();
+        if (self)
+        {
+            finished();
+        }
+    });
+    timer->start(0);
+}
+
 void TerminalController::closeAll()
 {
     _beginBatch();

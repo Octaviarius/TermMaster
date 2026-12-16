@@ -921,3 +921,18 @@ SaveQueue measures the entire completion loop outside callback locks. No packet
 or path data is logged. SettingsTests and ThreadedSerialDeviceTests passed
 with two-second synthetic waits, completion checks, native TLS teardown and
 suppression of late errors. Warnings report completed waits, not stuck threads.
+
+## PERF-45 · stage idle workspace teardown after durable save
+
+The Workspace.Close command saves before removal. Multiple closed main-window
+views without connection requests drain in 8 ms slices. A single view can
+exceed a slice. Live transports, detached windows and the synchronous API
+retain uninterrupted teardown. The workspace trace separates capture, sync
+and teardown. Worker diagnostics are described under PERF-44.
+
+Windows Release AuditProfile with TERMASTER_AUDIT_CLOSE=1 times the command
+and a 1 ms GUI timer including the first and final gaps. Five 32-view runs
+at 7,768 rows took 214.3, 210.9, 217.1, 211.6 and 212.2 ms (median 212.2).
+Per-run heartbeat p95 was 28.1–28.9 ms. Each restored 33 definitions including
+one closed view. Focused workspace failure, batch and requested-state tests passed.
+No latency guarantee applies to slow disks, active providers or detached views.
