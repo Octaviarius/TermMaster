@@ -42,6 +42,7 @@ private:
     Path                      _directory;
     SettingsOverlay           _baseSettings;
     std::unique_ptr<Settings> _settings;
+    SettingsOverlay           _configuration;
     bool                      _validate(const Settings& settings, QString* error) const;
     std::optional<Path>       _resourcePath(const QVariant& value, QString* error) const;
 };

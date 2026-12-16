@@ -212,6 +212,221 @@ private:
         QTRY_VERIFY(completed);
     }
 
+    Q_SLOT void runtimeReadCost()
+    {
+        Settings defaults(QString {});
+        Settings app(QString {});
+        Settings workspace(QString {});
+        Settings session(QString {});
+        QVERIFY(defaults.setValue("appearance/fontSize", 12));
+        QVERIFY(workspace.setValue("settings/appearance/fontSize", 16));
+        QVERIFY(session.setValue("objects/id/settings/appearance/color", "green"));
+
+        SettingsOverlay application(defaults.node(""), app.node("settings"));
+        SettingsOverlay project(application, workspace.node("settings"));
+        SettingsOverlay active(project, session.node("settings"));
+        SettingsOverlay terminal(active, session.node("objects/id/settings"));
+        const auto      path = QStringLiteral("appearance/fontSize");
+        QCOMPARE(terminal.value(path).toInt(), 16);
+
+        constexpr int count = 10000;
+        int           sum   = 0;
+        QElapsedTimer timer;
+        timer.start();
+        for (int i = 0; i < count; ++i)
+        {
+            sum += terminal.value(path).toInt();
+        }
+
+        const auto elapsed = timer.nsecsElapsed();
+        QCOMPARE(sum, 16 * count);
+        qInfo() << "Overlay ns/read" << elapsed / count;
+
+        const auto key = terminal.configuration().bind(path);
+        sum            = 0;
+        timer.restart();
+        for (int i = 0; i < count; ++i)
+        {
+            sum += key.get<int>();
+        }
+
+        const auto direct = timer.nsecsElapsed();
+        QCOMPARE(sum, 16 * count);
+        qInfo() << "Bound ns/read" << direct / count;
+    }
+
+    Q_SLOT void sharedGroupsRouteOnlyEffectiveChanges()
+    {
+        Settings defaults(QString {});
+        Settings workspace(QString {});
+        Settings document(QString {});
+        QVERIFY(defaults.applyValues(
+            {
+                {"appearance/size",    12},
+                {"appearance/font",   "A"},
+                {     "input/echo", false}
+        },
+            {}));
+        QVERIFY(workspace.setValue("settings/appearance/size", 14));
+        SettingsOverlay project(defaults.node(""), workspace.node("settings"));
+        SettingsOverlay session(project, document.node("settings"));
+        SettingsOverlay inherited(session, document.node("objects/id/settings"));
+        SettingsOverlay masked(session, document.node("objects/id2/settings"));
+        SettingsOverlay partial(session, document.node("objects/id3/settings"));
+        QVERIFY(masked.setValue("appearance/size", 18));
+        QVERIFY(partial.setValue("appearance/font", "B"));
+
+        auto&      service     = inherited.configuration();
+        auto&      fixed       = masked.configuration();
+        auto&      mixed       = partial.configuration();
+        const auto size        = service.bind("appearance/size");
+        const auto font        = service.bind("appearance/font");
+        const auto maskedSize  = fixed.bind("appearance/size");
+        const auto partialSize = mixed.bind("appearance/size");
+        const auto input       = service.group("input");
+        const auto old         = service.group("appearance");
+        const auto blocked     = fixed.group("appearance");
+        const auto revision    = fixed.revision("appearance");
+        QVERIFY(old == project.configuration().group("appearance"));
+        QVERIFY(old != blocked);
+        QCOMPARE(service.inspect("appearance/size").distance, 2);
+        QSignalSpy changes(&service, &ConfigurationService::changed);
+        QSignalSpy suppressed(&fixed, &ConfigurationService::changed);
+
+        QVERIFY(project.setValue("appearance/size", 16));
+        QCOMPARE(size.get<int>(), 16);
+        QCOMPARE(maskedSize.get<int>(), 18);
+        QCOMPARE(partialSize.get<int>(), 16);
+        QCOMPARE(partial.value("appearance/font").toString(), "B");
+        QCOMPARE(old->toMap().value("size").toInt(), 14);
+        QVERIFY(blocked == fixed.group("appearance"));
+        QCOMPARE(fixed.revision("appearance"), revision);
+        QCOMPARE(fixed.inspect("appearance/size").inherited->toInt(), 16);
+        QVERIFY(input == service.group("input"));
+        QVERIFY(changes.isEmpty());
+        QTRY_COMPARE(changes.size(), 1);
+        QVERIFY(suppressed.isEmpty());
+
+        QVERIFY(masked.remove("appearance/size"));
+        QCOMPARE(maskedSize.get<int>(), 16);
+        QVERIFY(fixed.group("appearance") == service.group("appearance"));
+        const auto shared = service.group("appearance");
+        QVERIFY(document.setValue("objects/id2/connected", true));
+        QVERIFY(masked.setValue("appearance/size", 22));
+        QVERIFY(shared == service.group("appearance"));
+        QVERIFY(!project.applyValues(
+            {
+                {     "appearance", 10},
+                {"appearance/size", 11}
+        },
+            {}));
+        QVERIFY(shared == service.group("appearance"));
+
+        QVERIFY(document.applyValues(
+            {
+                {           "settings/appearance/size",  19},
+                {"objects/id/settings/appearance/font", "C"}
+        },
+            {}));
+        QCOMPARE(size.get<int>(), 19);
+        QCOMPARE(font.get<QString>(), "C");
+        QCOMPARE(partialSize.get<int>(), 19);
+        QCOMPARE(maskedSize.get<int>(), 22);
+        QTRY_COMPARE(changes.size(), 2);
+        QCOMPARE(changes.last().first().toStringList(), QStringList({"appearance/font", "appearance/size"}));
+
+        QVERIFY(inherited.setValue("appearance/size", 30));
+        QVERIFY(inherited.remove("appearance/size"));
+        QCoreApplication::sendPostedEvents(nullptr, QEvent::MetaCall);
+        QCOMPARE(changes.size(), 2);
+    }
+
+    Q_SLOT void registeredReadsSurviveReplacementAndExpireSafely()
+    {
+        QTemporaryDir   directory;
+        auto            base = std::make_unique<Settings>(directory.filePath("base.yaml"));
+        Settings        local(QString {});
+        SettingsOverlay overlay(base->node("settings"), local.node("settings"));
+        auto&           service = overlay.configuration();
+        const auto      key     = service.bind("group/value");
+        QVERIFY(!key.value().isValid());
+        QVERIFY(writeDocument(base->filePath(), "settings: {group: {value: 1}}"));
+        QVERIFY(base->load());
+        QCOMPARE(key.get<int>(), 1);
+        QVERIFY(!base->replaceSerialized("invalid"));
+        QCOMPARE(key.get<int>(), 1);
+        QVERIFY(base->replaceSerialized(envelope("settings: {group: {value: '1'}}")));
+        QCOMPARE(key.value().typeId(), QMetaType::QString);
+        QVERIFY(local.setValue("settings", 4));
+        QVERIFY(!overlay.isValid());
+        QCOMPARE(key.get<int>(42), 42);
+        QVERIFY(local.remove("settings"));
+        QCOMPARE(key.get<QString>(), "1");
+        QVERIFY(local.setValue("settings/group/value", QVariant {}));
+        QVERIFY(service.inspect("group/value").local.has_value());
+        QVERIFY(!key.value(42).isValid());
+        QVERIFY(local.remove("settings"));
+        const auto snapshot = service.group("group");
+        base.reset();
+        QVERIFY(!overlay.isValid());
+        QCOMPARE(key.get<int>(42), 42);
+        QCOMPARE(snapshot->toMap().value("value").toString(), "1");
+
+        ConfigurationService::Key expired;
+        {
+            SettingsOverlay temporary(local.node(""), local.node("test"));
+            QVERIFY(temporary.setValue("foo", 123));
+            expired = temporary.configuration().bind("foo");
+            QCOMPARE(expired.get<int>(), 123);
+        }
+        QCOMPARE(expired.get<int>(42), 42);
+    }
+
+    Q_SLOT void terminalFanOutSharesInheritedBlocks()
+    {
+        Settings          defaults(QString {});
+        Settings          document(QString {});
+        const QStringList groups {"appearance", "transport", "emulation", "processing"};
+        for (const auto& group : groups)
+        {
+            QVERIFY(defaults.setValue(group + "/value", 1));
+        }
+        SettingsOverlay parent(defaults.node(""), document.node("settings"));
+        QVariantMap     objects;
+        for (int i = 0; i < 1000; ++i)
+        {
+            objects.insert(QString::number(i),
+                           QVariantMap {
+                               {"transport", QVariantMap {{"value", i + 2}}}
+            });
+        }
+        QVERIFY(document.setValue("objects", objects));
+
+        QList<SettingsOverlay> terminals;
+        QSet<const QVariant*>  blocks;
+        for (const auto& group : groups)
+        {
+            blocks.insert(parent.configuration().group(group).get());
+        }
+        for (int i = 0; i < 1000; ++i)
+        {
+            terminals.append(SettingsOverlay(parent, document.node("objects/" + QString::number(i))));
+            auto& service = terminals.last().configuration();
+            QCOMPARE(service.revision("appearance"), 0u);
+            for (const auto& group : groups)
+            {
+                blocks.insert(service.group(group).get());
+            }
+            QCOMPARE(blocks.size(), 4 + terminals.size());
+        }
+        QVERIFY(parent.setValue("appearance/value", 7));
+        const auto appearance = parent.configuration().group("appearance");
+        for (const auto& terminal : std::as_const(terminals))
+        {
+            QVERIFY(terminal.configuration().group("appearance") == appearance);
+        }
+    }
+
     Q_SLOT void overlayPathReadsMatchMergedValues()
     {
         QTemporaryDir directory;

@@ -125,6 +125,11 @@ using the application-data `plugins.yaml` location with the mandatory
 
 ## Layered configuration
 
+[SET-40](configuration-service.md) defines the runtime cache, invalidation and
+schema projection contracts. Keep the overlay alive when borrowing its
+`configuration()` service. Bind frequently used paths once on the scope root.
+A bound key is a weak handle and reads its fallback after scope destruction.
+
 `SettingsOverlay` combines application `content.settings` with workspace
 `content.settings`, then allows a session `content.settings` mapping to overlay
 that live result. Nested mappings merge recursively; overrides replace other

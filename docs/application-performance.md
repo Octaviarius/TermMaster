@@ -1004,3 +1004,7 @@ At 16 bytes, threaded one/two-node rates in packets/s were 5348/5245 native,
 for Python in this range. These serial measurements establish no compatible
 batching gain of 20% or cancellation parity with outstanding batches. Keep
 the existing single-packet contract and backend selection.
+
+## Settings dialog
+
+[Native settings measurements](settings-performance.md) compare the SET-40 cache with its baseline.

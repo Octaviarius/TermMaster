@@ -14,7 +14,7 @@ TARGETS = {
         'TerminalController::_cleanupGroups', 'TerminalController::moveTerminal', 'TerminalController::moveGroup',
         'TerminalController::returnWindow', 'TerminalController::_rememberTabOrder',
         'TerminalController::_refreshGroupControls', 'TerminalController::_changed', 'TerminalController::_focusChanged', 'TerminalController::_surfaceCommands',
-        'TerminalController::refreshTerminalActions', 'TerminalController::_effective', 'TerminalController::_validate',
+        'TerminalController::refreshTerminalActions', 'TerminalController::_validate',
         'TerminalController::_materialize', 'TerminalController::applySettings',
         'TerminalController::closeAll', 'TerminalController::_close'],
     'src/App/src/Gui/Terminal/TerminalWorkspace.cpp': [
@@ -42,16 +42,57 @@ TARGETS = {
 }
 
 
+SETTINGS_TARGETS = {
+    'src/App/src/App.cpp': ['App::_showSettings'],
+    'src/App/src/Gui/Settings/SettingsDialog.cpp': [
+        'SettingsDialog::SettingsDialog', 'SettingsDialog::setVisible', 'SettingsDialog::_addPage',
+        'SettingsDialog::addPageVariant', 'SettingsDialog::_filterPages', 'SettingsDialog::_showSelection'],
+    'src/Core/src/SettingsSchema.cpp': ['SettingsSchema::SettingsSchema', 'SettingsSchema::validate'],
+    'src/Core/src/Gui/Settings/SettingsFormModel.cpp': ['SettingsFormModel::reload'],
+    'src/Core/src/Gui/Settings/SettingsFormWidget.cpp': [
+        'SettingsFormWidget::SettingsFormWidget', 'SettingsFormWidget::_refresh',
+        'SettingsFormWidget::_applyFilter', 'SettingsFormWidget::_refreshContext'],
+    'src/Core/src/Gui/Settings/SettingsWidgetRegistry.cpp': ['SettingsWidgetRegistry::create'],
+    'src/Core/src/SettingsOverlay.cpp': ['SettingsOverlay::value', 'SettingsOverlay::inheritedValue'],
+}
+
+
+def font_timers(text):
+    markers = {
+        'const int filter = _filter->currentIndex();': 'FontFamily.refresh',
+        'const QString family = index.data(Qt::DisplayRole).toString();': 'FontFamily.sizeHint',
+        'const bool fixed = QFontDatabase::isFixedPitch(family);': 'FontFamily.addRow',
+    }
+    for marker, label in markers.items():
+        if text.count(marker) != 1:
+            raise RuntimeError('Missing unique marker: ' + marker)
+        variable = 'timer' + label.split('.')[1].capitalize()
+        text = text.replace(marker, f'ApplicationProfileTrace::Scope {variable}("{label}");\n        ' + marker)
+    return text.replace('QFontDatabase::isFixedPitch(family)',
+                        'ApplicationProfileTrace::call("FontFamily.pitch", [&] { return QFontDatabase::isFixedPitch(family); })')
+
+
+def field_timers(text):
+    for marker, key in [('group.form->setRowVisible(it->container, it->visible);', 'field.key'),
+                        ('fieldEditor->setValue(_model->value(key));', 'key')]:
+        if text.count(marker) != 1:
+            raise RuntimeError('Missing unique marker: ' + marker)
+        label = 'rowVisible' if key == 'field.key' else 'setValue'
+        wrapped = f'ApplicationProfileTrace::call(("{label}." + {key}).toUtf8().constData(), [&] {{ {marker} }});'
+        text = text.replace(marker, wrapped)
+    return text
+
+
 def digest(data):
     return hashlib.sha256(data).hexdigest()
 
 
-def apply(backup):
+def apply(backup, targets=TARGETS):
     if backup.exists() and any(backup.iterdir()):
         raise RuntimeError('Use a new or empty backup directory')
     backup.mkdir(parents=True, exist_ok=True)
     outputs = {}
-    for index, (relative, names) in enumerate(TARGETS.items()):
+    for index, (relative, names) in enumerate(targets.items()):
         original = (ROOT / relative).read_bytes()
         text = original.decode('utf-8')
         for name in names:
@@ -63,6 +104,10 @@ def apply(backup):
                 raise RuntimeError('Missing body ' + name)
             text = (text[:brace + 2] + f'\n    ApplicationProfileTrace::Scope profileScope("{name}");'
                     + text[brace + 2:])
+        if relative.endswith('SettingsWidgetRegistry.cpp'):
+            text = font_timers(text)
+        if relative.endswith('SettingsFormWidget.cpp'):
+            text = field_timers(text)
         if relative.endswith(('TerminalController.cpp', 'TerminalWorkspace.cpp')):
             pattern = r'^( +)([\w.>\-()]+(?:->|\.)(setParent|addWidget|insertWidget|show|activate|removeTab|setCurrentIndex|setCurrentWidget)\([^;\n]*\));\r?$'
             text = re.sub(pattern, lambda match: match[1] + 'ApplicationProfileTrace::call("Qt.' + match[3]
@@ -93,7 +138,7 @@ def restore(backup):
     manifest = backup / 'manifest.json'
     entries = json.loads(manifest.read_text(encoding='utf-8'))
     for entry in entries:
-        if entry['path'] not in TARGETS:
+        if entry['path'] not in TARGETS and entry['path'] not in SETTINGS_TARGETS:
             raise RuntimeError('Unexpected source path in backup')
         if digest((backup / entry['backup']).read_bytes()) != entry['originalSha256']:
             raise RuntimeError('Backup was modified: ' + entry['path'])
@@ -109,9 +154,10 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('mode', choices=['apply', 'restore'])
     parser.add_argument('backup', type=Path)
+    parser.add_argument('--settings', action='store_true', help='Instrument the settings dialog and field editors')
     args = parser.parse_args()
     if args.mode == 'apply':
-        apply(args.backup)
+        apply(args.backup, SETTINGS_TARGETS if args.settings else TARGETS)
     else:
         restore(args.backup)
 

@@ -69,6 +69,7 @@ private:
     Path                                              _file;
     SettingsOverlay                                   _baseSettings;
     std::unique_ptr<Settings>                         _settings;
+    SettingsOverlay                                   _configuration;
     std::unique_ptr<Settings>                         _processors;
     ProcessorFiles                                    _processorDisk;
     QVariantMap                                       _publishedProcessors;

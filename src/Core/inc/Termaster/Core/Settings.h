@@ -1,6 +1,7 @@
 #pragma once
 
 #include <QByteArray>
+#include <QObject>
 #include <QString>
 #include <QStringList>
 #include <QVariant>
@@ -15,8 +16,10 @@ class SaveQueue;
  * Owns a bounded YAML settings document with explicit load and atomic persistence.
  * The owner and all scoped views must be used on the same thread.
  */
-class Settings
+class Settings : public QObject
 {
+    Q_OBJECT
+
 public:
     /** Identifies the expected document kind and describes newly created documents. */
     struct Info
@@ -43,6 +46,8 @@ public:
         struct Context;
         std::shared_ptr<Context> _context;
         friend class Settings;
+        friend class ConfigurationService;
+        Settings* _owner() const;
         explicit Node(std::shared_ptr<Context> context);
         QString _key(const QString& relative) const;
         bool    _writable(const QString& key, QString* error) const;
@@ -52,7 +57,7 @@ public:
     explicit Settings(const Path& filePath);
     Settings(QString filePath, Info info);
     Settings(const Path& filePath, Info info);
-    ~Settings();
+    ~Settings() override;
     Q_DISABLE_COPY_MOVE(Settings)
 
     QString filePath() const;
@@ -95,6 +100,10 @@ public:
     bool captureDiskBaseline(QString* error = nullptr);
 
 private:
+    friend class ConfigurationService;
     struct Data;
     std::unique_ptr<Data> _data;
+
+    /** Empty paths mean the whole document was replaced. */
+    Q_SIGNAL void _committed(const QStringList& paths);
 };
