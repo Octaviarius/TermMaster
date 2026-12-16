@@ -840,7 +840,7 @@ Implemented; final verification is recorded in docs/settings-forms.md.
 ## TERM-46: Cursor, line selection and group screen indicators
 
 - [x] Add scoped cursor shape settings with lightweight rendering updates.
-- [x] Add repeated-double-click logical line selection after word selection.
+- [x] Add logical line selection after word selection. See TERM-49 for the current gesture.
 - [x] Add coalesced active-terminal cursor/grid/history/alternate-screen indicators per group.
 - [x] Preserve selected icon colors and remove obsolete selection tinting.
 - [x] Complete Release regression/visual checks and final Debug build.
@@ -1097,3 +1097,8 @@ run the independent evaluations in phase 4.
 - [ ] 8. Complete [acceptance](settings-gui-performance.md#8-acceptance-and-reporting).
   [Follow-up measurements](settings-performance.md#follow-up-acceptance) meet 24 of 25 targets.
   First-pass Application navigation remains at 8.64 ms against the 8 ms target.
+
+## TERM-49. Terminal selection and paste
+
+- [x] Select a [word on double-click and a logical line on triple-click](terminal-display.md#word-and-line-selection).
+- [x] [Paste directly in Interactive mode](command-input.md#interaction-and-settings) and preserve the buffered draft.

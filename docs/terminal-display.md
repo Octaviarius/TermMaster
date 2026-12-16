@@ -63,7 +63,7 @@ mouse coordinates still describe the original VT grid, not visual row numbers.
 Images keep their pixel geometry and mapped source origin; image pixel strips are
 not split and rearranged across text wraps.
 
-## Double-click word selection
+## Word and line selection
 
 Double-click selects a Unicode word using Qt QTextBoundaryFinder, mapped back to
 whole source cells. It follows logical automatic-wrap continuations and visual
@@ -74,8 +74,9 @@ Copying uses the existing source selection and adds no visual-wrap newlines.
 With terminal mouse reporting enabled, double-click keeps sending protocol mouse
 events. Shift provides the existing local-selection override. Temporary logical
 text is limited to four million UTF-16 code units in addition to the retained-cell
-budget; oversized lines leave no word selected. Line/rectangular selection remain
-future work.
+budget. Oversized lines leave no word selected. A third click in the same cell
+within the double-click interval selects the logical line across soft wraps.
+Rectangular selection remains future work.
 
 ## Reference analysis and remaining scope
 

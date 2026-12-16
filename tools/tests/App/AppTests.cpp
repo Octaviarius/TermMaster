@@ -5025,7 +5025,6 @@ content:
         QVERIFY2(_app.createWorkspace(Path(temporary.filePath("serial.termaster")), "Serial test", &error),
                  qPrintable(error));
         QVERIFY(_app.workspace()->settings().setValue("appearance/fontSize", 17));
-        QVERIFY(_app.workspace()->settings().setValue("input/pastePolicy", "immediate"));
         QVERIFY(_app.workspace()->settings().setValue("serial/baudRates", QVariantList {123456, 250000}));
         QVERIFY2(_app.createSession("Disconnected serial", &error), qPrintable(error));
         _app.mainWindow().activateWindow();
@@ -5339,6 +5338,32 @@ content:
         QTRY_VERIFY(probe->output().mid(3).endsWith('R'));
         QVERIFY(probe->output().mid(3).startsWith("\x1b["));
         QCOMPARE(display->text(), beforeReply);
+
+        // A terminal paste never applies the buffered terminator or replaces a hidden draft.
+        draft->setPlainText("unsent draft");
+        editor->setBuffered(false);
+        QTRY_VERIFY(!editor->buffered());
+        display->setFocus();
+        QTRY_VERIFY(display->hasFocus());
+        const auto beforeInteractive = probe->output();
+        const auto pasted            = QString::fromUtf8("one\n\xCE\xB2 two");
+        QApplication::clipboard()->setText(pasted);
+        QTest::keyClick(display, Qt::Key_V, Qt::AltModifier);
+        QTRY_COMPARE(probe->output(), beforeInteractive + pasted.toUtf8());
+        QVERIFY(!editor->buffered());
+        QVERIFY(!draft->isVisible());
+        QVERIFY(display->hasFocus());
+        QCOMPARE(draft->toPlainText(), QString("unsent draft"));
+        const auto pasteCapture = qEnvironmentVariable("TERMASTER_PASTE_CAPTURE");
+        if (!pasteCapture.isEmpty())
+        {
+            QVERIFY(_app.mainWindow().grab().save(pasteCapture));
+        }
+
+        editor->setBuffered(true);
+        QTRY_VERIFY(editor->buffered());
+        QCOMPARE(draft->toPlainText(), QString("unsent draft"));
+        draft->clear();
         QApplication::clipboard()->setText("PASTE");
         display->paste();
         QCOMPARE(draft->toPlainText(), "PASTE");

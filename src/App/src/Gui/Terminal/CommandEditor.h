@@ -30,7 +30,6 @@ public:
     void requestFile(bool lines = false);
     void showSendingTools();
     void setSendingState(bool active, const QString& status);
-    void retainPaste(const QString& text);
     void pasteText(const QString& text);
 
     Q_SIGNAL void settingChanged(const QString& key, const QVariant& value);
@@ -80,7 +79,6 @@ private:
     void _refreshFavorites();
     void _startPeriodic();
     bool _submit(const QString& text, bool clearDraft);
-    void _paste(const QString& text);
     void _navigateHistory(int direction);
     void _remember(const QString& text);
 };

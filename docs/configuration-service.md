@@ -189,7 +189,8 @@ The existing App commands still control when edits reach devices and displays.
 
 Schema projection caches only the last requested schema's groups and active
 document. A weak schema reference prevents stale identity reuse after unload.
-The controller uses bound keys for local echo, paste policy and line wrapping.
+The controller uses bound keys for local echo and line wrapping. The buffered
+command editor applies its paste policy only in Buffered mode.
 Device validation uses document(schema). Connection setup requests transport
 only. A plugin that consumes a complete snapshot still incurs a temporary
 whole-map merge, with literal keys preserved. The persistent source cache

@@ -154,7 +154,6 @@ struct TerminalController::Runtime
     SettingsOverlay                       settings;
     ConfigurationService::Key             localEcho;
     ConfigurationService::Key             wrapLines;
-    ConfigurationService::Key             pastePolicy;
     std::unique_ptr<SerialDevice>         device;
     std::unique_ptr<TerminalSendQueue>    sender;
     std::unique_ptr<AdvancedSender>       advanced;
@@ -187,8 +186,7 @@ struct TerminalController::Runtime
 
     explicit Runtime(SettingsOverlay configuration) :
         settings(std::move(configuration)), localEcho(settings.configuration().bind("input/localEcho")),
-        wrapLines(settings.configuration().bind("appearance/wrapLines")),
-        pastePolicy(settings.configuration().bind("input/pastePolicy"))
+        wrapLines(settings.configuration().bind("appearance/wrapLines"))
     {
     }
     ~Runtime()
@@ -1799,18 +1797,10 @@ void TerminalController::_bindTerminal(Runtime& prepared)
                     editor->setFocus();
                     return;
                 }
-                if (kind == TerminalDisplay::OutputKind::Paste)
+                if (kind == TerminalDisplay::OutputKind::Paste && editor->buffered())
                 {
-                    if (editor->buffered())
-                    {
-                        editor->pasteText(QString::fromUtf8(echo));
-                        return;
-                    }
-                    if (it->second->pastePolicy.get<QString>("edit") == "edit")
-                    {
-                        editor->retainPaste(QString::fromUtf8(echo));
-                        return;
-                    }
+                    editor->pasteText(QString::fromUtf8(echo));
+                    return;
                 }
                 QString    error;
                 const bool accepted = TerminalProcessing::mode(it->second->processingConfiguration) == "bypass" ?

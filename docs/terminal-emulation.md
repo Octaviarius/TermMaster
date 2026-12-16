@@ -187,11 +187,11 @@ geometry; fixed choices override geometry in the display, leaving emulation and
 requested blinking intact. Cursor-only updates repaint the cursor and retain
 selection/caches/geometry rather than reflowing the screen.
 
-A second double-click within an existing word selection upgrades to the complete
-logical line across source soft wraps. The first press of the second native
-click sequence retains a bounded candidate until Qt's double-click interval.
-Normal selection, screen/history resets, dragging and changed geometry invalidate that candidate. Output elsewhere on the screen preserves the selected-word gesture.
-Unicode cell boundaries and mouse-reporting/Shift precedence remain unchanged.
+A double-click selects a word. The next left press in the same source cell
+within the system double-click interval selects the complete logical line
+across soft wraps. Dragging, focus loss, a different click, screen or history
+resets and geometry changes cancel the gesture. Output elsewhere preserves it.
+Mouse reporting takes precedence unless Shift is held.
 
 Terminal groups own a compact cursor/grid indicator and a 50 ms coalescing timer.
 They borrow only their active TerminalDisplay on the GUI thread. Screen changes

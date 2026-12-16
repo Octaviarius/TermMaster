@@ -77,12 +77,6 @@ protected:
     QVariant inputMethodQuery(Qt::InputMethodQuery query) const override;
 
 private:
-    enum class SelectionUnit
-    {
-        Character,
-        Word,
-        Line
-    };
     struct ShapeKey
     {
         QString         text;
@@ -183,11 +177,8 @@ private:
     qreal                                    _cellWidth  = 8;
     QPoint                                   _anchor {-1, -1};
     QPoint                                   _selection {-1, -1};
-    SelectionUnit                            _selectionUnit       = SelectionUnit::Character;
-    bool                                     _repeatWordSelection = false;
-    QPoint                                   _repeatWordAnchor {-1, -1};
-    QPoint                                   _repeatWordEnd {-1, -1};
-    QElapsedTimer                            _repeatWordTimer;
+    QPoint                                   _pressCell {-1, -1};
+    QElapsedTimer                            _doubleClick;
     QString                                  _cursorShape {QStringLiteral("terminal")};
     bool                                     _selecting    = false;
     bool                                     _blinkVisible = true;
