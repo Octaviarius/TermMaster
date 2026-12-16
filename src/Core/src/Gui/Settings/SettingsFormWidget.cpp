@@ -322,7 +322,8 @@ void SettingsFormWidget::_refreshState(const QString& key)
     {
         shown = QString::fromUtf8(QJsonDocument::fromVariant(fallback).toJson(QJsonDocument::Compact));
     }
-    reset->setToolTip(tr("Reset to inherited/default value: %1").arg(shown));
+    reset->setToolTip(tr("Remove only this local override on Apply. Inherited or default value: %1").arg(shown));
+    reset->setAccessibleDescription(reset->toolTip());
     reset->setVisible(!inherited);
     reset->setEnabled(_model->canReset(key));
     const auto    field = _rows.value(key).field;

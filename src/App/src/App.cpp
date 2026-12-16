@@ -2090,11 +2090,15 @@ void App::_chooseSession()
         _data->window->showMessage(tr("This workspace has no saved sessions."));
         return;
     }
+    const QDir                  root(_data->workspace->sessionsDirectory().toString());
     QList<SessionPicker::Entry> entries;
     for (auto entry = catalog.cbegin(); entry != catalog.cend(); ++entry)
     {
-        const auto name = sessionLabel(*_data->workspace, _data->labels, entry.key(), entry.value(), nullptr);
-        entries.append({name.value_or(tr("Unavailable session")), entry.key()});
+        const auto name      = sessionLabel(*_data->workspace, _data->labels, entry.key(), entry.value(), nullptr);
+        const auto directory = entry.value().toString();
+        entries.append({name.value_or(tr("Unavailable session")),
+                        entry.key(),
+                        directory.isEmpty() ? QString {} : root.relativeFilePath(directory)});
     }
     SessionPicker picker(entries, _data->window.get());
     if (picker.exec() != QDialog::Accepted)

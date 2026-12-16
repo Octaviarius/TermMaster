@@ -134,3 +134,12 @@ session clears automatic restoration while Exit retains it. Bundled commands,
 fallback actions and tab buttons share these semantics. Native Windows menu,
 object retention, restoration and bulk command checks passed. The bulk fixture
 reactivates the window after its retry wait before invoking a focused command.
+
+## UI-49 · clarify session identity favorites and local resets
+
+The session picker shows the relative directory alongside the stable UUID.
+The shared catalog adds a nonselectable Favorites heading only for matching
+favorites. Reset tooltips describe the active override and inherited value.
+Four editor, settings and favorites suites and focused App checks passed.
+Native duplicate-name and catalog captures were inspected. No persistence
+format or inheritance behavior changed.

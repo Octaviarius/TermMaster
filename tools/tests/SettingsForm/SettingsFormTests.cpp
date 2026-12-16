@@ -1229,6 +1229,7 @@ private:
         QVERIFY(!reset->icon().pixmap(16, 16).isNull());
         QVERIFY(reset->isHidden());
         QVERIFY(reset->toolTip().contains("16"));
+        QVERIFY(reset->accessibleDescription().contains("only this local override"));
         const auto    inheritedTextColor = form.editor("fontSize")->palette().color(QPalette::Text);
         const QString capture            = qEnvironmentVariable("TERMASTER_SETTINGS_INHERITANCE_GUI_CAPTURE");
         if (!capture.isEmpty())

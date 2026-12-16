@@ -13,7 +13,8 @@ public:
     enum Role
     {
         FavoriteRole = Qt::UserRole + 30,
-        SeparatorRole
+        SeparatorRole,
+        FavoritesHeadingRole
     };
     explicit ProcessorCatalogTree(QWidget* parent = nullptr);
     void          setFavorites(ProcessorFavorites* favorites);

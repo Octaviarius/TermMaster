@@ -359,6 +359,7 @@ void ProcessorSelector::_filter()
     QTreeWidgetItem* first      = nullptr;
     QTreeWidgetItem* selected   = nullptr;
     bool             shortcuts  = false;
+    bool             favorites  = false;
     // Leaf visibility uses the same origin/group/title/ID metadata as catalog creation.
     for (QTreeWidgetItemIterator it(_tree); *it; ++it)
     {
@@ -382,6 +383,7 @@ void ProcessorSelector::_filter()
             {
                 selected = item;
             }
+            favorites |= item->data(0, ProcessorCatalogTree::FavoriteRole).toBool();
             shortcuts |= !item->parent()
                       && (item->data(0, ProcessorCatalogTree::FavoriteRole).toBool() || id == "@inplace");
         }
@@ -389,6 +391,11 @@ void ProcessorSelector::_filter()
     for (int row = 0; row < _tree->topLevelItemCount(); ++row)
     {
         auto* root = _tree->topLevelItem(row);
+        if (root->data(0, ProcessorCatalogTree::FavoritesHeadingRole).toBool())
+        {
+            root->setHidden(!favorites);
+            continue;
+        }
         if (root->data(0, ProcessorCatalogTree::SeparatorRole).toBool())
         {
             root->setHidden(!shortcuts);

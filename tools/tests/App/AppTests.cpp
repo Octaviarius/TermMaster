@@ -3811,8 +3811,8 @@ content:
         const QString second("22222222-2222-2222-2222-222222222222");
         SessionPicker picker(
             {
-                {"Same readable name",  first},
-                {"Same readable name", second}
+                {"Same readable name",  first,  "lab/left"},
+                {"Same readable name", second, "lab/right"}
         },
             &_app.mainWindow());
         picker.show();
@@ -3822,6 +3822,8 @@ content:
         QCOMPARE(picker.selectedSession(), first);
         combo->setCurrentIndex(1);
         QCOMPARE(picker.selectedSession(), second);
+        QVERIFY(combo->itemData(1, Qt::AccessibleTextRole).toString().contains("lab/right"));
+        QVERIFY(combo->itemData(0, Qt::ToolTipRole).toString().contains("lab/left"));
         QVERIFY(combo->itemData(1, Qt::AccessibleTextRole).toString().contains(second));
         const auto capture = qEnvironmentVariable("TERMASTER_APP_GUI_CAPTURE");
         if (!capture.isEmpty())
