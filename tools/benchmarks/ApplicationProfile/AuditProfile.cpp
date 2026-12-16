@@ -1,0 +1,386 @@
+#include "Gui/Terminal/TerminalController.h"
+#include "Gui/Terminal/TerminalTabGroup.h"
+
+#include <QElapsedTimer>
+#include <QFile>
+#include <QJsonArray>
+#include <QJsonDocument>
+#include <QJsonObject>
+#include <QMainWindow>
+#include <QMenu>
+#include <QMenuBar>
+#include <QProcess>
+#include <QTabWidget>
+#include <QTemporaryDir>
+#include <QTimer>
+#include <QToolButton>
+#include <Termaster/App/App.h>
+#include <Termaster/Core/Gui/Terminal/TerminalDisplay.h>
+#include <Termaster/Core/Session.h>
+#include <Termaster/Core/Workspace.h>
+#include <algorithm>
+#include <cstdio>
+#include <source_location>
+#define NOMINMAX
+// clang-format off
+#include <windows.h>
+#include <psapi.h>
+// clang-format on
+
+namespace
+{
+void check(bool valid, const QString& error = {}, std::source_location at = std::source_location::current())
+{
+    if (!valid)
+    {
+        qFatal("Audit fixture failed at %u: %s", at.line(), qPrintable(error));
+    }
+}
+
+double ms(const QElapsedTimer& timer)
+{
+    return timer.nsecsElapsed() / 1e6;
+}
+
+double cpu()
+{
+    FILETIME created {};
+    FILETIME exited {};
+    FILETIME kernel {};
+    FILETIME user {};
+    check(GetProcessTimes(GetCurrentProcess(), &created, &exited, &kernel, &user));
+    return ((quint64(kernel.dwHighDateTime) << 32 | kernel.dwLowDateTime)
+            + (quint64(user.dwHighDateTime) << 32 | user.dwLowDateTime))
+         / 1e4;
+}
+
+double memory()
+{
+    PROCESS_MEMORY_COUNTERS_EX counters {};
+    check(GetProcessMemoryInfo(GetCurrentProcess(),
+                               reinterpret_cast<PROCESS_MEMORY_COUNTERS*>(&counters),
+                               sizeof(counters)));
+    return counters.PrivateUsage / 1048576.0;
+}
+
+QJsonArray percentiles(QList<double> samples)
+{
+    std::sort(samples.begin(), samples.end());
+    QJsonArray result;
+    for (int p : {50, 95, 99, 100})
+    {
+        result.append(samples.at((samples.size() * p + 99) / 100 - 1));
+    }
+    return result;
+}
+
+class PaintCounter final : public QObject
+{
+public:
+    int count = 0;
+
+protected:
+    bool eventFilter(QObject*, QEvent* e) override
+    {
+        if (e->type() == QEvent::Paint)
+        {
+            ++count;
+        }
+        return false;
+    }
+};
+
+QJsonObject stream(const QList<TerminalDisplay*>& displays, int bytes, int rounds)
+{
+    const QByteArray packet = QByteArray(bytes - 2, 'x') + "\r\n";
+    PaintCounter     paints;
+    for (auto* display : displays)
+    {
+        display->viewport()->installEventFilter(&paints);
+    }
+
+    QList<double> receive;
+    QList<double> total;
+    QList<double> dispatch;
+    QJsonArray    samples;
+    QElapsedTimer elapsed;
+    QElapsedTimer step;
+    const auto    start = cpu();
+    elapsed.start();
+    for (int i = 0; i < rounds; ++i)
+    {
+        double latency = -1;
+        step.start();
+        QTimer::singleShot(0, qApp, [&] { latency = ms(step); });
+        for (auto* display : displays)
+        {
+            display->receive(packet);
+        }
+        receive.append(ms(step));
+        QApplication::processEvents();
+        QApplication::processEvents();
+        check(latency >= 0);
+        dispatch.append(latency);
+        total.append(ms(step));
+        if ((i + 1) % 100 == 0)
+        {
+            samples.append(memory());
+        }
+    }
+    const auto wall = ms(elapsed);
+    const auto used = cpu() - start;
+    return {
+        {      "tabs",  int(displays.size())},
+        {     "bytes",                 bytes},
+        {    "rounds",                rounds},
+        {    "paints",          paints.count},
+        { "receiveMs",  percentiles(receive)},
+        {"dispatchMs", percentiles(dispatch)},
+        {    "turnMs",    percentiles(total)},
+        {    "wallMs",                  wall},
+        {     "cpuMs",                  used},
+        {"privateMiB",               samples}
+    };
+}
+
+void inspect(QMainWindow& window, QJsonObject& report)
+{
+    QJsonObject menus;
+    for (auto* action : window.menuBar()->actions())
+    {
+        if (!action->menu())
+        {
+            continue;
+        }
+        QJsonArray items;
+        for (auto* item : action->menu()->actions())
+        {
+            if (!item->isSeparator() && item->isVisible())
+            {
+                items.append(QJsonArray {item->text(), item->shortcut().toString(), item->isEnabled()});
+            }
+        }
+        menus.insert(action->text(), items);
+    }
+    report.insert("menus", menus);
+    QJsonArray buttons;
+    for (auto* button : window.findChildren<QToolButton*>())
+    {
+        if (button->isVisible())
+        {
+            buttons.append(QJsonArray {button->toolTip(),
+                                       button->width(),
+                                       button->height(),
+                                       button->isEnabled(),
+                                       int(button->focusPolicy())});
+        }
+    }
+    report.insert("buttons", buttons);
+}
+
+void exercise(App& app, const Path& file, QJsonObject& report)
+{
+    auto&   controller = static_cast<TerminalController&>(app.pluginHost());
+    QString error;
+    auto&   window = app.mainWindow();
+    window.resize(1100, 760);
+    check(app.createWorkspace(file, "Audit", &error), error);
+    check(app.createSession("Synthetic", &error), error);
+    report.insert("cellBytes", int(sizeof(TerminalScreen::Cell)));
+    QJsonArray workloads;
+    QJsonArray lifecycle;
+    for (int n : {1, 8, 32})
+    {
+        QJsonObject row {
+            {"tabs", n}
+        };
+        auto time = [&](QString key, auto work) {
+            QElapsedTimer timer;
+            timer.start();
+            const bool ok = work();
+            check(ok, key + error);
+            row.insert(key, ms(timer));
+        };
+        auto add = [&] {
+            QVariantMap settings {
+                {"transport", QVariantMap {{"portName", "COM_TERMASTER_AUDIT_UNUSED"}}}
+            };
+            if (qEnvironmentVariableIsSet("TERMASTER_AUDIT_SHORT_HISTORY"))
+            {
+                settings.insert("appearance",
+                                QVariantMap {
+                                    {"scrollbackLines", 1000}
+                });
+            }
+            return app.createTerminal("serial", settings, QString("Test %1").arg(app.terminalIds().size()), &error);
+        };
+        while (app.terminalIds().size() < n)
+        {
+            check(add(), error);
+        }
+        QApplication::processEvents();
+        time("saveSession", [&] { return app.saveSession(&error); });
+        time("saveWorkspace", [&] { return app.saveWorkspace(&error); });
+        time("closeWorkspace", [&] { return app.closeWorkspace(&error); });
+        time("restore", [&] { return app.openWorkspace(file, &error) && app.terminalIds().size() == n; });
+        QApplication::processEvents();
+        if (qEnvironmentVariableIsSet("TERMASTER_AUDIT_SESSIONS"))
+        {
+            check(app.session());
+            const auto id = app.session()->id();
+            time("closeSession", [&] { return app.closeSession(&error); });
+            time("openSession", [&] { return app.openSession(id, &error) && app.terminalIds().size() == n; });
+            check(app.closeWorkspace(&error), error);
+
+            const auto    directory  = QCoreApplication::applicationDirPath();
+            const auto    executable = directory + "/ApplicationProfile.exe";
+            QTemporaryDir child;
+            check(child.isValid());
+            const auto data   = child.filePath("data");
+            const auto output = child.filePath("profile.json");
+            QFile      marker(file.parent().join(".profile-copy").toString());
+            check(marker.open(QIODevice::WriteOnly));
+            marker.close();
+            QProcess profile;
+            auto     env = QProcessEnvironment::systemEnvironment();
+            for (const auto& key : env.keys())
+            {
+                if (key.startsWith("TERMASTER_PROFILE_"))
+                {
+                    env.remove(key);
+                }
+            }
+            env.insert("TERMASTER_PROFILE_RESTORED_STARTUP", "1");
+            env.insert("TERMASTER_PROFILE_CLOSE_ONLY", "1");
+            profile.setProcessEnvironment(env);
+            const auto run = [&](QStringList args) {
+                profile.start(executable, args);
+                check(profile.waitForFinished(30000) && profile.exitCode() == 0,
+                      QString::fromUtf8(profile.readAllStandardError()));
+            };
+            run({"--prepare-fixture", file.toString(), data, "--restored-startup"});
+            run({file.toString(), data, directory + "/plugin", output});
+            QFile results(output);
+            check(results.open(QIODevice::ReadOnly));
+            auto records = QJsonDocument::fromJson(results.readAll()).object().value("measurements").toArray();
+            check(!records.isEmpty());
+            for (auto record : records)
+            {
+                check(record.toObject().value("ok").toBool(), record.toObject().value("stage").toString());
+            }
+            row.insert("restart", records);
+            lifecycle.append(row);
+            check(app.openWorkspace(file, &error), error);
+            continue;
+        }
+        auto* group = controller.terminalGroup(app.selectedTerminal());
+        check(group && group->tabs().count() == n);
+        auto&                   tabs = group->tabs();
+        QList<TerminalDisplay*> displays;
+        for (int i = 0; i < n; ++i)
+        {
+            auto* display = tabs.widget(i)->findChild<TerminalDisplay*>();
+            check(display);
+            displays.append(display);
+        }
+        if (n > 1)
+        {
+            QList<double> times;
+            for (int i = 0; i < 101; ++i)
+            {
+                QElapsedTimer t;
+                t.start();
+                tabs.setCurrentIndex(i % n);
+                QApplication::processEvents();
+                if (i)
+                {
+                    times.append(ms(t));
+                }
+            }
+            row.insert("switchMs", percentiles(times));
+        }
+        if (n == 1)
+        {
+            inspect(window, report);
+            if (qEnvironmentVariableIsSet("TERMASTER_AUDIT_SOAK"))
+            {
+                auto*         display = displays.first();
+                QElapsedTimer clock;
+                clock.start();
+                while (clock.elapsed() < 90000)
+                {
+                    auto run = stream(displays, 4096, 250);
+                    run.insert("history", display->historyLineCount());
+                    run.insert("elapsedMs", ms(clock));
+                    workloads.append(run);
+                }
+                report.insert("soak", workloads);
+                check(app.closeWorkspace(&error), error);
+                QApplication::sendPostedEvents(nullptr, QEvent::DeferredDelete);
+                report.insert("closedMiB", memory());
+                return;
+            }
+        }
+        row.insert("beforeMiB", memory());
+        for (int bytes : {64, 4096})
+        {
+            workloads.append(stream(displays, bytes, 200));
+        }
+        row.insert("history", displays.first()->historyLineCount());
+        if (n > 1)
+        {
+            QList<double> times;
+            for (int i = 1; i <= 100; ++i)
+            {
+                QElapsedTimer t;
+                t.start();
+                tabs.setCurrentIndex((tabs.currentIndex() + 1) % n);
+                QApplication::processEvents();
+                times.append(ms(t));
+            }
+            row.insert("loadedSwitchMs", percentiles(times));
+        }
+        row.insert("columns", displays.first()->terminalSize().width());
+        row.insert("afterMiB", memory());
+        time("add", add);
+        time("close", [&] {
+            controller.closeSelectedTerminal();
+            return app.terminalIds().size() == n;
+        });
+        QApplication::sendPostedEvents(nullptr, QEvent::DeferredDelete);
+
+        time("secondClose", [&] { return app.closeWorkspace(&error); });
+        time("secondRestore", [&] { return app.openWorkspace(file, &error); });
+        row.insert("afterRestore", int(app.terminalIds().size()));
+        lifecycle.append(row);
+        fprintf(stderr, "Finished %d tabs\n", n);
+    }
+    report.insert("stream", workloads);
+    report.insert("lifecycle", lifecycle);
+    check(app.closeWorkspace(&error), error);
+    QApplication::sendPostedEvents(nullptr, QEvent::DeferredDelete);
+    QApplication::processEvents();
+    report.insert("closedMiB", memory());
+}
+} // namespace
+
+int main(int argc, char** argv)
+{
+    QTemporaryDir fixture;
+    check(fixture.isValid());
+    QElapsedTimer timer;
+    timer.start();
+    App         app(argc, argv, {fixture.filePath("data"), {}});
+    QJsonObject report {
+        {"constructMs", ms(timer)}
+    };
+    QTimer::singleShot(0, &app, [&] {
+        report.insert("loopMs", ms(timer));
+        check(!app.workspace());
+        report.insert("emptyMiB", memory());
+        exercise(app, Path(fixture.filePath("Audit.termaster")), report);
+        puts(QJsonDocument(report).toJson().constData());
+        app.mainWindow().close();
+    });
+    return app.run();
+}

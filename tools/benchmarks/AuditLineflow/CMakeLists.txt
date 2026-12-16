@@ -1,0 +1,7 @@
+cmake_minimum_required(VERSION 3.24)
+project(AuditLineflow LANGUAGES CXX)
+find_package(Qt6 REQUIRED COMPONENTS Core)
+add_executable(LineflowExamples LineflowExamples.cpp)
+target_compile_features(LineflowExamples PRIVATE cxx_std_20)
+target_include_directories(LineflowExamples PRIVATE ../../../src/Core/inc)
+target_link_libraries(LineflowExamples PRIVATE Qt6::Core Psapi)
