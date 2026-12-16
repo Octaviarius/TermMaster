@@ -82,8 +82,9 @@ changing behavior. These rules apply repository-wide.
   belongs to the workspace menu/catalog. Catalog removal does not delete files.
   Keep session paths separate from application-wide configuration/log/plugin paths.
   Session loading reconstructs recognized terminal objects through registered plugin
-  factories, then reconnects terminals whose saved actual connected snapshot is true.
-  New terminals and missing snapshots remain disconnected. Link/resource graph execution
+  factories, then resumes saved connection requests. The session flag
+  `objects/<id>/connected` records intent even during opening, failure or retry.
+  New terminals and missing flags remain disconnected. Link/resource graph execution
   is planned. See docs/terminals-and-serial.md for delivered scope and limits.
 - Preserve meaningful boundaries between:
   - terminal connection backends and byte transport;
@@ -226,13 +227,15 @@ changing behavior. These rules apply repository-wide.
   Write only to the highest active scope and preserve inherited values. Save active
   sessions before workspace replacement, closure and normal exit. Opening a workspace
   restores its last session after terminal factories are ready, including saved terminal
-  connection snapshots captured before devices are closed.
+  connection requests captured before devices are closed. Explicit Stop and closing
+  a view clear intent. See [APP-35](docs/terminals-and-serial.md#app-35-persist-requested-connection-state).
   Explicit session closure clears that workspace's restoration reference.
-- Terminal processing persists explicit Bypass/Simplex/Duplex mode with retained
-  inactive selections and separate Rx/Tx/Duplex Inplace definition maps inside the
-  terminal's session settings. Inplace is a local selector entry, never a workspace
-  publication or shared favorite ID. Prepare it through an isolated registry scope
-  that preserves original plugin leases. Filter editor/selector catalogs by topology.
+- Follow [terminal processing](docs/terminal-processing.md). Under `settings/processing`,
+  persist `mode` as `bypass` or `lineflow`, one `lineflow` selection and the
+  `inplace/lineflow` map. Bypass retains both without instantiating the graph.
+  Only 2x2 diagrams are selectable at the terminal root. Use 1x1 blocks inside
+  lanes. Keep Inplace local to the terminal, outside workspace publications and
+  shared favorites. Prepare it in an isolated registry scope preserving plugin leases.
 - Keep persistence separate from widget state and connection lifecycle.
   Validate loaded values before applying them to devices or allocating resources.
 - Do not silently discard unknown settings or overwrite unrelated preferences.

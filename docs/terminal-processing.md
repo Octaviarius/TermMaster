@@ -16,6 +16,9 @@ The terminal selector filters to 2x2 entries and adds its private Inplace entry.
 Workspace favorites live under `state/processing/favorites`; Inplace never becomes
 a shared favorite or workspace publication. Unknown favorite IDs remain saved.
 
+Regression coverage includes [2x2 filtering and selection retention across Bypass](../tools/tests/LineflowEditor/TerminalProcessingTests.cpp#L326)
+and [local two-channel Inplace editing](../tools/tests/LineflowEditor/TerminalProcessingTests.cpp#L488).
+
 The side properties table expands the selected composition into stable occurrence
 paths, including initial/final endpoint settings. Generated controls keep local
 terminal overrides separate from saved definition defaults. Apply/Revert are
