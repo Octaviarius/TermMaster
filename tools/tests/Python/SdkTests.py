@@ -84,6 +84,23 @@ class Client:
 
 
 class SdkTests(unittest.TestCase):
+    def test_string_length_matches_schema(self):
+        for limit in (-1, True, 1.5, 2 ** 53):
+            with self.assertRaises(ValueError):
+                Property(str, default="", max_length=limit)
+        with self.assertRaises(ValueError):
+            Property(int, default=1, max_length=1)
+        with self.assertRaises(ValueError):
+            invalid = Property(str, default="ab", max_length=1)
+            invalid.name = "prefix"
+            invalid.schema(0)
+        prop = Property(str, default="", max_length=1)
+        prop.name = "prefix"
+        self.assertEqual(prop.schema(0)["maxLength"], 1)
+        self.assertEqual(prop.validate("😀", "."), "😀")
+        with self.assertRaises(ValueError):
+            prop.validate("😀a", ".")
+
     def test_partial_frames_overflow_and_reset(self):
         from termaster import BoundedFrameBuffer
         lines = BoundedFrameBuffer()

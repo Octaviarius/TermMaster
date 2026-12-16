@@ -1021,7 +1021,7 @@ run the independent evaluations in phase 4.
   Build on the C++ example in FLOW-48 with a
   synchronous adapter or template. Verify exactly one completion for pass, drop
   and multiple outputs, no consumption on rejection and safe unload.
-- [ ] **FLOW-50 Processor schema and runtime validation** (P2 · LF-05)
+- [x] **FLOW-50 Processor schema and runtime validation** (P2 · LF-05)
   Cross-check schema, defaults and runtime
   validation in the public examples. Match host type and boundary errors and
   round-trip unknown fields.

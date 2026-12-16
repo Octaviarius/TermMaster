@@ -29,7 +29,7 @@ class Condition:
 class Property:
     def __init__(self, type, *, default=None, minimum=None, maximum=None, step=None,
                  choices=None, title=None, group=None, help=None, widget=None,
-                 when=None, order=None, read_only=False, **options):
+                 when=None, order=None, read_only=False, max_length=None, **options):
         if type not in (bool, int, float, str, Path) and not (inspect.isclass(type) and issubclass(type, Enum)):
             raise TypeError("Property supports bool, int, float, str, Path and Enum")
         self.type = type
@@ -44,6 +44,10 @@ class Property:
         self.widget = widget
         self.when = when
         self.order = order
+        if max_length is not None and (type is not str or max_length.__class__ is not int
+                                       or not 0 <= max_length <= _EXACT):
+            raise ValueError("max_length requires a string and a nonnegative exact integer")
+        self.max_length = max_length
         self.read_only = read_only
         self.options = options
         self.name = None
@@ -78,6 +82,8 @@ class Property:
             value = float(raw)
         if kind is str and not isinstance(raw, str):
             raise TypeError(f"{self.name} must be str")
+        if self.max_length is not None and len(raw) > self.max_length:
+            raise ValueError(f"{self.name} exceeds maxLength {self.max_length}")
         if kind is Path:
             if not isinstance(raw, str):
                 raise TypeError(f"{self.name} must be a path string")
@@ -113,7 +119,7 @@ class Property:
                   "default": plain(self.default), "x-settings-path": self.name,
                   "x-order": self.order if self.order is not None else order}
         for key, value in (("minimum", self.minimum), ("maximum", self.maximum),
-                           ("multipleOf", self.step), ("description", self.help),
+                           ("multipleOf", self.step), ("maxLength", self.max_length), ("description", self.help),
                            ("x-group", self.group), ("x-widget", self.widget)):
             if value is not None:
                 result[key] = value
