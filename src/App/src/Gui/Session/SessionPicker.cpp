@@ -48,8 +48,8 @@ public:
         painter->setPen(secondary);
         painter->drawText(rect,
                           Qt::AlignBottom | Qt::AlignLeft,
-                          item.fontMetrics.elidedText(index.data(Qt::UserRole).toString(),
-                                                      Qt::ElideRight,
+                          item.fontMetrics.elidedText(index.data(Qt::UserRole + 1).toString(),
+                                                      Qt::ElideMiddle,
                                                       rect.width()));
         painter->restore();
     }
@@ -73,8 +73,11 @@ SessionPicker::SessionPicker(const QList<Entry>& entries, QWidget* parent) :
     for (const auto& entry : entries)
     {
         _sessions->addItem(entry.name, entry.id);
-        _sessions->setItemData(_sessions->count() - 1, entry.name + "\n" + entry.id, Qt::ToolTipRole);
-        _sessions->setItemData(_sessions->count() - 1, entry.name + ", " + entry.id, Qt::AccessibleTextRole);
+        const int  row    = _sessions->count() - 1;
+        const auto detail = entry.directory.isEmpty() ? entry.id : entry.directory + "  ·  " + entry.id;
+        _sessions->setItemData(row, detail, Qt::UserRole + 1);
+        _sessions->setItemData(row, entry.name + "\n" + detail, Qt::ToolTipRole);
+        _sessions->setItemData(row, entry.name + ", " + detail, Qt::AccessibleTextRole);
     }
     layout->addWidget(_sessions);
     auto* buttons = new QDialogButtonBox(QDialogButtonBox::Ok | QDialogButtonBox::Cancel, this);

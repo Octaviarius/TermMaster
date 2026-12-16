@@ -14,6 +14,7 @@ public:
     {
         QString name;
         QString id;
+        QString directory;
     };
     explicit SessionPicker(const QList<Entry>& entries, QWidget* parent = nullptr);
     QString selectedSession() const;

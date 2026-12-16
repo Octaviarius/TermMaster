@@ -1028,7 +1028,7 @@ run the independent evaluations in phase 4.
 - [x] **UI-48 Close view and session restoration** (P2 · UX-01)
   After UI-46, clarify Close view and explain
   restoration. Test object retention and clearing of connection intent.
-- [ ] **UI-49 Session identity, favorites and reset scope** (P2 · UX-06)
+- [x] **UI-49 Session identity, favorites and reset scope** (P2 · UX-06)
   After PERF-49, add directory hints, a Favorites
   heading and reset scope. Preserve UUID selection, empty favorites, unavailable
   IDs and inherited values outside the active layer.

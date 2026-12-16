@@ -108,6 +108,13 @@ void ProcessorCatalogTree::prependFavorites(const QString& query, const QStringL
         separator->setFlags(Qt::NoItemFlags);
         separator->setData(0, SeparatorRole, true);
         insertTopLevelItem(row, separator);
+        auto* heading = new QTreeWidgetItem(QStringList {tr("Favorites")});
+        heading->setFlags(Qt::ItemIsEnabled);
+        heading->setData(0, FavoritesHeadingRole, true);
+        auto titleFont = font();
+        titleFont.setBold(true);
+        heading->setFont(0, titleFont);
+        insertTopLevelItem(0, heading);
     }
 }
 

@@ -809,7 +809,10 @@ void TerminalProcessingPanel::_showProperties()
                 auto* reset = new QToolButton(cell);
                 reset->setObjectName("reset_" + property.path + "/" + field.key);
                 reset->setIcon(Icons::icon("undo-2", QColor("#33200c")));
-                reset->setToolTip(tr("Inherited: %1").arg(model->inheritedValue(field.key).toString()));
+                reset->setToolTip(tr("Remove only this terminal override on Apply. Inherited value: %1")
+                                      .arg(model->inheritedValue(field.key).toString()));
+                reset->setAccessibleName(tr("Reset terminal override"));
+                reset->setAccessibleDescription(reset->toolTip());
                 reset->setStyleSheet(
                     "QToolButton { background: #f0a13b; border: 1px solid #b87522; border-radius: 3px; }");
                 auto*      control       = editor->primaryControl();
