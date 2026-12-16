@@ -1,5 +1,6 @@
 #include "../Threading/ThreadJoinGuard.h"
 
+#include <QElapsedTimer>
 #include <QLoggingCategory>
 #include <QMutex>
 #include <QMutexLocker>
@@ -123,6 +124,8 @@ struct ThreadedSerialDevice::Private
 
     ~Private()
     {
+        QElapsedTimer timer;
+        timer.start();
         {
             QMutexLocker lock(&_mutex);
             _stopping = true;
@@ -144,8 +147,15 @@ struct ThreadedSerialDevice::Private
                 _factory = {};
             },
             Qt::BlockingQueuedConnection);
+        const auto drainMs = timer.elapsed();
         _joinThread();
-        qCDebug(transportWorkerTrace) << "Transport worker joined";
+        const auto totalMs = timer.elapsed();
+        if (totalMs >= 250)
+        {
+            qCWarning(transportWorkerLog)
+                << "Slow transport shutdown, drain ms" << drainMs << "join ms" << totalMs - drainMs;
+        }
+        qCDebug(transportWorkerTrace) << "Transport worker joined in ms" << totalMs;
     }
 
     void _joinThread()

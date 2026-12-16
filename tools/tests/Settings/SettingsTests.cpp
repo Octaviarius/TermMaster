@@ -127,6 +127,21 @@ private:
         QVERIFY(!settings.sync());
     }
 
+    Q_SLOT void slowSaveDrainReportsDurationAfterCompletion()
+    {
+        SaveQueue queue;
+        bool      completed = false;
+        QVERIFY(queue.enqueue(
+            [] {
+                QThread::msleep(2000);
+                return QString {};
+            },
+            [&](const QString&) { completed = true; }));
+        QTest::ignoreMessage(QtWarningMsg, QRegularExpression("Slow save queue drain in ms [0-9]+"));
+        queue.flush();
+        QVERIFY(completed);
+    }
+
     Q_SLOT void saveQueueBoundsPendingWorkAndDrainsFollowupJobs()
     {
         SaveQueue                  queue;

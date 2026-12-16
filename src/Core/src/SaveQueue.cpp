@@ -1,3 +1,5 @@
+#include <QElapsedTimer>
+#include <QLoggingCategory>
 #include <QMetaObject>
 #include <QThread>
 #include <Termaster/Core/SaveQueue.h>
@@ -6,6 +8,11 @@
 #include <exception>
 #include <mutex>
 #include <thread>
+
+namespace
+{
+Q_LOGGING_CATEGORY(saveDrainLog, "termaster.persistence.drain", QtInfoMsg)
+} // namespace
 
 struct SaveQueue::Data
 {
@@ -101,6 +108,8 @@ bool SaveQueue::enqueue(Work work, Completion completion, QString* error)
 
 void SaveQueue::flush()
 {
+    QElapsedTimer timer;
+    timer.start();
     Q_ASSERT(QThread::currentThread() == thread());
     for (;;)
     {
@@ -112,8 +121,17 @@ void SaveQueue::flush()
         std::lock_guard lock(_data->mutex);
         if (!_data->active && _data->pending.empty() && _data->finished.empty())
         {
-            return;
+            break;
         }
+    }
+    const auto elapsed = timer.elapsed();
+    if (elapsed >= 250)
+    {
+        qCWarning(saveDrainLog) << "Slow save queue drain in ms" << elapsed;
+    }
+    else
+    {
+        qCDebug(saveDrainLog) << "Save queue drain in ms" << elapsed;
     }
 }
 

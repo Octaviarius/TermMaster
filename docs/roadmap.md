@@ -941,7 +941,7 @@ Use the same host, build flags, traffic and view counts for comparisons.
   Prototype compact immutable scrollback. Reduce
   median private commit from 5,042 to at most 3,500 MiB for 32 views at 7,768
   rows each. Verify text, style, wide cells, selection and recording parity.
-- [ ] **PERF-44 Worker shutdown and save queue diagnostics** (P2 · A-02)
+- [x] **PERF-44 Worker shutdown and save queue diagnostics** (P2 · A-02)
   Instrument worker joins and PERF-42 save drains.
   Detect a two-second synthetic stall without logging payloads. Retain plugin
   leases until completion and exclude callbacks after teardown.
