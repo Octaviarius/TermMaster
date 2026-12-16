@@ -3,6 +3,7 @@
 #include <Termaster/Core/Plugin/HostedPlugin.h>
 #include <Termaster/Core/Plugin/Plugin.h>
 #include <Termaster/Core/Plugin/PluginHost.h>
+#include <Termaster/Core/Plugin/TerminalRegistration.h>
 class SerialPlugin final : public QObject, public Plugin, public HostedPlugin
 {
     Q_OBJECT
@@ -16,10 +17,8 @@ public:
     State state() const override;
 
 private:
-    PluginHost* _host  = nullptr;
-    State       _state = State::Stopped;
-    QStringList _editorsRegistered;
-    bool        _typeRegistered = false;
-    QStringList _actionsRegistered;
-    void        _registerActions();
+    PluginHost*          _host  = nullptr;
+    State                _state = State::Stopped;
+    TerminalRegistration _registration;
+    void                 _registerActions();
 };

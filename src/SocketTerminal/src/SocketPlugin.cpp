@@ -17,7 +17,7 @@ bool SocketPlugin::startup(QString* error)
     {
         return true;
     }
-    if (_typeRegistered || !_actionsRegistered.isEmpty())
+    if (!_registration.empty())
     {
         if (error)
         {
@@ -59,9 +59,10 @@ bool SocketPlugin::startup(QString* error)
         type.settingsSchema        = schema.readAll();
         type.defaultSettingsSchema = defaultSchema.readAll();
         type.createDevice          = createSocketDevice;
-        _host->registerTerminalType(std::move(type));
-        _typeRegistered = true;
+        _registration.addType(*_host, std::move(type));
         _registerActions();
+        _state = State::Running;
+        _host->refreshTerminalActions();
     }
     catch (const std::exception& exception)
     {
@@ -86,8 +87,6 @@ bool SocketPlugin::startup(QString* error)
         }
         return false;
     }
-    _state = State::Running;
-    _host->refreshTerminalActions();
     return true;
 }
 bool SocketPlugin::shutdown(QString* error)
@@ -97,19 +96,10 @@ bool SocketPlugin::shutdown(QString* error)
         return true;
     }
     _state = State::Stopping;
-    if (_host && _typeRegistered && !_host->unregisterTerminalType("socket", error))
+    if (_host && !_registration.clear(*_host, error))
     {
         _state = State::Failed;
         return false;
-    }
-    _typeRegistered = false;
-    if (_host)
-    {
-        while (!_actionsRegistered.isEmpty())
-        {
-            _host->unregisterAction(_actionsRegistered.last());
-            _actionsRegistered.removeLast();
-        }
     }
     _state = State::Stopped;
     return true;
@@ -125,7 +115,7 @@ Plugin::State SocketPlugin::state() const
 void SocketPlugin::_registerActions()
 {
     using Role = PluginHost::Action::Role;
-    _actionsRegistered.reserve(7);
+
     struct Description
     {
         QString id;
@@ -238,7 +228,6 @@ void SocketPlugin::_registerActions()
                 _host->showSelectedTerminalSettings();
             }
         };
-        _host->registerAction(std::move(action));
-        _actionsRegistered.append(item.id);
+        _registration.addAction(*_host, std::move(action));
     }
 }

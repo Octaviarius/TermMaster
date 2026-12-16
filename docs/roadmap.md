@@ -1044,7 +1044,7 @@ run the independent evaluations in phase 4.
   After lifecycle checks in PERF-45, inject failures
   at terminal creation boundaries before extracting preparation and binding.
   Require no partial view publication or duplicate signals in 100 reopen cycles.
-- [ ] **PLUGINS-4 Transport registration failure recovery** (P3 · A-04)
+- [x] **PLUGINS-4 Transport registration failure recovery** (P3 · A-04)
   Inject registration failures across three
   transports. Share rollback logic only where cleanup contracts match.
 - [ ] **UI-51 First-launch workspace guidance** (P3 · UX-08)

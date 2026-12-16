@@ -458,3 +458,17 @@ libraries without Qt plugin metadata; malformed/unsupported Qt plugin metadata
 continues to create an invalid catalog entry with a concrete error. Python's
 optional EmbeddedPythonRuntime helper is a private library, not an activatable
 plugin. Its executable code remains retained by the owning PythonProcessor runtime.
+
+## PLUGINS-4 · share transport registration cleanup and test retries
+
+TerminalRegistration tracks one host's type, actions and editors. The three
+bundled transports retain their own schemas, commands and editor callbacks.
+Final action refresh belongs to startup and can trigger rollback. Clear the
+type first, then actions and editors in reverse order. A refused type removal
+retains callbacks for a subsequent shutdown attempt. Host operations must
+leave a rejected registration unpublished.
+
+SerialPluginTests, SocketPluginTests and ConsolePluginTests derive failure
+positions from live registrations and retry after each injected failure.
+They also cover a failed rollback followed by successful removal. All three
+suites and PluginIntegrationTests passed without opening hardware.

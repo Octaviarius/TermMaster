@@ -4,6 +4,7 @@
 #include <Termaster/Core/Plugin/HostedPlugin.h>
 #include <Termaster/Core/Plugin/Plugin.h>
 #include <Termaster/Core/Plugin/PluginHost.h>
+#include <Termaster/Core/Plugin/TerminalRegistration.h>
 
 class EnvironmentEditor;
 
@@ -22,9 +23,7 @@ public:
 private:
     PluginHost*                        _host  = nullptr;
     State                              _state = State::Stopped;
-    QStringList                        _editorsRegistered;
-    bool                               _typeRegistered = false;
-    QStringList                        _actionsRegistered;
+    TerminalRegistration               _registration;
     QList<QPointer<EnvironmentEditor>> _editors;
     void                               _registerActions();
     bool                               _refreshEnvironment(bool restart);

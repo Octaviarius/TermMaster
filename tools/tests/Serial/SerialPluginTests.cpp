@@ -1,3 +1,4 @@
+#include "../Plugin/TransportRegistrationChecks.h"
 #include "SerialByteDevice.h"
 #include "SerialPlugin.h"
 
@@ -74,7 +75,7 @@ public:
     }
     void registerEditor(const QString& id, EditorFactory value) override
     {
-        if (editors.contains(id) || failRegistration == "editor")
+        if (editors.contains(id) || failRegistration == "editor" || failRegistration == id)
         {
             throw std::runtime_error("Synthetic editor collision");
         }
@@ -127,6 +128,10 @@ public:
     }
     void refreshTerminalActions() override
     {
+        if (failRegistration == "refresh")
+        {
+            throw std::runtime_error("Synthetic refresh failure");
+        }
     }
 };
 class StateDevice final : public SerialDevice
@@ -165,6 +170,11 @@ class SerialPluginTests final : public QObject
 {
     Q_OBJECT
 private slots:
+    void everyRegistrationCanRecover()
+    {
+        checkTransportRegistration<SerialPlugin, FakeHost>();
+    }
+
     void reconnectRevalidatesStateAndDispatchesInOrder()
     {
         FakeHost     host;

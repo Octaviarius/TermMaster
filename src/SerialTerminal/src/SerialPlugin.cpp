@@ -20,7 +20,7 @@ bool SerialPlugin::startup(QString* error)
     {
         return true;
     }
-    if (!_editorsRegistered.isEmpty() || _typeRegistered || !_actionsRegistered.isEmpty())
+    if (!_registration.empty())
     {
         if (error)
         {
@@ -55,15 +55,15 @@ bool SerialPlugin::startup(QString* error)
     }
     try
     {
-        _host->registerEditor("serialPortSelector", [](const QVariantMap& options, QWidget* parent) {
+        _registration.addEditor(*_host, "serialPortSelector", [](const QVariantMap& options, QWidget* parent) {
             return std::make_unique<PortSelector>(options, parent);
         });
-        _editorsRegistered.append("serialPortSelector");
-        _host->registerEditor("serialBaudRateSelector", [this](const QVariantMap&, QWidget* parent) {
+
+        _registration.addEditor(*_host, "serialBaudRateSelector", [this](const QVariantMap&, QWidget* parent) {
             const auto rates = _host->workspaceSettings().value("serial").toMap().value("baudRates");
             return std::make_unique<BaudRateSelector>(rates, parent);
         });
-        _editorsRegistered.append("serialBaudRateSelector");
+
         PluginHost::TerminalType type;
         type.id                      = "serial";
         type.title                   = "Serial port";
@@ -73,9 +73,10 @@ bool SerialPlugin::startup(QString* error)
         type.defaultSettingsSchema   = defaultSchema.readAll();
         type.workspaceSettingsSchema = workspaceSchema.readAll();
         type.createDevice            = createSerialDevice;
-        _host->registerTerminalType(std::move(type));
-        _typeRegistered = true;
+        _registration.addType(*_host, std::move(type));
         _registerActions();
+        _state = State::Running;
+        _host->refreshTerminalActions();
     }
     catch (const std::exception& exception)
     {
@@ -100,8 +101,6 @@ bool SerialPlugin::startup(QString* error)
         }
         return false;
     }
-    _state = State::Running;
-    _host->refreshTerminalActions();
     return true;
 }
 bool SerialPlugin::shutdown(QString* error)
@@ -111,24 +110,10 @@ bool SerialPlugin::shutdown(QString* error)
         return true;
     }
     _state = State::Stopping;
-    if (_host && _typeRegistered && !_host->unregisterTerminalType("serial", error))
+    if (_host && !_registration.clear(*_host, error))
     {
         _state = State::Failed;
         return false;
-    }
-    _typeRegistered = false;
-    if (_host)
-    {
-        while (!_actionsRegistered.isEmpty())
-        {
-            _host->unregisterAction(_actionsRegistered.last());
-            _actionsRegistered.removeLast();
-        }
-        while (!_editorsRegistered.isEmpty())
-        {
-            _host->unregisterEditor(_editorsRegistered.last());
-            _editorsRegistered.removeLast();
-        }
     }
     _state = State::Stopped;
     return true;
@@ -144,7 +129,7 @@ Plugin::State SerialPlugin::state() const
 void SerialPlugin::_registerActions()
 {
     using Role = PluginHost::Action::Role;
-    _actionsRegistered.reserve(7);
+
     struct Description
     {
         QString id;
@@ -257,7 +242,6 @@ void SerialPlugin::_registerActions()
                 _host->showSelectedTerminalSettings();
             }
         };
-        _host->registerAction(std::move(action));
-        _actionsRegistered.append(item.id);
+        _registration.addAction(*_host, std::move(action));
     }
 }
