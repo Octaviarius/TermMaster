@@ -979,7 +979,7 @@ Use the same host, build flags, traffic and view counts for comparisons.
 Use FLOW-44 and TERM-47 for capture acceptance. Prepare the user tasks here and
 run the independent evaluations in phase 4.
 
-- [ ] **UI-46 Selected and bulk terminal actions** (P1 · UX-02)
+- [x] **UI-46 Selected and bulk terminal actions** (P1 · UX-02)
   Align menu order and distinguish bulk actions
   from selected targets. Preserve shortcuts. Require zero wrong-target actions
   across mixed connection states in main and detached windows.

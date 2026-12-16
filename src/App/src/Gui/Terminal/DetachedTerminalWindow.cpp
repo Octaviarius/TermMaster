@@ -205,7 +205,7 @@ void DetachedTerminalWindow::_createMenus()
     };
     _terminalMenu = menu("terminal",
                          tr("&Terminal"),
-                         {"allConnections", "connection", "management", "output", "settings", "window"});
+                         {"connection", "management", "output", "settings", "allConnections", "window"});
     _editMenu     = menu("edit", tr("&Edit"), {"history", "clipboard", "selection"});
     _viewMenu     = menu("view", tr("V&iew"), {"terminal", "panels", "window"});
     _windowMenu   = menu("window", tr("&Window"), {"navigation"});

@@ -4443,6 +4443,10 @@ content:
         QVERIFY(_menuAction(menu, "Serial.Close"));
         QVERIFY(!_menuAction(menu, "Serial.New"));
         QVERIFY(!_menuAction(menu, "Console.Environment.Refresh"));
+        QVERIFY(menu->actions().indexOf(_menuAction(menu, "Terminal.Start"))
+                < menu->actions().indexOf(_menuAction(menu, "Terminal.Stop")));
+        QVERIFY(menu->actions().indexOf(_menuAction(menu, "Terminal.Stop"))
+                < menu->actions().indexOf(_menuAction(menu, "Terminal.Restart")));
         QVERIFY(_menuAction(menu, "Terminal.Start")->isEnabled());
         QVERIFY(!_menuAction(menu, "Terminal.Stop")->isEnabled());
         QVERIFY(!_menuAction(menu, "Terminal.Restart")->isEnabled());
@@ -7072,6 +7076,8 @@ content:
         host.refreshTerminalActions();
         QVERIFY(start->isEnabled());
         QVERIFY(!stop->isEnabled());
+        QVERIFY(start->text().endsWith("(2)"));
+        QVERIFY(stop->text().endsWith("(0)"));
         start->trigger();
         QTRY_COMPARE(available->backendState.load(), SerialDevice::State::Open);
         QTRY_COMPARE(selectedDeviceState(_app), SerialDevice::State::Failed);
@@ -7081,6 +7087,8 @@ content:
         QVERIFY(host.connectionRequested("bulkUnavailable"));
         QVERIFY(!start->isEnabled());
         QVERIFY(stop->isEnabled());
+        QVERIFY(start->text().endsWith("(0)"));
+        QVERIFY(stop->text().endsWith("(2)"));
         start->trigger();
         QCOMPARE(available->attempts.load(), 1);
         stop->trigger();

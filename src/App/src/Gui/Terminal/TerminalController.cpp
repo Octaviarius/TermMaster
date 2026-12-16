@@ -205,6 +205,15 @@ struct TerminalController::Runtime
     QString                               title;
     QString                               completion;
     QTimer                                reconnect;
+    bool                                  canChangeConnection(bool requested) const
+    {
+        const auto state = device->state();
+        return requested ?
+                   (!connectionRequested
+                    && (state == SerialDevice::State::Closed || state == SerialDevice::State::Failed)) :
+                   (connectionRequested || state == SerialDevice::State::Open || state == SerialDevice::State::Opening);
+    }
+
     explicit Runtime(SettingsOverlay configuration) : settings(std::move(configuration))
     {
     }
@@ -250,11 +259,11 @@ TerminalController::TerminalController(MainWindow&                 window,
     {
         Action action;
         action.id       = requested ? "Terminal.StartAll" : "Terminal.StopAll";
-        action.title    = requested ? tr("Start all") : tr("Stop all");
+        action.title    = requested ? tr("Connect all terminals") : tr("Disconnect all terminals");
         action.iconName = requested ? "play" : "square";
         action.group    = "allConnections";
         action.shortcut = QKeySequence(Qt::CTRL | Qt::ALT | Qt::SHIFT | (requested ? Qt::Key_S : Qt::Key_X));
-        action.enabled  = [this, requested] { return _canSetAllConnections(requested); };
+        action.enabled  = [this, requested] { return _connectionTargetCount(requested) > 0; };
         action.trigger  = [this, requested] { _setAllConnections(requested); };
         registerAction(std::move(action));
     }
@@ -1110,6 +1119,14 @@ void TerminalController::refreshTerminalActions()
                 if (!action)
                 {
                     continue;
+                }
+                if (item.registration.group == "allConnections")
+                {
+                    action->setText(_bulkLabel(id));
+                    if (!self || !action)
+                    {
+                        return;
+                    }
                 }
                 action->setChecked(_actionChecked(id, _current()));
                 if (!self)
@@ -3543,10 +3560,21 @@ void TerminalController::_refreshWindowActions(DetachedTerminalWindow* window)
             host->addAction(action);
             if (item.menu)
             {
-                auto& menu = id == "View.WrapLines" ? host->viewMenu() : host->terminalMenu();
-                menu.addAction(action,
-                               menu.groups().contains(item.registration.group) ? item.registration.group :
-                                                                                 QString("management"));
+                auto&      menu     = id == "View.WrapLines" ? host->viewMenu() : host->terminalMenu();
+                const auto section  = menu.groups().contains(item.registration.group) ? item.registration.group :
+                                                                                        QString("management");
+                const auto order    = item.menu->actions(item.registration.group);
+                const auto position = order.indexOf(item.action);
+                qsizetype  index    = 0;
+                for (auto* existing : menu.actions(section))
+                {
+                    const auto registered = _actions.find(existing->objectName());
+                    if (registered != _actions.end() && order.indexOf(registered->second.action) < position)
+                    {
+                        ++index;
+                    }
+                }
+                menu.insertAction(action, section, index);
             }
             connect(action, &QAction::triggered, this, [this, host, id] {
                 if (!host)
@@ -3565,13 +3593,21 @@ void TerminalController::_refreshWindowActions(DetachedTerminalWindow* window)
                 }
             });
         }
-        const QPointer<QAction> source    = group->action(id);
-        const bool              bulk      = item.registration.group == "allConnections";
-        const bool              visible   = bulk || (source && source->isVisible());
-        const bool              enabled   = bulk ? (!item.registration.enabled || item.registration.enabled()) :
-                                                   source && source->isEnabled();
-        const bool              checkable = source && source->isCheckable();
-        const bool              checked   = source && source->isChecked();
+        const QPointer<QAction> source = group->action(id);
+        const bool              bulk   = item.registration.group == "allConnections";
+        if (bulk)
+        {
+            action->setText(_bulkLabel(id));
+            if (!alive() || !action)
+            {
+                return;
+            }
+        }
+        const bool visible   = bulk || (source && source->isVisible());
+        const bool enabled   = bulk ? (!item.registration.enabled || item.registration.enabled()) :
+                                      source && source->isEnabled();
+        const bool checkable = source && source->isCheckable();
+        const bool checked   = source && source->isChecked();
         action->setVisible(visible);
         if (!alive() || !action)
         {
@@ -3635,9 +3671,23 @@ void TerminalController::_showGroupMenu(const QString& id, const QPoint& positio
     };
     connect(this, &TerminalController::selectionChanged, menu, invalidate);
     connect(&group->tabs(), &QTabWidget::currentChanged, menu, invalidate);
-    for (const auto& [command, item] : _actions)
+    QStringList ordered;
+    for (const auto& path : {"/terminal", "/view"})
     {
-        if (!item.menu)
+        auto* container = _window.mainMenu().findMenu(path);
+        for (const auto& section : container->groups())
+        {
+            for (const auto* action : container->actions(section))
+            {
+                ordered.append(action->objectName());
+            }
+        }
+    }
+    QString lastSection;
+    for (const auto& command : ordered)
+    {
+        const auto item = _actions.find(command);
+        if (item == _actions.end() || !item->second.menu)
         {
             continue;
         }
@@ -3646,6 +3696,12 @@ void TerminalController::_showGroupMenu(const QString& id, const QPoint& positio
         {
             continue;
         }
+        const auto section = item->second.registration.group;
+        if (!lastSection.isEmpty() && lastSection != section)
+        {
+            menu->addSeparator();
+        }
+        lastSection      = section;
         // A context proxy displays the window binding without registering a second shortcut.
         const auto label = source->shortcut().isEmpty() ?
                                source->text() :
@@ -4632,20 +4688,24 @@ void TerminalController::showCreateTerminal(const QString& type)
     dialog->show();
 }
 
-bool TerminalController::_canSetAllConnections(bool requested) const
+int TerminalController::_connectionTargetCount(bool requested) const
 {
+    int count = 0;
     for (const auto& [id, terminal] : _terminals)
     {
-        const auto state = terminal->device->state();
-        if (requested ? (!terminal->connectionRequested
-                         && (state == SerialDevice::State::Closed || state == SerialDevice::State::Failed)) :
-                        (terminal->connectionRequested || state == SerialDevice::State::Open
-                         || state == SerialDevice::State::Opening))
+        if (terminal->canChangeConnection(requested))
         {
-            return true;
+            ++count;
         }
     }
-    return false;
+    return count;
+}
+
+QString TerminalController::_bulkLabel(const QString& id) const
+{
+    const bool start = id == "Terminal.StartAll";
+    return (start ? tr("Connect all terminals (%1)") : tr("Disconnect all terminals (%1)"))
+        .arg(_connectionTargetCount(start));
 }
 
 void TerminalController::_setAllConnections(bool requested)
@@ -4668,10 +4728,7 @@ void TerminalController::_setAllConnections(bool requested)
         {
             continue;
         }
-        const auto state = it->second->device->state();
-        if (requested
-            && (state == SerialDevice::State::Opening || state == SerialDevice::State::Open
-                || state == SerialDevice::State::Closing))
+        if (!it->second->canChangeConnection(requested))
         {
             continue;
         }
