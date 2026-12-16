@@ -98,40 +98,6 @@ std::optional<QVariant> lookup(const QVariantMap& values, const QString& path)
     }
     return current;
 }
-void put(QVariantMap& map, const QStringList& parts, qsizetype index, const QVariant& value)
-{
-    if (index == parts.size() - 1)
-    {
-        map.insert(parts.at(index), value);
-        return;
-    }
-    auto child = map.value(parts.at(index)).toMap();
-    put(child, parts, index + 1, value);
-    map.insert(parts.at(index), child);
-}
-void removePath(QVariantMap& map, const QStringList& parts, qsizetype index = 0)
-{
-    const auto key = parts.at(index);
-    if (index == parts.size() - 1)
-    {
-        map.remove(key);
-        return;
-    }
-    if (map.value(key).typeId() != QMetaType::QVariantMap)
-    {
-        return;
-    }
-    auto child = map.value(key).toMap();
-    removePath(child, parts, index + 1);
-    if (child.isEmpty())
-    {
-        map.remove(key);
-    }
-    else
-    {
-        map.insert(key, child);
-    }
-}
 class EditorAdapter final : public SettingsFieldEditor
 {
 public:
@@ -186,6 +152,9 @@ struct TerminalController::Runtime
     QString                               type;
     QString                               name;
     SettingsOverlay                       settings;
+    ConfigurationService::Key             localEcho;
+    ConfigurationService::Key             wrapLines;
+    ConfigurationService::Key             pastePolicy;
     std::unique_ptr<SerialDevice>         device;
     std::unique_ptr<TerminalSendQueue>    sender;
     std::unique_ptr<AdvancedSender>       advanced;
@@ -216,7 +185,10 @@ struct TerminalController::Runtime
                    (connectionRequested || state == SerialDevice::State::Open || state == SerialDevice::State::Opening);
     }
 
-    explicit Runtime(SettingsOverlay configuration) : settings(std::move(configuration))
+    explicit Runtime(SettingsOverlay configuration) :
+        settings(std::move(configuration)), localEcho(settings.configuration().bind("input/localEcho")),
+        wrapLines(settings.configuration().bind("appearance/wrapLines")),
+        pastePolicy(settings.configuration().bind("input/pastePolicy"))
     {
     }
     ~Runtime()
@@ -325,7 +297,7 @@ TerminalController::TerminalController(MainWindow&                 window,
         }
 
         QString    error;
-        const bool enabled = current->settings.value("input/localEcho", false).toBool();
+        const bool enabled = current->localEcho.get<bool>();
         if (!current->settings.setValue("input/localEcho", !enabled, &error))
         {
             showMessage(error);
@@ -349,14 +321,16 @@ TerminalController::TerminalController(MainWindow&                 window,
         }
 
         QString    error;
-        const bool enabled = current->settings.value("appearance/wrapLines", true).toBool();
+        const bool enabled = current->wrapLines.get<bool>(true);
         if (!current->settings.setValue("appearance/wrapLines", !enabled, &error))
         {
             showMessage(error);
             return;
         }
-        current->display->setAppearance(
-            _effective(_types.at(current->type), current->settings).value("appearance").toMap());
+        current->display->setAppearance(current->settings.configuration()
+                                            .snapshot(_types.at(current->type).schema, {"appearance"})
+                                            .value("appearance")
+                                            .toMap());
     };
     _registerAction(std::move(wrap), _window.mainMenu().findMenu("/view"));
     _actions.at("View.WrapLines").action->setCheckable(true);
@@ -1208,11 +1182,11 @@ bool TerminalController::_actionChecked(const QString& id, const Runtime* termin
     }
     if (id == "Terminal.LocalEcho")
     {
-        return terminal->settings.value("input/localEcho", false).toBool();
+        return terminal->localEcho.get<bool>();
     }
     if (id == "View.WrapLines")
     {
-        return terminal->settings.value("appearance/wrapLines", true).toBool();
+        return terminal->wrapLines.get<bool>(true);
     }
     if (id == "View.StatusBar")
     {
@@ -1291,49 +1265,9 @@ void TerminalController::_triggerAction(const QString& id, const QString& termin
     }
 }
 
-QVariantMap TerminalController::_effective(const Type& type, SettingsOverlay settings) const
-{
-    auto        values = settings.values();
-    QVariantMap document;
-    for (const auto& field : type.schema->fields())
-    {
-        if (const auto value = lookup(values, field.settingsPath))
-        {
-            document.insert(field.key, *value);
-        }
-    }
-    const auto explicitValues = document;
-    document                  = type.schema->withDefaults(document);
-    for (const auto& field : type.schema->fields())
-    {
-        if (!type.schema->isActive(field.key, document))
-        {
-            removePath(values, field.settingsPath.split('/'));
-            continue;
-        }
-        if (!explicitValues.contains(field.key) && field.hasDefault)
-        {
-            put(values, field.settingsPath.split('/'), 0, field.defaultValue);
-        }
-    }
-    return values;
-}
 bool TerminalController::_validate(const Type& type, SettingsOverlay settings, QString* error) const
 {
-    const auto  values = settings.values();
-    QVariantMap document;
-    for (const auto& field : type.schema->fields())
-    {
-        if (const auto value = lookup(values, field.settingsPath))
-        {
-            document.insert(field.key, *value);
-        }
-        else if (field.hasDefault)
-        {
-            document.insert(field.key, field.defaultValue);
-        }
-    }
-    const auto errors = type.schema->validate(type.schema->activeValues(document));
+    const auto errors = type.schema->validate(settings.configuration().document(type.schema));
     return errors.isEmpty() || fail(error, errors.first().path + ": " + errors.first().message);
 }
 
@@ -1471,7 +1405,10 @@ std::unique_ptr<TerminalController::Runtime> TerminalController::_prepareTermina
         connect(terminal->display, &QObject::destroyed, this, [this, display = terminal->display.data()] {
             _shortcutReleases.remove(display);
         });
-        const auto effective = _effective(type, terminal->settings);
+        const auto effective = terminal->settings.configuration().snapshot(type.schema,
+                                                                           type.registration.createPanel ?
+                                                                               QStringList {} :
+                                                                               QStringList {"appearance", "transport"});
         terminal->display->setAppearance(effective.value("appearance").toMap());
         terminal->panel = type.registration.createPanel ?
                               type.registration.createPanel(terminal->display, effective, nullptr) :
@@ -1841,7 +1778,7 @@ void TerminalController::_bindTerminal(Runtime& prepared)
             _showTerminalMessage(id, error);
             return false;
         }
-        if (it->second->settings.value("input/localEcho", false).toBool())
+        if (it->second->localEcho.get<bool>())
         {
             it->second->display->localEcho(*bytes);
         }
@@ -1869,7 +1806,7 @@ void TerminalController::_bindTerminal(Runtime& prepared)
                         editor->pasteText(QString::fromUtf8(echo));
                         return;
                     }
-                    if (it->second->settings.value("input/pastePolicy", "edit").toString() == "edit")
+                    if (it->second->pastePolicy.get<QString>("edit") == "edit")
                     {
                         editor->retainPaste(QString::fromUtf8(echo));
                         return;
@@ -1888,7 +1825,7 @@ void TerminalController::_bindTerminal(Runtime& prepared)
                     _showTerminalMessage(id, error);
                 }
                 else if ((kind == TerminalDisplay::OutputKind::Keyboard || kind == TerminalDisplay::OutputKind::Paste)
-                         && it->second->settings.value("input/localEcho", false).toBool())
+                         && it->second->localEcho.get<bool>())
                 {
                     it->second->display->localEcho(echo);
                 }
@@ -4037,7 +3974,7 @@ void TerminalController::_changed(const QString& id)
     auto&              tabs      = terminal.group->tabs();
     const int          index     = tabs.indexOf(terminal.panel);
     const auto         type      = _types.at(terminal.type).registration.title;
-    const auto         effective = _effective(_types.at(terminal.type), terminal.settings);
+    const auto         effective = terminal.settings.configuration().snapshot(_types.at(terminal.type).schema);
     const auto         parameter = _mainParameter(terminal, effective.value("transport").toMap());
     const QFontMetrics metrics(tabs.tabBar()->font());
     const auto  detail   = metrics.elidedText(parameter.simplified(), Qt::ElideMiddle, 32 * metrics.averageCharWidth());
@@ -4645,11 +4582,11 @@ bool TerminalController::saveSettings(SettingsDialog& dialog, QString* error)
     {
         if (local.contains(field.settingsPath))
         {
-            put(settings, field.settingsPath.split('/'), 0, local.value(field.settingsPath));
+            ConfigurationService::patchField(settings, field.settingsPath, local.value(field.settingsPath));
         }
         else
         {
-            removePath(settings, field.settingsPath.split('/'));
+            ConfigurationService::patchField(settings, field.settingsPath, std::nullopt);
         }
     }
     definition.insert("settings", settings);
@@ -4733,7 +4670,9 @@ void TerminalController::applySettings()
 {
     for (const auto& [id, terminal] : _terminals)
     {
-        const auto effective = _effective(_types.at(terminal->type), terminal->settings);
+        const auto effective = terminal->settings.configuration()
+                                   .snapshot(_types.at(terminal->type).schema,
+                                             {"appearance", "transport", "input", "processing"});
         terminal->display->setAppearance(effective.value("appearance").toMap());
         terminal->editor->setSettings(effective.value("input").toMap());
         if (terminal->advanced)
@@ -4910,7 +4849,10 @@ void TerminalController::_attemptConnection(const QString& id)
     {
         return;
     }
-    const auto target = _effective(type->second, terminal.settings).value("transport").toMap();
+    const auto target = terminal.settings.configuration()
+                            .snapshot(type->second.schema, {"transport"})
+                            .value("transport")
+                            .toMap();
     if (target != terminal.targetConfiguration)
     {
         const bool pending = terminal.advanced->active();

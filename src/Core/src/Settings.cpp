@@ -559,6 +559,7 @@ bool Settings::load(QString* error)
         _data->diskDigest        = QCryptographicHash::hash(diskBytes, QCryptographicHash::Sha256);
         _data->diskExists        = diskExists;
         _data->diskBaselineKnown = true;
+        emit _committed({});
         return true;
     }
     catch (const std::exception& exception)
@@ -791,6 +792,7 @@ bool Settings::replaceSerialized(const QByteArray& bytes, QString* error, bool d
             _data->diskExists        = true;
             _data->diskBaselineKnown = true;
         }
+        emit _committed({});
         return true;
     }
     catch (const std::exception& exception)
@@ -983,6 +985,7 @@ bool Settings::applyValues(QVariantMap values, QStringList removed, QString* err
             _data->root.reset(candidate);
             ++_data->revision;
             _data->dirty = true;
+            emit _committed(paths);
         }
         return true;
     }
@@ -1002,6 +1005,11 @@ struct Settings::Node::Context
 
 Settings::Node::Node(std::shared_ptr<Context> context) : _context(std::move(context))
 {
+}
+
+Settings* Settings::Node::_owner() const
+{
+    return _context && !_context->lifetime.expired() ? _context->owner : nullptr;
 }
 
 bool Settings::Node::isValid() const

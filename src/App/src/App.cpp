@@ -159,6 +159,7 @@ struct App::Data
     Logging                                         logging;
     Settings                                        defaults {QString {}};
     Settings                                        settings;
+    SettingsOverlay                                 configuration {defaults.node(""), settings.node("settings")};
     Settings                                        pluginSettings;
     std::unique_ptr<Workspace>                      workspace;
     std::unique_ptr<Session>                        session;
@@ -224,7 +225,7 @@ struct App::Data
 
     SettingsOverlay applicationSettings()
     {
-        return SettingsOverlay(defaults.node(""), settings.node("settings"));
+        return configuration;
     }
 
 private:

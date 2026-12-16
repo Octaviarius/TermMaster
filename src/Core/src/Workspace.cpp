@@ -129,7 +129,7 @@ Workspace::Workspace(Path file, Settings::Node baseSettings) :
 
 Workspace::Workspace(Path file, SettingsOverlay baseSettings) :
     QObject(nullptr), _file(file.absolute()), _baseSettings(std::move(baseSettings)), _settings(document(_file)),
-    _processors(processorCache())
+    _configuration(_baseSettings, _settings->node("settings")), _processors(processorCache())
 {
 }
 
@@ -181,6 +181,7 @@ bool Workspace::load(QString* error)
     }
     _file          = *canonical;
     _settings      = std::move(candidate);
+    _configuration = SettingsOverlay(_baseSettings, _settings->node("settings"));
     _processors    = std::move(processors);
     _processorDisk = std::move(files);
     _publishProcessors();
@@ -245,8 +246,9 @@ bool Workspace::create(const QString& name, QString* error)
         return false;
     }
 
-    _file     = file;
-    _settings = std::move(candidate);
+    _file          = file;
+    _settings      = std::move(candidate);
+    _configuration = SettingsOverlay(_baseSettings, _settings->node("settings"));
     _publishProcessors();
     return true;
 }
@@ -541,7 +543,7 @@ bool Workspace::isDirty() const
 
 SettingsOverlay Workspace::settings()
 {
-    return SettingsOverlay(_baseSettings, _settings->node("settings"));
+    return _configuration;
 }
 
 Settings::Node Workspace::sessions()

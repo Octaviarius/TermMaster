@@ -1,6 +1,7 @@
 #include "../SettingsVariantFixture.h"
 
 #include <QtTest>
+#include <Termaster/Core/SettingsOverlay.h>
 #include <Termaster/Core/SettingsSchema.h>
 #include <limits>
 #include <stdexcept>
@@ -22,6 +23,48 @@ class SettingsSchemaTests : public QObject
 {
     Q_OBJECT
 private slots:
+    void scopedRuntimeProjections()
+    {
+        Settings        defaults(QString {});
+        Settings        local(QString {});
+        SettingsOverlay view(defaults.node(""), local.node(""));
+        auto&           service = view.configuration();
+        QVERIFY(defaults.setValue("transport/future", true));
+        QVERIFY(local.setValue("extra", 3));
+        const auto type = [](int rate) {
+            return std::make_shared<SettingsSchema>(descriptor(
+                "type: object\nproperties:\n  rate: {type: integer, x-settings-path: transport/rate, default: "
+                + QByteArray::number(rate) + "}"));
+        };
+
+        auto       first   = type(9600);
+        const auto second  = type(115200);
+        const auto initial = service.snapshot(first, {"transport"});
+        QCOMPARE(initial.value("transport").toMap().value("rate").toInt(), 9600);
+        QVERIFY(initial.value("transport").toMap().value("future").toBool());
+        QVERIFY(!initial.contains("extra"));
+        QCOMPARE(service.snapshot(first).value("extra").toInt(), 3);
+        std::weak_ptr<SettingsSchema> lease = first;
+        first.reset();
+        QVERIFY(lease.expired());
+        QCOMPARE(service.document(second).value("rate").toInt(), 115200);
+        QVERIFY(defaults.setValue("transport/rate", 300));
+        QCOMPARE(service.document(second).value("rate").toInt(), 300);
+        QVERIFY(view.setValue("transport/rate", 600));
+        QCOMPARE(service.snapshot(second).value("transport").toMap().value("rate").toInt(), 600);
+        QCOMPARE(initial.value("transport").toMap().value("rate").toInt(), 9600);
+
+        const auto variants = std::make_shared<SettingsSchema>(settingsVariantFixture());
+        QVERIFY(view.setValue("width", 7));
+        QCOMPARE(service.snapshot(variants).value("width").toInt(), 7);
+        QVERIFY(defaults.setValue("encoding", "varint"));
+        const auto switched = service.snapshot(variants);
+        QVERIFY(!switched.contains("width"));
+        QCOMPARE(switched.value("maxBytes").toInt(), 5);
+        QCOMPARE(view.value("width").toInt(), 7);
+        QVERIFY(variants->validate(service.document(variants)).isEmpty());
+    }
+
     void discriminatedVariants()
     {
         SettingsSchema schema(settingsVariantFixture());

@@ -38,3 +38,19 @@ target_include_directories(AuditProfile PRIVATE
     "${CMAKE_SOURCE_DIR}/src/Core/src"
     "${CMAKE_SOURCE_DIR}/src/App/src"
 )
+
+qt_add_executable(SettingsProfile EXCLUDE_FROM_ALL
+    SettingsProfile.cpp
+)
+target_link_libraries(SettingsProfile PRIVATE
+    App
+)
+target_compile_features(SettingsProfile PRIVATE cxx_std_20)
+target_include_directories(SettingsProfile PRIVATE
+    "${CMAKE_SOURCE_DIR}/src/App/src"
+)
+add_dependencies(SettingsProfile
+    SerialTerminal
+    ConsoleTerminal
+    SocketTerminal
+)

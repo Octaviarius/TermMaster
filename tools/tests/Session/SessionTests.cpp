@@ -170,7 +170,10 @@ private slots:
         SettingsOverlay inherited(base.node(""), workspace.node(""));
         Session         session(Path(temporary.filePath("session")), inherited);
         QVERIFY(session.create("test-1", "Test"));
-        auto font = session.settings().node("font");
+        auto view = session.settings();
+        QVERIFY(&view.configuration() == &session.settings().configuration());
+        const auto key  = view.configuration().bind("font/size");
+        auto       font = session.settings().node("font");
         QCOMPARE(font.value("size").toInt(), 14);
         QVERIFY(font.setValue("size", 16));
         QCOMPARE(font.value("size").toInt(), 16);
@@ -178,6 +181,12 @@ private slots:
         QVERIFY(workspace.setValue("font/size", 18));
         QCOMPARE(font.value("size").toInt(), 18);
         QCOMPARE(font.value("family").toString(), QString("mono"));
+        QCOMPARE(key.get<int>(), 18);
+        QVERIFY(session.sync());
+        QVERIFY(session.load());
+        QVERIFY(!view.isValid());
+        QVERIFY(!key.value().isValid());
+        QCOMPARE(session.settings().value("font/size").toInt(), 18);
         Settings        overrides(temporary.filePath("fourth.yaml"));
         SettingsOverlay fourth(inherited.node("font"), overrides.node(""));
         QCOMPARE(fourth.value("size").toInt(), 18);

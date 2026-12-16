@@ -223,7 +223,8 @@ std::unique_ptr<Settings> document(const Path& directory)
 } // namespace
 
 Session::Session(Path directory, SettingsOverlay baseSettings) :
-    _directory(directory.absolute()), _baseSettings(std::move(baseSettings)), _settings(document(_directory))
+    _directory(directory.absolute()), _baseSettings(std::move(baseSettings)), _settings(document(_directory)),
+    _configuration(_baseSettings, _settings->node("settings"))
 {
 }
 Session::~Session() = default;
@@ -250,8 +251,9 @@ bool Session::load(QString* error)
     {
         return false;
     }
-    _directory = *directory;
-    _settings  = std::move(candidate);
+    _directory     = *directory;
+    _settings      = std::move(candidate);
+    _configuration = SettingsOverlay(_baseSettings, _settings->node("settings"));
     return true;
 }
 
@@ -296,8 +298,9 @@ bool Session::create(const QString& id, const QString& name, QString* error)
         QDir(parent->toString()).rmdir(directory.name());
         return false;
     }
-    _directory = directory;
-    _settings  = std::move(candidate);
+    _directory     = directory;
+    _settings      = std::move(candidate);
+    _configuration = SettingsOverlay(_baseSettings, _settings->node("settings"));
     return true;
 }
 
@@ -410,7 +413,7 @@ Path Session::filePath() const
 }
 SettingsOverlay Session::settings()
 {
-    return SettingsOverlay(_baseSettings, _settings->node("settings"));
+    return _configuration;
 }
 Settings::Node Session::objects()
 {

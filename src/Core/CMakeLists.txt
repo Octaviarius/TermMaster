@@ -76,6 +76,8 @@ qt_add_library(${PROJECT_NAME} STATIC
     src/Gui/Settings/SettingsFormWidget.cpp
     inc/Termaster/Core/SettingsOverlay.h
     src/SettingsOverlay.cpp
+    inc/Termaster/Core/ConfigurationService.h
+    src/ConfigurationService.cpp
     inc/Termaster/Core/Processing/ProcessorFixture.h
     src/Processing/ProcessorFixture.cpp
     inc/Termaster/Core/Processing/Processor.h

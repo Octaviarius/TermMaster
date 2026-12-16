@@ -1074,3 +1074,11 @@ run the independent evaluations in phase 4.
 - [x] Preserve the [Windows console transcript](local-console.md#term-48-local-console-resize)
   while reflowing text and sending grid changes to ConPTY throughout the
   drag, without a timer or a wait for frame release.
+
+## SET-40. Runtime configuration service
+
+- [x] Define [runtime requirements and acceptance](configuration-service.md#requirements-and-acceptance).
+- [x] Share lazy configuration groups and invalidate them on committed paths.
+- [x] Provide registered reads, inspection, notifications and snapshots.
+- [x] Integrate live application, workspace, session and terminal contexts.
+- [x] Verify [lifecycle, isolation and Release read costs](configuration-service.md#release-verification).
