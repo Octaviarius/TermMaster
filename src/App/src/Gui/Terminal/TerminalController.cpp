@@ -376,6 +376,7 @@ TerminalController::TerminalController(MainWindow&                 window,
     };
     _registerAction(std::move(status), _window.mainMenu().findMenu("/view"));
     _actions.at("View.StatusBar").action->setCheckable(true);
+    _actions.at("View.StatusBar").action->setToolTip(tr("Show or hide the terminal group status bar"));
 
     const QStringList ids {"Terminal.BufferedInput", "Terminal.SendFile", "Terminal.Processing"};
     const QStringList titles {tr("Buffered input"), tr("Send file..."), tr("Processing")};
@@ -419,6 +420,10 @@ TerminalController::TerminalController(MainWindow&                 window,
         registerAction(std::move(action));
         auto* presentation = _actions.at(ids[index]).action.data();
         presentation->setCheckable(index != 1);
+        if (index == 0)
+        {
+            presentation->setToolTip(tr("Show or hide buffered command input for this terminal"));
+        }
     }
     Action detach;
     detach.id       = "Terminal.Detach";

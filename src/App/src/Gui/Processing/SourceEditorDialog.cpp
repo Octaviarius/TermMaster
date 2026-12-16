@@ -485,7 +485,9 @@ SourceEditorDialog::SourceEditorDialog(QVariantMap                              
     });
     action(tr("Check"), "Check", QKeySequence("Ctrl+Return"), [this] { _check(); });
     action(tr("Test"), "play", QKeySequence("Ctrl+T"), [this] { _test(); });
-    action(tr("Apply"), "arrow-right", QKeySequence("Ctrl+Shift+Return"), [this] { _check(true); });
+    auto* applySource = action(tr("Apply"), "arrow-right", QKeySequence("Ctrl+Shift+Return"), [this] { _check(true); });
+    applySource->setToolTip(d.inlineChannels ? tr("Validate and apply source to the diagram draft") :
+                                               tr("Validate and publish this workspace processor"));
     toolbar->addSeparator();
     d.restart = action(tr("Restart"), "rotate-cw", {}, [this] { emit restartRequested(_data->id); });
     action(tr("Stop"), "square", {}, [this] {

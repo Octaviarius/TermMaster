@@ -873,9 +873,11 @@ void LineflowEditorDialog::_refreshCatalog()
         item->setIcon(0,
                       !reason.isEmpty() ? Icons::icon("triangle-exclamation-point") :
                                           Icons::processorBlock(composite, shape.first == 2 && shape.second == 2));
-        item->setToolTip(0,
-                         (reason.isEmpty() ? it.key() : reason)
-                             + QString("\n%1 × %2").arg(shape.first).arg(shape.second));
+        ProcessorCatalogTree::describeTopology(*item,
+                                               composite,
+                                               shape.first,
+                                               shape.second,
+                                               reason.isEmpty() ? it.key() : reason);
         if (it.key() == current)
         {
             _catalog->setCurrentItem(item);

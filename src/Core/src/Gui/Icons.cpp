@@ -100,7 +100,7 @@ private:
         painter->save();
         if (mode == QIcon::Disabled)
         {
-            painter->setOpacity(painter->opacity() * 0.15);
+            painter->setOpacity(painter->opacity() * 0.40);
         }
         painter->setRenderHint(QPainter::Antialiasing);
         renderer.render(painter, target);
