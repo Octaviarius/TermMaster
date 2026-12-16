@@ -1,9 +1,10 @@
 # Development roadmap
 
-This is the single milestone checklist for pending work. Priority applies to the
-requirements collected in [terminal UI requirements](terminal-ui-requirements.md)
-and [process terminal planning](process-terminal.md), not an audit of the entire
-application. Stages P1 through P4 and the FLOW-1 core are complete; remaining integration stages
+This is the single milestone checklist for pending work. The original stages cover
+[terminal UI requirements](terminal-ui-requirements.md) and
+[process terminal planning](process-terminal.md). The [audit follow-up](#audit-follow-up)
+uses separate priorities from the audit register.
+Stages P1 through P4 and the FLOW-1 core are complete; remaining integration stages
 await a separate start instruction.
 Items within each stage are ordered; later stages depend on relevant earlier work.
 
@@ -900,3 +901,166 @@ and [property-opening records](benchmarks/property-opening/README.md).
 - [ ] Finish Debug linking after the running executable is released (LNK1168).
 
 Scope and synchronous durability boundaries are documented in [application performance](application-performance.md#perf-42-queued-single-document-persistence).
+
+## Audit follow-up
+
+Use the [AUDIT-1 register](audit/recommendations.md) for evidence, effort, risks
+and full acceptance criteria. P1 is the highest open priority. Phase numbers
+below describe delivery order. Each numbered item is a separate feature or
+documentation change. Record results in the relevant topical document before
+checking it off. Keep the outstanding PERF-42 Debug link check visible separately.
+
+### Phase 1. Restore reproducible checks
+
+- [ ] **FLOW-44 Inplace editor capture lifecycle** (P1 · V-01)
+  Fix the Inplace capture lifecycle. Verify a fresh
+  visible editor in 20 consecutive close/reopen captures on each of native and
+  offscreen Qt. Reproduce independently before changing production behavior.
+- [ ] **TERM-47 Periodic sender Stop behavior** (P2 · V-02)
+  Confirm periodic Stop visibility and align the
+  assertion and capture. Verify cancellation without replay in both test paths.
+- [ ] **BUILD-3 Standalone ProcessingProfile linkage** (P2 · V-03)
+  Resolve standalone ProcessingProfile Qt Help
+  linkage and reproduce all 205 records with the documented build commands.
+- [ ] **DOCS-1 Connection retry and processing mode guidance** (P2 · A-05)
+  Align project guidance with APP-35 retry intent
+  and Bypass/Lineflow 2x2 selection. Link restart and selector tests and mark
+  superseded descriptions as historical.
+
+### Phase 2. Address high-priority risks
+
+Start independent tracks once their fixtures are reproducible. Measure scheduling
+and loaded close on the original histories before integrating storage changes.
+Use the same host, build flags, traffic and view counts for comparisons.
+
+#### Terminal memory and shutdown
+
+- [ ] **PERF-43 Compact terminal scrollback** (P1 · P-01)
+  Prototype compact immutable scrollback. Reduce
+  median private commit from 5,042 to at most 3,500 MiB for 32 views at 7,768
+  rows each. Verify text, style, wide cells, selection and recording parity.
+- [ ] **PERF-44 Worker shutdown and save queue diagnostics** (P2 · A-02)
+  Instrument worker joins and PERF-42 save drains.
+  Detect a two-second synthetic stall without logging payloads. Retain plugin
+  leases until completion and exclude callbacks after teardown.
+- [ ] **PERF-45 Responsive workspace shutdown** (P1 · P-03)
+  Use PERF-44 to separate capture, save, join and
+  destruction costs. Optimize the measured bottleneck and repeat after PERF-43.
+  Across five loaded closes target median below 1 s and heartbeat p95 below
+  50 ms. Retain owners on save failure and drain workers before unload.
+
+#### GUI scheduling and byte handling
+
+- [ ] **PERF-46 Fair GUI scheduling across terminals** (P1 · P-02)
+  Budget queued work fairly across 32 views
+  receiving 4 KiB each. Target heartbeat p95 below 16.7 ms at 90% or more of
+  baseline throughput. Keep a direct-call control and verify order, packet counts
+  and parser replies.
+- [ ] **PERF-47 Terminal layout cache efficiency** (P2 · P-04)
+  After PERF-46, profile layout rebuilds and cache
+  hits. Accept a cache or indexing change only with at least 20% lower warm CPU
+  cost, at most 5% miss regression and rendering parity at four scales.
+- [ ] **PERF-48 Packet copy reduction** (P2 · A-03)
+  Measure copies by boundary on 64 KiB packets.
+  Remove only proven redundant copies. Verify borrowed data, NUL, cancellation
+  and unload behavior against the PERF-46 control.
+
+#### Session catalog
+
+- [ ] **PERF-49 Session selection and name generation** (P1 · P-05)
+  Reduce warm median time for both selection and
+  name generation below 75 ms at 100 sessions. Revalidate path and UUID on open.
+  Cover duplicate names, external renames, missing, unreadable and corrupt files.
+
+#### Action scope and feedback
+
+Use FLOW-44 and TERM-47 for capture acceptance. Prepare the user tasks here and
+run the independent evaluations in phase 4.
+
+- [ ] **UI-46 Selected and bulk terminal actions** (P1 · UX-02)
+  Align menu order and distinguish bulk actions
+  from selected targets. Preserve shortcuts. Require zero wrong-target actions
+  across mixed connection states in main and detached windows.
+- [ ] **FLOW-45 Live graph selection and draft properties** (P1 · UX-03)
+  Identify live graph selection, the 2x2 requirement
+  and staged properties before activation. Test Rx-only setup, Bypass draft
+  retention and failed publication without losing settings.
+- [ ] **UI-47 Connection retries and processing faults** (P1 · UX-05)
+  Distinguish transport retry from processing
+  faults without hover. Reach node and lane details in one action without
+  exposing payloads or implicitly bypassing processing.
+- [ ] **FLOW-46 Accessible editor feedback** (P2 · UX-04)
+  Distinguish success, invalid drafts and storage
+  failures without relying on color. Verify accessible feedback in both palettes.
+
+#### Lineflow authoring
+
+- [ ] **FLOW-47 Bounded processor state and overflow handling** (P1 · LF-03)
+  Define bounded pending state and explicit
+  overflow handling. Test missing delimiters at the limit and one byte beyond,
+  split frames, empty payloads and cancellation without silent loss.
+- [ ] **FLOW-48 Public Python runner and C++ plugin example** (P2 · LF-04)
+  With BUILD-3 and FLOW-47 in place, publish a
+  Python packet runner and minimal C++ plugin with setup and unload instructions.
+  Run all ten vectors per language from a clean external checkout using public APIs.
+- [ ] **HELP-5 Python execution modes and recovery** (P2 · LF-06)
+  Document trust, isolation and termination in
+  Execution help. Verify one failure and recovery example per execution mode.
+
+### Phase 3. Refine workflows and simplify implementation
+
+- [ ] **PERF-50 Lineflow dispatch throughput** (P2 · LF-01)
+  Use FLOW-48 to profile one and two nodes.
+  Consider opt-in batching only for compatible workloads with at least 20%
+  throughput gain, preserved packet boundaries, output order and cancellation.
+- [ ] **FLOW-49 Synchronous C++ processor adapter** (P2 · LF-02)
+  Build on the C++ example in FLOW-48 with a
+  synchronous adapter or template. Verify exactly one completion for pass, drop
+  and multiple outputs, no consumption on rejection and safe unload.
+- [ ] **FLOW-50 Processor schema and runtime validation** (P2 · LF-05)
+  Cross-check schema, defaults and runtime
+  validation in the public examples. Match host type and boundary errors and
+  round-trip unknown fields.
+- [ ] **UI-48 Close view and session restoration** (P2 · UX-01)
+  After UI-46, clarify Close view and explain
+  restoration. Test object retention and clearing of connection intent.
+- [ ] **UI-49 Session identity, favorites and reset scope** (P2 · UX-06)
+  After PERF-49, add directory hints, a Favorites
+  heading and reset scope. Preserve UUID selection, empty favorites, unavailable
+  IDs and inherited values outside the active layer.
+- [ ] **UI-50 Shortcut ordering and keyboard navigation** (P2 · UX-07)
+  Label and naturally order all ten shortcut slots.
+  Verify Close hit areas and keyboard focus on all four overflow fixtures.
+- [ ] **ICONS-3 Icon meaning and disabled visibility** (P2 · IC-01, IC-02, IC-03)
+  Apply the [icon checks](audit/icons.md#findings-and-acceptance)
+  after UI-46, FLOW-45, UI-47 and FLOW-46. Explain topology, disambiguate reused symbols
+  and test disabled visibility at four scales in both palettes. Preserve approved
+  shapes pending review.
+- [ ] **APP-38 Terminal creation and rollback** (P2 · A-01)
+  After lifecycle checks in PERF-45, inject failures
+  at terminal creation boundaries before extracting preparation and binding.
+  Require no partial view publication or duplicate signals in 100 reopen cycles.
+- [ ] **PLUGINS-4 Transport registration failure recovery** (P3 · A-04)
+  Inject registration failures across three
+  transports. Share rollback logic only where cleanup contracts match.
+- [ ] **UI-51 First-launch workspace guidance** (P3 · UX-08)
+  Explain the workspace prerequisite on first
+  launch and check guidance before and after opening a workspace.
+- [ ] **ICONS-4 Versioned icon references** (P3 · IC-04)
+  After visual changes, version reference captures
+  against current action registrations and label historical images.
+
+### Phase 4. Verify the integrated candidate
+
+- [ ] **PERF-51 Regression testing and sustained load**
+  Repeat the [verification baseline](audit/verification.md)
+  and all added suites, five visible runs and a 24-hour synthetic soak. Collect
+  allocation and GPU profiles. Publish raw run references, outliers, regressions
+  and confidence against each performance target. Keep hardware and external
+  network tests opt-in.
+- [ ] **UI-52 Usability and first-module evaluation**
+  Repeat the four-scale visual matrix
+  and Python/C++ first-module comparison. With five unfamiliar participants,
+  require at least four correct predictions of Close view behavior and at least
+  four unaided Rx-only setups. Record scope errors, icon interpretation and fault
+  recovery separately. Keep participant-dependent checks open until observed.

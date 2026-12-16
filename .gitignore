@@ -9,3 +9,4 @@
 !src/Core/inc/Termaster/Core/BuildTime.h
 
 /.codegraph/
+*.pyc
