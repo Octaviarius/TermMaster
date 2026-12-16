@@ -55,6 +55,7 @@
 #include <QScrollBar>
 #include <QSignalSpy>
 #include <QSortFilterProxyModel>
+#include <QSpinBox>
 #include <QStatusBar>
 #include <QStatusTipEvent>
 #include <QStyle>
@@ -5053,22 +5054,33 @@ content:
             QTest::qWait(100);
             QCOMPARE(_app.mainWindow().size(), QSize(1100, 760));
             QVERIFY(_app.mainWindow().grab().save(capture));
-            const QFileInfo captureFile(capture);
-            auto&           controller = static_cast<TerminalController&>(host);
-            QVERIFY(controller.selectedSettings().setValue("input/favorites",
-                                                           QVariantList {
-                                                               QVariantMap {{"name", "Firmware version"},
-                                                                            {"text", "AT+GMR"},
-                                                                            {"terminator", "crlf"},
-                                                                            {"customTerminator", ""}}
-            }));
-            controller.applySettings();
-            auto* advancedToggle = editor->findChild<QToolButton*>("commandAdvancedToggle");
-            advancedToggle->setChecked(true);
-            editor->findChild<QPushButton*>("commandFavoriteLoad")->click();
-            QCOMPARE(editor->findChild<QComboBox*>("commandTerminator")->currentData().toString(), QString("crlf"));
-            editor->findChild<QPushButton*>("commandPeriodicStart")->click();
-            QVERIFY(editor->findChild<QToolButton*>("commandStop")->isHidden());
+        }
+        const QFileInfo captureFile(capture);
+        auto&           controller = static_cast<TerminalController&>(host);
+        QVERIFY(controller.selectedSettings().setValue("input/favorites",
+                                                       QVariantList {
+                                                           QVariantMap {{"name", "Firmware version"},
+                                                                        {"text", "AT+GMR"},
+                                                                        {"terminator", "crlf"},
+                                                                        {"customTerminator", ""}}
+        }));
+        controller.applySettings();
+        auto* advancedToggle = editor->findChild<QToolButton*>("commandAdvancedToggle");
+        advancedToggle->setChecked(true);
+        editor->findChild<QPushButton*>("commandFavoriteLoad")->click();
+        QCOMPARE(editor->findChild<QComboBox*>("commandTerminator")->currentData().toString(), QString("crlf"));
+        auto* period = editor->findChild<QSpinBox*>("commandPeriod");
+        auto* start  = editor->findChild<QPushButton*>("commandPeriodicStart");
+        auto* stop   = editor->findChild<QToolButton*>("commandStop");
+        QVERIFY(period && start && stop);
+        QVERIFY(stop->isHidden());
+        period->setValue(capture.isEmpty() ? 300 : 1000);
+        const auto expected = probe->output() + QByteArray("AT+GMR\r\n");
+        start->click();
+        QTRY_VERIFY(stop->isVisible() && stop->isEnabled());
+        QTRY_COMPARE(probe->output(), expected);
+        if (!capture.isEmpty())
+        {
             QTest::qWait(100);
             QCOMPARE(_app.mainWindow().size(), QSize(1100, 760));
             const auto advancedName = QString(captureFile.completeBaseName()).replace("Buffered", "Advanced") + ".png";
@@ -5079,11 +5091,19 @@ content:
             QVERIFY(tools && tools->isVisible());
             {
                 QPainter painter(&toolsCapture);
-                tools->render(&painter, tools->mapToGlobal(QPoint()) - _app.mainWindow().mapToGlobal(QPoint()));
+                // Keep the entire popup in the capture even when Qt opens it below the window.
+                const auto anchor = advancedToggle->mapTo(&_app.mainWindow(), QPoint());
+                tools->render(&painter, anchor - QPoint(0, tools->height()));
             }
             QVERIFY(toolsCapture.save(QDir(captureFile.absolutePath()).filePath(advancedName)));
-            editor->findChild<QToolButton*>("commandStop")->click();
             advancedToggle->setChecked(false);
+        }
+        QTest::mouseClick(stop, Qt::LeftButton);
+        QTRY_VERIFY(stop->isHidden());
+        QTest::qWait(period->value() + 100);
+        QCOMPARE(probe->output(), expected);
+        if (!capture.isEmpty())
+        {
             editor->setBuffered(false);
             QTest::qWait(30);
             const auto interactiveName = QString(captureFile.completeBaseName()).replace("Buffered", "Interactive")

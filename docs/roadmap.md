@@ -916,7 +916,7 @@ checking it off. Keep the outstanding PERF-42 Debug link check visible separatel
   Fix the Inplace capture lifecycle. Verify a fresh
   visible editor in 20 consecutive close/reopen captures on each of native and
   offscreen Qt. Reproduce independently before changing production behavior.
-- [ ] **TERM-47 Periodic sender Stop behavior** (P2 · V-02)
+- [x] **TERM-47 Periodic sender Stop behavior** (P2 · V-02)
   Confirm periodic Stop visibility and align the
   assertion and capture. Verify cancellation without replay in both test paths.
 - [ ] **BUILD-3 Standalone ProcessingProfile linkage** (P2 · V-03)
