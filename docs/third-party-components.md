@@ -8,8 +8,8 @@ The adjacent directory is intended to accompany future distribution packages.
 
 ## Inventory
 
-The version 1 `termaster.third-party-components` JSON manifest contains seven
-entries: Qt and six directly incorporated dependencies. The Qt entry includes
+The version 1 `termaster.third-party-components` JSON manifest lists the
+incorporated dependencies and the optional CPython runtime. The Qt entry includes
 49 notice links covering its own licenses, 42 bundled library/source attributions
 and its logo. Lucide and its Feather-derived icons share an entry that includes
 both upstream notices.
@@ -17,6 +17,7 @@ both upstream notices.
 | Direct component | Incorporated revision/version | Notice source |
 | --- | --- | --- |
 | Qt | 6.12.0, MSVC 2022 64-bit kit | Installed runtime SBOM, installed attribution documentation and pinned upstream license files |
+| Microsoft Windows Console ConPTY | [1.25.261109001](https://www.nuget.org/packages/Microsoft.Windows.Console.ConPTY/1.25.261109001) | `components/ConPTY/LICENSE` |
 | {fmt} | 12.2.1, `208219daff58f2a7438f6931cc2ddc358acf33ef` | `components/fmt/LICENSE` |
 | PCRE2 | 10.49, `6f9d7c1373262c541324a16a358785b33ef116cf` | `components/pcre2/LICENCE.md` |
 | SLJIT | `de0259c7aaf36aa40cba8014f3fad3edde9307f9` | `components/pcre2/deps/sljit/LICENSE` |

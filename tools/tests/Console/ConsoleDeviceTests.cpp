@@ -5,8 +5,10 @@
 #include <QElapsedTimer>
 #include <QFile>
 #include <QRegularExpression>
+#include <QSignalSpy>
 #include <QTemporaryDir>
 #include <QTest>
+#include <Termaster/Core/Gui/Terminal/TerminalDisplay.h>
 
 #ifdef Q_OS_WIN
 #ifndef NOMINMAX
@@ -258,6 +260,96 @@ private slots:
         QCOMPARE(wait, static_cast<DWORD>(WAIT_OBJECT_0));
     }
 
+    void resizeTranscript()
+    {
+        TerminalDisplay display;
+        display.setVerticalScrollBarPolicy(Qt::ScrollBarAlwaysOn);
+        display.resize(1800, 480);
+        display.show();
+        QCoreApplication::processEvents();
+        const auto initial = display.terminalSize();
+        QVERIFY(initial.width() > 80);
+        display.setPeerReflow(true);
+
+        QByteArray              received;
+        ConsoleDevice           device;
+        SerialDevice::Callbacks callbacks;
+        callbacks.received = [&](const QByteArray& bytes) {
+            received += bytes;
+            display.receive(bytes);
+        };
+        device.setCallbacks(callbacks);
+        connect(&display, &TerminalDisplay::terminalSizeChanged, &device, &ConsoleDevice::resize);
+        connect(&display,
+                &TerminalDisplay::outputBytes,
+                &device,
+                [&](const QByteArray& bytes, TerminalDisplay::OutputKind kind, const QByteArray&) {
+                    if (kind == TerminalDisplay::OutputKind::Reply)
+                    {
+                        QCOMPARE(device.write(bytes), bytes.size());
+                    }
+                });
+        device.resize(initial.width(), initial.height());
+
+        QString error;
+        QVERIFY2(device.open(_configuration({"--transcript"}), &error), qPrintable(error));
+        QTRY_VERIFY_WITH_TIMEOUT(display.text().contains("END-TRANSCRIPT"), 5000);
+
+        // A logical line can straddle frozen history and the current ConPTY grid.
+        const auto transcript = [&] {
+            QString text;
+            for (const auto& line : display.screen().lines())
+            {
+                text += TerminalScreen::lineText(line);
+                if (!line.softWrapped)
+                {
+                    while (text.endsWith(' '))
+                    {
+                        text.chop(1);
+                    }
+                    text += '\n';
+                }
+            }
+            return text.section("END-TRANSCRIPT", 0, 0);
+        };
+        const auto original = transcript();
+        QCOMPARE(original.count("ROW-"), 55);
+        QCOMPARE(original.count("-END\n"), 55);
+
+        received.clear();
+        QSignalSpy sizes(&display, &TerminalDisplay::terminalSizeChanged);
+        const int  narrow   = display.width() * 52 / initial.width();
+        const auto reported = [&] {
+            const auto grid = display.terminalSize();
+            return _plain(received).contains(QString("SIZE=%1,%2").arg(grid.width()).arg(grid.height()).toUtf8());
+        };
+        for (int step = 1; step <= 20; ++step)
+        {
+            display.resize(1800 - (1800 - narrow) * step / 20, 480 - step * 4);
+            QCoreApplication::processEvents();
+            QCOMPARE(transcript(), original);
+            if (step == 10)
+            {
+                QVERIFY(display.terminalSize().width() < initial.width());
+                QTRY_VERIFY_WITH_TIMEOUT(reported(), 5000);
+                received.clear();
+            }
+        }
+        QVERIFY(sizes.size() > 2);
+        QVERIFY(display.terminalSize().width() < 65);
+        QTRY_VERIFY_WITH_TIMEOUT(reported(), 5000);
+        QCOMPARE(transcript(), original);
+
+        received.clear();
+        display.resize(1800, 480);
+        QCOMPARE(display.terminalSize(), initial);
+        QTRY_VERIFY_WITH_TIMEOUT(reported(), 5000);
+        QCOMPARE(device.write("unicode\r"), 8);
+        QTRY_VERIFY_WITH_TIMEOUT(display.text().contains(QString::fromUtf8("UNICODE=\xe2\x82\xac")), 5000);
+        QCOMPARE(transcript(), original);
+        device.close();
+    }
+
     void batchPathsWithSpaces()
     {
         QTemporaryDir directory(QDir::tempPath() + "/Termaster console test XXXXXX");
@@ -299,5 +391,5 @@ private slots:
 #endif
 };
 
-QTEST_GUILESS_MAIN(ConsoleDeviceTests)
+QTEST_MAIN(ConsoleDeviceTests)
 #include "ConsoleDeviceTests.moc"

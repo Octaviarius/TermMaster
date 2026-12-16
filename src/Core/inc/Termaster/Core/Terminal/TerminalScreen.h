@@ -48,6 +48,11 @@ public:
         QColor         underlineColor;
         UnderlineStyle underlineStyle                = UnderlineStyle::None;
         bool           operator==(const Cell&) const = default;
+        bool           isPadding() const
+        {
+            return (text.isEmpty() || text == QLatin1String(" ")) && width == 1 && attributes == 0 && defaultBackground
+                && !protectedCell && hyperlink.isEmpty();
+        }
     };
 
     /** Mutable screen rows use direct slots. Frozen rows can share equal cells by index. */
@@ -110,7 +115,7 @@ public:
     void                 advanceGraphics(int columns, int rows);
     void                 receive(const QByteArray& bytes);
     void                 clear();
-    void                 setLimits(int columns, int rows, int history);
+    void                 setLimits(int columns, int rows, int history, bool reflow = false);
     void                 setColors(const QColor& foreground, const QColor& background);
     const QVector<Line>& lines() const;
     int                  historyLineCount() const;
@@ -221,6 +226,7 @@ private:
     void                                           _resetStyle();
     void                                           _recolor();
     void                                           _trim();
+    void                                           _reflowPrimary(int oldRows);
     void                                           _touch(int row);
     void                                           _repair(Line& line);
     void                                           _put(char32_t scalar);

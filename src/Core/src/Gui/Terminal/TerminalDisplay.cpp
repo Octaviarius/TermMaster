@@ -214,6 +214,11 @@ void TerminalDisplay::setAppearance(const QVariantMap& appearance)
     viewport()->update();
 }
 
+void TerminalDisplay::setPeerReflow(bool enabled)
+{
+    _peerReflow = enabled;
+}
+
 void TerminalDisplay::clear()
 {
     _screen.clear();
@@ -791,10 +796,11 @@ void TerminalDisplay::_updateGeometry()
     }
     const auto* area    = viewport();
     const int   rows    = std::clamp(static_cast<int>(area->height() / _lineHeight), 1, 256);
-    const int   columns = std::clamp(static_cast<int>(area->width() / _cellWidth), 1, 4096);
-    _screen.setLimits(columns, rows, _history);
-    const bool sizeChanged = _terminalSize != QSize(columns, rows);
-    _terminalSize          = QSize(columns, rows);
+    const int   columns = std::clamp(static_cast<int>(area->width() / _cellWidth), _peerReflow ? 2 : 1, 4096);
+    const QSize grid(columns, rows);
+    _screen.setLimits(columns, rows, _history, _peerReflow);
+    const bool sizeChanged = _terminalSize != grid;
+    _terminalSize          = grid;
     _graphics.setCellSize(QSize(std::max(1, qRound(_cellWidth)), std::max(1, qRound(_lineHeight))));
     _rebuildVisualRows(columns);
     const auto count = _visualContentRows;
@@ -868,7 +874,7 @@ TerminalDisplay::CachedLine& TerminalDisplay::_layout(int index)
 {
     auto&       cached       = _cache[index];
     const int   firstColumn  = std::max(0, horizontalScrollBar()->value() - 1);
-    const int   lastColumn   = firstColumn + _terminalSize.width() + 3;
+    const int   lastColumn   = firstColumn + _index.columns + 3;
     const auto& spans        = _visualRows.at(index).spans;
     auto        visitVisible = [&](auto visit) {
         int visualColumn = 0;
@@ -1371,14 +1377,7 @@ void TerminalDisplay::_rebuildVisualRows(int columns)
             if (extent.revision != source.revision)
             {
                 extent.columns = count;
-                while (extent.columns > 0
-                       && (source.cells[extent.columns - 1].text.isEmpty()
-                           || source.cells[extent.columns - 1].text == QLatin1String(" "))
-                       && source.cells[extent.columns - 1].width == 1
-                       && source.cells[extent.columns - 1].attributes == 0
-                       && source.cells[extent.columns - 1].defaultBackground
-                       && !source.cells[extent.columns - 1].protectedCell
-                       && source.cells[extent.columns - 1].hyperlink.isEmpty())
+                while (extent.columns > 0 && source.cells[extent.columns - 1].isPadding())
                 {
                     --extent.columns;
                 }

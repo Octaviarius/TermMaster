@@ -194,3 +194,60 @@ Acceptance: the complete Qt 6.12.0 / MSVC x64 Debug build and all 49 CTest suite
 passed. A repeat of the original debugger owner-release reproduction passed
 without the earlier freed-block modification report. Release and actual elevated
 UAC acceptance were not run.
+
+## TERM-48. Local console resize
+
+On Windows, each change in the number of visible rows or columns updates
+the terminal grid and emits terminalSizeChanged during the drag. Changes
+that keep the same cell dimensions require no notification. The native
+worker waits on process exit and an auto-reset resize event. It reads
+the latest requested dimensions under the queue lock and calls
+ConptyResizePseudoConsole outside the lock. Pending requests can coalesce
+while the worker is busy. No timer or frame-release event gates resizing.
+
+Windows builds use the pinned [Microsoft ConPTY package](https://www.nuget.org/packages/Microsoft.Windows.Console.ConPTY/1.25.261109001)
+from components/ConPTY. The system host tested on Windows 11 repainted
+the visible page after each resize. Old frames could arrive after a newer
+width had already taken effect, causing extra line wraps and duplicate
+scrollback. The packaged host streams VT output and leaves ordinary text
+reflow to the terminal. The transport forwards all output, including
+application-initiated redraws.
+
+CMake checks the package SHA-256 and extracts the target architecture
+offline. Deploy conpty.dll and OpenConsole.exe together beside Termaster.exe
+and beside Helpers/ConsoleHost.exe. Keep both pairs outside plugin discovery.
+The package supplies the Windows console host and transport API. Termaster
+continues to own the parser, history, cursor and rendering.
+
+The minimum width is two cells to accommodate wide glyphs.
+TerminalScreen rewraps mutable primary rows at the new width. It joins
+soft wraps, keeps explicit breaks and moves overflow
+through the existing history and recording boundary. The cursor and saved
+cursor follow their source cells within the retained grid. A pending wrap
+keeps the insertion point after the last printed glyph. Frozen history
+does not participate in the rewrite. The alternate buffer keeps its fixed
+VT grid behavior. Serial, socket and disconnected views retain the existing
+resize policy.
+
+### Resize verification
+
+The [window test](../tools/tests/App/AppTests.cpp) checks live cursor and
+size updates between WM_ENTERSIZEMOVE and WM_EXITSIZEMOVE, including
+input during the drag and no duplicate notification on release.
+The [ConPTY regression](../tools/tests/Console/ConsoleDeviceTests.cpp)
+compares a 55-line transcript at every step of a 20-step drag. A child
+process reads WINDOW_BUFFER_SIZE_EVENT and reports its actual grid at
+intermediate, narrow and restored sizes. The test also checks UTF-8 output
+after restoration. [Screen tests](../tools/tests/TerminalDisplay/TerminalScreenTests.cpp)
+cover history limits, committed text, pending wraps, wide glyphs, combining
+marks, color, saved cursor and a redraw starting inside a logical line.
+
+A Windows cmd.exe help probe compared logical text before, during and
+after three 35-step drags at each of three requested step intervals
+(0, 2 and 14 ms). All 36 samples retained the same 5,604 characters.
+The previous system-host run grew to 7,851 characters at 2 ms.
+
+Both window and child tests passed on Windows x64 at 100%, 125%, 150%
+and 200% scaling. Ten additional child runs passed at 125%. All 73 Release
+CTest suites passed with 15 skipped cases. The helper ran in test mode
+without elevation. Actual UAC and other architectures were not exercised.

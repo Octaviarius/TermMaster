@@ -312,6 +312,20 @@
             "path": "Licenses/cpython.txt"
           }
         ]
+      },
+      {
+        "id": "conpty",
+        "name": "Microsoft Windows Console ConPTY",
+        "version": "1.25.261109001",
+        "authors": "Microsoft Corporation",
+        "homepage": "https://github.com/microsoft/terminal",
+        "license": "MIT",
+        "notices": [
+          {
+            "title": "Copyright and license",
+            "path": "Licenses/conpty.txt"
+          }
+        ]
       }
     ]
   }

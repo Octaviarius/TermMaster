@@ -35,9 +35,11 @@ public:
     Q_ENUM(OutputKind)
     explicit TerminalDisplay(QWidget* parent = nullptr);
     ~TerminalDisplay() override;
-    void                  receive(const QByteArray& bytes);
-    void                  localEcho(const QByteArray& bytes);
-    void                  setAppearance(const QVariantMap& appearance);
+    void receive(const QByteArray& bytes);
+    void localEcho(const QByteArray& bytes);
+    void setAppearance(const QVariantMap& appearance);
+    /** Rewrap mutable primary rows when the peer follows the live viewport. */
+    void                  setPeerReflow(bool enabled);
     void                  clear();
     QString               text() const;
     const TerminalScreen& screen() const;
@@ -193,6 +195,7 @@ private:
     bool                                     _syncTimedOut = false;
     QTimer                                   _blinkTimer;
     QTimer                                   _syncTimer;
+    bool                                     _peerReflow = false;
     QString                                  _preedit;
     QByteArray                               _pendingReplies;
     quint64                                  _seenReset     = 0;

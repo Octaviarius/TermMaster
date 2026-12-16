@@ -240,6 +240,93 @@ private:
         QCOMPARE(screen.lines()[0].cells[0].width, 2);
         QCOMPARE(screen.lines()[0].cells[1].width, 0);
     }
+    Q_SLOT void reflowPrimaryBeforePeerRedraw()
+    {
+        TerminalScreen screen;
+        screen.setLimits(12, 3, 10);
+        screen.receive("first\r\nabcdefghij\r\nprompt");
+        screen.setLimits(6, 3, 10, true);
+        QCOMPARE(screen.historyLineCount(), 2);
+        QCOMPARE(TerminalScreen::lineText(screen.lines()[1]), QString("abcdef"));
+        QVERIFY(screen.lines()[1].softWrapped);
+        QCOMPARE(screen.cursorColumn(), 0);
+
+        screen.receive("\x1b[Hghij\x1b[K\r\nprompt!\x1b[K");
+        screen.setLimits(12, 3, 10, true);
+        QCOMPARE(screen.text(), QString("first\nabcdef\nghij\nprompt!"));
+        QCOMPARE(screen.cursorColumn(), 7);
+        QCOMPARE(screen.cursorLine(), 3);
+    }
+
+    Q_SLOT void reflowPreservesPendingWrap()
+    {
+        TerminalScreen screen;
+        screen.setLimits(6, 3, 10);
+        screen.receive("abcdef");
+        screen.setLimits(9, 3, 10, true);
+        screen.receive("g");
+        QCOMPARE(screen.text(), QString("abcdefg"));
+
+        screen.clear();
+        screen.receive("123456789");
+        screen.setLimits(3, 4, 10, true);
+        screen.receive("!");
+        QCOMPARE(screen.text(), QString("123\n456\n789\n!"));
+    }
+
+    Q_SLOT void reflowKeepsWideCellsAndRecordedPrefix()
+    {
+        TerminalScreen screen;
+        screen.setLimits(16, 2, 0);
+        screen.receive("abc\x1b[31m\xe7\x95\x8c\x1b[0me\xcc\x81z\r\nok");
+        QString recorded;
+        screen.setHistoryRowHandler([&](const TerminalScreen::Line& line) {
+            QVERIFY(line.softWrapped);
+            recorded += TerminalScreen::lineText(line);
+        });
+        screen.setLimits(4, 2, 0, true);
+        QCOMPARE(recorded, QString("abc"));
+        QCOMPARE(screen.discardedLines(), 1);
+        QCOMPARE(screen.historyLineCount(), 0);
+        const auto& cells = screen.lines().first().cells;
+        QCOMPARE(cells[0].width, 2);
+        QCOMPARE(cells[1].width, 0);
+        QCOMPARE(cells[0].foregroundIndex, 1);
+        QCOMPARE(cells[2].text, QString::fromUtf8("e\xcc\x81"));
+        QCOMPARE(cells[3].text, QString("z"));
+
+        screen.setLimits(16, 2, 0, true);
+        QCOMPARE(screen.text(),
+                 QString::fromUtf8("\xe7\x95\x8c"
+                                   "e\xcc\x81z\nok"));
+    }
+
+    Q_SLOT void reflowRespectsHistoryAndSavedCursor()
+    {
+        TerminalScreen screen;
+        screen.setLimits(16, 3, 2);
+        screen.receive("old\r\n123456789\r\nab\x1b"
+                       "7cd");
+        screen.setLimits(4, 3, 2, true);
+        QCOMPARE(screen.historyLineCount(), 2);
+        QCOMPARE(screen.discardedLines(), 1);
+        QCOMPARE(TerminalScreen::lineText(screen.lines().first()), QString("1234"));
+        screen.receive("\x1b"
+                       "8!");
+        QCOMPARE(screen.text(), QString("1234\n5678\n9\nab!d"));
+
+        // Empty cells below the cursor must not displace a prompt during a drag.
+        screen.setLimits(30, 8, 2, true);
+        screen.setLimits(3, 2, 2, true);
+        QCOMPARE(screen.cursorColumn(), 0);
+        QCOMPARE(screen.cursorLine(), screen.historyLineCount() + 1);
+        QVERIFY(screen.lines().size() <= 4);
+        for (const auto& line : screen.lines().sliced(screen.historyLineCount()))
+        {
+            QCOMPARE(line.cells.size(), 3);
+        }
+    }
+
     Q_SLOT void resizeHiddenPrimaryAndTheme()
     {
         TerminalScreen screen;

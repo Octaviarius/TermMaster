@@ -52,6 +52,7 @@ endforeach()
 target_sources(ConsoleDeviceTests PRIVATE
     ../../../src/ConsoleTerminal/src/ConsoleDevice.cpp
 )
+target_link_libraries(ConsoleDeviceTests PRIVATE Core)
 add_dependencies(ConsoleDeviceTests ConsoleChild)
 target_sources(ConsolePluginTests PRIVATE
     ../../../src/ConsoleTerminal/src/ConsoleDevice.cpp
@@ -69,6 +70,7 @@ if(WIN32)
         ConsoleDeviceTests
         ConsolePluginTests
     )
+        target_link_libraries(${console_device_test} PRIVATE TermasterConPTY)
         target_sources(${console_device_test} PRIVATE
             ../../../src/ConsoleTerminal/src/Elevation/ElevatedConsoleDevice.cpp
             ../../../src/ConsoleTerminal/src/Elevation/ElevationProtocol.cpp
