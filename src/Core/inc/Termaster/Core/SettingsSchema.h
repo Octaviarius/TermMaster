@@ -20,6 +20,7 @@ public:
         QString description;
         QString widget;
         QString group;
+        QString searchText;
         /** Empty for common fields; otherwise the string discriminator values that own this field. */
         QStringList variants;
         int         order      = 0;
@@ -47,6 +48,7 @@ public:
     Q_DISABLE_COPY_MOVE(SettingsSchema)
 
     const QList<Field>& fields() const;
+    const Field*        field(const QString& key) const;
     const QList<Group>& groups() const;
     /** Empty for a flat form. Discriminator values are required, unique strings. */
     QString discriminator() const;

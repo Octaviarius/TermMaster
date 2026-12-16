@@ -5,6 +5,11 @@ content:
   $schema: http://json-schema.org/draft-07/schema#
   title: Logging
   type: object
+  definitions:
+    tagName:
+      type: string
+      maxLength: 256
+      pattern: '^(?=.{1,256}$)[A-Za-z0-9_.-]+(:[A-Za-z0-9_.-]+)*$'
   properties:
     minimumLevel:
       type: string
@@ -42,6 +47,8 @@ content:
       x-widget: loggingTags
       description: "Most-specific colon-delimited tag wins, for example termaster:app:workspace, termaster:processing or termaster:transport."
       maxProperties: 64
+      propertyNames:
+        $ref: '#/definitions/tagName'
       additionalProperties:
         type: string
         enum: [trace, debug, info, warning, error, critical]

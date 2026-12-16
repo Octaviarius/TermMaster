@@ -149,13 +149,13 @@ bool SettingsFormModel::hasOverride(const QString& key) const
 
 bool SettingsFormModel::canReset(const QString& key) const
 {
-    const auto* field = _field(key);
+    const auto* field = _schema->field(key);
     return field && !field->readOnly && _supportsInheritance
         && (!field->required || _hasInherited(field->settingsPath) || field->hasDefault);
 }
 QVariant SettingsFormModel::inheritedValue(const QString& key) const
 {
-    const auto* field = _field(key);
+    const auto* field = _schema->field(key);
     if (!field)
     {
         return {};
@@ -168,7 +168,7 @@ QVariant SettingsFormModel::inheritedValue(const QString& key) const
 }
 void SettingsFormModel::setValue(const QString& key, const QVariant& value)
 {
-    const auto* field = _field(key);
+    const auto* field = _schema->field(key);
     if (!field || field->readOnly)
     {
         return;
@@ -183,7 +183,7 @@ void SettingsFormModel::setValue(const QString& key, const QVariant& value)
 
 void SettingsFormModel::removeValue(const QString& key)
 {
-    const auto* field = _field(key);
+    const auto* field = _schema->field(key);
     if (!field || field->readOnly || (field->required && !canReset(key)))
     {
         return;
@@ -220,10 +220,27 @@ QList<SettingsSchema::Error> SettingsFormModel::errors() const
 }
 bool SettingsFormModel::isDirty() const
 {
-    for (const auto& field : _schema->fields())
+    if (_schema->discriminator().isEmpty())
     {
-        if (isActive(field.key)
-            && (_edited.contains(field.key) || _removed.contains(field.key) || _inputErrors.contains(field.key)))
+        return !_edited.isEmpty() || !_removed.isEmpty() || !_inputErrors.isEmpty();
+    }
+    for (const auto& key : _edited)
+    {
+        if (isActive(key))
+        {
+            return true;
+        }
+    }
+    for (const auto& key : _removed)
+    {
+        if (isActive(key))
+        {
+            return true;
+        }
+    }
+    for (auto it = _inputErrors.cbegin(); it != _inputErrors.cend(); ++it)
+    {
+        if (isActive(it.key()))
         {
             return true;
         }
@@ -237,17 +254,43 @@ bool SettingsFormModel::isValid() const
 
 void SettingsFormModel::reload()
 {
-    const bool wasDirty = isDirty();
-    _original           = _current();
-    _draft              = _original;
-    _local.clear();
+    _reload(true);
+}
+
+void SettingsFormModel::refreshIfChanged()
+{
+    // Inactive branches can still own unfinished text even when Apply is disabled.
+    if (_valid() && _edited.isEmpty() && _removed.isEmpty() && _inputErrors.isEmpty())
+    {
+        _reload(false);
+    }
+}
+
+void SettingsFormModel::_reload(bool force)
+{
+    const bool    wasDirty = isDirty();
+    auto          current  = _current();
+    QSet<QString> local;
+    QVariantMap   inherited;
     for (const auto& field : _schema->fields())
     {
         if (_hasLocal(field.settingsPath))
         {
-            _local.insert(field.key);
+            local.insert(field.key);
+        }
+        if (_supportsInheritance && _hasInherited(field.settingsPath))
+        {
+            inherited.insert(field.key, _readInherited(field.settingsPath));
         }
     }
+    if (!force && local == _originalLocal && sameValue(current, _original) && sameValue(inherited, _inherited))
+    {
+        return;
+    }
+    _inherited     = std::move(inherited);
+    _original      = std::move(current);
+    _draft         = _original;
+    _local         = std::move(local);
     _originalLocal = _local;
     _edited.clear();
     _removed.clear();
@@ -297,7 +340,7 @@ bool SettingsFormModel::apply(QString* error)
 
     auto        current  = _current();
     auto        merged   = current;
-    const auto* selector = _field(_schema->discriminator());
+    const auto* selector = _schema->field(_schema->discriminator());
     if (selector
         && ((_supportsInheritance && _hasLocal(selector->settingsPath) != _originalLocal.contains(selector->key))
             || current.contains(selector->key) != _original.contains(selector->key)
@@ -388,7 +431,7 @@ bool SettingsFormModel::apply(QString* error)
 
 void SettingsFormModel::setInputError(const QString& key, const QString& error)
 {
-    const auto* field = _field(key);
+    const auto* field = _schema->field(key);
     if (!field || field->readOnly)
     {
         return;
@@ -406,23 +449,12 @@ void SettingsFormModel::setInputError(const QString& key, const QString& error)
     {
         _inputErrors.insert(key, error);
     }
-    _validate();
-    if (wasDirty != isDirty())
+    _updateErrors();
+    const bool dirty = isDirty();
+    if (wasDirty != dirty)
     {
-        emit dirtyChanged(isDirty());
+        emit dirtyChanged(dirty);
     }
-}
-
-const SettingsSchema::Field* SettingsFormModel::_field(const QString& key) const
-{
-    for (const auto& field : _schema->fields())
-    {
-        if (field.key == key)
-        {
-            return &field;
-        }
-    }
-    return nullptr;
 }
 
 QVariantMap SettingsFormModel::_current() const
@@ -440,7 +472,13 @@ QVariantMap SettingsFormModel::_current() const
 
 void SettingsFormModel::_validate()
 {
-    _errors = _schema->validate(values());
+    _schemaErrors = _schema->validate(values());
+    _updateErrors();
+}
+
+void SettingsFormModel::_updateErrors()
+{
+    _errors = _schemaErrors;
     for (auto it = _inputErrors.cbegin(); it != _inputErrors.cend(); ++it)
     {
         if (isActive(it.key()))
@@ -453,7 +491,7 @@ void SettingsFormModel::_validate()
 
 void SettingsFormModel::_changed(const QString& key, bool wasDirty)
 {
-    const auto* field           = _field(key);
+    const auto* field           = _schema->field(key);
     const bool  defaultOriginal = _supportsInheritance && !_original.contains(key) && field && field->hasDefault;
     if ((!_supportsInheritance || _local.contains(key) == _originalLocal.contains(key))
         && _draft.contains(key) == (_original.contains(key) || defaultOriginal)
@@ -466,9 +504,10 @@ void SettingsFormModel::_changed(const QString& key, bool wasDirty)
         _edited.insert(key);
     }
     _validate();
-    emit fieldChanged(key);
-    if (wasDirty != isDirty())
+    emit       fieldChanged(key);
+    const bool dirty = isDirty();
+    if (wasDirty != dirty)
     {
-        emit dirtyChanged(isDirty());
+        emit dirtyChanged(dirty);
     }
 }

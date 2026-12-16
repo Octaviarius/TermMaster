@@ -1,4 +1,4 @@
-# SET-40. Native settings latency
+# Native settings latency for SET-40 and SET-41
 
 ## Comparison
 
@@ -150,3 +150,341 @@ rebuild the target, run the probe, then run the same script with
 `restore <backup>` and rebuild. Trace arrays contain calls, inclusive ms
 and exclusive ms. Keep instrumented results separate from comparison timings.
 The temporary font and icon omissions are excluded from the shipped probe.
+
+
+## SET-41 stage measurements
+
+Native Windows Release with the same isolated three-plugin fixture, one process
+and three cycles per development checkpoint. Values are milliseconds. Cold is
+the first Application open. A/W/S/T are median reopens by scope. Visit, return
+and typing pool warm operations across scopes. Clear is Terminal clear-baud.
+The last five columns are single additional operations through event draining
+after the three cycles. Popup and font filtering therefore see a warm process.
+These samples guide development. Use the paired run for acceptance.
+
+| Stage | Cold | A | W | S | T | Visit | Return | Type | Clear | Popup | Mono | Apply | Console | Varint |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| 0 | 446.66 | 223.76 | 210.12 | 192.83 | 237.71 | 6.65 | 6.73 | 2.45 | 26.68 | 15.30 | 6.80 | 258.03 | 15.27 | 1.57 |
+| 1 | 103.31 | 87.02 | 69.03 | 50.35 | 109.44 | 6.46 | 6.55 | 2.69 | 11.06 | 18.62 | 178.75 | 14.25 | 14.63 | 1.95 |
+| 2 | 104.70 | 72.32 | 56.49 | 54.43 | 54.71 | 7.01 | 7.46 | 2.58 | 8.48 | 23.78 | 212.28 | 15.91 | 18.70 | 5.04 |
+| 3 | 80.21 | 60.04 | 50.97 | 47.41 | 39.17 | 6.59 | 6.96 | 2.51 | 8.04 | 18.81 | 192.29 | 13.62 | 18.30 | 1.90 |
+| 4 | 82.00 | 65.85 | 53.30 | 45.48 | 37.20 | 6.82 | 6.71 | 2.53 | 6.13 | 19.19 | 191.16 | 12.87 | 14.51 | 1.72 |
+| 5 | 52.70 | 35.32 | 36.12 | 33.76 | 34.65 | 11.21 | 7.39 | 2.48 | 5.48 | 22.64 | 101.76 | 6.57 | 13.77 | 1.59 |
+| 6 | 54.25 | 34.65 | 35.26 | 37.40 | 31.51 | 11.25 | 7.11 | 2.52 | 5.57 | 27.33 | 116.71 | 6.61 | 14.48 | 2.55 |
+| 7 | 59.21 | 39.59 | 42.29 | 42.13 | 42.69 | 11.13 | 7.91 | 2.50 | 10.86 | 25.32 | 121.19 | 5.75 | 13.80 | 2.48 |
+| 7b | 46.94 | 27.44 | 29.30 | 31.30 | 25.83 | 10.71 | 6.52 | 2.55 | 10.31 | 14.49 | 176.12 | 5.38 | 14.54 | 2.30 |
+| 7c | 44.98 | 59.01 | 31.77 | 35.13 | 28.22 | 10.64 | 6.16 | 2.38 | 10.14 | 24.69 | 177.68 | 5.44 | 13.76 | 2.30 |
+| 7d | 51.92 | 32.91 | 34.69 | 33.67 | 36.36 | 12.06 | 7.40 | 2.16 | 1.97 | 20.97 | 188.76 | 6.56 | 19.13 | 3.00 |
+| 7e | 50.33 | 32.49 | 36.61 | 33.96 | 30.14 | 10.62 | 6.47 | 2.50 | 1.61 | 19.77 | 176.43 | 5.29 | 13.52 | 2.20 |
+| 8 | 50.20 | 33.01 | 35.66 | 33.89 | 31.61 | 10.33 | 6.65 | 2.47 | 1.68 | 24.80 | 174.90 | 5.60 | 13.33 | 2.48 |
+
+Rows 7b and 7c cover preview and inventory reuse, then validation of
+model-only logging drafts. Row 7d batches Qt layout changes while filtering.
+Row 7e retains invalid numeric text across hide and focus events.
+Row 8 uses the full paired candidate sample. The single-run outliers remain
+in the table.
+
+## SET-41 paired acceptance
+
+See [operation counts, p50, p95, cold ranges and first-use timings](settings-gui-results.md).
+The baseline executable and its three plugins were preserved at stage 0.
+The candidate at ce22ad8 uses the same actions, page order, fixture and Windows
+platform. The comparison used Qt 6.12.0, MSVC 2022 x64 Release, 100% scaling
+and 1100 × 760 dialogs. Each pair alternated which revision ran first.
+Each process executed four cycles with the same scope order. Reopens and
+navigation exclude the first cycle. The probe at stage 0 predates deferred classification. For the candidate the
+same filter action additionally waits for the family selector to be usable in
+its settled measurement. Handler and first-paint boundaries are unchanged.
+All 12 processes passed the probe.
+Each revision contributed 1872 observations. No device was opened.
+
+The table reports time through paint in ms. The speed ratio divides the
+baseline median by the candidate median. The [specification](settings-gui-performance.md)
+sets separate targets by scope.
+
+| Operation | Baseline | Candidate | Ratio | Target | Result |
+| --- | ---: | ---: | ---: | ---: | --- |
+| Application first open | 413.58 | 50.20 | 8.2× | < 100 | Met |
+| Application reopen | 225.90 | 33.01 | 6.8× | < 50 | Met |
+| Workspace reopen | 211.29 | 35.66 | 5.9× | < 70 | Met |
+| Session reopen | 193.07 | 33.89 | 5.7× | < 70 | Met |
+| Terminal reopen | 250.52 | 31.61 | 7.9× | < 70 | Met |
+| Application visit | 7.51 | 10.50 | 0.7× | < 8 | Open |
+| Workspace visit | 6.05 | 9.24 | 0.7× | < 8 | Open |
+| Session visit | 6.34 | 9.44 | 0.7× | < 8 | Open |
+| Terminal visit | 10.03 | 10.51 | 1.0× | < 8 | Open |
+| Application return | 7.08 | 6.96 | 1.0× | < 8 | Met |
+| Workspace return | 6.27 | 7.73 | 0.8× | < 8 | Met |
+| Session return | 6.14 | 7.60 | 0.8× | < 8 | Met |
+| Terminal return | 9.71 | 5.93 | 1.6× | < 8 | Met |
+| Application typing | 3.01 | 2.87 | 1.0× | < 3 | Met |
+| Workspace typing | 2.52 | 2.45 | 1.0× | < 3 | Met |
+| Session typing | 2.49 | 2.38 | 1.0× | < 3 | Met |
+| Terminal typing | 2.54 | 2.45 | 1.0× | < 3 | Met |
+| Application clear font | 5.28 | 4.75 | 1.1× | < 8 | Met |
+| Workspace clear font | 5.11 | 4.71 | 1.1× | < 8 | Met |
+| Session clear font | 5.14 | 4.64 | 1.1× | < 8 | Met |
+| Terminal clear font | 4.97 | 4.52 | 1.1× | < 8 | Met |
+| Application clear baud | 6.17 | 1.81 | 3.4× | < 8 | Met |
+| Workspace clear baud | 5.89 | 1.77 | 3.3× | < 8 | Met |
+| Session clear baud | 5.87 | 1.75 | 3.4× | < 8 | Met |
+| Terminal clear baud | 11.22 | 1.68 | 6.7× | < 8 | Met |
+
+### First-use costs and remaining work
+
+- **First page visits** remain expensive. Opening text settings from Application
+  took 7.51 → 15.24 ms, and opening Display from
+  Terminal took 6.75 → 14.36 ms. Finding a field on an
+  unvisited page took 6.76 → 14.32 ms. The first pass now
+  includes editor construction. Across scopes the first pass took
+  6.73 → 10.33 ms and the return pass took 6.72 → 6.65 ms.
+- **Search and return tails** include page changes. In Terminal, entering
+  `fo` after `f` took 4.86 → 6.44 ms through paint, while the handler fell
+  from 1.26 to 0.98 ms. This step accounts for much of the typing p95
+  increase from 4.89 to 6.48 ms. On the second pass, returning to Text
+  and screen in Workspace and Session took 8.22 and 8.35 ms respectively
+  despite handlers of 1.16 and 1.05 ms. Scope medians mask these individual
+  slow returns. The additional time is in event dispatch and painting.
+- **Font filtering** now classifies all families on the first pitch request. Its handler took 4.45 ms,
+  with 6.58 → 174.90 ms to the complete list.
+  Subsequent proportional and all-font changes took
+  165.25 → 0.90 ms and 123.85 → 0.77 ms. The first popup settled in
+  21.70 → 24.80 ms.
+- **Variants** retain separate drafts. First Socket activation settled in
+  5.55 → 9.22 ms, returning to Serial
+  in 7.94 → 3.82 ms. The first varint
+  branch took 1.63 → 2.48 ms.
+- **Apply** settled in 261.07 → 5.60 ms. Application
+  close took 33.28 → 32.81 ms and Terminal Cancel
+  took 29.51 → 26.98 ms. Every measured dialog
+  was destroyed before the next iteration.
+
+### Diagnostic run
+
+One additional three-cycle process at 7d used the scope timers from
+[Instrument.py](../tools/benchmarks/ApplicationProfile/Instrument.py). Timings
+below are illustrative inclusive costs. They overlap and are excluded from
+the paired results.
+
+- Four descriptors compiled in the measured operations. No editor factory ran
+  on any second page pass. Each opening created one model and one form.
+  The first varint switch created one editor and the return created none.
+- On the second Application cycle, opening Text and screen spent 8.12 ms
+  materializing the page. The form took 7.95 ms, including 5.58 ms to build
+  15 rows and 3.34 ms in 16 factories including the preview. Reload took
+  0.15 ms and validation 0.04 ms. The display page of Terminal spent 8.29 ms
+  materializing. Keyboard shortcuts took 2.95 ms to materialize inside an
+  8.9 ms selection handler. Layout and showing the page remain material costs.
+- The profile recorded 53 font size hints but only two selected-family
+  measurements. The first popup issued one inventory request and three size
+  hints. Pitch classification made 290 Qt calls in 34 slices. No opening
+  requested classification. The full sequence contained 51 preview renders.
+  Editing and resetting the font size each produced one validation, one preview
+  render and zero row changes.
+- The serial plugin recorded 156 decoration requests, two standard icon
+  lookups and 13 refresh calls. In the previous diagnostic run, clearing
+  Terminal baud showed seven rows in 6.77 ms. Batching layout invalidations
+  reduced the same seven-row filter pass to 0.09 ms. With QT_HASH_SEED=0
+  and unchanged scope order the uninstrumented four-cycle control measured
+  1.57 ms to clear baud in Terminal, compared with 1.68 ms across the paired
+  candidate runs.
+
+### Correctness and visual checks
+
+The full Release build passed all 73 configured CTest targets. A separate
+Debug build passed 14 affected targets covering settings, schema, forms,
+App, workspace, session, terminal plugins, serial inventory, socket settings,
+Lineflow and processor properties and families. Individual QtTest skips
+covered opt-in fixtures, independent SDK or interoperability probes and
+symlink cases unavailable on this host. No physical device or external
+endpoint acceptance was attempted.
+
+Native Windows capture runs at Qt scale factors 1, 1.25, 1.5 and 2 exercised
+navigation, filtered serial visibility, terminal type changes, shortcuts,
+font samples, selection contrast, reset controls and the rich preview.
+The current tree includes pages added since the historical references.
+The font popup width also follows the new bounded estimate. All 32 captures
+matched byte for byte before and after the numeric draft correction.
+The tests also checked keyboard opening, font database invalidation, retained
+invalid text after filtering, hidden-branch search and repeated dialog teardown.
+These checks used software scale overrides on one desktop. They do not measure
+physical monitor transitions or establish process-wide heap leak freedom.
+
+Acceptance remains open for first visits. The next measurement should separate
+control creation, layout activation and first paint on Text and screen,
+Keyboard shortcuts and Serial. Further font work should measure time until
+the full filtered list is usable, including the cold Qt font queries.
+
+## SET-41 follow-up
+
+Stage checks use the same native Release fixture as above. The initial comparison
+is one process per revision against b7aad67. Single runs are diagnostic only.
+
+### Font classification
+
+The first pitch filter settled in 170.36 → 6.85 ms on this 290-family host.
+The Windows MSVC build reads shared DirectWrite metadata for consistent family
+and Win32 alias names. Unresolved names and mixed pitches use sliced Qt queries,
+as do other platforms. The registry discards both sources on font database
+changes. The All filter still avoids classification. A native Qt test compared
+both lists in full, including order and retention of the selected family.
+The offscreen form suite and focused App tests passed. Other font collections
+may have different metadata and fallback costs.
+
+### Inherited fields
+
+Rows reserve the action width with a spacer until the first override, then
+retain the same button on reset. A three-cycle check measured first-pass
+navigation at 9.55 ms and returns at 6.07 ms. The Application text page
+handler fell from 10.58 to 8.09 ms compared with the initial diagnostic.
+Focused App checks, the form suite and native tests covered button creation,
+keyboard traversal, geometry before and after the edit, style and font changes,
+visibility and repeated reset.
+
+### Shortcut table
+
+A three-cycle check measured the first keyboard shortcuts visit at 7.66 ms
+(4.11 ms handler), down from 14.58 ms (8.61 ms handler). The return took
+5.99 ms. The table reuses native column widths until proxy rows, data, font,
+style, language or scale change. Assignment changes update the shortcut column
+without sorting the command IDs again. The App fixture checked resizing on
+filter and font changes, editing and persistence. The form suite passed.
+
+### Returning to visited forms
+
+Native paint tracing showed two full passes over the groups on returning to
+Text and screen. The scroll area and content no longer request independent
+opaque repaints. The content fills the exposed region using the same palette
+brush because the Windows frame would otherwise leave a white background.
+The three-cycle check measured 4.37 ms for returns and 8.68 ms for the first
+pass. The form suite and focused App checks passed. The 100% Appearance,
+Serial, Socket, Reset and Shortcuts images matched the previous captures.
+
+### Static preview
+
+The blink timer repainted an idle preview twice in 1.15 seconds even with a
+hidden cursor and static text. The same fixture now records zero idle paints
+and resumes periodic paints for blinking text. Focused visible cursors still
+request updates. The terminal display, form and focused App checks passed.
+The native three-cycle run measured 7.69 ms for first-pass navigation,
+4.43 ms for returns and 2.50 ms for typing.
+
+### Cold DirectWrite outlier
+
+The first paired run found a 94.62 ms synchronous DirectWrite outlier. A
+single registry-owned worker now builds only the native pitch map. All Qt
+font and widget access remains on the GUI thread. Database changes disconnect
+stale results and clear queued inventory requests. Worker shutdown drains
+before catalog destruction. The next check measured a 0.24 ms handler and
+19.82 ms to a usable filtered list. The native and offscreen tests exercise
+closing an editor during classification, database invalidation, rapid filter
+changes and both complete lists. Focused App tests also passed.
+
+### Form messages
+
+Clean forms allocate the empty state and validation summary only on first use.
+Full-width controls receive their accessible names without temporary labels.
+The form suite checks empty-state creation, visibility and clearing. Focused
+App checks passed. Two three-cycle runs measured 7.98 and 9.38 ms for first
+navigation and 4.70 and 4.55 ms for returns. This reduces object counts, with
+no isolated timing gain established by these runs.
+
+### Group frames
+
+Windows 11 native frame and title painting cost about 1 ms per pass over the
+text groups in the event trace. Plain groups reuse the native pixels through
+the bounded Qt pixmap cache at integral scale, with a 2 MiB entry ceiling.
+The key includes geometry, scale, DPI, palette, font, visual state, direction
+and title. Fractional scale and unsupported cases use standard Qt painting.
+No field content enters the cache. First-pass and return medians were 8.27
+and 3.65 ms. The focused App and form tests passed. Native captures at four
+scales matched the previous text, shortcuts, serial and socket pages.
+
+### Frame cache budget
+
+The first comparison with a 2 MiB limit measured 8.72 ms on Application
+visits and 3.14 ms for typing there. Large frames competed with the smaller
+reusable groups in Qt's shared cache. The entry ceiling is now 1 MiB.
+Larger groups use normal native painting. A three-cycle run measured 7.77 ms
+for first navigation, 3.63 ms for returns and 2.40 ms for typing. Focused
+App checks and the form suite passed.
+
+### Follow-up acceptance
+
+The final comparison used b7aad67 and 64edb7b with the same Qt 6.12.0 MSVC
+x64 Release kit, native Windows 11 style, 100% scale, 1100 × 760 dialogs,
+290 system families and disconnected fixtures. Six pairs alternated execution
+order, four cycles per process. Each revision produced 1,872 observations.
+All probes passed the same functional checks with matching action sequences,
+dimensions and scale. The table gives p50 through paint in milliseconds.
+The [full report](settings-gui-follow-up.md) includes sample counts, p95,
+handler, first paint and completion. First-pass timings include the step
+back to the initial page. Return timings cover the second pass.
+
+| Scope | Operation | Before | After | Goal | Result |
+| --- | --- | ---: | ---: | ---: | --- |
+| Application | Cold open | 50.57 | 54.88 | < 100 | Met |
+| Application | Reopen | 34.62 | 32.98 | < 50 | Met |
+| Workspace | Reopen | 35.94 | 34.46 | < 70 | Met |
+| Session | Reopen | 35.61 | 32.65 | < 70 | Met |
+| Terminal | Reopen | 33.17 | 31.39 | < 70 | Met |
+| Application | Visit | 11.30 | 8.64 | < 8 | Open |
+| Workspace | Visit | 9.09 | 7.32 | < 8 | Met |
+| Session | Visit | 9.25 | 6.70 | < 8 | Met |
+| Terminal | Visit | 10.04 | 7.67 | < 8 | Met |
+| Application | Return | 7.07 | 4.43 | < 8 | Met |
+| Workspace | Return | 7.38 | 3.90 | < 8 | Met |
+| Session | Return | 7.17 | 3.75 | < 8 | Met |
+| Terminal | Return | 6.09 | 3.75 | < 8 | Met |
+| Application | Typing | 2.98 | 2.79 | < 3 | Met |
+| Workspace | Typing | 2.43 | 2.38 | < 3 | Met |
+| Session | Typing | 2.48 | 2.42 | < 3 | Met |
+| Terminal | Typing | 2.46 | 2.29 | < 3 | Met |
+| Application | Clear font | 4.77 | 4.23 | < 8 | Met |
+| Workspace | Clear font | 4.83 | 4.36 | < 8 | Met |
+| Session | Clear font | 4.61 | 4.26 | < 8 | Met |
+| Terminal | Clear font | 4.64 | 3.96 | < 8 | Met |
+| Application | Clear baud | 1.78 | 1.77 | < 8 | Met |
+| Workspace | Clear baud | 1.80 | 1.86 | < 8 | Met |
+| Session | Clear baud | 1.72 | 1.71 | < 8 | Met |
+| Terminal | Clear baud | 1.62 | 1.72 | < 8 | Met |
+
+Across scopes the first pass changed from 10.56 to 8.57 ms, the second from
+6.80 to 4.07 ms and typing from 2.53 to 2.44 ms. The first font filter
+returned from its handler in 0.25 ms and settled in 11.47 ms (p95 19.56),
+down from 139.42 ms (p95 160.07). Initial popup completion changed from
+23.05 to 22.60 ms. Native metadata lookup still depends on system font
+availability. The earlier asynchronous trial saw a 112 ms completion outlier
+with a responsive handler. A separate inventory or hardware may differ.
+
+**24 of 25 targets met.** Acceptance remains open for first-pass Application
+navigation at 8.64 ms. The first Text and screen visit still costs 12.24 ms
+with 7.89 ms in its handler. Connection takes 9.13 ms, Logging 8.03 ms,
+Keyboard shortcuts 7.86 ms and the return to Interface 7.68 ms. These
+individual medians do not determine the median of the pooled observations.
+No unvisited page is prepared in the background. The first Application open
+also rose by 4.31 ms, with overlapping cold ranges and six observations per
+revision. The first override creates its button during editing, with edit
+completion rising from 3.98 to 4.40 ms. Apply completion stayed near 5.5 ms.
+
+The largest remaining first-use operations include the display preview and
+initial Console form (13.30 ms settled). The first Terminal display visit
+fell from 14.64 to 11.55 ms. The Terminal scope meets its aggregate target
+because the return to Connection is cheaper. No widget pool was introduced.
+
+### Follow-up verification
+
+The Release build passed all 73 configured CTest targets on rerun. In Debug,
+14 affected targets passed on the first run, including App and TerminalDisplay.
+LineflowEditorTests passed after updating its two tests that required a hidden
+button before the first override. Both configurations now verify reset height,
+editor geometry and button identity on checksum branch changes. These were
+test-only changes after the paired run. Opt-in hardware and external network
+acceptance were excluded.
+
+Native App captures at 100%, 125%, 150% and 200% matched 28 of 32 previous
+images byte for byte. The four Console captures differed only in vertical
+scrollbar thumbs (40, 88, 82 and 46 pixels respectively). Field positions,
+text and preview pixels matched. The comparison used software scale factors
+on one Windows desktop. Native form tests also verified keyboard traversal,
+font inventory invalidation and inherited control geometry.

@@ -1082,3 +1082,18 @@ run the independent evaluations in phase 4.
 - [x] Provide registered reads, inspection, notifications and snapshots.
 - [x] Integrate live application, workspace, session and terminal contexts.
 - [x] Verify [lifecycle, isolation and Release read costs](configuration-service.md#release-verification).
+
+## SET-41. Settings GUI performance
+
+- [x] Define the [specification and acceptance criteria](settings-gui-performance.md).
+- [x] 0. Extend the native probe and capture comparable first-use and repeat timings.
+- [x] 1. Defer font samples and reuse classification and measurements.
+- [x] 2. Reuse serial port icons and limit hidden inventory work.
+- [x] 3. Separate page registration from construction and reuse compiled schemas.
+- [x] 4. Index search metadata and update only changed rows in stable order.
+- [x] 5. Create page forms and previews on demand while retaining visited drafts.
+- [x] 6. Implement [lazy oneOf fields and independent connection variants](settings-gui-performance.md#6-variants).
+- [x] 7. Eliminate redundant draft, validation, preview and Apply work.
+- [ ] 8. Complete [acceptance](settings-gui-performance.md#8-acceptance-and-reporting).
+  [Follow-up measurements](settings-performance.md#follow-up-acceptance) meet 24 of 25 targets.
+  First-pass Application navigation remains at 8.64 ms against the 8 ms target.

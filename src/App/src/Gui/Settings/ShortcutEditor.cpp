@@ -2,6 +2,7 @@
 
 #include <QAbstractTableModel>
 #include <QCollator>
+#include <QEvent>
 #include <QHBoxLayout>
 #include <QHeaderView>
 #include <QKeySequenceEdit>
@@ -15,6 +16,53 @@
 #include <Termaster/Core/CommandRegistry.h>
 #include <Termaster/Core/CommandShortcuts.h>
 #include <algorithm>
+
+namespace
+{
+/** Reuse the native width measurements across show, resize and page switches. */
+class ShortcutTable final : public QTableView
+{
+public:
+    ShortcutTable(QAbstractItemModel* source, QWidget* parent) : QTableView(parent)
+    {
+        setWordWrap(false);
+        horizontalHeader()->setResizeContentsPrecision(-1);
+        auto invalidate = [this] { _widths.clear(); };
+        connect(source, &QAbstractItemModel::modelReset, this, invalidate);
+        connect(source, &QAbstractItemModel::dataChanged, this, invalidate);
+        connect(source, &QAbstractItemModel::rowsInserted, this, invalidate);
+        connect(source, &QAbstractItemModel::rowsRemoved, this, invalidate);
+        connect(source, &QAbstractItemModel::layoutChanged, this, invalidate);
+        setModel(source);
+    }
+
+protected:
+    int sizeHintForColumn(int column) const override
+    {
+        const auto cached = _widths.constFind(column);
+        if (cached != _widths.cend())
+        {
+            return cached.value();
+        }
+        const int width = QTableView::sizeHintForColumn(column);
+        _widths.insert(column, width);
+        return width;
+    }
+
+    bool event(QEvent* event) override
+    {
+        if (event->type() == QEvent::FontChange || event->type() == QEvent::StyleChange
+            || event->type() == QEvent::DevicePixelRatioChange || event->type() == QEvent::LanguageChange)
+        {
+            _widths.clear();
+        }
+        return QTableView::event(event);
+    }
+
+private:
+    mutable QHash<int, int> _widths;
+};
+} // namespace
 
 class ShortcutModel final : public QAbstractTableModel
 {
@@ -47,7 +95,11 @@ public:
         {
             return {};
         }
-        const auto  id      = _ids[index.row()];
+        if (role != Qt::DisplayRole && role != Qt::UserRole)
+        {
+            return {};
+        }
+        const auto& id      = _ids.at(index.row());
         const auto* command = _registry.find(id);
         if (!command)
         {
@@ -56,10 +108,6 @@ public:
         if (role == Qt::UserRole)
         {
             return id;
-        }
-        if (role != Qt::DisplayRole)
-        {
-            return {};
         }
         if (index.column() == 0)
         {
@@ -86,8 +134,14 @@ public:
     }
     void setAssignments(const QVariantMap& values)
     {
-        _draft = values;
-        rebuild();
+        if (_draft != values)
+        {
+            _draft = values;
+            if (!_ids.isEmpty())
+            {
+                emit dataChanged(index(0, 2), index(rowCount() - 1, 2), {Qt::DisplayRole});
+            }
+        }
     }
     void assign(const QString& id, const QString& value)
     {
@@ -140,9 +194,8 @@ ShortcutEditor::ShortcutEditor(CommandRegistry& registry, CommandShortcuts& shor
     _filter->setSourceModel(_model);
     _filter->setFilterKeyColumn(-1);
     _filter->setFilterCaseSensitivity(Qt::CaseInsensitive);
-    _table = new QTableView(this);
+    _table = new ShortcutTable(_filter, this);
     _table->setObjectName("shortcutTable");
-    _table->setModel(_filter);
     _table->setSelectionBehavior(QAbstractItemView::SelectRows);
     _table->setSelectionMode(QAbstractItemView::SingleSelection);
     _table->setEditTriggers(QAbstractItemView::NoEditTriggers);

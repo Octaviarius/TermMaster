@@ -1,8 +1,12 @@
+#include "../../tests/SettingsVariantFixture.h"
 #include "Gui/Settings/SettingsDialog.h"
 #include "Gui/Terminal/TerminalController.h"
 #include "ProfileTrace.h"
 
+#include <QAbstractItemView>
 #include <QAction>
+#include <QComboBox>
+#include <QDialogButtonBox>
 #include <QElapsedTimer>
 #include <QFile>
 #include <QJsonArray>
@@ -11,10 +15,12 @@
 #include <QLineEdit>
 #include <QMainWindow>
 #include <QPointer>
+#include <QPushButton>
 #include <QTemporaryDir>
 #include <QTimer>
 #include <Termaster/App/App.h>
 #include <Termaster/Core/CommandRegistry.h>
+#include <Termaster/Core/Gui/Settings/SettingsFormWidget.h>
 #include <Termaster/Core/Path.h>
 #include <cstdio>
 #include <stdexcept>
@@ -58,6 +64,9 @@ public:
                 _exercise();
             }
         }
+        _scope = "Extra";
+        _round = 0;
+        _extras();
         return _rows;
     }
 
@@ -65,7 +74,8 @@ protected:
     bool eventFilter(QObject* object, QEvent* event) override
     {
         if (_watching && event->type() == QEvent::Paint && object->isWidgetType()
-            && static_cast<QWidget*>(object)->window()->objectName() == "settingsDialog")
+            && (static_cast<QWidget*>(object)->window()->objectName() == "settingsDialog"
+                || static_cast<QWidget*>(object)->window()->windowType() == Qt::Popup))
         {
             _painted = true;
         }
@@ -81,7 +91,7 @@ private:
     bool       _watching = false;
 
     template <typename Action>
-    void _measure(const QString& stage, Action action)
+    void _measure(const QString& stage, Action action, bool paint = true, QComboBox* pending = nullptr)
     {
         drain();
         auto& records = ApplicationProfileTrace::store().records;
@@ -92,13 +102,24 @@ private:
         timer.start();
         action();
         const auto handler = timer.nsecsElapsed();
-        while (!_painted && timer.elapsed() < 1500)
+        while (paint && !_painted && timer.elapsed() < 1500)
         {
             QCoreApplication::processEvents();
         }
         const auto total = timer.nsecsElapsed();
         _watching        = false;
-        require(_painted, "Missing settings paint for " + _scope + "/" + stage);
+        drain();
+        while (pending && !pending->isEnabled() && timer.elapsed() < 5000)
+        {
+            QCoreApplication::processEvents();
+        }
+        require(!pending || pending->isEnabled(), "Filter did not finish");
+        if (pending)
+        {
+            drain();
+        }
+        const auto settled = timer.nsecsElapsed();
+        require(!paint || _painted, "Missing settings paint for " + _scope + "/" + stage);
 
         QJsonObject trace;
         for (const auto& [name, record] : records)
@@ -113,8 +134,78 @@ private:
             {  "stage",         stage},
             {"handler", handler / 1e6},
             {  "total",   total / 1e6},
+            {"settled", settled / 1e6},
             {  "trace",         trace}
         });
+    }
+
+    void _extras()
+    {
+        _app.commands().find("Application.Settings")->actions().first()->trigger();
+        drain();
+        QPointer<SettingsDialog> dialog = _app.mainWindow().findChild<SettingsDialog*>("settingsDialog");
+        require(dialog, "Missing application settings");
+        auto* search = dialog->findChild<QLineEdit*>("settingsSearch");
+        _measure("unvisited", [&] { search->setText("appearance/fontFamily"); });
+        require(dialog->currentPage() == "application.terminal", "Search did not open text settings");
+        search->clear();
+        auto* families = dialog->findChild<QComboBox*>("settingsFontFamily");
+        auto* filter   = dialog->findChild<QComboBox*>("settingsFontFilter");
+        require(families && filter, "Missing font selectors");
+        const auto selected = families->currentText();
+        for (const auto& step : QStringList {"firstPopup", "secondPopup"})
+        {
+            _measure(step, [&] { families->showPopup(); });
+            require(families->view()->isVisible() && families->count() > 1, "Missing font choices");
+            families->hidePopup();
+        }
+        for (const int index : {1, 2, 0})
+        {
+            _measure("filter" + QString::number(index), [&] { filter->setCurrentIndex(index); }, true, families);
+            require(families->currentText() == selected, "Filter changed the selection");
+        }
+        auto* model = dialog->pageModel("application.terminal");
+        _measure("edit", [&] { model->setValue("fontSize", 17.0); });
+        require(model->isDirty(), "Draft edit lost");
+        _measure("reset", [&] { model->removeValue("fontSize"); });
+        require(!model->isDirty(), "Draft reset failed");
+        model->setValue("fontSize", 17.0);
+        auto* apply = dialog->findChild<QDialogButtonBox*>()->button(QDialogButtonBox::Apply);
+        _measure("apply", [&] { apply->click(); });
+        require(!model->isDirty() && _app.settings().value("settings/appearance/fontSize").toDouble() == 17,
+                "Apply failed");
+        _measure("close", [&] { dialog->reject(); }, false);
+        require(!dialog, "Retained application dialog");
+
+        static_cast<TerminalController&>(_app.pluginHost()).showSelectedTerminalSettings();
+        drain();
+        for (auto* widget : QApplication::topLevelWidgets())
+        {
+            if (widget->isVisible() && widget->objectName() == "settingsDialog")
+            {
+                dialog = qobject_cast<SettingsDialog*>(widget);
+            }
+        }
+        require(dialog, "Missing terminal dialog");
+        for (const auto& type : QStringList {"console", "socket", "serial"})
+        {
+            _measure("variant/" + type, [&] { dialog->setPageChoice("terminal.connection", type); });
+            require(dialog->pageChoice("terminal.connection") == type, "Wrong connection type");
+        }
+        _measure("cancel", [&] { dialog->reject(); }, false);
+        require(!dialog, "Retained terminal dialog");
+
+        Settings           local(QString {});
+        auto               schema = std::make_shared<SettingsSchema>(settingsVariantFixture());
+        SettingsFormModel  draft(schema, local.node(""));
+        SettingsFormWidget form(draft, _app.settingsWidgets());
+        form.setObjectName("settingsDialog");
+        form.show();
+        for (const auto& mode : QStringList {"varint", "fixed"})
+        {
+            _measure("branch/" + mode, [&] { draft.setValue("encoding", mode); });
+            require(form.visibleFields().contains(mode == "fixed" ? "width" : "maxBytes"), "Wrong active branch");
+        }
     }
 
     void _exercise()
@@ -144,9 +235,18 @@ private:
                 dialog = qobject_cast<SettingsDialog*>(widget);
             }
         }
-        require(dialog, "Missing dialog");
+        require(dialog
+                    && dialog->currentPage()
+                           == (terminal                ? "terminal.connection" :
+                               _scope == "Application" ? "application.appearance" :
+                                                         prefix + ".terminal"),
+                "Wrong initial page");
+        require(dialog->findChild<SettingsFormWidget*>() != nullptr, "Missing initial form");
         auto row       = _rows.last().toObject();
         row["widgets"] = dialog->findChildren<QWidget*>().size();
+        row["forms"]   = dialog->findChildren<SettingsFormWidget*>().size();
+        row["models"]  = dialog->findChildren<SettingsFormModel*>().size();
+        row["editors"] = dialog->findChildren<SettingsFieldEditor*>().size();
         row["width"]   = dialog->width();
         row["height"]  = dialog->height();
         row["scale"]   = dialog->devicePixelRatioF();

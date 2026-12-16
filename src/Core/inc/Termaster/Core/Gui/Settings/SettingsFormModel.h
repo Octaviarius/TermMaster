@@ -28,11 +28,13 @@ public:
     bool                         isDirty() const;
     bool                         isValid() const;
     void                         reload();
-    bool                         apply(QString* error = nullptr);
-    void                         setInputError(const QString& key, const QString& error);
-    Q_SIGNAL void                fieldChanged(const QString& key);
-    Q_SIGNAL void                validationChanged();
-    Q_SIGNAL void                dirtyChanged(bool dirty);
+    /** Refresh a clean draft when effective values, ownership or masked parents changed. */
+    void          refreshIfChanged();
+    bool          apply(QString* error = nullptr);
+    void          setInputError(const QString& key, const QString& error);
+    Q_SIGNAL void fieldChanged(const QString& key);
+    Q_SIGNAL void validationChanged();
+    Q_SIGNAL void dirtyChanged(bool dirty);
 
 private:
     std::shared_ptr<const SettingsSchema>                                 _schema;
@@ -47,12 +49,15 @@ private:
     QSet<QString>                                                         _local;
     QSet<QString>                                                         _originalLocal;
     bool                                                                  _supportsInheritance = false;
+    QVariantMap                                                           _inherited;
     QVariantMap                                                           _original;
     QVariantMap                                                           _draft;
     QSet<QString>                                                         _edited;
     QHash<QString, QString>                                               _inputErrors;
+    QList<SettingsSchema::Error>                                          _schemaErrors;
     QList<SettingsSchema::Error>                                          _errors;
-    const SettingsSchema::Field*                                          _field(const QString& key) const;
+    void                                                                  _updateErrors();
+    void                                                                  _reload(bool force);
     QVariantMap                                                           _current() const;
     void                                                                  _validate();
     void                                                                  _changed(const QString& key, bool wasDirty);

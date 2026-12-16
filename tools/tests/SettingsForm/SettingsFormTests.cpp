@@ -274,6 +274,8 @@ private:
         QCOMPARE(selector->itemText(1), QString("Variable width"));
         QVERIFY(form.visibleFields().contains("width"));
         QVERIFY(!form.visibleFields().contains("maxBytes"));
+        QVERIFY(!form.editor("maxBytes"));
+        auto* common  = form.editor("label");
         auto* options = form.editor("options")->findChild<QPlainTextEdit*>();
         QVERIFY(options);
         options->setPlainText("[");
@@ -281,6 +283,9 @@ private:
         selector->setCurrentIndex(1);
         QVERIFY(model.isValid());
         QVERIFY(form.visibleFields().contains("maxBytes"));
+        auto* variable = form.editor("maxBytes");
+        QVERIFY(variable);
+        QCOMPARE(form.editor("label"), common);
         QVERIFY(!form.visibleFields().contains("width"));
         form.setFilter("Width");
         QVERIFY(!form.visibleFields().contains("width"));
@@ -298,6 +303,8 @@ private:
         QVERIFY2(model.apply(&error), qPrintable(error));
         QCOMPARE(settings.value("width").toInt(), 8);
         selector->setCurrentIndex(1);
+        QCOMPARE(form.editor("maxBytes"), variable);
+        QCOMPARE(form.editor("label"), common);
         model.setValue("maxBytes", 9);
         QVERIFY2(model.apply(&error), qPrintable(error));
         QCOMPARE(settings.value("encoding").toString(), QString("varint"));
@@ -349,7 +356,12 @@ private:
             ++created;
             return new PortEditor(parent);
         });
-        auto  form   = std::make_unique<SettingsFormWidget>(model, registry);
+        model.setValue("encoding", "varint");
+        auto form = std::make_unique<SettingsFormWidget>(model, registry);
+        QCOMPARE(created, 0);
+        QVERIFY(!form->editor("options"));
+        model.setValue("encoding", "fixed");
+        QCOMPARE(created, 1);
         auto* custom = form->editor("options");
         model.setValue("encoding", "varint");
         QCOMPARE(form->editor("options"), custom);
@@ -546,20 +558,55 @@ private:
         QVERIFY(!editor->findChild<QLineEdit*>());
         QCOMPARE(combo->labelDrawingMode(), QComboBox::LabelDrawingMode::UseDelegate);
         QCOMPARE(filter->count(), 3);
+        QCOMPARE(combo->count(), 1);
+        form.show();
+        combo->showPopup();
+        QVERIFY(combo->count() >= families.size());
+        combo->hidePopup();
+        QVERIFY(QMetaObject::invokeMethod(qApp, "fontDatabaseChanged"));
+        QCOMPARE(combo->count(), 1);
+        combo->setFocus();
+        QTest::keyClick(combo, Qt::Key_Down, Qt::AltModifier);
+        QTRY_VERIFY(combo->view()->isVisible());
+        QVERIFY(combo->count() >= families.size());
+        QTest::keyClick(combo->view(), Qt::Key_Escape);
+        combo->hidePopup();
+        // Closing a second selector must not leave a callback targeting its widgets.
+        {
+            SettingsFormWidget transient(model, registry);
+            transient.editor("family")->findChild<QComboBox*>("settingsFontFilter")->setCurrentIndex(1);
+        }
+        // Invalidate a pending inventory and switch filters before its delivery.
+        filter->setCurrentIndex(1);
+        QVERIFY(QMetaObject::invokeMethod(qApp, "fontDatabaseChanged"));
+        filter->setCurrentIndex(2);
+        filter->setCurrentIndex(0);
+        QVERIFY(combo->isEnabled());
+        QCOMPARE(combo->count(), families.size());
         for (int kind = 0; kind < filter->count(); ++kind)
         {
             filter->setCurrentIndex(kind);
+            QTRY_VERIFY(combo->isEnabled());
             QCOMPARE(model.value("family").toString(), inherited);
             QCOMPARE(combo->currentText(), inherited);
             QVERIFY(!model.isDirty());
             QVERIFY(!model.hasOverride("family"));
+            QStringList expected;
+            for (const auto& family : families)
+            {
+                if (kind == 0 || QFontDatabase::isFixedPitch(family) == (kind == 1))
+                {
+                    expected.append(family);
+                }
+            }
+            if (!expected.contains(inherited))
+            {
+                expected.prepend(inherited);
+            }
+            QCOMPARE(combo->count(), expected.size());
             for (int row = 0; row < combo->count(); ++row)
             {
-                const auto family = combo->itemText(row);
-                if (kind != 0 && family != inherited)
-                {
-                    QCOMPARE(QFontDatabase::isFixedPitch(family), kind == 1);
-                }
+                QCOMPARE(combo->itemText(row), expected.at(row));
             }
         }
         filter->setCurrentIndex(0);
@@ -576,6 +623,13 @@ private:
         QVERIFY(combo->view()->minimumWidth() >= rowSize.width());
         combo->activated(combo->currentIndex());
         QVERIFY(model.hasOverride("family"));
+        auto* action = form.findChild<QToolButton*>("reset_family");
+        QVERIFY(action);
+        QCoreApplication::processEvents();
+        QVERIFY(action->isVisible());
+        filter->setFocus();
+        QTest::keyClick(filter, Qt::Key_Tab);
+        QCOMPARE(form.focusWidget(), action);
         QCOMPARE(model.value("family").toString(), inherited);
         QVERIFY(!local.contains("family"));
         QVERIFY(model.apply());
@@ -706,6 +760,9 @@ private:
         }
         auto* family = form.editor("family")->findChild<QComboBox*>("settingsFontFamily");
         QVERIFY(family);
+        form.show();
+        family->showPopup();
+        family->hidePopup();
         const int selected = family->findText(QFontDatabase::families().first());
         QVERIFY(selected >= 0);
         family->setCurrentIndex(selected);
@@ -915,6 +972,14 @@ private:
         SettingsFormWidget     form(model, registry);
         form.resize(640, 400);
         form.show();
+        QTest::qWait(20);
+        QVERIFY(!form.findChild<QToolButton*>("reset_combo"));
+        const auto before = form.editor("combo")->geometry();
+        model.setValue("combo", QString("b"));
+        model.setValue("line", QString("changed"));
+        model.setValue("spin", 7);
+        model.setValue("check", false);
+        model.setValue("hex", qulonglong(0xffffffff));
         auto verify = [&] {
             QTest::qWait(20);
             for (const auto& key :
@@ -937,6 +1002,7 @@ private:
             }
         };
         verify();
+        QCOMPARE(form.editor("combo")->geometry(), before);
         auto* combo = form.editor("combo")->findChild<QComboBox*>();
         if (combo->style()->objectName() == "windows11")
         {
@@ -1177,6 +1243,31 @@ private:
         QVERIFY(!overrides.contains("count"));
     }
 
+    Q_SLOT void cleanRefreshObservesMaskedParents()
+    {
+        Settings base(QString {});
+        Settings local(QString {});
+        QVERIFY(base.setValue("name", "first"));
+        QVERIFY(local.setValue("name", "local"));
+        SettingsFormModel model(schema("name: {type: string}"), SettingsOverlay(base.node(""), local.node("")));
+        QSignalSpy        changes(&model, &SettingsFormModel::fieldChanged);
+        QSignalSpy        validations(&model, &SettingsFormModel::validationChanged);
+        model.refreshIfChanged();
+        QCOMPARE(validations.count(), 0);
+        QVERIFY(base.setValue("name", "second"));
+        model.refreshIfChanged();
+        QCOMPARE(changes.count(), 1);
+        QCOMPARE(model.value("name").toString(), "local");
+        QCOMPARE(model.inheritedValue("name").toString(), "second");
+        model.setValue("name", "pending");
+        QVERIFY(base.setValue("name", "third"));
+        model.refreshIfChanged();
+        QCOMPARE(model.value("name").toString(), "pending");
+        QVERIFY(model.isDirty());
+        model.removeValue("name");
+        QCOMPARE(model.value("name").toString(), "third");
+    }
+
     Q_SLOT void overlayRemovalValidatesInheritedValue()
     {
         QTemporaryDir directory;
@@ -1224,12 +1315,7 @@ private:
         QVERIFY(form.editor("fontSize")->isEnabled());
         QVERIFY(form.editor("fontSize")->property("settingsInherited").toBool());
         QVERIFY(form.findChildren<QCheckBox*>().isEmpty());
-        auto* reset = form.findChild<QToolButton*>("reset_fontSize");
-        QVERIFY(reset);
-        QVERIFY(!reset->icon().pixmap(16, 16).isNull());
-        QVERIFY(reset->isHidden());
-        QVERIFY(reset->toolTip().contains("16"));
-        QVERIFY(reset->accessibleDescription().contains("only this local override"));
+        QVERIFY(!form.findChild<QToolButton*>("reset_fontSize"));
         const auto    inheritedTextColor = form.editor("fontSize")->palette().color(QPalette::Text);
         const QString capture            = qEnvironmentVariable("TERMASTER_SETTINGS_INHERITANCE_GUI_CAPTURE");
         if (!capture.isEmpty())
@@ -1242,6 +1328,11 @@ private:
         auto* input = form.editor("fontSize")->findChild<QLineEdit*>();
         QVERIFY(input);
         input->setText("17");
+        auto* reset = form.findChild<QToolButton*>("reset_fontSize");
+        QVERIFY(reset);
+        QVERIFY(!reset->icon().pixmap(16, 16).isNull());
+        QVERIFY(reset->toolTip().contains("16"));
+        QVERIFY(reset->accessibleDescription().contains("only this local override"));
         QVERIFY(reset->isEnabled());
         QVERIFY(!reset->isHidden());
         form.resize(640, 220);
@@ -1390,6 +1481,8 @@ private:
         SettingsWidgetRegistry registry;
         SettingsFormWidget     form(model, registry);
         QCOMPARE(form.visibleFields(), QStringList({"count", "name", "other"}));
+        form.resize(640, 480);
+        form.show();
         form.setFilter("  TRANSPORT  ");
         QCOMPARE(form.visibleFields(), QStringList({"count", "name"}));
         form.setFilter("connection");
@@ -1406,8 +1499,21 @@ private:
         line->setText("invalid");
         QVERIFY(!model.isValid());
         QVERIFY(model.isDirty());
-        const auto errorCount = model.errors().size();
+        const auto errorCount   = model.errors().size();
+        auto       emptyMessage = [&form]() -> QLabel* {
+            for (auto* label : form.findChildren<QLabel*>())
+            {
+                if (label->text() == "No settings match your search.")
+                {
+                    return label;
+                }
+            }
+            return nullptr;
+        };
+        QVERIFY(!emptyMessage());
         form.setFilter("no matching text");
+        auto* empty = emptyMessage();
+        QVERIFY(empty && empty->isVisible());
         QVERIFY(!form.hasMatches());
         QVERIFY(form.visibleFields().isEmpty());
         QVERIFY(form.editor("count")->isHidden() || form.editor("count")->parentWidget()->isHidden());
@@ -1418,6 +1524,11 @@ private:
         QCOMPARE(model.value("name").toString(), "draft");
         form.setFilter("");
         QVERIFY(form.hasMatches());
+        QVERIFY(empty->isHidden());
+        QTRY_VERIFY(form.editor("count")->isVisible() && form.editor("name")->isVisible()
+                    && form.editor("other")->isVisible());
+        QTRY_VERIFY(form.editor("name")->mapTo(&form, QPoint()).y()
+                    >= form.editor("count")->mapTo(&form, QPoint()).y() + form.editor("count")->height());
         QCOMPARE(form.visibleFields(), QStringList({"count", "name", "other"}));
         QCOMPARE(line->text(), "invalid");
         QVERIFY(!model.isValid());

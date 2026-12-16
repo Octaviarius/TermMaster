@@ -2104,8 +2104,13 @@ private slots:
                 {
                     auto* reset   = form->findChild<QToolButton*>("reset_" + key);
                     auto* control = form->editor(key)->primaryControl();
-                    QVERIFY(reset && control);
-                    QCOMPARE(reset->height(), SettingsFieldEditor::controlVisualHeight(control));
+                    QVERIFY(control);
+                    const bool inherited = form->editor(key)->property("settingsInherited").toBool();
+                    QCOMPARE(reset && reset->isVisible(), !inherited);
+                    if (reset)
+                    {
+                        QCOMPARE(reset->height(), SettingsFieldEditor::controlVisualHeight(control));
+                    }
                 }
             };
             verifyResets();
@@ -2138,10 +2143,17 @@ private slots:
             polynomial->setText("0x1EDC6F41");
             init->setText("0xFFFFFFFF");
             xorout->setText("0xFFFFFFFF");
+            verifyResets();
+            auto* polynomialReset = form->findChild<QToolButton*>("reset_polynomial");
+            QVERIFY(polynomialReset && polynomialReset->isVisible());
             selector->setCurrentIndex(0);
+            QVERIFY(!polynomialReset->isVisible());
             QVERIFY(!form->visibleFields().contains("polynomial"));
             QVERIFY(!form->visibleFields().contains("endianness"));
             selector->setCurrentIndex(7);
+            verifyResets();
+            QCOMPARE(form->findChild<QToolButton*>("reset_polynomial"), polynomialReset);
+            QVERIFY(polynomialReset->isVisible());
             QCOMPARE(polynomial->text(), QString("0x1EDC6F41"));
             QCOMPARE(init->text(), QString("0xFFFFFFFF"));
             QCOMPARE(xorout->text(), QString("0xFFFFFFFF"));
@@ -2226,10 +2238,14 @@ private slots:
                 QVERIFY(edit);
                 QCOMPARE(edit->text(), defaults[field]);
                 QCoreApplication::processEvents();
-                auto* reset = form->findChild<QToolButton*>("reset_" + keys[field]);
-                QVERIFY(reset);
-                QCOMPARE(reset->height(), SettingsFieldEditor::controlVisualHeight(edit));
+                const auto initialGeometry = edit->geometry();
+                QVERIFY(!form->findChild<QToolButton*>("reset_" + keys[field]));
                 edit->setText(values[field]);
+                QCoreApplication::processEvents();
+                auto* reset = form->findChild<QToolButton*>("reset_" + keys[field]);
+                QVERIFY(reset && reset->isVisible());
+                QCOMPARE(reset->height(), SettingsFieldEditor::controlVisualHeight(edit));
+                QCOMPARE(edit->geometry(), initialGeometry);
                 QVERIFY(form->editor(keys[field])->value().typeId() != QMetaType::QString);
             }
             mode->setCurrentIndex(row == 0 ? 1 : 2);

@@ -1,4 +1,5 @@
 #pragma once
+#include <QIcon>
 #include <QPointer>
 #include <Termaster/Core/Gui/Settings/SettingsFormModel.h>
 #include <Termaster/Core/Gui/Settings/SettingsWidgetRegistry.h>
@@ -6,7 +7,9 @@ class QLabel;
 class QCheckBox;
 class QFormLayout;
 class QGroupBox;
+class QHBoxLayout;
 class QToolButton;
+class QVBoxLayout;
 
 /** Scrollable view; model and registry are borrowed and must share the GUI thread. */
 class SettingsFormWidget : public QWidget
@@ -17,6 +20,7 @@ public:
     /** Filters presentation without modifying the draft or validation state. */
     void                 setFilter(const QString& text);
     bool                 hasMatches() const;
+    void                 focusFirstError();
     QStringList          visibleFields() const;
     SettingsFieldEditor* editor(const QString& key) const;
 
@@ -34,11 +38,19 @@ private:
     {
         SettingsSchema::Field field;
         QWidget*              container = nullptr;
+        QHBoxLayout*          controls  = nullptr;
         bool                  visible   = true;
     };
+    static constexpr int                 _resetWidth = 20;
+    SettingsWidgetRegistry&              _registry;
+    QVariant                             _selection;
+    QIcon                                _resetIcon;
+    QVariantMap                          _context;
+    bool                                 _building = false;
     QHash<QString, Group>                _groups;
     QHash<QString, Row>                  _rows;
     QString                              _filter;
+    QVBoxLayout*                         _body       = nullptr;
     QLabel*                              _empty      = nullptr;
     bool                                 _hasMatches = false;
     QPointer<SettingsFormModel>          _model;
@@ -50,8 +62,11 @@ private:
     QLabel*                              _summary   = nullptr;
     bool                                 _updating  = false;
     SettingsFieldEditor*                 _auxiliary = nullptr;
+    void                                 _ensureActiveRows();
+    void                                 _addField(const SettingsSchema::Field& field, int row);
     void                                 _refreshContext();
     void                                 _refresh(const QString& key);
+    QToolButton*                         _createReset(const Row& row, SettingsFieldEditor* editorWidget);
     void                                 _refreshState(const QString& key);
     void                                 _refreshErrors();
     void                                 _applyFilter();

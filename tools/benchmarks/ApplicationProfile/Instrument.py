@@ -46,28 +46,36 @@ SETTINGS_TARGETS = {
     'src/App/src/App.cpp': ['App::_showSettings'],
     'src/App/src/Gui/Settings/SettingsDialog.cpp': [
         'SettingsDialog::SettingsDialog', 'SettingsDialog::setVisible', 'SettingsDialog::_addPage',
-        'SettingsDialog::addPageVariant', 'SettingsDialog::_filterPages', 'SettingsDialog::_showSelection'],
+        'SettingsDialog::addPageVariant', 'SettingsDialog::_materialize', 'SettingsDialog::_ensureModel',
+        'SettingsDialog::_indexPage', 'SettingsDialog::_apply', 'SettingsDialog::_filterPages', 'SettingsDialog::_showSelection'],
     'src/Core/src/SettingsSchema.cpp': ['SettingsSchema::SettingsSchema', 'SettingsSchema::validate'],
-    'src/Core/src/Gui/Settings/SettingsFormModel.cpp': ['SettingsFormModel::reload'],
+    'src/Core/src/Gui/Settings/SettingsFormModel.cpp': [
+        'SettingsFormModel::reload', 'SettingsFormModel::_reload', 'SettingsFormModel::_validate',
+        'SettingsFormModel::apply', 'SettingsFormModel::isDirty'],
     'src/Core/src/Gui/Settings/SettingsFormWidget.cpp': [
         'SettingsFormWidget::SettingsFormWidget', 'SettingsFormWidget::_refresh',
+        'SettingsFormWidget::_addField', 'SettingsFormWidget::_refreshErrors',
         'SettingsFormWidget::_applyFilter', 'SettingsFormWidget::_refreshContext'],
     'src/Core/src/Gui/Settings/SettingsWidgetRegistry.cpp': ['SettingsWidgetRegistry::create'],
+    'src/SerialTerminal/src/Gui/Serial/PortSelector.cpp': ['PortModel::data', 'PortSelector::refresh'],
     'src/Core/src/SettingsOverlay.cpp': ['SettingsOverlay::value', 'SettingsOverlay::inheritedValue'],
 }
 
 
 def font_timers(text):
     markers = {
-        'const int filter = _filter->currentIndex();': 'FontFamily.refresh',
+        'QByteArray sample  =': 'Preview.render',
+        'const QFontMetrics sampleMetrics(sample);': 'FontFamily.measure',
+        'if (_catalog->names.isEmpty())': 'FontFamily.refresh',
         'const QString family = index.data(Qt::DisplayRole).toString();': 'FontFamily.sizeHint',
-        'const bool fixed = QFontDatabase::isFixedPitch(family);': 'FontFamily.addRow',
+        'const auto& family = _catalog->names.at(_catalog->fixed.size());': 'FontFamily.classify',
     }
     for marker, label in markers.items():
         if text.count(marker) != 1:
             raise RuntimeError('Missing unique marker: ' + marker)
         variable = 'timer' + label.split('.')[1].capitalize()
         text = text.replace(marker, f'ApplicationProfileTrace::Scope {variable}("{label}");\n        ' + marker)
+    text = text.replace('QFontDatabase::families()', 'ApplicationProfileTrace::call("FontFamily.inventory", [&] { return QFontDatabase::families(); })')
     return text.replace('QFontDatabase::isFixedPitch(family)',
                         'ApplicationProfileTrace::call("FontFamily.pitch", [&] { return QFontDatabase::isFixedPitch(family); })')
 
@@ -104,6 +112,12 @@ def apply(backup, targets=TARGETS):
                 raise RuntimeError('Missing body ' + name)
             text = (text[:brace + 2] + f'\n    ApplicationProfileTrace::Scope profileScope("{name}");'
                     + text[brace + 2:])
+        if relative.endswith('PortSelector.cpp'):
+            # The plugin has its own trace store and dumps aggregate counts to stderr on unload.
+            text = text.replace('style->standardIcon(icon)',
+                                'ApplicationProfileTrace::call("Port.standardIcon", [&] { return style->standardIcon(icon); })')
+            text = re.sub(r'(if \(role == Qt::DecorationRole\)\s*\{)',
+                          r'\1\n        ApplicationProfileTrace::Scope decoration("Port.decoration");', text)
         if relative.endswith('SettingsWidgetRegistry.cpp'):
             text = font_timers(text)
         if relative.endswith('SettingsFormWidget.cpp'):

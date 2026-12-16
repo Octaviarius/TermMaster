@@ -178,6 +178,23 @@ private slots:
                 SettingsFormWidget form(model, widgets);
                 for (const auto& key : expected)
                 {
+                    QCOMPARE(form.editor(key) != nullptr, model.isActive(key));
+                }
+                if (const auto* selector = descriptor->field(descriptor->discriminator()))
+                {
+                    const auto original = model.value(selector->key);
+                    for (const auto& choice : selector->definition.value("enum").toList())
+                    {
+                        model.setValue(selector->key, choice);
+                        for (const auto& key : expected)
+                        {
+                            QCOMPARE(form.visibleFields().contains(key), model.isActive(key));
+                        }
+                    }
+                    model.setValue(selector->key, original);
+                }
+                for (const auto& key : expected)
+                {
                     QVERIFY2(form.editor(key), qPrintable(key));
                 }
                 QCOMPARE(form.findChildren<SettingsFieldEditor*>().size(), expected.size());

@@ -203,6 +203,8 @@ private slots:
             completed = true;
             return QList<PortModel::Port> {};
         });
+        QCOMPARE(calls.load(), 0);
+        selector->show();
         QTRY_COMPARE(calls.load(), 1);
         bool responsive = false;
         QTimer::singleShot(0, [&responsive] { responsive = true; });
@@ -225,6 +227,42 @@ private slots:
         QVERIFY(elapsed.elapsed() >= 50);
         QCOMPARE(calls.load(), 1);
     }
+    void hiddenInventoryAndStyleCache()
+    {
+        std::atomic<int> calls = 0;
+        PortSelector     selector(
+            {
+                {"refreshIntervalMs", 500}
+        },
+            nullptr,
+            [&] {
+                ++calls;
+                return QList<PortModel::Port> {};
+            });
+        selector.setValue("missing");
+        auto*      combo = selector.findChild<QComboBox*>();
+        auto       icon  = [combo] { return combo->currentData(Qt::DecorationRole).value<QIcon>(); };
+        const auto first = icon();
+        QVERIFY(!first.isNull());
+        QCOMPARE(first.cacheKey(), icon().cacheKey());
+        QSignalSpy changes(combo->model(), &QAbstractItemModel::dataChanged);
+        QEvent     style(QEvent::StyleChange);
+        QApplication::sendEvent(&selector, &style);
+        QCOMPARE(changes.size(), 1);
+        QVERIFY(!icon().isNull());
+        selector.show();
+        QTRY_COMPARE(calls.load(), 1);
+        selector.hide();
+        selector.show();
+        QTest::qWait(50);
+        QCOMPARE(calls.load(), 1);
+        selector.hide();
+        QTest::qWait(600);
+        QCOMPARE(calls.load(), 1);
+        selector.show();
+        QTRY_COMPARE(calls.load(), 2);
+        QCOMPARE(selector.value().toString(), "missing");
+    }
     void richSelectionKeepsRawAddress()
     {
         PortSelector selector({}, nullptr, [] {
@@ -234,6 +272,7 @@ private slots:
             };
         });
         auto*        combo = selector.findChild<QComboBox*>();
+        selector.show();
         QTRY_COMPARE(combo->count(), 2);
         int changes = 0;
         selector.setChangedCallback([&changes] { ++changes; });
@@ -300,6 +339,7 @@ private slots:
         selector.setChangedCallback([&changes] { ++changes; });
         QCOMPARE(selector.value().toString(), QString());
         selector.setValue("COM10");
+        selector.show();
         QTRY_VERIFY(selector.findChild<QLabel*>("serialPortDetails")->text().contains("VID 0000"));
         auto*      combo = selector.findChild<QComboBox*>();
         QSignalSpy resets(combo->model(), &QAbstractItemModel::modelReset);
