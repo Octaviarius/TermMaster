@@ -1,5 +1,7 @@
 #include "../Threading/ThreadJoinGuard.h"
+#include "TerminalDispatchQueue.h"
 
+#include <QAbstractEventDispatcher>
 #include <QElapsedTimer>
 #include <QLoggingCategory>
 #include <QMutex>
@@ -210,7 +212,18 @@ struct ThreadedSerialDevice::Private
         if (!_dispatchScheduled && !_stopping)
         {
             _dispatchScheduled = true;
-            QMetaObject::invokeMethod(_owner, [owner = _owner] { owner->_dispatch(); }, Qt::QueuedConnection);
+            QMetaObject::invokeMethod(
+                _owner,
+                [owner = _owner] {
+                    // All devices on the same event loop must share the turn budget.
+                    static thread_local QPointer<TerminalDispatchQueue> queue;
+                    if (!queue)
+                    {
+                        queue = new TerminalDispatchQueue(QAbstractEventDispatcher::instance());
+                    }
+                    queue->post(owner, [owner] { owner->_dispatch(); });
+                },
+                Qt::QueuedConnection);
         }
     }
 
@@ -697,8 +710,10 @@ void ThreadedSerialDevice::_dispatch()
 {
     const QPointer<ThreadedSerialDevice> self(this);
     // Limit one owner-thread turn; the queued notification itself never carries byte payloads.
+    QElapsedTimer slice;
+    slice.start();
     qint64 bytes = 0;
-    for (int index = 0; index < 128 && bytes < 256 * 1024; ++index)
+    for (int index = 0; index < 128 && bytes < 256 * 1024 && slice.elapsed() < 2; ++index)
     {
         Private::Event event;
         {

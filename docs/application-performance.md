@@ -936,3 +936,18 @@ at 7,768 rows took 214.3, 210.9, 217.1, 211.6 and 212.2 ms (median 212.2).
 Per-run heartbeat p95 was 28.1–28.9 ms. Each restored 33 definitions including
 one closed view. Focused workspace failure, batch and requested-state tests passed.
 No latency guarantee applies to slow disks, active providers or detached views.
+
+## PERF-46 · share the GUI delivery budget across transport workers
+
+Threaded transports on one event loop now share a FIFO of guarded wakeups.
+Each device yields after 2 ms or its existing byte/event limit. The queue
+yields after 7 ms between devices. One packet always finishes intact.
+Direct display delivery remains synchronous.
+
+Windows Release AuditProfile with TERMASTER_AUDIT_QUEUED=1 used the same
+scheduler for 32 views x 200 ordered 4 KiB packets. The first queued callback
+p95 was 8.70 ms. Across turns heartbeat p95 was 10.01 ms (max 32.62).
+6,400 packets took 11.59 s, retaining 95.8% of the compact direct median
+(11.11 s) and 91.5% of the original direct run (10.60 s).
+This isolates owner dispatch from physical transport. Screen, display and
+threaded device tests passed including replies and callback teardown.

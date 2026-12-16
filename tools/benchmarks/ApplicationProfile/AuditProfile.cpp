@@ -1,5 +1,6 @@
 #include "Gui/Terminal/TerminalController.h"
 #include "Gui/Terminal/TerminalTabGroup.h"
+#include "Terminal/TerminalDispatchQueue.h"
 
 #include <QDialog>
 #include <QElapsedTimer>
@@ -101,22 +102,56 @@ QJsonObject stream(const QList<TerminalDisplay*>& displays, int bytes, int round
         display->viewport()->installEventFilter(&paints);
     }
 
-    QList<double> receive;
-    QList<double> total;
-    QList<double> dispatch;
-    QJsonArray    samples;
-    QElapsedTimer elapsed;
-    QElapsedTimer step;
-    const auto    start = cpu();
+    const bool            queued = qEnvironmentVariableIsSet("TERMASTER_AUDIT_QUEUED");
+    TerminalDispatchQueue queue;
+    QList<double>         gaps;
+    QVector<int>          delivered(displays.size());
+    QList<double>         receive;
+    QList<double>         total;
+    QList<double>         dispatch;
+    QJsonArray            samples;
+    QElapsedTimer         elapsed;
+    QElapsedTimer         step;
+    const auto            start = cpu();
     elapsed.start();
     for (int i = 0; i < rounds; ++i)
     {
         double latency = -1;
         step.start();
-        QTimer::singleShot(0, qApp, [&] { latency = ms(step); });
-        for (auto* display : displays)
+        if (queued)
         {
-            display->receive(packet);
+            int           remaining = displays.size();
+            QElapsedTimer beat;
+            beat.start();
+            for (int view = 0; view < displays.size(); ++view)
+            {
+                queue.post(displays[view], [&, view, i] {
+                    check(delivered[view]++ == i);
+                    displays[view]->receive(packet);
+                    --remaining;
+                });
+            }
+            while (remaining)
+            {
+                QTimer::singleShot(0, &queue, [&] {
+                    gaps.append(ms(beat));
+                    beat.restart();
+                    if (latency < 0)
+                    {
+                        latency = ms(step);
+                    }
+                });
+                QApplication::processEvents();
+            }
+            check(latency >= 0);
+        }
+        else
+        {
+            QTimer::singleShot(0, qApp, [&] { latency = ms(step); });
+            for (auto* display : displays)
+            {
+                display->receive(packet);
+            }
         }
         receive.append(ms(step));
         QApplication::processEvents();
@@ -132,16 +167,18 @@ QJsonObject stream(const QList<TerminalDisplay*>& displays, int bytes, int round
     const auto wall = ms(elapsed);
     const auto used = cpu() - start;
     return {
-        {      "tabs",  int(displays.size())},
-        {     "bytes",                 bytes},
-        {    "rounds",                rounds},
-        {    "paints",          paints.count},
-        { "receiveMs",  percentiles(receive)},
-        {"dispatchMs", percentiles(dispatch)},
-        {    "turnMs",    percentiles(total)},
-        {    "wallMs",                  wall},
-        {     "cpuMs",                  used},
-        {"privateMiB",               samples}
+        {             "tabs",                       int(displays.size())},
+        {            "bytes",                                      bytes},
+        {           "rounds",                                     rounds},
+        {           "paints",                               paints.count},
+        {        "receiveMs",                       percentiles(receive)},
+        {       "dispatchMs",                      percentiles(dispatch)},
+        {"queuedHeartbeatMs", queued ? percentiles(gaps) : QJsonArray {}},
+        {          "packets",              int(displays.size()) * rounds},
+        {           "turnMs",                         percentiles(total)},
+        {           "wallMs",                                       wall},
+        {            "cpuMs",                                       used},
+        {       "privateMiB",                                    samples}
     };
 }
 
