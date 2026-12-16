@@ -2,6 +2,8 @@
 
 #include "Codec.h"
 
+#include <Termaster/Core/Processing/PacketStorage.h>
+
 Bypass::Bypass(QVariantMap configuration, Limits limits) : SyncProcessorNode(std::move(configuration), limits)
 {
 }
@@ -34,7 +36,8 @@ std::unique_ptr<Processor> Bypass::createDuplex(const QVariantMap& configuration
 
 void Bypass::_process(const Chunk& input, QByteArray& output, QString& error)
 {
-    output = QByteArray(input.bytes.constData(), input.bytes.size());
+    output = input.bytes;
+    retainPacketBytes(output, "bypass");
     Q_UNUSED(error)
 }
 

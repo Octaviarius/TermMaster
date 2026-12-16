@@ -8,6 +8,7 @@
 #include <QSemaphore>
 #include <QThread>
 #include <QTimer>
+#include <Termaster/Core/Processing/PacketStorage.h>
 #include <Termaster/Core/Processing/ThreadedProcessor.h>
 #include <algorithm>
 #include <atomic>
@@ -158,7 +159,7 @@ struct ThreadedProcessor::State : std::enable_shared_from_this<State>
             {
                 eventBytes += event.output.bytes.size();
                 ++eventChunks;
-                event.output.bytes = QByteArray(event.output.bytes.constData(), event.output.bytes.size());
+                retainPacketBytes(event.output.bytes, "worker.out");
             }
             event.error = QString(event.error.constData(), std::min<qsizetype>(event.error.size(), 4096));
             events.push_back(std::move(event));
@@ -445,10 +446,10 @@ Processor::AcceptResult ThreadedProcessor::accept(Chunk input, Callbacks callbac
     const auto id = ++_nextId;
     pending       = {id, input.bytes.size(), std::move(callbacks)};
     ++_pendingChunks;
-    _pendingBytes     += input.bytes.size();
-    input.bytes        = QByteArray(input.bytes.constData(), input.bytes.size());
-    auto       state   = _state;
-    const bool queued  = state->enqueue([state, id, input = std::move(input)]() mutable {
+    _pendingBytes += input.bytes.size();
+    retainPacketBytes(input.bytes, "worker.in");
+    auto       state  = _state;
+    const bool queued = state->enqueue([state, id, input = std::move(input)]() mutable {
         if (!state->stopping && !state->cancellationStarted)
         {
             state->inputs.push_back({id, std::move(input)});

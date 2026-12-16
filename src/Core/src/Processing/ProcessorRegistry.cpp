@@ -16,6 +16,7 @@
 #include <QUuid>
 #include <Termaster/Core/Processing/Lineflow.h>
 #include <Termaster/Core/Processing/LineflowEndpoint.h>
+#include <Termaster/Core/Processing/PacketStorage.h>
 #include <Termaster/Core/Processing/ProcessorRegistry.h>
 #include <Termaster/Core/SettingsSchema.h>
 #include <algorithm>
@@ -392,7 +393,7 @@ public:
                 guard->_stop(QString::fromLatin1("Processor published an invalid output port or payload size"), {});
                 return;
             }
-            output.bytes = QByteArray(output.bytes.constData(), output.bytes.size());
+            retainPacketBytes(output.bytes, "registry.out");
             guard->publishOutput(std::move(output));
         });
         _instance->setErrorHandler([guard](QString error) {
@@ -454,7 +455,7 @@ public:
         pending->callbacks = std::move(callbacks);
         _pending[port]     = pending;
         QPointer<ForwardProcessor> guard(this);
-        input.bytes   = QByteArray(input.bytes.constData(), input.bytes.size());
+        retainPacketBytes(input.bytes, "registry.in");
         auto instance = _instance;
         const auto
             result = instance
@@ -475,7 +476,7 @@ public:
                                        auto callback = pending->callbacks.output;
                                        if (callback)
                                        {
-                                           output.bytes = QByteArray(output.bytes.constData(), output.bytes.size());
+                                           retainPacketBytes(output.bytes, "registry.out");
                                            callback(std::move(output));
                                        }
                                    },

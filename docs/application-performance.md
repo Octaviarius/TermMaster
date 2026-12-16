@@ -964,3 +964,14 @@ All four native captures matched byte for byte. TerminalDisplayTests passed
 39/39 on each scale both native and offscreen after rounding physical clip
 edges independently. Earlier Windows clipboard reads intermittently returned
 empty strings. No clipboard behavior was changed.
+
+## PERF-48 · share owned processing packets across queue boundaries
+
+ProcessingRoutingTests::threadedBypassStorage sends owned and borrowed 64 KiB
+packets with embedded NUL. Enable termaster.processing.copies.debug to count
+explicit copies at router, worker, registry and Bypass boundaries. Before sharing,
+each packet incurred seven copies (448 KiB). After sharing, the owned packet
+retained its original pointer and the borrowed one copied once at admission.
+Qt 6 raw views and literals have zero capacity. Oversized allocations also copy
+to avoid retaining a large reserve. The trace excludes provider internals.
+Routing, threaded processor, catalog and gate suites passed.

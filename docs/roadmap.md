@@ -962,7 +962,7 @@ Use the same host, build flags, traffic and view counts for comparisons.
   After PERF-46, profile layout rebuilds and cache
   hits. Accept a cache or indexing change only with at least 20% lower warm CPU
   cost, at most 5% miss regression and rendering parity at four scales.
-- [ ] **PERF-48 Packet copy reduction** (P2 · A-03)
+- [x] **PERF-48 Packet copy reduction** (P2 · A-03)
   Measure copies by boundary on 64 KiB packets.
   Remove only proven redundant copies. Verify borrowed data, NUL, cancellation
   and unload behavior against the PERF-46 control.
