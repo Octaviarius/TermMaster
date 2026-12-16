@@ -991,6 +991,8 @@ run the independent evaluations in phase 4.
   Distinguish transport retry from processing
   faults without hover. Reach node and lane details in one action without
   exposing payloads or implicitly bypassing processing.
+  - [x] **UI-47.1 Explicit stop and recovery** — Distinguish an editor stop
+    from a fault on both lanes and clear the status after restart.
 - [x] **FLOW-46 Accessible editor feedback** (P2 · UX-04)
   Distinguish success, invalid drafts and storage
   failures without relying on color. Verify accessible feedback in both palettes.

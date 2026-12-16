@@ -12,6 +12,7 @@
 #include <QMainWindow>
 #include <QPlainTextEdit>
 #include <QPointer>
+#include <QPushButton>
 #include <QScopeGuard>
 #include <QTcpServer>
 #include <QTcpSocket>
@@ -300,12 +301,24 @@ private:
         if (fault)
         {
             QCOMPARE(peer->write("FAULT"), qint64(5));
-            QTRY_VERIFY(diagnostics->toolTip().contains("Synthetic Codeflow failure"));
+            QTRY_VERIFY(diagnostics->text().contains("Rx: Failed"));
+            QVERIFY(!diagnostics->toolTip().contains("Synthetic Codeflow failure"));
+            QVERIFY(!diagnostics->text().contains("Synthetic Codeflow failure"));
         }
         else
         {
             QVERIFY2(controller.controlProcessing(definitionId, false, &error), qPrintable(error));
             QTRY_VERIFY(diagnostics->toolTip().contains("Processing stopped"));
+            QVERIFY(diagnostics->text().contains("Rx: Stopped"));
+        }
+        auto* status = _app.mainWindow().findChild<QPushButton*>("processingFault");
+        QVERIFY(status);
+        QTRY_VERIFY(!status->isHidden());
+        QTRY_VERIFY(status->text().contains(fault ? "fault" : "stopped"));
+        const auto capture = qEnvironmentVariable("TERMASTER_CODEFLOW_STATUS_CAPTURE");
+        if (!capture.isEmpty())
+        {
+            QVERIFY(status->grab().save(QDir(capture).filePath(QString(QTest::currentDataTag()) + ".png")));
         }
         QCOMPARE(device->state(), SerialDevice::State::Open);
         QVERIFY(host.connectionRequested("socket"));
@@ -314,6 +327,7 @@ private:
 
         // Restart replaces processing while retaining the same transport and saved selection.
         QVERIFY2(controller.controlProcessing(definitionId, true, &error), qPrintable(error));
+        QTRY_VERIFY(status->isHidden());
         display->clear();
         QCOMPARE(peer->write(binary), binary.size());
         QTRY_VERIFY(display->text().contains("Checked:4100ff42"));
