@@ -17,9 +17,15 @@ int main(int argc, char** argv)
     for (auto dir : {root + "/components/lucide/icons",
                      root + "/src/Core/Res/Icons",
                      root + "/src/Res/Icon",
-                     root + "/src/SerialTerminal/Resources"})
+                     root + "/src/SerialTerminal/Resources",
+                     root + "/src/App/Res/Status"})
     {
-        for (auto name : QDir(dir).entryList({"*.svg"}, QDir::Files))
+        const auto entries = QDir(dir).entryList({"*.svg"}, QDir::Files);
+        if (entries.isEmpty())
+        {
+            return 5;
+        }
+        for (const auto& name : entries)
         {
             files << dir + "/" + name;
         }
