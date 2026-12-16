@@ -26,13 +26,20 @@ incomplete escapes reject the submission. NUL bytes remain bytes throughout.
 Command submission bypasses interactive key/newline encoding and bracketed paste
 wrapping; interactive display paste retains the terminal's own paste encoding.
 
-Paste defaults to retention for editing. Pasting into an interactive display with
-this policy selects Buffered mode and retains the text. Immediate display paste
-uses the terminal's existing paste bytes, without appending a command terminator.
-Immediate paste into the command editor submits the pasted text as one command
-with the chosen terminator. Standard keyboard, Edit menu and editor context-menu
-paste paths share the policy. Multiline submissions and immediate multiline paste
-are sent without an additional confirmation dialog.
+In Interactive mode, Alt+V, Edit > Paste, Ctrl+Shift+V and Shift+Insert send
+terminal paste bytes directly. They preserve line breaks and any hidden draft,
+keep focus on the display and append no command terminator. Bracketed paste
+remains available when requested by the terminal application.
+
+In Buffered mode the paste policy defaults to editing. Immediate paste submits
+the pasted text as one command with the chosen terminator. Keyboard, Edit menu
+and editor context-menu paste use the same policy within the editor. Multiline
+input needs no extra confirmation.
+
+The TERM-49 synthetic transport test verifies exact multiline UTF-8 output
+from Alt+V with a NUL command terminator configured, unchanged focus and
+an intact hidden draft. The paste and selection checks passed at 100%,
+125%, 150% and 200% in Qt offscreen tests on Windows x64.
 
 Accepted command history is per live terminal, memory-only and excluded from
 routine logs and settings. Up/Down recall entries while retaining the unfinished

@@ -136,7 +136,7 @@ content:
       x-order: 8
     pastePolicy:
       type: string
-      title: Paste policy
+      title: Buffered paste policy
       enum: [edit, immediate]
       default: edit
       x-widget: enumCombo

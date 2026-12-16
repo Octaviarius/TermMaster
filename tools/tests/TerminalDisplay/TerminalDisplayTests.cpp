@@ -410,7 +410,7 @@ private:
         }
     }
 
-    Q_SLOT void repeatedDoubleClickSelectsLogicalLine()
+    Q_SLOT void tripleClickSelectsLogicalLine()
     {
         TerminalDisplay display;
         display.resize(803, 353);
@@ -425,9 +425,8 @@ private:
         };
         twice();
         QCOMPARE(QApplication::clipboard()->text(), QString::fromUtf8("café"));
-        // Native second double-click starts with a regular press/release.
         QTest::mouseClick(display.viewport(), Qt::LeftButton, Qt::NoModifier, point);
-        twice();
+        display.copy();
         QCOMPARE(QApplication::clipboard()->text(), QString::fromUtf8("alpha café élan 😀 next"));
         const auto capture = qEnvironmentVariable("TERMASTER_LINE_SELECTION_CAPTURE");
         if (!capture.isEmpty())
@@ -441,11 +440,12 @@ private:
         twice();
         QCOMPARE(QApplication::clipboard()->text(), QString::fromUtf8("café"));
         display.receive("\x1b[2;1Hupdated live output");
-        twice();
+        QTest::mouseClick(display.viewport(), Qt::LeftButton, Qt::NoModifier, point);
+        display.copy();
         QCOMPARE(QApplication::clipboard()->text(), QString::fromUtf8("alpha café élan 😀 next"));
     }
 
-    Q_SLOT void repeatedDoubleClickJoinsWrapsAndIgnoresOtherWords()
+    Q_SLOT void tripleClickJoinsWrapsAndIgnoresOtherWords()
     {
         TerminalDisplay display;
         display.resize(803, 353);
@@ -463,14 +463,41 @@ private:
         };
         select(point);
         QCOMPARE(QApplication::clipboard()->text(), QString("first"));
-        select(QPoint(qFloor(8.25 * cell), 2));
+        const QPoint other(qFloor(8.25 * cell), 2);
+        QTest::mouseClick(display.viewport(), Qt::LeftButton, Qt::NoModifier, other);
+        QVERIFY(!display.hasSelection());
+        select(other);
         QCOMPARE(QApplication::clipboard()->text(), QString(35, 'w'));
-        select(QPoint(qFloor(8.25 * cell), 2));
+        QTest::mouseClick(display.viewport(), Qt::LeftButton, Qt::NoModifier, other);
+        display.copy();
         QCOMPARE(QApplication::clipboard()->text(), QString::fromLatin1(line));
         display.clear();
         display.receive("replacement");
         select(point);
         QCOMPARE(QApplication::clipboard()->text(), QString("replacement"));
+    }
+
+    Q_SLOT void tripleClickExpiresAndResets()
+    {
+        TerminalDisplay display;
+        display.resize(803, 353);
+        display.show();
+        display.receive("first second");
+        const QPoint point(3, 3);
+        const auto   twice = [&] {
+            QTest::mouseDClick(display.viewport(), Qt::LeftButton, Qt::NoModifier, point);
+            QTest::mouseRelease(display.viewport(), Qt::LeftButton, Qt::NoModifier, point);
+            QVERIFY(display.hasSelection());
+        };
+        twice();
+        QTest::qWait(QApplication::doubleClickInterval() + 1);
+        QTest::mouseClick(display.viewport(), Qt::LeftButton, Qt::NoModifier, point);
+        QVERIFY(!display.hasSelection());
+        twice();
+        display.clear();
+        display.receive("new text");
+        QTest::mouseClick(display.viewport(), Qt::LeftButton, Qt::NoModifier, point);
+        QVERIFY(!display.hasSelection());
     }
 
     Q_SLOT void cursorShapeChangesOnlyPresentation()

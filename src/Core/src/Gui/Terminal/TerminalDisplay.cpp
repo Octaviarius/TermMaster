@@ -39,21 +39,6 @@ QTextCharFormat formatFor(const TerminalScreen::Cell& cell, QColor foreground)
     }
     return format;
 }
-bool containsPosition(QPoint anchor, QPoint end, const QPoint& point)
-{
-    if (anchor.y() < 0 || end.y() < 0)
-    {
-        return false;
-    }
-    const auto less = [](const QPoint& a, const QPoint& b) {
-        return a.y() < b.y() || (a.y() == b.y() && a.x() < b.x());
-    };
-    if (less(end, anchor))
-    {
-        std::swap(anchor, end);
-    }
-    return !less(point, anchor) && less(point, end);
-}
 
 } // namespace
 
@@ -195,8 +180,7 @@ void TerminalDisplay::setAppearance(const QVariantMap& appearance)
         return;
     }
 
-    _selectionUnit         = SelectionUnit::Character;
-    _repeatWordSelection   = false;
+    _doubleClick.invalidate();
     const bool wrapOnly    = _appearanceInitialized && selected == font() && foreground == _foreground
                           && background == _background && history == _history;
     _appearanceInitialized = true;
@@ -228,8 +212,7 @@ void TerminalDisplay::setPeerReflow(bool enabled)
 void TerminalDisplay::clear()
 {
     _screen.clear();
-    _selectionUnit       = SelectionUnit::Character;
-    _repeatWordSelection = false;
+    _doubleClick.invalidate();
     _pendingReplies.clear();
     _seenReset = _graphicsReset = _screen.resetRevision();
     _graphics.clear();
@@ -364,11 +347,10 @@ void TerminalDisplay::paste()
 
 void TerminalDisplay::selectAll()
 {
-    _selectionUnit       = SelectionUnit::Character;
-    _repeatWordSelection = false;
-    _anchor              = QPoint(0, 0);
-    const int row        = static_cast<int>(_screen.lines().size()) - 1;
-    _selection           = QPoint(_screen.lines()[row].cells.size(), row);
+    _doubleClick.invalidate();
+    _anchor       = QPoint(0, 0);
+    const int row = static_cast<int>(_screen.lines().size()) - 1;
+    _selection    = QPoint(_screen.lines()[row].cells.size(), row);
     emit selectionChanged();
     viewport()->update();
 }
@@ -502,8 +484,7 @@ void TerminalDisplay::paintEvent(QPaintEvent*)
 
 void TerminalDisplay::resizeEvent(QResizeEvent* event)
 {
-    _selectionUnit       = SelectionUnit::Character;
-    _repeatWordSelection = false;
+    _doubleClick.invalidate();
     QAbstractScrollArea::resizeEvent(event);
     _updateGeometry();
 }
@@ -559,6 +540,8 @@ void TerminalDisplay::keyReleaseEvent(QKeyEvent* event)
 
 void TerminalDisplay::mousePressEvent(QMouseEvent* event)
 {
+    const bool thirdClick = _doubleClick.isValid() && _doubleClick.elapsed() <= QApplication::doubleClickInterval();
+    _doubleClick.invalidate();
     setFocus();
     if (_sendMouse(int(TerminalInput::MouseEventKind::Press),
                    event->button(),
@@ -589,15 +572,15 @@ void TerminalDisplay::mousePressEvent(QMouseEvent* event)
                 return;
             }
         }
-        _repeatWordSelection = _selectionUnit == SelectionUnit::Word && containsPosition(_anchor, _selection, position);
-        if (_repeatWordSelection)
+        if (thirdClick && position == _pressCell)
         {
-            _repeatWordAnchor = _anchor;
-            _repeatWordEnd    = _selection;
-            _repeatWordTimer.start();
+            _selectLine(position);
         }
-        _selectionUnit = SelectionUnit::Character;
-        _anchor = _selection = position;
+        else
+        {
+            _anchor = _selection = position;
+        }
+        _pressCell = position;
         emit selectionChanged();
         _selecting = true;
         viewport()->update();
@@ -606,6 +589,7 @@ void TerminalDisplay::mousePressEvent(QMouseEvent* event)
 
 void TerminalDisplay::mouseDoubleClickEvent(QMouseEvent* event)
 {
+    _doubleClick.invalidate();
     setFocus();
     if (_sendMouse(int(TerminalInput::MouseEventKind::Press),
                    event->button(),
@@ -622,31 +606,14 @@ void TerminalDisplay::mouseDoubleClickEvent(QMouseEvent* event)
         return;
     }
 
-    const QPoint position = _position(event->position().toPoint());
-    const bool   repeat   = (_selectionUnit == SelectionUnit::Word && containsPosition(_anchor, _selection, position))
-                         || (_repeatWordSelection && _repeatWordTimer.isValid()
-                             && _repeatWordTimer.elapsed() <= QApplication::doubleClickInterval()
-                             && containsPosition(_repeatWordAnchor, _repeatWordEnd, position));
-    _repeatWordSelection  = false;
-    _selectionUnit        = SelectionUnit::Character;
+    _pressCell = _position(event->position().toPoint());
     _anchor = _selection = QPoint(-1, -1);
     _selecting           = true;
     const int visualRow  = verticalScrollBar()->value() + int(std::floor(event->position().y() / _lineHeight));
-    if (_visualPosition(position).y() == visualRow)
+    if (_visualPosition(_pressCell).y() == visualRow)
     {
-        if (repeat)
-        {
-            _selectLine(position);
-            _selectionUnit = SelectionUnit::Line;
-        }
-        else
-        {
-            _selectWord(position);
-            if (hasSelection())
-            {
-                _selectionUnit = SelectionUnit::Word;
-            }
-        }
+        _selectWord(_pressCell);
+        _doubleClick.start();
     }
     emit selectionChanged();
     viewport()->update();
@@ -667,11 +634,12 @@ void TerminalDisplay::mouseMoveEvent(QMouseEvent* event)
     if (_selecting)
     {
         const auto position = _position(event->position().toPoint());
-        if (_selection != position)
+        if (position == _pressCell)
         {
-            _selectionUnit       = SelectionUnit::Character;
-            _repeatWordSelection = false;
+            return;
         }
+        _pressCell = QPoint(-1, -1);
+        _doubleClick.invalidate();
         _selection = position;
         emit selectionChanged();
         viewport()->update();
@@ -725,6 +693,7 @@ void TerminalDisplay::focusInEvent(QFocusEvent* event)
 
 void TerminalDisplay::focusOutEvent(QFocusEvent* event)
 {
+    _doubleClick.invalidate();
     QAbstractScrollArea::focusOutEvent(event);
     _preedit.clear();
     _emit(TerminalInput::focus(false, _screen), OutputKind::Focus);
@@ -841,8 +810,7 @@ void TerminalDisplay::_afterInput(quint64 discarded, bool alternate, bool revers
     }
     if (reset || removed || alternate != _screen.alternateScreen() || reverse != _screen.mode(5) || now < discarded)
     {
-        _selectionUnit       = SelectionUnit::Character;
-        _repeatWordSelection = false;
+        _doubleClick.invalidate();
         _cache.clear();
         _anchor = _selection = QPoint(-1, -1);
         _selecting           = false;

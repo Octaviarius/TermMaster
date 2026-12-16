@@ -101,7 +101,7 @@ CommandEditor::CommandEditor(QWidget* parent) : QWidget(parent)
     bodyLayout->setContentsMargins(0, 0, 0, 0);
     auto* editor      = new PasteEditor(_body);
     _editor           = editor;
-    editor->pasteText = [this](const QString& text) { _paste(text); };
+    editor->pasteText = [this](const QString& text) { pasteText(text); };
     _editor->setObjectName("commandDraft");
     _editor->setPlaceholderText(tr("Enter sends · Shift+Enter inserts a line break"));
     _editor->setFixedHeight(qMax(52, fontMetrics().lineSpacing() * 3 + 12));
@@ -367,22 +367,23 @@ void CommandEditor::showSendingTools()
     _showPopup(_advanced, buffered() ? _advancedToggle : window());
 }
 
-void CommandEditor::retainPaste(const QString& text)
+void CommandEditor::pasteText(const QString& text)
 {
-    setBuffered(true);
-    const int available = _maximumCharacters - _editor->toPlainText().size();
+    const bool immediate = _pastePolicy->currentData().toString() == QStringLiteral("immediate");
+    const int  available = immediate ? _maximumCharacters : _maximumCharacters - _editor->toPlainText().size();
     if (text.size() > available)
     {
         QMessageBox::warning(this, tr("Paste too large"), tr("Paste exceeds the command editor limit."));
         return;
     }
+
+    if (immediate)
+    {
+        _submit(text, false);
+        return;
+    }
     _editor->insertPlainText(text);
     _editor->setFocus();
-}
-
-void CommandEditor::pasteText(const QString& text)
-{
-    _paste(text);
 }
 
 bool CommandEditor::eventFilter(QObject* object, QEvent* event)
@@ -434,23 +435,6 @@ bool CommandEditor::_submit(const QString& text, bool clearDraft)
         _editor->clear();
     }
     return true;
-}
-
-void CommandEditor::_paste(const QString& text)
-{
-    if (_pastePolicy->currentData().toString() == QStringLiteral("immediate"))
-    {
-        if (text.size() > _maximumCharacters)
-        {
-            QMessageBox::warning(this, tr("Paste too large"), tr("Paste exceeds the command editor limit."));
-            return;
-        }
-        _submit(text, false);
-    }
-    else
-    {
-        retainPaste(text);
-    }
 }
 
 void CommandEditor::_navigateHistory(int direction)

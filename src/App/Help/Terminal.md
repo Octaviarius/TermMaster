@@ -2,7 +2,7 @@
 
 A group owns tabs, local toolbar and status controls. Commands target the focused group in their window. Drag a tab onto another strip to join it, onto an edge to split, or outside to create a secondary window. Whole-group dragging retains its tabs and controls. Closing a secondary window returns its terminals to the main window.
 
-Interactive input sends keyboard bytes. **Buffered input** retains a draft until submission; Shift+Enter inserts a newline. The configured terminator is appended. Display wrapping never changes transmitted bytes.
+Interactive input sends keyboard bytes. **Alt+V** pastes directly without opening the draft or adding a command terminator. **Buffered input** retains a draft until submission; Shift+Enter inserts a newline. The configured terminator is appended. Display wrapping never changes transmitted bytes.
 
 **Local echo** displays user input locally, separately from received data and terminal-generated replies. Use it when the device does not echo input; otherwise characters may appear twice.
 
@@ -18,9 +18,8 @@ outline, Underline and Vertical bar. Automatic follows terminal cursor-style
 sequences; fixed shapes affect only rendering and preserve requested blinking.
 Changing only the cursor shape keeps selection, screen contents and geometry.
 
-Double-click a word to select it. Double-click inside that selected word again
-to select its whole logical line, joining soft-wrapped parts. A normal selection,
-a different word, screen/history resets or a geometry change starts a fresh gesture.
+Double-click to select a word. Click a third time in the same cell within the
+double-click interval to select the whole logical line, including soft wraps.
 Mouse reporting still takes precedence; hold Shift to select locally.
 
 Each terminal group shows the active terminal's one-based cursor line/column and
