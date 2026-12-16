@@ -953,7 +953,7 @@ Use the same host, build flags, traffic and view counts for comparisons.
 
 #### GUI scheduling and byte handling
 
-- [ ] **PERF-46 Fair GUI scheduling across terminals** (P1 · P-02)
+- [x] **PERF-46 Fair GUI scheduling across terminals** (P1 · P-02)
   Budget queued work fairly across 32 views
   receiving 4 KiB each. Target heartbeat p95 below 16.7 ms at 90% or more of
   baseline throughput. Keep a direct-call control and verify order, packet counts

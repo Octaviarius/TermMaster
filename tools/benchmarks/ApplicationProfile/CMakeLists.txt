@@ -35,5 +35,6 @@ target_link_libraries(AuditProfile PRIVATE
 )
 target_compile_features(AuditProfile PRIVATE cxx_std_20)
 target_include_directories(AuditProfile PRIVATE
+    "${CMAKE_SOURCE_DIR}/src/Core/src"
     "${CMAKE_SOURCE_DIR}/src/App/src"
 )
