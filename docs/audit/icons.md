@@ -4,7 +4,7 @@ Audit date: 2026-12-16. Expert assessment: **6/10**. The coherent vector family,
 
 ## Evidence and scope
 
-Codegraph was queried with the explicit repository root before source inspection. Inventory covers all 41 Lucide SVGs bundled by Core, all nine Core processing/editor SVGs, the five App connection states, application branding, serial device symbols and legacy application resources. The following diagnostic sheets render the actual SVG files using Qt 6.12 QSvgRenderer at 16 and 24 logical pixels followed by 24 pixels at 15% opacity. They are **diagnostic renders, not application screenshots**. The disabled opacity matches production code; palette and widget interaction are not simulated by the sheets.
+Codegraph was queried with the explicit repository root before source inspection. Inventory covers all 41 Lucide SVGs bundled by Core, all nine Core processing/editor SVGs, the five App connection states, application branding, serial device symbols and legacy application resources. The following diagnostic sheets render the actual SVG files using Qt 6.12 QSvgRenderer at 16 and 24 logical pixels followed by 24 pixels at 15% opacity. They are **diagnostic renders, not application screenshots**. The disabled opacity matches the original audit build. See the [current command references](../iconography.md) for updated opacity and live registrations.
 
 [100%](images/icons/Atlas100.png), [125%](images/icons/Atlas125.png), [150%](images/icons/Atlas150.png), [200%](images/icons/Atlas200.png).
 

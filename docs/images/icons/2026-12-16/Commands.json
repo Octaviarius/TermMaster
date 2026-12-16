@@ -1,0 +1,334 @@
+[
+    {
+        "icon": false,
+        "id": "Application.Exit"
+    },
+    {
+        "icon": true,
+        "id": "Application.Plugins"
+    },
+    {
+        "icon": true,
+        "id": "Application.Settings"
+    },
+    {
+        "icon": true,
+        "id": "Console.Clear"
+    },
+    {
+        "icon": true,
+        "id": "Console.Close"
+    },
+    {
+        "icon": true,
+        "id": "Console.Environment.Refresh"
+    },
+    {
+        "icon": true,
+        "id": "Console.Environment.RefreshRestart"
+    },
+    {
+        "icon": true,
+        "id": "Console.New"
+    },
+    {
+        "icon": true,
+        "id": "Console.Restart"
+    },
+    {
+        "icon": true,
+        "id": "Console.Settings"
+    },
+    {
+        "icon": true,
+        "id": "Console.Start"
+    },
+    {
+        "icon": true,
+        "id": "Console.Stop"
+    },
+    {
+        "icon": true,
+        "id": "Edit.Copy"
+    },
+    {
+        "icon": true,
+        "id": "Edit.Cut"
+    },
+    {
+        "icon": true,
+        "id": "Edit.Paste"
+    },
+    {
+        "icon": true,
+        "id": "Edit.Redo"
+    },
+    {
+        "icon": true,
+        "id": "Edit.SelectAll"
+    },
+    {
+        "icon": true,
+        "id": "Edit.Undo"
+    },
+    {
+        "icon": true,
+        "id": "Help.About"
+    },
+    {
+        "icon": true,
+        "id": "Help.Contents"
+    },
+    {
+        "icon": true,
+        "id": "Help.ThirdParty"
+    },
+    {
+        "icon": true,
+        "id": "Serial.Clear"
+    },
+    {
+        "icon": true,
+        "id": "Serial.Close"
+    },
+    {
+        "icon": true,
+        "id": "Serial.Connect"
+    },
+    {
+        "icon": true,
+        "id": "Serial.Disconnect"
+    },
+    {
+        "icon": true,
+        "id": "Serial.New"
+    },
+    {
+        "icon": true,
+        "id": "Serial.Reconnect"
+    },
+    {
+        "icon": true,
+        "id": "Serial.Settings"
+    },
+    {
+        "icon": true,
+        "id": "Session.Close"
+    },
+    {
+        "icon": true,
+        "id": "Session.New"
+    },
+    {
+        "icon": true,
+        "id": "Session.Open"
+    },
+    {
+        "icon": false,
+        "id": "Session.Recent.1"
+    },
+    {
+        "icon": false,
+        "id": "Session.Recent.10"
+    },
+    {
+        "icon": false,
+        "id": "Session.Recent.2"
+    },
+    {
+        "icon": false,
+        "id": "Session.Recent.3"
+    },
+    {
+        "icon": false,
+        "id": "Session.Recent.4"
+    },
+    {
+        "icon": false,
+        "id": "Session.Recent.5"
+    },
+    {
+        "icon": false,
+        "id": "Session.Recent.6"
+    },
+    {
+        "icon": false,
+        "id": "Session.Recent.7"
+    },
+    {
+        "icon": false,
+        "id": "Session.Recent.8"
+    },
+    {
+        "icon": false,
+        "id": "Session.Recent.9"
+    },
+    {
+        "icon": true,
+        "id": "Session.Rename"
+    },
+    {
+        "icon": true,
+        "id": "Session.Save"
+    },
+    {
+        "icon": true,
+        "id": "Session.Settings"
+    },
+    {
+        "icon": true,
+        "id": "Socket.Clear"
+    },
+    {
+        "icon": true,
+        "id": "Socket.Close"
+    },
+    {
+        "icon": true,
+        "id": "Socket.Connect"
+    },
+    {
+        "icon": true,
+        "id": "Socket.Disconnect"
+    },
+    {
+        "icon": true,
+        "id": "Socket.New"
+    },
+    {
+        "icon": true,
+        "id": "Socket.Reconnect"
+    },
+    {
+        "icon": true,
+        "id": "Socket.Settings"
+    },
+    {
+        "icon": true,
+        "id": "Terminal.Attach"
+    },
+    {
+        "icon": true,
+        "id": "Terminal.BufferedInput"
+    },
+    {
+        "icon": true,
+        "id": "Terminal.CloseView"
+    },
+    {
+        "icon": true,
+        "id": "Terminal.Detach"
+    },
+    {
+        "icon": true,
+        "id": "Terminal.LocalEcho"
+    },
+    {
+        "icon": true,
+        "id": "Terminal.Processing"
+    },
+    {
+        "icon": true,
+        "id": "Terminal.Restart"
+    },
+    {
+        "icon": true,
+        "id": "Terminal.SendFile"
+    },
+    {
+        "icon": true,
+        "id": "Terminal.Start"
+    },
+    {
+        "icon": true,
+        "id": "Terminal.StartAll"
+    },
+    {
+        "icon": true,
+        "id": "Terminal.Stop"
+    },
+    {
+        "icon": true,
+        "id": "Terminal.StopAll"
+    },
+    {
+        "icon": false,
+        "id": "View.FullScreen"
+    },
+    {
+        "icon": true,
+        "id": "View.StatusBar"
+    },
+    {
+        "icon": true,
+        "id": "View.Toolbar"
+    },
+    {
+        "icon": true,
+        "id": "View.WrapLines"
+    },
+    {
+        "icon": true,
+        "id": "Workspace.Close"
+    },
+    {
+        "icon": true,
+        "id": "Workspace.New"
+    },
+    {
+        "icon": true,
+        "id": "Workspace.Open"
+    },
+    {
+        "icon": true,
+        "id": "Workspace.Processing"
+    },
+    {
+        "icon": false,
+        "id": "Workspace.Recent.1"
+    },
+    {
+        "icon": false,
+        "id": "Workspace.Recent.10"
+    },
+    {
+        "icon": false,
+        "id": "Workspace.Recent.2"
+    },
+    {
+        "icon": false,
+        "id": "Workspace.Recent.3"
+    },
+    {
+        "icon": false,
+        "id": "Workspace.Recent.4"
+    },
+    {
+        "icon": false,
+        "id": "Workspace.Recent.5"
+    },
+    {
+        "icon": false,
+        "id": "Workspace.Recent.6"
+    },
+    {
+        "icon": false,
+        "id": "Workspace.Recent.7"
+    },
+    {
+        "icon": false,
+        "id": "Workspace.Recent.8"
+    },
+    {
+        "icon": false,
+        "id": "Workspace.Recent.9"
+    },
+    {
+        "icon": true,
+        "id": "Workspace.Save"
+    },
+    {
+        "icon": true,
+        "id": "Workspace.Settings"
+    }
+]

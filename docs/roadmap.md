@@ -1050,7 +1050,7 @@ run the independent evaluations in phase 4.
 - [x] **UI-51 First-launch workspace guidance** (P3 · UX-08)
   Explain the workspace prerequisite on first
   launch and check guidance before and after opening a workspace.
-- [ ] **ICONS-4 Versioned icon references** (P3 · IC-04)
+- [x] **ICONS-4 Versioned icon references** (P3 · IC-04)
   After visual changes, version reference captures
   against current action registrations and label historical images.
 

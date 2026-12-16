@@ -13,7 +13,7 @@ with 40% painter opacity (60% fading), without an added background or frame. Nat
 rebuilding commands. Device-independent rendering preserves stroke weight at
 fractional and integer device pixel ratios.
 
-The terminal toolbar uses 24 logical pixel icons. Menus retain native Qt icon
+The terminal group toolbar uses 16 logical pixel icons. Menus retain native Qt icon
 metrics. Action icons use neutral text colors; connection status indicators keep
 their separate state presentation. The application logo remains unchanged.
 
@@ -28,7 +28,7 @@ their separate state presentation. The application logo remains unchanged.
 | Refresh environment | refresh-cw |
 | Clear screen | eraser |
 | Settings | sliders-horizontal |
-| Close | x |
+| Close view | x |
 | Reset setting override | undo-2 |
 
 Workspace, session, editing and plugin-management commands use the same icon
@@ -45,7 +45,11 @@ existing invalid-action check. Plugins can still supply their own QIcon when no
 bundled name is specified. Plugins depend on the SDK and Qt, never a second copy
 of static Core or its icon engine. Plugins must be rebuilt against this SDK.
 
-## Verification
+## Historical verification from November 2026
+
+The following November screenshots predate the current connection commands,
+Close view labels and disabled opacity. Use the December references below
+when reviewing the current command set.
 
 IconTests covers an existing icon across palette changes, normal/active/disabled/
 selected states, unknown names, transparent padding, 16/24 logical pixel sizes
@@ -125,5 +129,33 @@ Windows IconTests passed at 100%, 125%, 150% and 200% in both palettes.
 The four processor glyphs rendered distinct pixels and retained their
 selected-state geometry. Disabled alpha was checked for solid pixels and
 across intersecting SVG strokes. Four editor suites passed. Visual checks
-covered catalog labels and glyphs. The synthetic dark native menu painted
-low-contrast text. Human recognition remains to be measured.
+covered catalog labels and glyphs. An initial dark menu fixture used a light platform scheme and painted
+low-contrast text. The December fixture now sets both the scheme and palette. Human recognition remains to be measured.
+
+## ICONS-4 · version registry and terminal icon references
+
+Windows 11 x64, MSVC 2022 Release, Qt 6.12.0. Captured 2026-12-16 with
+production source at `329b039` and the accompanying reference fixture.
+The [registry snapshot](images/icons/2026-12-16/Commands.json) records 83
+command IDs with the three bundled transport plugins loaded. The sheets
+render all 61 non-null command icons directly from the registry. The columns
+show 16 and 24 logical pixels, disabled and selected. Window captures show
+the same three disconnected synthetic views with the console selected.
+Plugin-specific commands outside this fixture and standalone widget icons
+are outside this snapshot. [SHA-256 sums](images/icons/2026-12-16/SHA256SUMS)
+cover the inventory and 16 PNGs.
+
+| Scale | Light registry | Dark registry | Light UI | Dark UI |
+| --- | --- | --- | --- | --- |
+| 100% | [Commands](images/icons/2026-12-16/100/CommandsLight.png) | [Commands](images/icons/2026-12-16/100/CommandsDark.png) | [Window](images/icons/2026-12-16/100/consoleLight.png) | [Window](images/icons/2026-12-16/100/consoleDark.png) |
+| 125% | [Commands](images/icons/2026-12-16/125/CommandsLight.png) | [Commands](images/icons/2026-12-16/125/CommandsDark.png) | [Window](images/icons/2026-12-16/125/consoleLight.png) | [Window](images/icons/2026-12-16/125/consoleDark.png) |
+| 150% | [Commands](images/icons/2026-12-16/150/CommandsLight.png) | [Commands](images/icons/2026-12-16/150/CommandsDark.png) | [Window](images/icons/2026-12-16/150/consoleLight.png) | [Window](images/icons/2026-12-16/150/consoleDark.png) |
+| 200% | [Commands](images/icons/2026-12-16/200/CommandsLight.png) | [Commands](images/icons/2026-12-16/200/CommandsDark.png) | [Window](images/icons/2026-12-16/200/consoleLight.png) | [Window](images/icons/2026-12-16/200/consoleDark.png) |
+
+To reproduce, set QT_QPA_PLATFORM to windows and QT_SCALE_FACTOR to 1,
+1.25, 1.5 or 2. Use a fresh TERMASTER_CONTROLS_CAPTURE directory for
+each scale. Run `AppTests.exe consistentTerminalControls`. Check that
+Commands.json matches across scales before accepting new captures. Record
+the tested source revision and build when adding a new reference directory.
+IconTests now also uses play, square and Close view in its synthetic menu
+and sets the Windows scheme before applying each palette.
