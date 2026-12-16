@@ -7,7 +7,10 @@ Baseline `284db50`. Windows Release, Qt 6.12.0 and MSVC x64. No production sourc
 The assessment below records the original baseline. Phase 1 resolved
 [the three diagnostic failures](verification.md#optional-capture-and-diagnostic-failures)
 and [the guidance conflict](architecture.md#documentation-drift-and-tests).
-Track subsequent changes in the [roadmap](../roadmap.md#audit-follow-up).
+Phase 2 results are recorded in [verification](verification.md#phase-2)
+and [application performance](../application-performance.md).
+The original findings and screenshots describe the baseline. Use the
+[roadmap](../roadmap.md#audit-follow-up) for current implementation status.
 
 ## Decision summary
 

@@ -12,18 +12,46 @@
 The phase 1 Release rerun passed 73 of 73 CTest suites in 122.27 s.
 The opt-in capture and standalone checks below ran separately.
 
+## Phase 2
+
+Windows x64 Release at `3b6d82b` passed **73 of 73 CTest suites in 133.46 s**.
+This was an incremental build with Qt 6.12.0 and MSVC. QtTest skipped 15
+individual cases in the full run, including four requiring symlink creation
+and eleven opt-in integration, timing or GUI checks. The first run passed
+72 suites. CodeflowAppTests timed out waiting for old diagnostic text.
+The focused rerun also exposed a duplex stop that cleared Rx during Tx
+cancellation and a stale fault button after restart. The corrected test checks
+both visible outcomes, hides provider text and verifies continued traffic on
+the same loopback connection after restart. All four native Windows status
+captures were readable. Offscreen text rendering was unreliable.
+
+Additional checks ran separately from CTest.
+
+- [Resource measurements](../application-performance.md) cover synthetic
+  scrollback, loaded close, queued bursts, rendering, packet copies and catalog
+  prompts. Distinct content, slow storage and active connections can change
+  these results. The warm layout target was met at default scale only.
+- [Public examples](../../tools/benchmarks/AuditLineflow/README.md) passed ten
+  vectors per language from an external directory using copied packages.
+  Both [execution recovery examples](../../src/PythonProcessor/Help/Execution.md)
+  ran without skips.
+- [Terminal controls](../terminal-ui-requirements.md) and
+  [Lineflow feedback](../lineflow-editor.md) were checked with synthetic
+  fixtures. User observation, assistive client output and sustained load
+  remain outside this run. No physical device or external transport was used.
+
 ## Optional capture and diagnostic failures
 
 **V-01, reproduced in AUDIT-1 and resolved in FLOW-44.** The opt-in `TERMASTER_INPLACE_CAPTURE` path exited with Windows access violation 0xc0000005 when run alone. Four combined scale runs stopped in the same case after the processing strip was saved and before InplaceEditor.png. The combined offscreen suite exited 0xc0000374, which is not independently attributed to one assertion. A separate local CDB run reached a first-chance access violation in `Qt6Widgets!QWidget::grab+0x4c` called by AppTests. Release symbols did not resolve the exact calling source line. No dump, user paths or process memory are included.
 
-The [fixture](../../tools/tests/App/AppTests.cpp#L6653) now waits for destruction
+The [fixture](../../tools/tests/App/AppTests.cpp#L6674) now waits for destruction
 through QPointer before reopening. The ordinary test checks a fresh visible editor
 and the capture checks it again after event processing. Release passed 20 consecutive
 isolated captures each on Windows and offscreen Qt. The original crash was isolated
-to the fixture. No change was made to the [panel](../../src/App/src/Gui/Terminal/TerminalProcessingPanel.cpp#L452).
+to the fixture. No change was made to the [panel](../../src/App/src/Gui/Terminal/TerminalProcessingPanel.cpp#L466).
 
 **V-02, resolved in TERM-47.** The original capture incorrectly expected hidden Stop.
-[bufferedCommandSubmission](../../tools/tests/App/AppTests.cpp#L4961) now verifies
+[bufferedCommandSubmission](../../tools/tests/App/AppTests.cpp#L4965) now verifies
 one synthetic CRLF command, a visible enabled Stop, cancellation and no replay
 past the next interval. Release passed ordinary offscreen and capture-enabled
 offscreen and native Windows runs at 100% and native Windows at 200%.
