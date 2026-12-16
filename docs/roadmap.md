@@ -1005,7 +1005,7 @@ run the independent evaluations in phase 4.
   With BUILD-3 and FLOW-47 in place, publish a
   Python packet runner and minimal C++ plugin with setup and unload instructions.
   Run all ten vectors per language from a clean external checkout using public APIs.
-- [ ] **HELP-5 Python execution modes and recovery** (P2 · LF-06)
+- [x] **HELP-5 Python execution modes and recovery** (P2 · LF-06)
   Document trust, isolation and termination in
   Execution help. Verify one failure and recovery example per execution mode.
 

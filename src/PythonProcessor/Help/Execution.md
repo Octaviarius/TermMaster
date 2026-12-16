@@ -21,6 +21,40 @@ diagram. Terminal transport remains separately owned. Embedded is lazy and optio
 missing helper/build/runtime support reports an error while Process remains usable.
 Python is not redistributed by this feature.
 
+## Trust and recovery
+
+Run only trusted code in either mode. **Check** imports the module and can
+execute top-level code. Scripts, dependencies and native extensions have your
+file and network permissions. A separate process contains a helper crash but
+provides no security sandbox or memory quota. A native processor called through
+Node runs in Termaster. Its own cancellation and cleanup must finish even after
+the helper exits.
+
+Use an unpublished copy of the [first processor](help:processing.codeflow.quickstart).
+Keep its class, ports and decorator. Replace the entire process method body as
+described below. Run **Check** and **Test** with UTF-8 input `hello` each time.
+
+- **Separate process** — Set the invocation timeout to 150 ms. Use
+  `import time`, `time.sleep(1)` and `return data` on separate indented lines.
+  Expect a deadline error and no output. The shared diagram helper stops and
+  its in-memory state is lost. Replace the body with `return data` and repeat
+  Check and Test. A fresh helper should return one packet containing `hello`.
+  Restore the previous timeout after the exercise.
+- **Embedded** — Use `raise ValueError('bad packet')`. Expect a diagnostic
+  containing `bad packet` and no output. Replace the body with `return data`
+  and repeat Check and Test. Expect one packet containing `hello`. Recreating
+  an instance does not clear shared imported modules.
+
+For a live graph, correct the draft, apply it and restart the affected graph.
+Check all occurrences sharing a failed helper before resuming. Verify external
+side effects before retrying a packet. A timeout cannot undo completed writes.
+
+Embedded has no forced termination. Handlers must yield, honor cancellation
+and bound blocking calls. If a call stalls, stop new input and allow it to
+return. A permanently stuck native call can prevent shutdown and require
+restarting Termaster, risking unsaved work. Use Separate process for handlers
+that need enforced deadlines.
+
 ## Imports and locations
 
 Standard-library modules and installed compatible Python/native packages work;
