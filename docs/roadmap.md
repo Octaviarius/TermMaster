@@ -1068,3 +1068,9 @@ run the independent evaluations in phase 4.
     Require at least four correct predictions of Close view behavior and at least
     four unaided Rx-only setups. Record scope errors, icon interpretation and
     fault recovery separately. Keep these checks open until observed.
+
+## TERM-48. Local console resize
+
+- [x] Preserve the [Windows console transcript](local-console.md#term-48-local-console-resize)
+  while reflowing text and sending grid changes to ConPTY throughout the
+  drag, without a timer or a wait for frame release.

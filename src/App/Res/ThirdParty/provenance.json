@@ -949,6 +949,11 @@
     "Licenses/sljit.txt": "37c7a090fc61388430d63fc97bf8a22ffce92d3ca2249aac572cfaf411d3070f",
     "Licenses/valijson.txt": "4ee8628c25c2a60e343853f0c416481f80914a28d038bcbf9a5bca3ac5fd4de3",
     "Licenses/yaml-cpp.txt": "c06fd4ee9241e3b6841fcee5d471475be412c822ddf2876af17127acd426c011",
-    "Licenses/cpython.txt": "76900732e5f075b725f754000ad5cab1b2cf89e355c1570138476956b6413cd3"
+    "Licenses/cpython.txt": "76900732e5f075b725f754000ad5cab1b2cf89e355c1570138476956b6413cd3",
+    "Licenses/conpty.txt": "5d177f23ecfeb0ea8e050b6a5a16355e1ae9a0b286436ca8f83ed08b3795be6b"
+  },
+  "conpty": {
+    "version": "1.25.261109001",
+    "packageSha256": "3d77f535df848e44225c2a8912ac844fecb23f3057732b639f3034b587496f09"
   }
 }

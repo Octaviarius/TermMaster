@@ -3940,6 +3940,12 @@ void TerminalController::_changed(const QString& id)
     const auto state    = it->second->device->state();
     auto&      terminal = *it->second;
     const bool open     = state == SerialDevice::State::Open;
+#ifdef Q_OS_WIN
+    if (terminal.display)
+    {
+        terminal.display->setPeerReflow(open && terminal.type == "console");
+    }
+#endif
     if (open != terminal.processingOpen)
     {
         terminal.processingOpen = open;

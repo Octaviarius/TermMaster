@@ -81,6 +81,51 @@ int main(int argc, char** argv)
     {
         std::cout << "ARG=" << argv[index] << '\n' << std::flush;
     }
+    if (argc > 1 && std::string(argv[1]) == "--transcript")
+    {
+#ifdef _WIN32
+        const auto                 input = GetStdHandle(STD_INPUT_HANDLE);
+        CONSOLE_SCREEN_BUFFER_INFO initial {};
+        if (!SetConsoleMode(input, (inputMode & ~ENABLE_ECHO_INPUT) | ENABLE_WINDOW_INPUT)
+            || !GetConsoleScreenBufferInfo(GetStdHandle(STD_OUTPUT_HANDLE), &initial))
+        {
+            return 92;
+        }
+#endif
+        for (int i = 1; i <= 55; ++i)
+        {
+            std::cout << "ROW-" << i << ":abcdefghijklmnopqrstuvwxyz ABCDEFGHIJKLMNOPQRSTUVWXYZ 1234567890-END\n";
+        }
+        std::cout << "END-TRANSCRIPT\n" << std::flush;
+#ifdef _WIN32
+        // Report actual window events until the drag returns to the original grid.
+        bool changed = false;
+        for (;;)
+        {
+            INPUT_RECORD record {};
+            DWORD        count = 0;
+            if (!ReadConsoleInputW(input, &record, 1, &count))
+            {
+                return 93;
+            }
+            if (record.EventType != WINDOW_BUFFER_SIZE_EVENT)
+            {
+                continue;
+            }
+
+            size();
+            const auto grid = record.Event.WindowBufferSizeEvent.dwSize;
+            if (grid.X != initial.dwSize.X || grid.Y != initial.dwSize.Y)
+            {
+                changed = true;
+            }
+            else if (changed)
+            {
+                break;
+            }
+        }
+#endif
+    }
     if (argc > 1 && std::string(argv[1]) == "--blocked")
     {
         for (;;)

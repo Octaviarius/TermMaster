@@ -118,6 +118,15 @@ def refresh(args):
     provenance["lucide"] = {"revision": lucide_revision,
                              "licenseSha256": digest(ROOT / "components/lucide/LICENSE")}
 
+    conpty = ROOT / "components/ConPTY"
+    package, = conpty.glob("Microsoft.Windows.Console.ConPTY.*.nupkg")
+    version = package.stem.removeprefix("Microsoft.Windows.Console.ConPTY.")
+    shutil.copyfile(conpty / "LICENSE", BUNDLE / "Licenses/conpty.txt")
+    components.append(component("conpty", "Microsoft Windows Console ConPTY", version,
+                                "Microsoft Corporation", "https://github.com/microsoft/terminal",
+                                "MIT", [notice("Licenses/conpty.txt")]))
+    provenance["conpty"] = {"version": version, "packageSha256": digest(package)}
+
     packages = {}
     dependencies = {}
     for name in QT_SBOMS:

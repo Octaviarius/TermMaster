@@ -25,6 +25,8 @@ target_link_libraries(ConsoleTerminal PRIVATE
     Qt6::Widgets
 )
 if(WIN32)
+    include("${CMAKE_SOURCE_DIR}/cmake/ConPTY.cmake")
+    target_link_libraries(ConsoleTerminal PRIVATE TermasterConPTY)
     target_sources(ConsoleTerminal PRIVATE
         src/Elevation/ElevatedConsoleDevice.cpp
         src/Elevation/ElevatedConsoleDevice.h
@@ -69,6 +71,7 @@ if(WIN32)
     target_link_libraries(ConsoleHost PRIVATE
         Qt6::Core
         Qt6::Network
+        TermasterConPTY
         userenv
         advapi32
     )
@@ -79,6 +82,7 @@ if(WIN32)
         COMMAND "${CMAKE_COMMAND}" -E copy_if_different
             "$<TARGET_FILE:Qt6::Core>"
             "$<TARGET_FILE:Qt6::Network>"
+            ${conpty_runtime}
             "$<TARGET_FILE_DIR:ConsoleHost>"
         VERBATIM
     )

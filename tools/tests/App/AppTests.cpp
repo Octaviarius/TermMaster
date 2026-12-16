@@ -7701,6 +7701,58 @@ content:
         QCOMPARE(label(), QString("Unavailable session"));
     }
 
+#ifdef Q_OS_WIN
+    Q_SLOT void liveConsoleWindowResize()
+    {
+        QWidget         window;
+        TerminalDisplay display(&window);
+        window.resize(980, 520);
+        display.resize(920, 420);
+        display.setVerticalScrollBarPolicy(Qt::ScrollBarAlwaysOn);
+        window.show();
+        QVERIFY(QTest::qWaitForWindowExposed(&window));
+        display.setPeerReflow(true);
+        const auto initial = display.terminalSize();
+        QSignalSpy sizes(&display, &TerminalDisplay::terminalSizeChanged);
+        display.receive(QByteArray(initial.width() - 4, 'x'));
+        const auto cursor = [&] {
+            QInputMethodQueryEvent query(Qt::ImCursorRectangle);
+            QApplication::sendEvent(&display, &query);
+            return query.value(Qt::ImCursorRectangle).toRectF().topLeft();
+        };
+        const auto wide   = cursor();
+        const auto sizing = [&](bool active) {
+            if (QGuiApplication::platformName() == "windows")
+            {
+                SendMessageW(reinterpret_cast<HWND>(window.winId()), active ? WM_ENTERSIZEMOVE : WM_EXITSIZEMOVE, 0, 0);
+            }
+        };
+        sizing(true);
+        display.resize(520, 360);
+        QVERIFY(cursor().y() > wide.y());
+        const auto first = display.terminalSize();
+        QVERIFY(first.width() < initial.width());
+        QCOMPARE(sizes.size(), 1);
+        QCOMPARE(sizes.last().at(0).toInt(), first.width());
+        QCOMPARE(sizes.last().at(1).toInt(), first.height());
+
+        display.receive("Y");
+        const auto middle = cursor();
+        display.resize(460, 310);
+        QVERIFY(cursor() != middle);
+        QVERIFY(cursor().y() > wide.y());
+        QVERIFY(display.terminalSize().width() < first.width());
+        QCOMPARE(sizes.size(), 2);
+        sizing(false);
+        QCOMPARE(sizes.size(), 2);
+        QVERIFY(display.text().contains("Y"));
+
+        display.resize(920, 420);
+        QCOMPARE(display.terminalSize(), initial);
+        QCOMPARE(sizes.size(), 3);
+    }
+#endif
+
     Q_SLOT void pluginWindowLifecycle()
     {
         auto* action = _app.commands().find("Application.Plugins")->actions().first();

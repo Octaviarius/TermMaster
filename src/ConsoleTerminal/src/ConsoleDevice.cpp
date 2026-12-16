@@ -25,6 +25,8 @@
 #define NOMINMAX
 #endif
 #include <windows.h>
+// conpty.h requires the Windows architecture and handle definitions.
+#include <conpty.h>
 #else
 #include <cerrno>
 #include <csignal>
@@ -166,12 +168,13 @@ struct ConsoleDevice::Native
     std::thread             writer;
     std::thread             waiter;
 #ifdef Q_OS_WIN
-    HPCON  console       = nullptr;
-    HANDLE inputPipe     = INVALID_HANDLE_VALUE;
-    HANDLE outputPipe    = INVALID_HANDLE_VALUE;
-    HANDLE process       = nullptr;
-    HANDLE primaryThread = nullptr;
-    HANDLE job           = nullptr;
+    HPCON  console         = nullptr;
+    HANDLE inputPipe       = INVALID_HANDLE_VALUE;
+    HANDLE outputPipe      = INVALID_HANDLE_VALUE;
+    HANDLE process         = nullptr;
+    HANDLE resizeRequested = nullptr;
+    HANDLE primaryThread   = nullptr;
+    HANDLE job             = nullptr;
 #else
     int   master = -1;
     pid_t pid    = -1;
@@ -195,7 +198,7 @@ struct ConsoleDevice::Native
     void receive(const char* bytes, qsizetype count)
     {
         std::unique_lock lock(mutex);
-        // During shutdown the reader keeps draining ConPTY to avoid ClosePseudoConsole deadlock.
+        // During shutdown the reader keeps draining ConPTY to avoid a close deadlock.
         wake.wait(lock, [&] { return stopping || input.size() + count <= QueueLimit; });
         if (!stopping)
         {
@@ -223,7 +226,7 @@ struct ConsoleDevice::Native
         {
             CancelSynchronousIo(writer.native_handle());
         }
-        // The waiter may already own ClosePseudoConsole. Keep its reader alive until
+        // The waiter may already own ConptyClosePseudoConsole. Keep its reader alive until
         // that call completes, otherwise cancelling ReadFile could deadlock shutdown.
         if (waiter.joinable())
         {
@@ -231,7 +234,7 @@ struct ConsoleDevice::Native
         }
         if (console)
         {
-            ClosePseudoConsole(console);
+            ConptyClosePseudoConsole(console);
             console = nullptr;
         }
         if (reader.joinable())
@@ -272,6 +275,11 @@ struct ConsoleDevice::Native
             CloseHandle(outputPipe);
         }
         outputPipe = INVALID_HANDLE_VALUE;
+        if (resizeRequested)
+        {
+            CloseHandle(resizeRequested);
+            resizeRequested = nullptr;
+        }
         if (process)
         {
             CloseHandle(process);
@@ -349,6 +357,12 @@ struct ConsoleDevice::Native
             }
             program = shell;
         }
+        resizeRequested = CreateEventW(nullptr, FALSE, FALSE, nullptr);
+        if (!resizeRequested)
+        {
+            return reject(error, nativeError("Creating pseudoterminal resize event"));
+        }
+
         HANDLE childInput  = INVALID_HANDLE_VALUE;
         HANDLE childOutput = INVALID_HANDLE_VALUE;
         if (!CreatePipe(&childInput, &inputPipe, nullptr, 0))
@@ -361,7 +375,7 @@ struct ConsoleDevice::Native
             return reject(error, nativeError("Creating pseudoterminal output"));
         }
         const COORD size {static_cast<SHORT>(columns), static_cast<SHORT>(rows)};
-        const auto  result = CreatePseudoConsole(size, childInput, childOutput, 0, &console);
+        const auto  result = ConptyCreatePseudoConsole(size, childInput, childOutput, 0, &console);
         CloseHandle(childInput);
         CloseHandle(childOutput);
         if (FAILED(result))
@@ -517,8 +531,11 @@ struct ConsoleDevice::Native
             }
         });
         waiter             = std::thread([this] {
-            DWORD waitResult = WAIT_TIMEOUT;
-            while ((waitResult = WaitForSingleObject(process, 10)) == WAIT_TIMEOUT)
+            // Exit wins if both handles are signalled. The auto-reset event
+            // coalesces requests while the worker applies the previous size.
+            const HANDLE handles[] = {process, resizeRequested};
+            DWORD        waitResult;
+            while ((waitResult = WaitForMultipleObjects(2, handles, FALSE, INFINITE)) == WAIT_OBJECT_0 + 1)
             {
                 int columns = 0;
                 int rows    = 0;
@@ -533,7 +550,7 @@ struct ConsoleDevice::Native
                 if (columns && rows)
                 {
                     const COORD size {static_cast<SHORT>(columns), static_cast<SHORT>(rows)};
-                    const auto  result = ResizePseudoConsole(console, size);
+                    const auto  result = ConptyResizePseudoConsole(console, size);
                     if (FAILED(result))
                     {
                         fail(nativeError("Resizing pseudoterminal", result));
@@ -558,7 +575,7 @@ struct ConsoleDevice::Native
             TerminateJobObject(job, 1);
             if (closingConsole)
             {
-                ClosePseudoConsole(closingConsole);
+                ConptyClosePseudoConsole(closingConsole);
             }
         });
         const auto resumed = ResumeThread(primaryThread);
@@ -1010,9 +1027,15 @@ void ConsoleDevice::resize(int columns, int rows)
         return;
     }
 #ifdef Q_OS_WIN
-    std::lock_guard lock(_native->mutex);
-    _native->pendingColumns = _columns;
-    _native->pendingRows    = _rows;
+    {
+        std::lock_guard lock(_native->mutex);
+        _native->pendingColumns = _columns;
+        _native->pendingRows    = _rows;
+    }
+    if (!SetEvent(_native->resizeRequested))
+    {
+        _native->fail(nativeError("Signalling pseudoterminal resize"));
+    }
 #else
     winsize size {};
     size.ws_col = static_cast<unsigned short>(_columns);

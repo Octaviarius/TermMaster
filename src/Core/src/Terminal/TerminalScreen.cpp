@@ -335,7 +335,138 @@ void TerminalScreen::clear()
     }
     _save();
 }
-void TerminalScreen::setLimits(int columns, int rows, int history)
+
+// A PTY which redraws on resize owns exactly the new grid. Rewrap only
+// mutable primary rows. Existing history is immutable, including a prefix
+// that may continue into the first visible row.
+void TerminalScreen::_reflowPrimary(int oldRows)
+{
+    int        base   = int(_lines.size()) - oldRows;
+    const auto source = _lines.mid(base);
+    _lines.resize(base);
+    const int cursorRow    = _row;
+    const int cursorColumn = _column;
+    const int savedRow     = _saved.row;
+    const int savedColumn  = _saved.column;
+    bool      placed       = false;
+    int       x            = 0;
+    int       y            = -1;
+    int       shifted      = 0;
+
+    // Keep at most one screen of mutable rows. Once the cursor is placed,
+    // a shorter window clips rows below it instead of scrolling it away.
+    const auto nextLine = [&] {
+        if (y + 1 == _rows)
+        {
+            if (placed)
+            {
+                return false;
+            }
+            auto& line = _lines[base];
+            if (_historyRowHandler)
+            {
+                _historyRowHandler(line);
+            }
+            line.cells._freeze();
+            ++shifted;
+            if (base >= _history)
+            {
+                _lines.removeFirst();
+                ++_discardedLines;
+            }
+            else
+            {
+                ++base;
+            }
+        }
+        else
+        {
+            ++y;
+        }
+        _lines.append(_blankLine());
+        x = 0;
+        return true;
+    };
+
+    // A pending wrap addresses the position after the last printed cell.
+    // Once that cell moves away from the right margin, advance the cursor.
+    const bool savedWrap = _saved.wrap;
+    _saved.wrap          = false;
+    _saved.row           = 0;
+    for (int r = 0; r < source.size(); ++r)
+    {
+        if ((!r || !source[r - 1].softWrapped) && !nextLine())
+        {
+            break;
+        }
+        const auto& line = source[r];
+        int         end  = int(line.cells.size());
+        if (line.softWrapped && line.wrappedColumns > 0)
+        {
+            end = std::min(end, line.wrappedColumns);
+        }
+        else
+        {
+            while (end && line.cells[end - 1].isPadding())
+            {
+                --end;
+            }
+        }
+        if (r == cursorRow)
+        {
+            end = std::max(end, cursorColumn + 1);
+        }
+
+        if (end > 0 && end < line.cells.size() && line.cells[end - 1].width == 2)
+        {
+            ++end;
+        }
+        if (r == savedRow && savedColumn >= end)
+        {
+            _saved.row = y + shifted;
+        }
+        for (int c = 0; c < end; ++c)
+        {
+            const auto& cell = line.cells[c];
+            if (x == _columns || x + cell.width > _columns)
+            {
+                if (placed && y + 1 == _rows)
+                {
+                    break;
+                }
+                _lines.last().softWrapped    = true;
+                _lines.last().wrappedColumns = x;
+                nextLine();
+            }
+            if (r == cursorRow && c == cursorColumn)
+            {
+                placed  = true;
+                _row    = y;
+                _column = x;
+                if (_wrap && x + 1 < _columns)
+                {
+                    ++_column;
+                    _wrap = false;
+                }
+            }
+            if (r == savedRow && c == savedColumn)
+            {
+                _saved.row    = y + shifted;
+                _saved.column = std::min(x + int(savedWrap), _columns - 1);
+                _saved.wrap   = savedWrap && x + 1 == _columns;
+            }
+            _lines.last().cells[x++] = cell;
+        }
+    }
+
+    _saved.row = std::clamp(_saved.row - shifted, 0, _rows - 1);
+    while (++y < _rows)
+    {
+        _lines.append(_blankLine());
+    }
+}
+
+void TerminalScreen::setLimits(int columns, int rows, int history, bool reflow)
 {
     columns = std::clamp(columns, 1, 4096);
     rows    = std::clamp(rows, 1, 256);
@@ -447,7 +578,19 @@ void TerminalScreen::setLimits(int columns, int rows, int history)
             }
         }
     };
-    resize(_lines, _row, &_saved, _alternate ? 0 : _history);
+    if (reflow && !_alternate && oldColumns != _columns && _columns > 1)
+    {
+        _reflowPrimary(oldRows);
+        _saved.column = std::min(_saved.column, _columns - 1);
+    }
+    else
+    {
+        if (oldColumns != _columns)
+        {
+            _wrap = false;
+        }
+        resize(_lines, _row, &_saved, _alternate ? 0 : _history);
+    }
     if (!_primary.isEmpty())
     {
         resize(_primary, _primarySaved.row, nullptr, _history);
@@ -458,10 +601,6 @@ void TerminalScreen::setLimits(int columns, int rows, int history)
         }
     }
     _column = std::min(_column, _columns - 1);
-    if (oldColumns != _columns)
-    {
-        _wrap = false;
-    }
     _top    = 0;
     _bottom = _rows - 1;
     for (int c = ((oldColumns + 7) / 8) * 8; c < _columns; c += 8)
