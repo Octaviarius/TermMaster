@@ -243,6 +243,40 @@ TerminalScreen::Cell TerminalScreen::_blank() const
     c.protectedCell = false;
     return c;
 }
+void TerminalScreen::Cells::_freeze()
+{
+    const int count = int(_values.size());
+    if (count < 4 || !_columns.isEmpty())
+    {
+        return;
+    }
+
+    // One candidate per hash slot keeps work linear even on adversarial text.
+    // Collisions only reduce compression. Equality includes every style field.
+    quint16          slotsByGlyph[256] {};
+    QVector<quint16> columns(count);
+    QVector<Cell>    values;
+    for (int i = 0; i < count; ++i)
+    {
+        const auto& cell = _values.at(i);
+        auto&       slot = slotsByGlyph[cell.text.isEmpty() ? 0 : cell.text.front().unicode() % 256];
+        if (!slot || !(values.at(slot - 1) == cell))
+        {
+            if (values.size() >= count / 2)
+            {
+                return;
+            }
+            values.append(cell);
+            slot = quint16(values.size());
+        }
+        columns[i] = slot - 1;
+    }
+
+    values.squeeze();
+    _values  = std::move(values);
+    _columns = std::move(columns);
+}
+
 TerminalScreen::Line TerminalScreen::_blankLine()
 {
     return Line {QVector<Cell>(_columns, _blank()), ++_revision};
@@ -340,12 +374,16 @@ void TerminalScreen::setLimits(int columns, int rows, int history)
                 lines.append(_blankLine());
             }
         }
-        if (_historyRowHandler && (&lines == &_primary || !_alternate))
+        if (&lines == &_primary || !_alternate)
         {
             const int newBase = std::max(0, int(lines.size()) - _rows);
             for (int index = oldBase; index < newBase; ++index)
             {
-                _historyRowHandler(lines[index]);
+                if (_historyRowHandler)
+                {
+                    _historyRowHandler(lines[index]);
+                }
+                lines[index].cells._freeze();
             }
         }
         // Trim before widening cells, keeping transient allocations bounded too.
@@ -367,13 +405,15 @@ void TerminalScreen::setLimits(int columns, int rows, int history)
                 // History is immutable on resize. Primary rows retain hidden cells;
                 // the alternate screen remains a strict addressable VT grid.
                 const bool pristine = !line.softWrapped
-                                   && std::all_of(line.cells.cbegin(), line.cells.cend(), [](const Cell& cell) {
-                                          return cell.width == 1
-                                              && (cell.text.isEmpty() || cell.text == QLatin1String(" "))
-                                              && cell.attributes == 0 && cell.defaultForeground
-                                              && cell.defaultBackground && !cell.protectedCell
-                                              && cell.hyperlink.isEmpty();
-                                      });
+                                   && std::all_of(line.cells._values.cbegin(),
+                                                  line.cells._values.cend(),
+                                                  [](const Cell& cell) {
+                                                      return cell.width == 1
+                                                          && (cell.text.isEmpty() || cell.text == QLatin1String(" "))
+                                                          && cell.attributes == 0 && cell.defaultForeground
+                                                          && cell.defaultBackground && !cell.protectedCell
+                                                          && cell.hyperlink.isEmpty();
+                                                  });
                 const int  width    = ((&lines == &_lines && _alternate) || pristine) ?
                                           _columns :
                                           std::max(_columns, int(line.cells.size()));
@@ -381,12 +421,12 @@ void TerminalScreen::setLimits(int columns, int rows, int history)
                 {
                     continue;
                 }
-                line.cells.resize(width, _blank());
+                line.cells._values.resize(width, _blank());
                 // Existing pairs are valid. Only truncation can split a wide glyph;
                 // appended blanks cannot invalidate any retained interior cell.
-                if (line.cells.back().width == 2)
+                if (line.cells._values.back().width == 2)
                 {
-                    line.cells.back() = _blank();
+                    line.cells._values.back() = _blank();
                 }
                 line.revision = ++_revision;
             }
@@ -471,7 +511,7 @@ void TerminalScreen::_recolor()
         for (auto& line : *buffer)
         {
             bool changed = false;
-            for (auto& cell : line.cells)
+            for (auto& cell : line.cells._values)
             {
                 changed |= update(cell);
             }
@@ -616,8 +656,9 @@ QString TerminalScreen::text() const
     for (const auto& line : _lines)
     {
         QString s;
-        for (const auto& c : line.cells)
+        for (int column = 0; column < line.cells.size(); ++column)
         {
+            const auto& c = line.cells[column];
             if (c.width)
             {
                 s += c.text;
@@ -731,6 +772,10 @@ void TerminalScreen::_scroll(int count, bool down)
             if (_historyRowHandler)
             {
                 _historyRowHandler(_lines[base]);
+            }
+            if (_history)
+            {
+                _lines[base].cells._freeze();
             }
             _historyCells += _lines[base].cells.size();
             _lines.append(_blankLine());
@@ -1172,7 +1217,7 @@ void TerminalScreen::_sequence(const VtParser::Sequence& s)
             for (int r = 0; r < _rows; ++r)
             {
                 auto& line = _lines[_screenTop() + r];
-                for (auto& cell : line.cells)
+                for (auto& cell : line.cells._values)
                 {
                     cell      = _blank();
                     cell.text = QStringLiteral("E");
@@ -1352,7 +1397,7 @@ void TerminalScreen::_csi(const VtParser::Sequence& s)
             QVector<QVector<Cell>> copy;
             for (int r = top; r <= bottom; ++r)
             {
-                copy.append(_lines[_screenTop() + r].cells.mid(left, right - left + 1));
+                copy.append(_lines[_screenTop() + r].cells._values.mid(left, right - left + 1));
             }
             for (int r = 0; r < copy.size() && destinationTop + r < _rows; ++r)
             {

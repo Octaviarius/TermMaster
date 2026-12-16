@@ -937,7 +937,7 @@ Use the same host, build flags, traffic and view counts for comparisons.
 
 #### Terminal memory and shutdown
 
-- [ ] **PERF-43 Compact terminal scrollback** (P1 · P-01)
+- [x] **PERF-43 Compact terminal scrollback** (P1 · P-01)
   Prototype compact immutable scrollback. Reduce
   median private commit from 5,042 to at most 3,500 MiB for 32 views at 7,768
   rows each. Verify text, style, wide cells, selection and recording parity.

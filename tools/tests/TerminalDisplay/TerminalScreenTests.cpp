@@ -5,6 +5,28 @@ class TerminalScreenTests : public QObject
 {
     Q_OBJECT
 private:
+    Q_SLOT void compactRowsPreserveAllCellFieldsAndRecordedText()
+    {
+        TerminalScreen screen;
+        screen.setLimits(80, 2, 4);
+        screen.receive("repeated repeated \x1b[31mred\x1b[0m \xe7\x95\x8c e\xcc\x81");
+        const auto original = screen.lines().first();
+        QString    recorded;
+        screen.setHistoryRowHandler(
+            [&](const TerminalScreen::Line& line) { recorded = TerminalScreen::lineText(line); });
+        screen.receive("\r\n\r\n");
+        const auto& frozen = screen.lines().first();
+        QVERIFY(frozen.cells.compact());
+        QCOMPARE(recorded, TerminalScreen::lineText(frozen));
+        QCOMPARE(original.cells.size(), frozen.cells.size());
+        for (int i = 0; i < original.cells.size(); ++i)
+        {
+            QVERIFY(original.cells[i] == frozen.cells[i]);
+        }
+        screen.setLimits(40, 4, 4);
+        QCOMPARE(TerminalScreen::lineText(screen.lines().first()), recorded);
+    }
+
     Q_SLOT void committedRowsAreObservedBeforeZeroHistoryEviction()
     {
         TerminalScreen screen;

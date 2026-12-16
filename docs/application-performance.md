@@ -899,3 +899,17 @@ external changes, revision ordering, bounded queue saturation, completion-create
 jobs, destruction drains, a GUI timer while the worker is blocked, and process
 closure with empty/split/detached/console/nested-processing windows and failed
 save followed by a successful retry.
+
+## PERF-43 · compact immutable scrollback rows
+
+Frozen rows use 16-bit column indices into a per-row dictionary of exact cells.
+Rows needing more than half as many entries as columns retain direct storage.
+The active grid stays mutable. Logical limits and recording boundaries are unchanged.
+Consumers of Line::cells must use indexed reads instead of QVector iteration.
+
+Windows Release AuditProfile at 32 tabs and 7,768 rows per view measured
+5,044.6 MiB before and 250.6, 252.6, 254.0 MiB after (median 252.6).
+The repeated ASCII fixture favors sharing. Distinct content may save nothing.
+The 4 KiB burst took 10.60 s before and 11.09–11.20 s after.
+Screen, display, input and terminal processing suites passed, including
+wide and combining cells, style equality, selection, resize and recording.
