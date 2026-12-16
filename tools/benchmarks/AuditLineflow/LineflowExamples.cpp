@@ -1,8 +1,14 @@
+#include "Vectors.h"
+
 #include <QCoreApplication>
 #include <QElapsedTimer>
 #include <QJsonArray>
 #include <QJsonDocument>
 #include <QJsonObject>
+#include <QPluginLoader>
+#include <Termaster/Core/Plugin/HostedPlugin.h>
+#include <Termaster/Core/Plugin/Plugin.h>
+#include <Termaster/Core/Plugin/PluginHost.h>
 #include <Termaster/Core/Processing/Processor.h>
 #include <algorithm>
 #include <cstdio>
@@ -12,203 +18,144 @@
 #include <psapi.h>
 // clang-format on
 
-class Example final : public Processor
+class ProcessorTestHost final : public QObject, public PluginHost, public ProcessorCatalog
 {
 public:
-    explicit Example(int kind) : _kind(kind)
-    {
-    }
-    QVariantMap configuration() const override
-    {
-        return {
-            {"prefix", _prefix},
-            { "check",  _check}
-        };
-    }
-    int inputCount() const override
-    {
-        return _kind == 8 ? 2 : 1;
-    }
-    int outputCount() const override
-    {
-        return inputCount();
-    }
-    QString diagnostics() const override
-    {
-        return _diagnostic;
-    }
-    AcceptResult accept(Chunk input, Callbacks callbacks) override
-    {
-        if (_stopped || input.port < 0 || input.port >= inputCount() || input.bytes.size() > 65536)
-        {
-            return AcceptResult::Rejected;
-        }
-        auto              data = std::move(input.bytes);
-        QString           error;
-        QList<QByteArray> outputs;
-        switch (_kind)
-        {
-            case 0:
-                outputs.append(data);
-                break;
-            case 1:
-                outputs.append(data.toUpper());
-                break;
-            case 2:
-                outputs.append(data.replace("ab", "XY"));
-                break;
-            case 3:
-                if (!data.startsWith('#'))
-                {
-                    outputs.append(data);
-                }
-                break;
-            case 4:
-            case 5:
-            {
-                if (data.size() > 65536 - _pending.size())
-                {
-                    _pending.clear();
-                    error = QString::fromLatin1("frame byte limit exceeded, buffer reset");
-                    break;
-                }
-                _pending.append(data.constData(), data.size());
-                qsizetype start = 0;
-                while (start < _pending.size())
-                {
-                    const auto end = _kind == 4 ? _pending.indexOf('\n', start) + 1 :
-                                                  start + 1 + static_cast<unsigned char>(_pending.at(start));
-                    if (!end || end > _pending.size())
-                    {
-                        break;
-                    }
-                    if (outputs.size() >= 1024)
-                    {
-                        _pending.clear();
-                        error = QString::fromLatin1("frame count limit exceeded, buffer reset");
-                        break;
-                    }
-                    const auto offset = start + (_kind == 5 ? 1 : 0);
-                    outputs.append(_pending.mid(offset, end - offset));
-                    start = end;
-                }
-                if (error.isEmpty())
-                {
-                    _pending.remove(0, start);
-                }
-                break;
-            }
-            case 6:
-            {
-                if (_check)
-                {
-                    if (!verify(data))
-                    {
-                        error = QString::fromLatin1("checksum mismatch");
-                    }
-                    else
-                    {
-                        outputs.append(data.first(data.size() - 1));
-                    }
-                    break;
-                }
-                unsigned char sum = 0;
-                for (auto byte : data)
-                {
-                    sum += static_cast<unsigned char>(byte);
-                }
-                data.append(char(sum));
-                outputs.append(data);
-                break;
-            }
-            case 7:
-                outputs.append(_prefix + data);
-                break;
-            case 8:
-                outputs.append(input.port == 0 ? data.toUpper() : data.toLower());
-                break;
-            case 9:
-                if (data.startsWith('!'))
-                {
-                    _diagnostic = QString::fromLatin1("invalid packet");
-                    error       = _diagnostic;
-                }
-                else
-                {
-                    outputs.append(data);
-                }
-                break;
-        }
-        if (error.isEmpty())
-        {
-            for (auto& output : outputs)
-            {
-                callbacks.output({std::move(output), input.port});
-            }
-        }
-        callbacks.completed(error);
-        return AcceptResult::Accepted;
-    }
-    void cancel(std::function<void()> ready) override
-    {
-        _stopped = true;
-        _pending.clear();
-        if (ready)
-        {
-            ready();
-        }
-    }
-    void setPrefix(QByteArray prefix)
-    {
-        _prefix = std::move(prefix);
-    }
-    void setCheck(bool check)
-    {
-        _check = check;
-    }
-    static bool verify(const QByteArray& data)
-    {
-        if (data.isEmpty())
-        {
-            return false;
-        }
-        unsigned char sum = 0;
-        for (auto byte : data.first(data.size() - 1))
-        {
-            sum += static_cast<unsigned char>(byte);
-        }
-        return sum == static_cast<unsigned char>(data.back());
-    }
+    QMap<QString, Type> types;
 
-private:
-    int        _kind;
-    QByteArray _pending;
-    QByteArray _prefix = "P:";
-    QString    _diagnostic;
-    bool       _stopped = false;
-    bool       _check   = false;
+    void registerType(const QString&, Type type) override
+    {
+        const auto id = type.id;
+        if (types.contains(id))
+        {
+            throw std::logic_error("duplicate example");
+        }
+        types.insert(id, std::move(type));
+    }
+    bool unregisterType(const QString&, const QString& id, QString*) override
+    {
+        return types.remove(id) == 1;
+    }
+    void registerProvider(const QString&, const QString&, Provider) override
+    {
+        throw std::logic_error("unexpected provider");
+    }
+    bool unregisterProvider(const QString&, const QString&, QString*) override
+    {
+        return false;
+    }
+    QVariantMap workspaceSettings() const override
+    {
+        return {};
+    }
+    void showMessage(const QString&) override
+    {
+    }
+    QObject* context() override
+    {
+        return this;
+    }
+    void registerTerminalType(TerminalType) override
+    {
+    }
+    bool unregisterTerminalType(const QString&, QString*) override
+    {
+        return true;
+    }
+    void registerAction(Action) override
+    {
+    }
+    void unregisterAction(const QString&) override
+    {
+    }
+    void registerEditor(const QString&, EditorFactory) override
+    {
+    }
+    void unregisterEditor(const QString&) override
+    {
+    }
+    void showCreateTerminal(const QString&) override
+    {
+    }
+    SerialDevice* selectedDevice(const QString&) override
+    {
+        return nullptr;
+    }
+    bool canCreateTerminal() const override
+    {
+        return false;
+    }
+    bool connectionRequested(const QString&) const override
+    {
+        return false;
+    }
+    bool hasSelectedTerminal(const QString&) const override
+    {
+        return false;
+    }
+    void connectSelectedTerminal() override
+    {
+    }
+    void disconnectSelectedTerminal() override
+    {
+    }
+    void closeSelectedTerminal() override
+    {
+    }
+    void clearSelectedTerminal() override
+    {
+    }
+    void showSelectedTerminalSettings() override
+    {
+    }
+    void refreshTerminalActions() override
+    {
+    }
 };
 
 int main(int argc, char** argv)
 {
-    QCoreApplication  app(argc, argv);
-    QJsonArray        rows;
-    const QStringList names = {"Pass",
-                               "Upper",
-                               "Replace",
-                               "Filter",
-                               "Delimiter",
-                               "Binary",
-                               "Checksum",
-                               "Parameters",
-                               "Duplex",
-                               "Diagnostics"};
+    QCoreApplication app(argc, argv);
+    QJsonArray       rows;
+    QPluginLoader    loader(QString::fromUtf8(VECTOR_PLUGIN));
+    loader.setLoadHints({});
+    ProcessorTestHost host;
+    auto*             plugin = qobject_cast<Plugin*>(loader.instance());
+    auto*             hosted = qobject_cast<HostedPlugin*>(loader.instance());
+    if (!plugin || !hosted)
+    {
+        return 1;
+    }
+    hosted->setHost(&host);
+    host.setProcessorCatalog(&host, plugin->info().id);
+    QString error;
+    if (!plugin->startup(&error))
+    {
+        return 2;
+    }
+    host.setProcessorCatalog(nullptr);
+    const auto names = vectorNames();
+    if (host.types.size() != names.size())
+    {
+        return 3;
+    }
     for (int kind = 0; kind < names.size(); ++kind)
     {
-        Example instance(kind);
-        if (kind == 7)
+        const auto type = host.types.value("examples." + names[kind].toLower());
+        if (!type.create)
         {
-            instance.setPrefix(QByteArray("Q:"));
+            return 4;
+        }
+        auto instance = type.create(kind == 7 ?
+                                        QVariantMap {
+                                            {"prefix", "Q:"}
+        } :
+                                        QVariantMap {},
+                                    {},
+                                    &error);
+        if (!instance || type.inputCount != instance->inputCount() || type.outputCount != instance->outputCount())
+        {
+            return 5;
         }
         QByteArray              payload = kind == 5 ? QByteArray("\x03"
                                                                  "ab\0",
@@ -219,9 +166,9 @@ int main(int argc, char** argv)
         auto                    invoke = [&](QByteArray data, int port = 0) {
             result.clear();
             failure.clear();
-            return instance.accept({std::move(data), port},
-                                   {[&](Processor::Chunk c) { result.append(std::move(c)); },
-                                    [&](QString e) { failure = e; }});
+            return instance->accept({std::move(data), port},
+                                    {[&](Processor::Chunk c) { result.append(std::move(c)); },
+                                     [&](QString e) { failure = e; }});
         };
         invoke(payload);
         const QList<QByteArray> expected = {payload,
@@ -240,7 +187,17 @@ int main(int argc, char** argv)
         }
         if (kind == 6)
         {
-            instance.setCheck(true);
+            auto original = std::move(instance);
+            instance      = type.create(
+                {
+                    {"check", true}
+            },
+                {},
+                &error);
+            if (!instance)
+            {
+                return 6;
+            }
             invoke(expected[kind]);
             if (!failure.isEmpty() || result.size() != 1 || result[0].bytes != payload)
             {
@@ -251,9 +208,15 @@ int main(int argc, char** argv)
             {
                 return 30;
             }
-            instance.setCheck(false);
+            bool stopped = false;
+            instance->cancel([&] { stopped = true; });
+            if (!stopped)
+            {
+                return 7;
+            }
+            instance = std::move(original);
         }
-        if (kind == 7 && instance.configuration().value("prefix").toByteArray() != QByteArray("Q:"))
+        if (kind == 7 && instance->configuration().value("prefix").toByteArray() != QByteArray("Q:"))
         {
             return 36;
         }
@@ -268,7 +231,7 @@ int main(int argc, char** argv)
         if (kind == 9)
         {
             invoke("!");
-            if (failure.isEmpty() || instance.diagnostics().isEmpty())
+            if (failure.isEmpty() || instance->diagnostics().isEmpty())
             {
                 return 32;
             }
@@ -358,11 +321,22 @@ int main(int argc, char** argv)
             }
         }
         bool cancelled = false;
-        instance.cancel([&] { cancelled = true; });
+        instance->cancel([&] { cancelled = true; });
         if (!cancelled || invoke(payload) != Processor::AcceptResult::Rejected)
         {
             return 40;
         }
+    }
+    host.setProcessorCatalog(&host, plugin->info().id);
+    if (!plugin->shutdown(&error) || !host.types.isEmpty())
+    {
+        return 8;
+    }
+    hosted->setHost(nullptr);
+    host.setProcessorCatalog(nullptr);
+    if (!loader.unload())
+    {
+        return 9;
     }
     auto json = QJsonDocument(rows).toJson();
     fwrite(json.constData(), 1, size_t(json.size()), stdout);

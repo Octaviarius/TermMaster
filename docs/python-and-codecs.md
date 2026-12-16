@@ -491,3 +491,11 @@ This helper imposes no general heap quota.
 The C++ example uses the same reset and error policy. Both ten-case matrices
 and 17 SDK checks passed, including missing delimiters, limit plus one, split
 frames, NUL, empty payloads, excessive counts and cancellation.
+
+## FLOW-48 · publish the packet runner and native plugin examples
+
+The [standalone packet examples](../tools/benchmarks/AuditLineflow/README.md)
+cover ten cases in each language using only the exported SDK and packaged runtime.
+PacketRunner runs one trusted synchronous processor in a child process. The
+native fixture registers factories in a test catalog, cancels instances and
+checks unload. Both sets passed in a clean external directory on Windows x64.
