@@ -16,7 +16,11 @@ changing behavior. These rules apply repository-wide.
   codex/NAME-number-concise-context, with at most one numeric subnumber.
 - Verify and commit focused stages separately. Commit messages use
   `<module>: <action> <description>`.
-- After completion, merge into dev with --no-ff and delete the source branch.
+- Before closing a feature branch, squash all feature commits into one commit
+  on that branch. Keep a single existing feature commit as is. Verify that
+  the squash preserves the completed feature's file tree.
+  Merge the resulting branch into dev with `git merge --no-ff` to retain a
+  separate merge commit, then delete the source branch after a successful merge.
   Merge titles use `Merge [NAME-number]: concise description`.
   Describe purpose, verification and material limitations in the merge body.
 - Preparatory documentation uses ordinary commits without feature IDs or
