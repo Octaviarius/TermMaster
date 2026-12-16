@@ -470,3 +470,12 @@ Lineflow references open their shared definition; terminal-local references stay
 in the private editor. The Native Tap template creates an owned private 1x1
 composition. Its branch is edited with the same palette/canvas/properties layout;
 its output does not replace the main packet. The Tap topology is fixed to 1x1.
+
+## FLOW-46 · retain accessible Lineflow apply feedback
+
+Apply now leaves a plain-text result in palette WindowText. Invalid drafts
+and failed saves have distinct labels. The accessible name follows the text.
+On Qt 6.8+ active assistive clients receive announcement events.
+LineflowEditorTests and TerminalProcessingTests passed. Isolated native light
+and dark success and error captures were readable. A combined fixture run
+rendered missing glyphs. Actual screen-reader output was not evaluated.

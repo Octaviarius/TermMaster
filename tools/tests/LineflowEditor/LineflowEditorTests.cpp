@@ -757,6 +757,7 @@ private slots:
         QCOMPARE(custom->value().toString(), QString("invalid-too-long"));
         QString error;
         QVERIFY(!dialog.applyDraft(&error));
+        QVERIFY(dialog.findChild<QLabel*>("editorError")->text().startsWith("Invalid draft"));
         QCOMPARE(applies, 0);
         QCOMPARE(persisted, original);
         custom->edit->setText("new");
@@ -813,6 +814,51 @@ private slots:
         QVERIFY2(dialog.applyDraft(&error), qPrintable(error));
         QCOMPARE(dialog.model().node("root", "first").value("configuration").toMap().value("prefix").toString(),
                  QString("changed"));
+    }
+
+    void feedbackFollowsPalette()
+    {
+        ProcessorRegistry      registry;
+        SettingsWidgetRegistry widgets;
+        registerNativeProcessors(registry, "native");
+        bool                 save = false;
+        LineflowEditorDialog dialog(fixtureDefinitions(),
+                                    registry,
+                                    widgets,
+                                    [&](const auto&, const auto&, const auto&, QString* error) {
+                                        if (!save)
+                                        {
+                                            *error = "Cannot write <workspace>";
+                                        }
+                                        return save;
+                                    });
+        auto*                feedback = dialog.findChild<QLabel*>("editorError");
+        auto*                apply    = dialog.findChild<QPushButton*>("applyButton");
+        QVERIFY(feedback && apply);
+        dialog.show();
+        for (const bool dark : {false, true})
+        {
+            auto palette = dialog.palette();
+            palette.setColor(QPalette::Window, dark ? Qt::black : Qt::white);
+            palette.setColor(QPalette::WindowText, dark ? Qt::white : Qt::black);
+            dialog.setPalette(palette);
+            for (const bool success : {false, true})
+            {
+                save = success;
+                apply->click();
+                QCOMPARE(feedback->textFormat(), Qt::PlainText);
+                QVERIFY(feedback->text().startsWith(save ? "Changes applied." : "Save failed"));
+                QCOMPARE(feedback->accessibleName(), feedback->text());
+                QCOMPARE(feedback->palette().color(QPalette::WindowText), palette.color(QPalette::WindowText));
+                const auto directory = qEnvironmentVariable("TERMASTER_FEEDBACK_CAPTURE");
+                if (!directory.isEmpty())
+                {
+                    QApplication::processEvents();
+                    const auto name = QString("Feedback%1%2.png").arg(int(dark)).arg(int(save));
+                    QVERIFY(feedback->grab().save(QDir(directory).filePath(name)));
+                }
+            }
+        }
     }
 
     void cancelAndPersistenceFailurePreserveDraft()

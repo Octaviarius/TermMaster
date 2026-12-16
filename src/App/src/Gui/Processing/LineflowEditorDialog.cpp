@@ -4,6 +4,7 @@
 #include "ProcessorCatalogTree.h"
 #include "SourceEditorDialog.h"
 
+#include <QAccessible>
 #include <QAction>
 #include <QComboBox>
 #include <QCryptographicHash>
@@ -277,7 +278,7 @@ LineflowEditorDialog::LineflowEditorDialog(QVariantMap             definitions,
     _error = new QLabel(this);
     _error->setObjectName("editorError");
     _error->setWordWrap(true);
-    _error->setStyleSheet("color: #b54a35;");
+    _error->setTextFormat(Qt::PlainText);
     layout->addWidget(_error);
     auto* buttons = new QDialogButtonBox(QDialogButtonBox::Apply | QDialogButtonBox::Close | QDialogButtonBox::Help,
                                          this);
@@ -289,7 +290,6 @@ LineflowEditorDialog::LineflowEditorDialog(QVariantMap             definitions,
     connect(buttons->button(QDialogButtonBox::Apply), &QPushButton::clicked, this, [this] {
         QString error;
         applyDraft(&error);
-        _message(error);
     });
     connect(buttons, &QDialogButtonBox::rejected, this, &QDialog::reject);
     connect(buttons, &QDialogButtonBox::helpRequested, this, &LineflowEditorDialog::helpRequested);
@@ -714,6 +714,14 @@ HelpSource::Topic LineflowEditorDialog::helpContext() const
 void LineflowEditorDialog::_message(const QString& message)
 {
     _error->setText(message);
+    _error->setAccessibleName(message);
+#if QT_VERSION >= QT_VERSION_CHECK(6, 8, 0)
+    if (!message.isEmpty() && _error->isVisible() && QAccessible::isActive())
+    {
+        QAccessibleAnnouncementEvent event(_error, message);
+        QAccessible::updateAccessibility(&event);
+    }
+#endif
 }
 QByteArray LineflowEditorDialog::dockLayout() const
 {
@@ -1129,51 +1137,43 @@ void LineflowEditorDialog::_renameOperation()
 }
 bool LineflowEditorDialog::applyDraft(QString* error)
 {
+    QString local;
+    if (!error)
+    {
+        error = &local;
+    }
+    error->clear();
     const auto selected      = _tree->currentIndex();
     const auto selectedBlock = selected.data(LineflowEditorModel::BlockRole).toString();
     const auto selectedNode  = selected.data(LineflowEditorModel::NodeRole).toString();
     if (_groups->isEnabled() && !_model->setBlockGroup(_model->selectedBlock(), _groups->currentText(), error))
     {
-        if (error)
-        {
-            _message(*error);
-        }
+        _message(tr("Invalid draft — %1").arg(*error));
         return false;
     }
     for (auto& [key, draft] : _drafts)
     {
         if (!_flush(*draft, error))
         {
-            if (error)
-            {
-                _message(*error);
-            }
+            _message(tr("Invalid draft — %1").arg(*error));
             return false;
         }
     }
     if (!_model->validate(error))
     {
-        if (error)
-        {
-            _message(*error);
-        }
+        _message(tr("Invalid draft — %1").arg(*error));
         return false;
     }
     if (!_apply)
     {
-        if (error)
-        {
-            *error = tr("Workspace persistence is unavailable.");
-        }
+        *error = tr("Workspace persistence is unavailable.");
+        _message(tr("Save failed — %1").arg(*error));
         return false;
     }
     const auto result = _apply(_model->baseline(), _model->definitions(), _model->renames(), error);
     if (!result.success)
     {
-        if (error)
-        {
-            _message(*error);
-        }
+        _message(error->isEmpty() ? tr("Save failed.") : tr("Save failed — %1").arg(*error));
         return false;
     }
     if (result.definitions)
