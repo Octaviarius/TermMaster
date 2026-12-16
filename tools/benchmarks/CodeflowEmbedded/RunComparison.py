@@ -34,6 +34,7 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("executable", type=Path)
     parser.add_argument("--iterations", type=int, default=1000)
+    parser.add_argument("--dispatch", action="store_true", help="Compare one and two Lineflow nodes with Pass.py")
     parser.add_argument("--timeout", type=float, default=90)
     parser.add_argument("--output", type=Path, required=True, help="Durable JSON summary including all raw runs")
     parser.add_argument("--dll-directory", type=Path, action="append", default=[])
@@ -55,6 +56,8 @@ def main():
     exit_code = 0
     for index, order in enumerate(orders):
         command = [str(executable), "--iterations", str(args.iterations), "--order", order]
+        if args.dispatch:
+            command.extend(["--dispatch", str(Path(__file__).resolve().parents[1] / "AuditLineflow" / "Pass.py")])
         started = time.perf_counter()
         try:
             process = subprocess.run(command, capture_output=True, text=True, encoding="utf-8", errors="replace",

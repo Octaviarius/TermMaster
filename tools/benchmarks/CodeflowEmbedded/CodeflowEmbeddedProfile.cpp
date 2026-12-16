@@ -4,12 +4,14 @@
 #include <QCoreApplication>
 #include <QElapsedTimer>
 #include <QEventLoop>
+#include <QFile>
 #include <QJsonDocument>
 #include <QPointer>
 #include <QSysInfo>
 #include <QTextStream>
 #include <QThread>
 #include <QTimer>
+#include <QtEndian>
 #include <Termaster/Core/Processing/NativeProcessors.h>
 #include <Termaster/Core/Processing/ThreadedProcessor.h>
 #include <Termaster/Core/SettingsSchema.h>
@@ -85,7 +87,9 @@ public:
     double                            initializeMs = 0;
     double                            discoveryMs  = 0;
 
-    Profile()
+    bool dispatch = false;
+
+    explicit Profile(const QString& path) : dispatch(!path.isEmpty())
     {
         total.start();
         QElapsedTimer clock;
@@ -98,23 +102,31 @@ public:
         initializeMs = ms(clock);
         registerNativeProcessors(registry, "profile.native");
         Codeflow::registerProvider(registry, "profile.python");
+        QString pass;
+        if (dispatch)
+        {
+            QFile file(path);
+            require(file.open(QIODevice::ReadOnly), file.errorString());
+            pass = QString::fromUtf8(file.readAll());
+            require(!pass.isEmpty(), "Empty pass example");
+        }
         QVariantMap definitions;
         clock.restart();
         for (const bool paired : {false, true})
         {
             const QString suffix = paired ? "paired" : "single";
             QVariantMap   source {
-                {  "code",                      sourceCode(paired)},
-                {"python", QStringLiteral(EMBEDDED_PROFILE_PYTHON)}
+                {  "code", dispatch && !paired ? pass : sourceCode(paired)},
+                {"python",         QStringLiteral(EMBEDDED_PROFILE_PYTHON)}
             };
             const auto description = Codeflow::inspect(source, &error);
             require(!description.isEmpty(), error);
             source.insert("description", description);
-            const QVariantMap parameters {
-                {"enabled", true},
-                { "copies",    1}
-            };
-            auto pipe = Codeflow::definition("profile.pipe." + suffix, "Pipe", source, description);
+            const QVariantMap parameters = dispatch && !paired ?
+                                               QVariantMap {
+            } :
+                                               QVariantMap {{"enabled", true}, {"copies", 1}};
+            auto              pipe       = Codeflow::definition("profile.pipe." + suffix, "Pipe", source, description);
             pipe.insert("defaults", parameters);
             definitions.insert(pipe.value("id").toString(), pipe);
             ProcessorCatalog::Type embedded;
@@ -153,6 +165,18 @@ public:
                                        {  "kind",                                                   "lineflow"},
                                        {"source", QVariantMap {{"channels", paired ? 2 : 1}, {"nodes", nodes}}}
                 });
+                if (dispatch && !paired)
+                {
+                    const auto single = id + ".one";
+                    definitions.insert(single,
+                                       QVariantMap {
+                                           {    "id",  single                                                     },
+                                           {  "name",                                                       single},
+                                           {  "kind",                                                   "lineflow"},
+                                           {"source",
+                                            QVariantMap {{"channels", 1}, {"nodes", QVariantList {nodes.first()}}}}
+                    });
+                }
             }
         }
         const auto parsed = ProcessorRegistry::parseDefinitions(definitions, &error);
@@ -194,7 +218,9 @@ public:
     std::shared_ptr<Processor> create(const QString& backend, const QString& facade, int nodes, bool paired)
     {
         budget();
-        const auto prepared = registry.prepare(nodes == 1 ? leafId(backend, paired) : graphId(backend, paired),
+        const auto prepared = registry.prepare(dispatch && !paired && nodes == 1 ? graphId(backend, false) + ".one" :
+                                               nodes == 1                        ? leafId(backend, paired) :
+                                                                                   graphId(backend, paired),
                                                {},
                                                {},
                                                &error);
@@ -329,6 +355,10 @@ public:
         clock.start();
         for (int i = 0; i < iterations; ++i)
         {
+            if (dispatch && !paired)
+            {
+                qToBigEndian(quint32(i), input.data() + 2);
+            }
             const auto result = packet(processor, input, paired);
             latencies.insert(latencies.end(), result->latency.begin(), result->latency.end());
             if (paired)
@@ -394,6 +424,7 @@ int main(int argc, char** argv)
     int status = 0;
     try
     {
+        QString     dispatchPath;
         int         iterations = 1000;
         QStringList order {"native", "pipe", "embedded"};
         const auto  arguments = application.arguments();
@@ -402,6 +433,10 @@ int main(int argc, char** argv)
             if (arguments[i] == "--iterations" && i + 1 < arguments.size())
             {
                 iterations = arguments[++i].toInt();
+            }
+            else if (arguments[i] == "--dispatch" && i + 1 < arguments.size())
+            {
+                dispatchPath = arguments[++i];
             }
             else if (arguments[i] == "--order" && i + 1 < arguments.size())
             {
@@ -418,7 +453,8 @@ int main(int argc, char** argv)
         sorted.sort();
         require(sorted == QStringList {"embedded", "native", "pipe"}, "Order must contain each backend exactly once");
         report.insert("backendOrder", order);
-        Profile profile;
+        Profile profile(dispatchPath);
+        report.insert("dispatch", profile.dispatch);
         report.insert("pythonVersion", profile.runtime.version());
         report.insert("embeddedInitializeMs", profile.initializeMs);
         report.insert("metadataDiscoveryMsExcluded", profile.discoveryMs);
