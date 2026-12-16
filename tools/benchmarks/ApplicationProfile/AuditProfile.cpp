@@ -1,6 +1,7 @@
 #include "Gui/Terminal/TerminalController.h"
 #include "Gui/Terminal/TerminalTabGroup.h"
 
+#include <QDialog>
 #include <QElapsedTimer>
 #include <QFile>
 #include <QJsonArray>
@@ -15,6 +16,7 @@
 #include <QTimer>
 #include <QToolButton>
 #include <Termaster/App/App.h>
+#include <Termaster/Core/CommandRegistry.h>
 #include <Termaster/Core/Gui/Terminal/TerminalDisplay.h>
 #include <Termaster/Core/Session.h>
 #include <Termaster/Core/Workspace.h>
@@ -178,6 +180,52 @@ void inspect(QMainWindow& window, QJsonObject& report)
     report.insert("buttons", buttons);
 }
 
+QJsonArray catalog(App& app)
+{
+    QJsonArray rows;
+    QString    error;
+    int        count = 0;
+    for (int target : {1, 10, 50, 100})
+    {
+        while (count < target)
+        {
+            ++count;
+            check(app.createSession(QString("Session %1").arg(count), &error), error);
+        }
+        check(app.workspace()->sessionIds().size() == target);
+        for (const auto& id : {QString("Session.Open"), QString("Session.New")})
+        {
+            auto* command = app.commands().find(id);
+            check(command && !command->actions().isEmpty(), id);
+            auto* action = command->actions().first();
+            check(action->isEnabled());
+            QJsonArray timings;
+            for (int i = 0; i < 6; ++i)
+            {
+                QApplication::processEvents();
+                QElapsedTimer timer;
+                bool          observed = false;
+                QTimer::singleShot(0, &app, [&] {
+                    auto* dialog = qobject_cast<QDialog*>(QApplication::activeModalWidget());
+                    check(dialog);
+                    timings.append(ms(timer));
+                    observed = true;
+                    dialog->reject();
+                });
+                timer.start();
+                action->trigger();
+                check(observed);
+            }
+            rows.append(QJsonObject {
+                {  "count",   count},
+                {"command",      id},
+                {"modalMs", timings}
+            });
+        }
+    }
+    return rows;
+}
+
 void exercise(App& app, const Path& file, QJsonObject& report)
 {
     auto&   controller = static_cast<TerminalController&>(app.pluginHost());
@@ -185,6 +233,12 @@ void exercise(App& app, const Path& file, QJsonObject& report)
     auto&   window = app.mainWindow();
     window.resize(1100, 760);
     check(app.createWorkspace(file, "Audit", &error), error);
+    if (qEnvironmentVariableIsSet("TERMASTER_AUDIT_CATALOG"))
+    {
+        report.insert("catalog", catalog(app));
+        check(app.closeWorkspace(&error), error);
+        return;
+    }
     check(app.createSession("Synthetic", &error), error);
     report.insert("cellBytes", int(sizeof(TerminalScreen::Cell)));
     QJsonArray workloads;
