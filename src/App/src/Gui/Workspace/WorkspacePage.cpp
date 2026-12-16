@@ -100,9 +100,22 @@ void WorkspacePage::setSession(const QString& name, const QString& file, int obj
 {
     const bool open = !file.isEmpty();
     _sessionTitle->setText(open ? name : tr("No session open"));
-    _sessionSummary->setText(
-        open ? tr("Configuration loaded: %1 objects, %2 links. Connections are not started.").arg(objects).arg(links) :
-               tr("Create a session or choose one from this workspace."));
+    if (open)
+    {
+        _sessionSummary->setText(
+            tr("Loaded %1 and %2. Terminals with a saved connection request reconnect automatically.")
+                .arg(objects == 1 ? tr("1 object") : tr("%1 objects").arg(objects))
+                .arg(links == 1 ? tr("1 link") : tr("%1 links").arg(links)));
+    }
+    else if (_file->text().isEmpty())
+    {
+        _sessionSummary->setText(
+            tr("Create or open a workspace first. It stores your sessions and their terminal settings."));
+    }
+    else
+    {
+        _sessionSummary->setText(tr("Create a session or open a saved session from this workspace."));
+    }
     _sessionFile->setText(file);
     _sessionFile->setCursorPosition(0);
     _sessionFile->setVisible(open);

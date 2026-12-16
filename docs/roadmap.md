@@ -1047,7 +1047,7 @@ run the independent evaluations in phase 4.
 - [x] **PLUGINS-4 Transport registration failure recovery** (P3 · A-04)
   Inject registration failures across three
   transports. Share rollback logic only where cleanup contracts match.
-- [ ] **UI-51 First-launch workspace guidance** (P3 · UX-08)
+- [x] **UI-51 First-launch workspace guidance** (P3 · UX-08)
   Explain the workspace prerequisite on first
   launch and check guidance before and after opening a workspace.
 - [ ] **ICONS-4 Versioned icon references** (P3 · IC-04)

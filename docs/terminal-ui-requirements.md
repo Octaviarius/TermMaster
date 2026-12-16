@@ -154,3 +154,11 @@ Native Windows checked edge clicks on a fully visible inactive tab and
 keyboard selection at widths 420, 680, 960 and 1280 at 100/125/150/200%.
 The narrow fixture uses compact captions beside the Fusion scroll controls.
 Offscreen tests passed. Shortcut and overflow captures were inspected.
+
+## UI-51 · explain session prerequisites on first launch
+
+The welcome page explains why session commands require a workspace. With
+a workspace open the same row offers creation and selection. A loaded session
+reports object and link counts and describes requested reconnection.
+Native shell, workspace and session lifecycle tests passed. All three page
+states were visually checked with temporary workspaces.

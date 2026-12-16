@@ -627,6 +627,9 @@ private:
         }
         QVERIFY(!QApplication::activeModalWidget());
         QVERIFY(_app.mainWindow().findChild<QPushButton*>("createWorkspace")->isVisible());
+        QVERIFY(_app.mainWindow().findChild<QLabel*>("sessionSummary")->text().contains("workspace first"));
+        QVERIFY(!_app.mainWindow().findChild<QPushButton*>("createSession")->isEnabled());
+        QVERIFY(!_app.mainWindow().findChild<QPushButton*>("openSession")->isEnabled());
         QVERIFY(_app.mainWindow().findChild<QPushButton*>("openWorkspace")->isVisible());
         QVERIFY(!_app.commands().find("Workspace.Save")->actions().first()->isEnabled());
         QVERIFY(!_app.commands().find("Workspace.Close")->actions().first()->isEnabled());
@@ -1072,6 +1075,9 @@ private:
         QCOMPARE(changed.count(), 1);
         QVERIFY(_app.workspace());
         QCOMPARE(_app.workspace()->name(), QString("Example"));
+        QVERIFY(_app.mainWindow().findChild<QLabel*>("sessionSummary")->text().contains("from this workspace"));
+        QVERIFY(_app.mainWindow().findChild<QPushButton*>("createSession")->isEnabled());
+        QVERIFY(_app.mainWindow().findChild<QPushButton*>("openSession")->isEnabled());
         const QString capture = qEnvironmentVariable("TERMASTER_APP_GUI_CAPTURE");
         if (!capture.isEmpty())
         {
