@@ -17,7 +17,7 @@ Workspace favorites live under `state/processing/favorites`; Inplace never becom
 a shared favorite or workspace publication. Unknown favorite IDs remain saved.
 
 Regression coverage includes [2x2 filtering and selection retention across Bypass](../tools/tests/LineflowEditor/TerminalProcessingTests.cpp#L326)
-and [local two-channel Inplace editing](../tools/tests/LineflowEditor/TerminalProcessingTests.cpp#L488).
+and [local two-channel Inplace editing](../tools/tests/LineflowEditor/TerminalProcessingTests.cpp#L496).
 
 The side properties table expands the selected composition into stable occurrence
 paths, including initial/final endpoint settings. Generated controls keep local
@@ -257,3 +257,13 @@ synthetic disconnected backends; no real device or external endpoint was opened.
 
 The integrated Release AppTests run also passed after combining the catalog,
 regex, persistence and shutdown changes (22.59 seconds).
+
+## FLOW-45 · label live graph selection and protect draft properties
+
+The terminal bar labels immediate activation and the 2×2 root. For Rx-only
+processing, place the operation on Rx and leave Tx empty. Property edits
+must be applied or reverted before switching mode, graph or Inplace editor.
+The active selection and pending properties survive blocked switches.
+Windows TerminalProcessingTests passed 24 cases including both captures,
+single-lane edits, Bypass retention and failed publication. The 1100×650
+capture was inspected. Independent novice evaluation remains in phase 4.

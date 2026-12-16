@@ -983,7 +983,7 @@ run the independent evaluations in phase 4.
   Align menu order and distinguish bulk actions
   from selected targets. Preserve shortcuts. Require zero wrong-target actions
   across mixed connection states in main and detached windows.
-- [ ] **FLOW-45 Live graph selection and draft properties** (P1 · UX-03)
+- [x] **FLOW-45 Live graph selection and draft properties** (P1 · UX-03)
   Identify live graph selection, the 2x2 requirement
   and staged properties before activation. Test Rx-only setup, Bypass draft
   retention and failed publication without losing settings.
