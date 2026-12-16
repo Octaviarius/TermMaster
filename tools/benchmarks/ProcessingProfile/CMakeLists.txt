@@ -4,6 +4,7 @@ set(CMAKE_CXX_STANDARD 20)
 find_package(Qt6 REQUIRED COMPONENTS
     Core
     Widgets
+    Help
     Svg
     ZlibPrivate
 )
@@ -28,6 +29,7 @@ target_link_libraries(ProcessingProfile PRIVATE
     "${TERMASTER_RELEASE_BUILD}/components/fmt/fmt.lib"
     Qt6::Core
     Qt6::Widgets
+    Qt6::Help
     Qt6::Svg
     Qt6::ZlibPrivate
     Mincore
