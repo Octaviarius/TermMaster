@@ -1001,7 +1001,7 @@ run the independent evaluations in phase 4.
   Define bounded pending state and explicit
   overflow handling. Test missing delimiters at the limit and one byte beyond,
   split frames, empty payloads and cancellation without silent loss.
-- [ ] **FLOW-48 Public Python runner and C++ plugin example** (P2 · LF-04)
+- [x] **FLOW-48 Public Python runner and C++ plugin example** (P2 · LF-04)
   With BUILD-3 and FLOW-47 in place, publish a
   Python packet runner and minimal C++ plugin with setup and unload instructions.
   Run all ten vectors per language from a clean external checkout using public APIs.

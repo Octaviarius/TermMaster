@@ -148,15 +148,9 @@ a useful next reduction is a public test runner rather than another decorator.
 
 ## Reproduction
 
-```powershell
-. .\.vscode\ExportEnvironment.ps1
-cmake -S tools/benchmarks/AuditLineflow -B build/AuditLineflow -G Ninja -DCMAKE_BUILD_TYPE=Release
-cmake --build build/AuditLineflow
-build/AuditLineflow/LineflowExamples.exe > docs/audit/benchmarks/LineflowCpp.json
-python tools/benchmarks/AuditLineflow/RunPython.py
-```
-
-These commands replace the raw JSON records. Use a disposable checkout for reruns.
+Follow the [standalone packet examples](../../tools/benchmarks/AuditLineflow/README.md)
+to run the current public Python runner and native plugin outside the source tree.
+Keep new JSON separate from the original audit records.
 The table is a snapshot of the recorded run. See [matched backend timings](performance.md)
 for a separate experiment that controls the facade and packet size.
 
