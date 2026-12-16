@@ -53,7 +53,7 @@ private:
         svg.replace("currentColor", "#000000");
         QSvgRenderer renderer(svg);
         QVERIFY(renderer.isValid());
-        for (const qreal dpr : {1.0, 1.25, 2.0})
+        for (const qreal dpr : {1.0, 1.25, 1.5, 2.0})
         {
             for (const qreal shift : {0.0, 0.5})
             {
@@ -97,7 +97,7 @@ private:
             for (const auto mode : {QIcon::Normal, QIcon::Active, QIcon::Disabled, QIcon::Selected})
             {
                 const auto expected = color;
-                for (const auto dpr : {1.0, 1.5, 2.0})
+                for (const auto dpr : {1.0, 1.25, 1.5, 2.0})
                 {
                     for (const auto size : {16, 24})
                     {
@@ -112,7 +112,7 @@ private:
                             {
                                 const auto pixel = image.pixelColor(x, y);
                                 if (mode == QIcon::Disabled ?
-                                        qAbs(pixel.alpha() - 38) <= 1 && qAbs(pixel.red() - expected.red()) <= 4
+                                        qAbs(pixel.alpha() - 102) <= 1 && qAbs(pixel.red() - expected.red()) <= 4
                                             && qAbs(pixel.green() - expected.green()) <= 4
                                             && qAbs(pixel.blue() - expected.blue()) <= 4 :
                                         pixel.alpha() > 250 && pixel.rgb() == expected.rgb())
@@ -145,7 +145,7 @@ private:
                 const auto tinted = Icons::icon("square-terminal", tint);
                 for (const auto& candidate : {icon, tinted})
                 {
-                    for (const auto dpr : {1.0, 1.25, 2.0})
+                    for (const auto dpr : {1.0, 1.25, 1.5, 2.0})
                     {
                         for (const auto state : {QIcon::Off, QIcon::On})
                         {
@@ -172,6 +172,47 @@ private:
         }
     }
 
+    Q_SLOT void processorShapesRemainDistinct()
+    {
+        const auto original = QApplication::palette();
+        const auto restore  = qScopeGuard([&] { QApplication::setPalette(original); });
+        for (const auto foreground : {QColor("#202020"), QColor("#eeeeee")})
+        {
+            auto palette = original;
+            palette.setColor(QPalette::ButtonText, foreground);
+            QApplication::setPalette(palette);
+            for (const auto dpr : {1.0, 1.25, 1.5, 2.0})
+            {
+                QList<QImage> shapes;
+                for (const bool composite : {false, true})
+                {
+                    for (const bool duplex : {false, true})
+                    {
+                        const auto icon   = Icons::processorBlock(composite, duplex);
+                        const auto normal = icon.pixmap(QSize(16, 16), dpr, QIcon::Normal).toImage();
+                        QVERIFY(!normal.isNull());
+                        QVERIFY(!shapes.contains(normal));
+                        shapes.append(normal);
+                        QCOMPARE(icon.pixmap(QSize(16, 16), dpr, QIcon::Selected).toImage(), normal);
+                        const auto faded = icon.pixmap(QSize(16, 16), dpr, QIcon::Disabled).toImage();
+                        // Overlapping SVG strokes composite more than once at their intersections.
+                        int normalAlpha  = 0;
+                        int fadedAlpha   = 0;
+                        for (int y = 0; y < faded.height(); ++y)
+                        {
+                            for (int x = 0; x < faded.width(); ++x)
+                            {
+                                normalAlpha += qAlpha(normal.pixel(x, y));
+                                fadedAlpha  += qAlpha(faded.pixel(x, y));
+                            }
+                        }
+                        QVERIFY(fadedAlpha > normalAlpha * 0.37 && fadedAlpha < normalAlpha * 0.48);
+                    }
+                }
+            }
+        }
+    }
+
     Q_SLOT void disabledOpacity()
     {
         const auto original = QApplication::palette();
@@ -185,7 +226,7 @@ private:
                 palette.setColor(QPalette::Active, QPalette::ButtonText, foreground);
                 palette.setColor(QPalette::Disabled, QPalette::ButtonText, Qt::red);
                 QApplication::setPalette(palette);
-                for (const auto dpr : {1.0, 1.5, 2.0})
+                for (const auto dpr : {1.0, 1.25, 1.5, 2.0})
                 {
                     const auto normal   = icon.pixmap(QSize(24, 24), dpr, QIcon::Normal).toImage();
                     const auto disabled = icon.pixmap(QSize(24, 24), dpr, QIcon::Disabled).toImage();
@@ -200,7 +241,7 @@ private:
                             {
                                 QCOMPARE(faded.alpha(), 0);
                             }
-                            if (source.alpha() == 255 && qAbs(faded.alpha() - 38) <= 1)
+                            if (source.alpha() == 255 && qAbs(faded.alpha() - 102) <= 1)
                             {
                                 for (const auto background : {QColor("#ffffff"), QColor("#202733")})
                                 {
@@ -213,7 +254,7 @@ private:
                                         return image.pixelColor(0, 0);
                                     };
                                     auto expected = source;
-                                    expected.setAlphaF(0.15f);
+                                    expected.setAlphaF(0.40f);
                                     const auto actualComposite   = composite(faded);
                                     const auto expectedComposite = composite(expected);
                                     QVERIFY(qAbs(actualComposite.red() - expectedComposite.red()) <= 1);
@@ -259,7 +300,7 @@ private:
             delegate.initStyleOption(&initialized, model.index(0, 0));
             const auto decoration = style->subElementRect(QStyle::SE_ItemViewItemDecoration, &initialized, &view);
             QVERIFY(!decoration.isEmpty());
-            for (const auto dpr : {1.0, 2.0})
+            for (const auto dpr : {1.0, 1.25, 1.5, 2.0})
             {
                 const auto image        = renderRow(delegate, option, model.index(0, 0), dpr);
                 int        tintedPixels = 0;

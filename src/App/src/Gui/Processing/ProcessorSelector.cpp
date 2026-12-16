@@ -278,7 +278,15 @@ void ProcessorSelector::_rebuild()
         item->setIcon(0,
                       !type.available ? Icons::icon("triangle-exclamation-point") :
                                         Icons::processorBlock(type.kind != "native", _channels == 2));
-        item->setToolTip(0, type.available ? type.id : type.unavailableReason);
+        if (type.available)
+        {
+            ProcessorCatalogTree::describeTopology(*item, type.kind != "native", _channels, _channels, type.id);
+        }
+        else
+        {
+            item->setToolTip(0, type.unavailableReason);
+            item->setData(0, Qt::AccessibleDescriptionRole, type.unavailableReason);
+        }
         if (type.id == selected)
         {
             current = item;
@@ -325,6 +333,11 @@ void ProcessorSelector::_rebuild()
         auto* item = new QTreeWidgetItem(QStringList {tr("Inplace")});
         item->setData(0, Qt::UserRole, QStringLiteral("@inplace"));
         item->setIcon(0, Icons::processorBlock(true, _channels == 2));
+        ProcessorCatalogTree::describeTopology(*item,
+                                               true,
+                                               _channels,
+                                               _channels,
+                                               tr("Local diagram for this terminal"));
         _tree->insertTopLevelItem(0, item);
         if (selected == "@inplace")
         {

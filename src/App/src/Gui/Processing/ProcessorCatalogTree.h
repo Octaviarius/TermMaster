@@ -14,11 +14,13 @@ public:
     {
         FavoriteRole = Qt::UserRole + 30,
         SeparatorRole,
-        FavoritesHeadingRole
+        FavoritesHeadingRole,
+        TopologyRole
     };
     explicit ProcessorCatalogTree(QWidget* parent = nullptr);
-    void          setFavorites(ProcessorFavorites* favorites);
-    void          prependFavorites(const QString& query = {}, const QStringList& excluded = {});
+    static void describeTopology(QTreeWidgetItem& item, bool composite, int inputs, int outputs, const QString& detail);
+    void        setFavorites(ProcessorFavorites* favorites);
+    void        prependFavorites(const QString& query = {}, const QStringList& excluded = {});
     Q_SIGNAL void favoritesChanged();
 
 private:

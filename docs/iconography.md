@@ -9,7 +9,7 @@ during CMake configuration. Qt Svg renders the vectors.
 
 Core's `Icons::icon()` creates a palette-aware QIcon engine. It resolves color at
 paint time from the current QApplication palette: active ButtonText for normal, hover and Selected icon modes. Disabled icons retain the normal glyph and active color
-with 15% painter opacity (85% fading), without an added background or frame. Native menu styles choose their own icon mode. Existing icon instances follow palette changes without
+with 40% painter opacity (60% fading), without an added background or frame. Native menu styles choose their own icon mode. Existing icon instances follow palette changes without
 rebuilding commands. Device-independent rendering preserves stroke weight at
 fractional and integer device pixel ratios.
 
@@ -35,7 +35,7 @@ Workspace, session, editing and plugin-management commands use the same icon
 family. Command IDs, shortcuts, order, eligibility and execution are unchanged.
 
 The compact reset button keeps an orange background and an explicit dark icon
-tint for contrast in both themes; disabled tinted icons use the same 15% opacity.
+tint for contrast in both themes; disabled tinted icons use the same 40% opacity.
 
 ## Plugin boundary
 
@@ -87,9 +87,9 @@ pinned revision in [source metadata](../components/lucide/SOURCE.md).
 Native scale-1 and scale-2 acceptance is recorded in
 [settings forms](settings-forms.md#p3-verification).
 
-## Disabled icon fading
+## Historical disabled icon fading
 
-Disabled command icons use 85% fading (15% opacity) for both palette-derived and
+The November build used 85% fading (15% opacity) for both palette-derived and
 explicitly tinted glyphs. The active ButtonText color supplies the base color;
 disabled palette colors do not apply an additional fade. Normal, hover and selected
 presentations retain their existing colors, geometry and transparent padding.
@@ -112,3 +112,18 @@ Native toolbar/menu fixture at 100%:
 [dark](images/icons/disabled-85/scale-1/IconsDark.png).
 At 200%: [light](images/icons/disabled-85/scale-2/IconsLight.png),
 [dark](images/icons/disabled-85/scale-2/IconsDark.png).
+
+## ICONS-3 · explain processor topology and increase disabled glyph visibility
+
+The disabled painter now uses 40% opacity. The catalog renders Elementary or
+Composite and the input/output counts, with accessible descriptions and full
+tooltips. Contextual tooltips distinguish the status bar, buffered input,
+duplex flip and source publication. Sending tools already names its actions.
+No glyph shapes, tint rules or selected states changed.
+
+Windows IconTests passed at 100%, 125%, 150% and 200% in both palettes.
+The four processor glyphs rendered distinct pixels and retained their
+selected-state geometry. Disabled alpha was checked for solid pixels and
+across intersecting SVG strokes. Four editor suites passed. Visual checks
+covered catalog labels and glyphs. The synthetic dark native menu painted
+low-contrast text. Human recognition remains to be measured.

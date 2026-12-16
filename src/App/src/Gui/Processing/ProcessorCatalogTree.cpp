@@ -15,6 +15,16 @@ class CatalogDelegate final : public QStyledItemDelegate
 {
 public:
     using QStyledItemDelegate::QStyledItemDelegate;
+    void initStyleOption(QStyleOptionViewItem* option, const QModelIndex& index) const override
+    {
+        QStyledItemDelegate::initStyleOption(option, index);
+        const auto hint = index.data(ProcessorCatalogTree::TopologyRole).toString();
+        if (!hint.isEmpty())
+        {
+            option->text += "  ·  " + hint;
+        }
+    }
+
     void paint(QPainter* painter, const QStyleOptionViewItem& option, const QModelIndex& index) const override
     {
         if (!index.data(ProcessorCatalogTree::SeparatorRole).toBool())
@@ -45,6 +55,21 @@ ProcessorCatalogTree::ProcessorCatalogTree(QWidget* parent) : QTreeWidget(parent
     setItemDelegate(new CatalogDelegate(this));
     setContextMenuPolicy(Qt::CustomContextMenu);
     connect(this, &QWidget::customContextMenuRequested, this, &ProcessorCatalogTree::_menu);
+}
+
+void ProcessorCatalogTree::describeTopology(QTreeWidgetItem& item,
+                                            bool             composite,
+                                            int              inputs,
+                                            int              outputs,
+                                            const QString&   detail)
+{
+    const auto kind = composite ? tr("Composite") : tr("Elementary");
+    const auto hint = tr("%1 · %2 × %3").arg(kind).arg(inputs).arg(outputs);
+    item.setData(0, TopologyRole, hint);
+    item.setData(0,
+                 Qt::AccessibleDescriptionRole,
+                 tr("%1. Inputs: %2. Outputs: %3. %4").arg(kind).arg(inputs).arg(outputs).arg(detail));
+    item.setToolTip(0, hint + "\n" + detail);
 }
 
 void ProcessorCatalogTree::setFavorites(ProcessorFavorites* favorites)

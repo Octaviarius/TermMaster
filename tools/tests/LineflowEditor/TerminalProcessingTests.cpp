@@ -924,6 +924,8 @@ content:
         QCOMPARE(tree->topLevelItem(0)->text(0), QString("Favorites"));
         QVERIFY(!(tree->topLevelItem(0)->flags() & Qt::ItemIsSelectable));
         QCOMPARE(tree->topLevelItem(1)->text(0), QString("Bypass"));
+        QVERIFY(tree->topLevelItem(1)->data(0, Qt::AccessibleDescriptionRole).toString().contains("Elementary"));
+        QVERIFY(tree->topLevelItem(1)->toolTip(0).contains("1 × 1"));
         QVERIFY(tree->topLevelItem(2)->data(0, ProcessorCatalogTree::SeparatorRole).toBool());
         QCOMPARE(tree->currentItem()->data(0, Qt::UserRole).toString(), QString("native.hex-encoder"));
         QCOMPARE(tree->currentItem()->parent()->text(0), QString("Codecs"));

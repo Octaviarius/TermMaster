@@ -1035,7 +1035,7 @@ run the independent evaluations in phase 4.
 - [x] **UI-50 Shortcut ordering and keyboard navigation** (P2 · UX-07)
   Label and naturally order all ten shortcut slots.
   Verify Close hit areas and keyboard focus on all four overflow fixtures.
-- [ ] **ICONS-3 Icon meaning and disabled visibility** (P2 · IC-01, IC-02, IC-03)
+- [x] **ICONS-3 Icon meaning and disabled visibility** (P2 · IC-01, IC-02, IC-03)
   Apply the [icon checks](audit/icons.md#findings-and-acceptance)
   after UI-46, FLOW-45, UI-47 and FLOW-46. Explain topology, disambiguate reused symbols
   and test disabled visibility at four scales in both palettes. Preserve approved

@@ -524,7 +524,7 @@ bool LineflowCanvas::viewportEvent(QEvent* event)
             && target.data(LineflowEditorModel::OutputCountRole).toInt() == 2
             && _flipRect(visualRect(target)).contains(help->pos()))
         {
-            QToolTip::showText(help->globalPos(), tr("Rotate port positions by 180°"), this);
+            QToolTip::showText(help->globalPos(), tr("Flip this duplex operation by rotating its ports 180°"), this);
             return true;
         }
         for (const auto& item : _items())
