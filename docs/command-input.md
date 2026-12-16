@@ -174,10 +174,11 @@ manual-only retention, target-configuration changes, periodic non-overlap and
 callback-triggered cancellation/deletion. Changed C++ files were clang-formatted;
 local documentation links and `git diff --check` passed.
 
-The historical P4 native Windows fixture runs passed at 100% and 200%. The former advanced panel shows a
-selected named CRLF command and active periodic status in
+TERM-47 verified periodic Stop and refreshed the Windows captures. The fixture
+renders the tools popup above its toggle to keep it fully inside the captured
+window. The selected CRLF command and active Stop button appear in
 [the 100% capture](images/command-input/Advanced.png) and
-[the 200% capture](images/command-input/AdvancedScale2.png). The custom favorites
+[the 200% capture](images/command-input/AdvancedScale2.png). The historical P4 custom favorites
 settings editor is shown at [100%](images/command-input/Favorites.png) and
 [200%](images/command-input/FavoritesScale2.png). Captures were visually inspected
 and their physical dimensions verified as 1100 × 760 and 2200 × 1520. Existing

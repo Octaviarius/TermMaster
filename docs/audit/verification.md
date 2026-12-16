@@ -19,7 +19,11 @@ and the capture checks it again after event processing. Release passed 20 consec
 isolated captures each on Windows and offscreen Qt. The original crash was isolated
 to the fixture. No change was made to the [panel](../../src/App/src/Gui/Terminal/TerminalProcessingPanel.cpp#L452).
 
-**V-02, reproduced separately.** With `TERMASTER_COMMAND_CAPTURE` set to a Buffered.png path, [bufferedCommandSubmission](../../tools/tests/App/AppTests.cpp#L5070) starts periodic sending in a synthetic fixture and expects commandStop to be hidden. The assertion returned false, isolated exit status 1. Confirm the intended visible Stop affordance before updating a fixture. The two tests without capture passed together (four passes including setup/cleanup). A normal release suite would miss both optional branches.
+**V-02, resolved in TERM-47.** The original capture incorrectly expected hidden Stop.
+[bufferedCommandSubmission](../../tools/tests/App/AppTests.cpp#L4961) now verifies
+one synthetic CRLF command, a visible enabled Stop, cancellation and no replay
+past the next interval. Release passed ordinary offscreen and capture-enabled
+offscreen and native Windows runs at 100% and native Windows at 200%.
 
 **V-03, reproduced.** The documented standalone ProcessingProfile link failed with 39 unresolved symbols involving Qt Help after Core linked HelpBrowser. Passing Qt6Help.lib at configure time fixed the diagnostic build. No production CMake target was changed. The optional benchmark graph gained AuditProfile.
 
