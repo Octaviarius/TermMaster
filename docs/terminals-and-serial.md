@@ -388,10 +388,10 @@ terminal layout, callbacks and processing are ready. Retry failures independentl
 without replaying output. New terminals and absent flags start disconnected.
 Explicit Stop, natural console exit and closing a view clear the request.
 
-[Failed first open and workspace reopen](../tools/tests/App/AppTests.cpp#L7147)
+[Failed first open and workspace reopen](../tools/tests/App/AppTests.cpp#L7374)
 covers retry, recovery and Stop across another reopen. See also
-[mixed requests and provider reload](../tools/tests/App/AppTests.cpp#L7205)
-and [process exit persistence](../tools/tests/App/AppTests.cpp#L548).
+[mixed requests and provider reload](../tools/tests/App/AppTests.cpp#L7432)
+and [process exit persistence](../tools/tests/App/AppTests.cpp#L549).
 
 A previously saved false flag cannot recover discarded intent. Starting the
 terminal again establishes the request for future saves.

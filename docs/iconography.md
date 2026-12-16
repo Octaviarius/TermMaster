@@ -143,7 +143,8 @@ show 16 and 24 logical pixels, disabled and selected. Window captures show
 the same three disconnected synthetic views with the console selected.
 Plugin-specific commands outside this fixture and standalone widget icons
 are outside this snapshot. [SHA-256 sums](images/icons/2026-12-16/SHA256SUMS)
-cover the inventory and 16 PNGs.
+cover the inventory and 16 PNGs. The registry uses LF line endings so the
+checksums also match Windows checkouts with automatic CRLF conversion.
 
 | Scale | Light registry | Dark registry | Light UI | Dark UI |
 | --- | --- | --- | --- | --- |

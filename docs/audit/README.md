@@ -9,6 +9,8 @@ The assessment below records the original baseline. Phase 1 resolved
 and [the guidance conflict](architecture.md#documentation-drift-and-tests).
 Phase 2 results are recorded in [verification](verification.md#phase-2)
 and [application performance](../application-performance.md).
+Phase 3 [verification](verification.md#phase-3) includes the new
+[icon references](../iconography.md) and [dispatch measurements](benchmarks/Dispatch.json).
 The original findings and screenshots describe the baseline. Use the
 [roadmap](../roadmap.md#audit-follow-up) for current implementation status.
 
