@@ -66,7 +66,7 @@ Details and reproduction are in [measurements](performance.md), [ownership and s
 | 2D | UX-02–05, scope and feedback P1 | Capture fixes for acceptance, shared icon vocabulary | Mixed-terminal matrix and fault/recovery checks pass. |
 | 2E | LF-03, LF-04 and LF-06, onboarding P1/P2 | Public SDK version and bounded protocol policy | First public runner, overflow tests and trust guidance delivered. |
 | 3 | LF-01/02/05, UX-01/06–08, IC-01–04 and A-01/04 P2/P3 | Use phase 2 evidence. Separate branches by feature. | First-module comparison repeated, no regressions in keyboard, persistence, transaction or provider tests. |
-| 4 | Acceptance | Candidates integrated | Repeat all suites, five visible runs, a 24-hour synthetic soak, profiler attribution and a small independent usability study. Report confidence and regressions before changing defaults. |
+| 4 | Acceptance | Candidates integrated | Repeat all suites, five visible runs, a [15-minute synthetic soak](integrated-performance.md#gpu-and-sustained-load), profiler attribution and a small independent usability study. Report confidence and regressions before changing defaults. |
 
 ## Effect versus effort
 

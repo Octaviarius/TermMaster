@@ -65,6 +65,11 @@ link creation and eleven required separate opt-in fixtures or configuration.
 No external network or physical device was used. Sustained load, profiling
 and participant observations remain part of the next phase.
 
+## Phase 4
+
+The [integrated performance report](integrated-performance.md) records
+the repeat measurements, raw data, outliers and limits of attribution.
+
 ## Optional capture and diagnostic failures
 
 **V-01, reproduced in AUDIT-1 and resolved in FLOW-44.** The opt-in `TERMASTER_INPLACE_CAPTURE` path exited with Windows access violation 0xc0000005 when run alone. Four combined scale runs stopped in the same case after the processing strip was saved and before InplaceEditor.png. The combined offscreen suite exited 0xc0000374, which is not independently attributed to one assertion. A separate local CDB run reached a first-chance access violation in `Qt6Widgets!QWidget::grab+0x4c` called by AppTests. Release symbols did not resolve the exact calling source line. No dump, user paths or process memory are included.
@@ -118,7 +123,7 @@ foreach ($case in 'SHORT_HISTORY','SESSIONS','CATALOG') {
     try {
         & "$b/AuditProfile.exe" > "build/$case.json"
         if ($LASTEXITCODE) { throw "Probe failed for $case" }
-    } finally { [Environment]::SetEnvironmentVariable($key,$null) }
+    } finally { Remove-Item -LiteralPath "Env:$key" }
 }
 foreach ($run in 1..3) {
     & "$b/AuditProfile.exe" > "build/Visible$run.json"
