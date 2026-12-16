@@ -987,7 +987,7 @@ run the independent evaluations in phase 4.
   Identify live graph selection, the 2x2 requirement
   and staged properties before activation. Test Rx-only setup, Bypass draft
   retention and failed publication without losing settings.
-- [ ] **UI-47 Connection retries and processing faults** (P1 · UX-05)
+- [x] **UI-47 Connection retries and processing faults** (P1 · UX-05)
   Distinguish transport retry from processing
   faults without hover. Reach node and lane details in one action without
   exposing payloads or implicitly bypassing processing.

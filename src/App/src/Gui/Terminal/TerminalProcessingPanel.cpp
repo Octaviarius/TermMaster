@@ -981,6 +981,31 @@ void TerminalProcessingPanel::_editInline(const QString&     path,
     editor->show();
 }
 
+void TerminalProcessingPanel::showFault()
+{
+    show();
+    findChild<QToolButton*>("processingPropertiesToggle")->setChecked(true);
+    _diagnostics();
+    const auto selection = _baseline.value("lineflow").toMap().value("type").toString();
+    for (const auto lane : {ProcessingRouter::Direction::Rx, ProcessingRouter::Direction::Tx})
+    {
+        const auto info = _router.diagnostics(lane);
+        if (info.state != ProcessingRouter::State::Failed)
+        {
+            continue;
+        }
+        // Only reveal a known catalog path. Provider error details may contain payloads.
+        for (const auto& node : _nodes)
+        {
+            if (!node->path.isEmpty() && info.lastError.startsWith("Processing node [" + node->path + "]: ")
+                && _table->revealSection(selection + "/block:" + node->path))
+            {
+                return;
+            }
+        }
+    }
+}
+
 void TerminalProcessingPanel::_diagnostics()
 {
     QStringList text;
@@ -999,7 +1024,14 @@ void TerminalProcessingPanel::_diagnostics()
                           .arg(value.failures));
         if (!value.lastError.isEmpty())
         {
-            detail.append(title + ": " + value.lastError);
+            for (const auto& node : _nodes)
+            {
+                if (!node->path.isEmpty() && value.lastError.startsWith("Processing node [" + node->path + "]: "))
+                {
+                    text.last() += " (" + node->path + ")";
+                    break;
+                }
+            }
         }
     }
     _status->setText(text.join(QStringLiteral("  \u00b7  ")));

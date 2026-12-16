@@ -5897,6 +5897,22 @@ content:
         QTRY_COMPARE(selectedDeviceState(_app), SerialDevice::State::Open);
         QVERIFY(host.connectionRequested("faultFixture"));
 
+        auto* fault = _app.mainWindow().findChild<QPushButton*>("processingFault");
+        QVERIFY(fault);
+        QTRY_VERIFY(fault->isVisible());
+        QVERIFY(fault->text().contains("Rx/Tx"));
+        fault->click();
+        auto* diagnostics = _app.mainWindow().findChild<QLabel*>("processingDiagnostics");
+        QVERIFY(diagnostics && diagnostics->isVisible());
+        QTRY_VERIFY(diagnostics->text().contains(receiveFault ? "Receive" : "Transmit"));
+        const auto capture = qEnvironmentVariable("TERMASTER_FAULT_CAPTURE");
+        if (!capture.isEmpty())
+        {
+            QVERIFY(QDir().mkpath(capture));
+            QApplication::processEvents();
+            QVERIFY(_app.mainWindow().grab().save(QDir(capture).filePath(receiveFault ? "Rx.png" : "Tx.png")));
+        }
+
         // Valid bytes after failure must neither restart decoding nor bypass it.
         sendFaultLane("4142");
         if (receiveFault)
@@ -5932,6 +5948,7 @@ content:
         mode->setCurrentIndex(mode->findData("bypass"));
         emit mode->activated(mode->currentIndex());
         QVERIFY2(panel->applyDraft(&error), qPrintable(error));
+        QTRY_VERIFY(fault->isHidden());
         sendFaultLane("recovered");
         if (receiveFault)
         {
@@ -7320,6 +7337,9 @@ content:
         QTRY_COMPARE(selectedDeviceState(_app), SerialDevice::State::Failed);
         QVERIFY(tooltip().contains("Desired: Connected"));
         QVERIFY(tooltip().contains("Synthetic port unavailable"));
+        auto* retry = _app.mainWindow().findChild<QLabel*>("connectionRetry");
+        QVERIFY(retry);
+        QTRY_VERIFY(retry->isVisible());
         const auto hoverPoint = tabs->tabBar()->tabRect(tabs->currentIndex()).center();
         QTest::mouseMove(tabs->tabBar(), hoverPoint);
         QApplication::processEvents();

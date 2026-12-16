@@ -212,6 +212,30 @@ void ProcessingPropertyTable::setSectionsExpanded(bool expanded)
     _refreshVisibility();
 }
 
+bool ProcessingPropertyTable::revealSection(const QString& key)
+{
+    for (auto& entry : _entries)
+    {
+        if (entry.section && entry.key == key && entry.row >= 0)
+        {
+            entry.expanded = true;
+            for (int id = entry.parent; id != NoSection; id = _entries[id].parent)
+            {
+                _entries[id].expanded = true;
+            }
+            _refreshSections();
+            _refreshVisibility();
+            scrollTo(model()->index(entry.row, 0), QAbstractItemView::PositionAtTop);
+            if (entry.button)
+            {
+                entry.button->setFocus();
+            }
+            return true;
+        }
+    }
+    return false;
+}
+
 QHash<QString, bool> ProcessingPropertyTable::sectionStates() const
 {
     QHash<QString, bool> states;
