@@ -69,6 +69,8 @@ and participant observations remain part of the next phase.
 
 The [integrated performance report](integrated-performance.md) records
 the repeat measurements, raw data, outliers and limits of attribution.
+The [interface evaluation](interface-evaluation.md) records the four-scale
+matrix, packaged Python and C++ runs and the pending participant checks.
 
 ## Optional capture and diagnostic failures
 

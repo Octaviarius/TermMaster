@@ -1,0 +1,899 @@
+{
+  "suiteTotals": {
+    "1": {
+      "AppTests": 8,
+      "LineflowEditorTests": 3,
+      "TerminalDisplayTests": 39,
+      "TerminalProcessingTests": 4
+    },
+    "1.25": {
+      "AppTests": 8,
+      "LineflowEditorTests": 3,
+      "TerminalDisplayTests": 39,
+      "TerminalProcessingTests": 4
+    },
+    "1.5": {
+      "AppTests": 8,
+      "LineflowEditorTests": 3,
+      "TerminalDisplayTests": 39,
+      "TerminalProcessingTests": 4
+    },
+    "2": {
+      "AppTests": 8,
+      "LineflowEditorTests": 3,
+      "TerminalDisplayTests": 39,
+      "TerminalProcessingTests": 4
+    },
+    "Extra": {
+      "AppTests": 8,
+      "CodeflowEditorTests": 3
+    }
+  },
+  "columns": [
+    "widthPx",
+    "heightPx",
+    "sha256"
+  ],
+  "captures": {
+    "1": {
+      "ApplicationIcon.png": [
+        64,
+        64,
+        "62a0da3594322ef1b098d868b33f96ee72145b7737ac272e9e65731ad6044e58"
+      ],
+      "ApplicationSettings.png": [
+        1280,
+        800,
+        "d2056d2a11149816310d2fe273f4e395d2e2734af6e0f1623b5cac0ad5d8df12"
+      ],
+      "Base64Codec.png": [
+        1100,
+        760,
+        "d9432d25e9320b89478eeb42a35e715d905385d87d070643276b162cb5be683f"
+      ],
+      "CommandsDark.png": [
+        812,
+        1024,
+        "e61dc61f4b45f9ae4bc14daf4dfc24f14629180188c8f08a20130944202cdc20"
+      ],
+      "CommandsLight.png": [
+        812,
+        1024,
+        "31093f0b6d5c1edf5e4c7f188495e5f957549b3d1f004f79f6754b7053279758"
+      ],
+      "Compress.png": [
+        1100,
+        760,
+        "70adbbf28ee4b19d688b0f6a0339558a3be3c69ffef496b743fcbc5fd724aab3"
+      ],
+      "console.png": [
+        1280,
+        800,
+        "51e2790f6b6438e148237f054c6a4b9f51047e48cb9ab7f3a20a2bdf06680949"
+      ],
+      "consoleDark.png": [
+        1280,
+        800,
+        "9eb0dfaa9c2f7ea523ec65732165b950618825e0c3767f6570786b2e3b7d264b"
+      ],
+      "consoleLight.png": [
+        1280,
+        800,
+        "51e2790f6b6438e148237f054c6a4b9f51047e48cb9ab7f3a20a2bdf06680949"
+      ],
+      "Dragging.png": [
+        1100,
+        760,
+        "d9dbe886607f9c73f14a0448556fd364b5ba7ac44c45e9e1d4559b679cae5a92"
+      ],
+      "Editor.png": [
+        1100,
+        760,
+        "5b34779a399f8d9b0d9a3521145c1565d5bf74770eb3979431661770e724d745"
+      ],
+      "Flipped.png": [
+        1100,
+        760,
+        "95d22bf8e0b30fff0f2a10cfc5257b54c1de650771ee3af82f58df38f82e2478"
+      ],
+      "Framer.png": [
+        1100,
+        760,
+        "7427423231a5ad3e2cb2ae120a1b271cc095a98c5eb65e770200c474ed1bacfb"
+      ],
+      "HexCodec.png": [
+        1100,
+        760,
+        "9ca34860cf1c47fe10dcf37c913c6b8de116e2288c625788221ecec4e3b078a5"
+      ],
+      "MainWindow.png": [
+        1000,
+        650,
+        "95861fd420978b73528845b203b35effc9a4f1aecda7191767367645f1339ef0"
+      ],
+      "OverflowMenu.png": [
+        174,
+        198,
+        "6509975205ac06e4bbce5510212060c69229bc4c45bd75bced54dca204d2cd46"
+      ],
+      "OverflowStrip.png": [
+        680,
+        420,
+        "7511480e2895668ed0a40f298f8a205767aab10d008bbfd7f3aceaecde95b11d"
+      ],
+      "Paired.png": [
+        1100,
+        760,
+        "c08b658f4ea198f0e7a3b8b3ee833f58d93050aa3154001bad6b4a36f95842cf"
+      ],
+      "PatternFramer.png": [
+        1100,
+        760,
+        "03bcb40436c42ab45865e36b17dbac4874e1d44336ae65aae578885e33746c2e"
+      ],
+      "PluginWindow.png": [
+        1000,
+        720,
+        "5bb81fe9daf628eb0f08e6253c9332fe356d347c4a8e0b033509e5b2792ad283"
+      ],
+      "ProcessorSelector.png": [
+        598,
+        360,
+        "bb43f8582b5157a49c98fbabbd526ae55ec77a4ee75c8c3a4f4eb0ed55e0f763"
+      ],
+      "serial.png": [
+        1280,
+        800,
+        "3d27e29119158bcb6532a6b3e92a478be23159ab60b6d4c40952051ebcc4f353"
+      ],
+      "serialDark.png": [
+        1280,
+        800,
+        "17a69db7dc0404b2ddd48b24aad4daed722b267db5854529410202bb8457eaf7"
+      ],
+      "serialLight.png": [
+        1280,
+        800,
+        "3d27e29119158bcb6532a6b3e92a478be23159ab60b6d4c40952051ebcc4f353"
+      ],
+      "socket.png": [
+        1280,
+        800,
+        "be893881e3813c4f3214a0aab2eb925d6cb478cc240a60dfa30589a8cd4e33d7"
+      ],
+      "socketDark.png": [
+        1280,
+        800,
+        "4c588dd358767bac246e4e1c485ec3005efb4549934feff673b409243c0b8a68"
+      ],
+      "socketLight.png": [
+        1280,
+        800,
+        "be893881e3813c4f3214a0aab2eb925d6cb478cc240a60dfa30589a8cd4e33d7"
+      ],
+      "TabContextMenu.png": [
+        1280,
+        800,
+        "83dbb7baacf94424271aa6a1c633809a57748d918567675a5e8554c1f6b78d2e"
+      ],
+      "TerminalMenu.png": [
+        1280,
+        800,
+        "bf1c6072add7b0446c4fb0d760a859b1c73142e006e624e07b197a8ae816554f"
+      ],
+      "TerminalProcessing.png": [
+        1100,
+        650,
+        "f25914c2d2f3f9522e3f13ca9ef8c7f3822bfa04097e0c01c30bf00b2a8b58bc"
+      ],
+      "TimedFramer.png": [
+        1100,
+        760,
+        "be7715bced18b0a0df7c88cd18f314433b6bca1e38e5d42dbe21bf9bdd5d4b50"
+      ],
+      "Timestamp.png": [
+        1100,
+        760,
+        "4713a85308bb5f8852cf88751c80f8e11cc138979432aaa087187fe16357077b"
+      ],
+      "TimestampColors.png": [
+        1100,
+        760,
+        "60a31da6ed7e9cdff061e9c079269873732f1944b476bebbfe8b2d9c76bbdf2b"
+      ],
+      "Type-Console.png": [
+        1100,
+        760,
+        "a5947682ba8212bdfbd1f9bea5ce8e78a4ee671f149d8d7b6bf03dc303202f46"
+      ],
+      "Type-Serial.png": [
+        1100,
+        760,
+        "0bd9ad33fe7d59a24b461aca2943116cdb8f4946b50ac75b49f733148cadfd33"
+      ],
+      "Type-Socket.png": [
+        1100,
+        760,
+        "89310fae0b2bc40caa2272e9685c6bb861cde33deea62d2bb30d8c42f78022d1"
+      ],
+      "Uncompress.png": [
+        1100,
+        760,
+        "7910d2c4ba4aa8f87d3998cb0256bb0f56dbcadc6d5363b8945ea75aed801570"
+      ],
+      "Welcome.png": [
+        1000,
+        650,
+        "95861fd420978b73528845b203b35effc9a4f1aecda7191767367645f1339ef0"
+      ]
+    },
+    "1.25": {
+      "ApplicationIcon.png": [
+        80,
+        80,
+        "3b58b113342b58ab5e3abcbebbd846f6f6a7c1a183a00608035eb133156aa437"
+      ],
+      "ApplicationSettings.png": [
+        1600,
+        1000,
+        "5e65a0e464e41a29154a0dca364c5d956b1209a967319700dfdca8dc2e2dd2bf"
+      ],
+      "Base64Codec.png": [
+        1375,
+        950,
+        "39bbab13ed42beba689790e8ecc4ec44398977ddb1ec6744824bc382fb7c2e69"
+      ],
+      "CommandsDark.png": [
+        1015,
+        1280,
+        "db9a697784a42772f56d5eb7d2f6982e4fd799c6b19a7255ca2ae2a5e66285dd"
+      ],
+      "CommandsLight.png": [
+        1015,
+        1280,
+        "67eeb1aba3b6fbf875fb789bd4aa4d36b38a2bb313ae7f9e7575b6b36630fb1c"
+      ],
+      "Compress.png": [
+        1375,
+        950,
+        "dc16091455572ed8eb329b235975c7d83facbac7b18e414439d89b7915d616aa"
+      ],
+      "console.png": [
+        1600,
+        1000,
+        "6f1123ebb41ca462e7bfbe585d430991cefe05a52f32e16f9ac83414e0fb287f"
+      ],
+      "consoleDark.png": [
+        1600,
+        1000,
+        "a7699593e414dbd8ad6a78dd7d8967239c52a4b9600a9a52db05fa5f7aaed66d"
+      ],
+      "consoleLight.png": [
+        1600,
+        1000,
+        "8417a485d17fd89d15d934d87747394744666f26a61e81a3e032af755112b1a9"
+      ],
+      "Dragging.png": [
+        1375,
+        950,
+        "4b52f07deaa3166c924bd9945fceb51bd13b268324403db4e7db63fded9fb146"
+      ],
+      "Editor.png": [
+        1375,
+        950,
+        "c5dafbca8d74b1e9c9cb3c3968b49428287d79aa571d66a76a2e6fe1591f20ec"
+      ],
+      "Flipped.png": [
+        1375,
+        950,
+        "d5b8c6bf5e574e430a0d5067cd295a2cfc8506cc65cbe9e9e4314c4d99ee14b9"
+      ],
+      "Framer.png": [
+        1375,
+        950,
+        "427fa64c2a80907e0f34532a1204e974e3745f94ca1a58a8444397735b73f715"
+      ],
+      "HexCodec.png": [
+        1375,
+        950,
+        "96294ee5e443454dff20ddaafb47c00f0db45c7ceb21091d2c227e9e6bfc581f"
+      ],
+      "MainWindow.png": [
+        1250,
+        813,
+        "0c52d1d85ba44c7bc291e0a5670e4c1f6182d1728eb0350964076957f5d86ff7"
+      ],
+      "OverflowMenu.png": [
+        219,
+        248,
+        "bc66cc41d07f264943fdbf1ba10ab957689dee1ef1bca1aa4ce7d13b811ad456"
+      ],
+      "OverflowStrip.png": [
+        850,
+        525,
+        "9828c496228ffee3541c250993aad61c64fb5e7389924da1092d744971ccd30d"
+      ],
+      "Paired.png": [
+        1375,
+        950,
+        "2e9ce4add58e929af4c823cca7099e99cc8d191ae971c9e16335859f3963c501"
+      ],
+      "PatternFramer.png": [
+        1375,
+        950,
+        "16e02e88e7888d2787af326f86c903befdba6bc79d7786a747558ec2934f14ea"
+      ],
+      "PluginWindow.png": [
+        1250,
+        900,
+        "e4218715c48558f268a7e69b4fa5ad4e4c59b5c2f404b74f8f2ab3201ebf160c"
+      ],
+      "ProcessorSelector.png": [
+        748,
+        450,
+        "bd0b9b957f1b3501214eba0e4f99ca8b00456154931d0f7466891b9ab4144a2b"
+      ],
+      "serial.png": [
+        1600,
+        1000,
+        "98d786c809f29e0101059751fd3f5dbd366027fa27ec9ed9d4119f7f86cf82a5"
+      ],
+      "serialDark.png": [
+        1600,
+        1000,
+        "0d7ef6758c4d650509dff5317c3a05f9eb8abc3f2728df5802b225e5c6e6d0c8"
+      ],
+      "serialLight.png": [
+        1600,
+        1000,
+        "aab0df1bc522bbd942685eaa117a89f53a9c62b94052e43f05abf0aceac1a339"
+      ],
+      "socket.png": [
+        1600,
+        1000,
+        "f9443f850dc2b772dcd922dd9bb59265025b08e69540f5613f9240e6bd43bb62"
+      ],
+      "socketDark.png": [
+        1600,
+        1000,
+        "427699c254a4c4353d90686aefaf3cda602390268f66de21dd480b3df219ed93"
+      ],
+      "socketLight.png": [
+        1600,
+        1000,
+        "c230c78f9b1fc350de8fe8862f2391397ec83356544124cb89d7eb26e97a2190"
+      ],
+      "TabContextMenu.png": [
+        1600,
+        1000,
+        "f866ae141227f1421d8277dc7f75ddd641bf1526e29c5c975fe2b1adcbc30223"
+      ],
+      "TerminalMenu.png": [
+        1600,
+        1000,
+        "a4758d582dda1c326e7d6579f9bec5bad6e6ba7559bc30e1143fed434c81ed2e"
+      ],
+      "TerminalProcessing.png": [
+        1375,
+        813,
+        "eefa9a114e25370ba347575091c20db231bf872eff11b50b0b29c92e2f66bec2"
+      ],
+      "TimedFramer.png": [
+        1375,
+        950,
+        "a0d6afc859286b26056fcfdf715ce1e333802024483b21d69b544fb363881c39"
+      ],
+      "Timestamp.png": [
+        1375,
+        950,
+        "2d93e66318ac0b8ed1b617be43273f98bcb381fb81d355542eae84795249cd94"
+      ],
+      "TimestampColors.png": [
+        1375,
+        950,
+        "af7affc4788f6ab54f7d3a3b1449174b2cf23705011038e98558c1bfb1af64c1"
+      ],
+      "Type-Console.png": [
+        1375,
+        950,
+        "1eb7f435ebd518e74d687160da62778d59225d82aeb0508ade85655ad47dc13b"
+      ],
+      "Type-Serial.png": [
+        1375,
+        950,
+        "fe74d791ef0a36b46eb2e9c0246a3af2f5290b230af54596427f79b1cb481de2"
+      ],
+      "Type-Socket.png": [
+        1375,
+        950,
+        "ea6050cdc6124142d090d3f66d93096bf5fb1b44007ec47e1933c3ecd97f093f"
+      ],
+      "Uncompress.png": [
+        1375,
+        950,
+        "0e125782f5bdc9720db2e5d50d5f268acf5853577805030348ae3e0d2feb70b2"
+      ],
+      "Welcome.png": [
+        1250,
+        813,
+        "0c52d1d85ba44c7bc291e0a5670e4c1f6182d1728eb0350964076957f5d86ff7"
+      ]
+    },
+    "1.5": {
+      "ApplicationIcon.png": [
+        96,
+        96,
+        "0afeeb126e42441f534f49692a97fa48106168051dda93e1a737e2e499573833"
+      ],
+      "ApplicationSettings.png": [
+        1920,
+        1200,
+        "6b7ccafe9bddc269e651d01a62b980580e3fc132919a47d88b692638f4d28b09"
+      ],
+      "Base64Codec.png": [
+        1650,
+        1140,
+        "961753032ce905a090484995368e762ea1504477e65cc46ec612675045d91b42"
+      ],
+      "CommandsDark.png": [
+        1218,
+        1536,
+        "16788cfbf94f2b675d9a4677684c7de9e6313562fb951cde23c871a55c03d3f8"
+      ],
+      "CommandsLight.png": [
+        1218,
+        1536,
+        "f27fe8bcbd739ed17858169aa90687d59b74b0c9922dda21c4c3611ad5853ec8"
+      ],
+      "Compress.png": [
+        1650,
+        1140,
+        "9d0bc96dda2affc27a3275b09bb7e05daeb1b897594c2dec6c1d1df64f2becf8"
+      ],
+      "console.png": [
+        1920,
+        1200,
+        "406b440007d539c92d97a1da8f42a4fe6ec10f4d462dd05ecefa29932094787f"
+      ],
+      "consoleDark.png": [
+        1920,
+        1200,
+        "622b27dd4fe53b4555c1cfaccb86aedf41441de09be05d651351976da2b61f33"
+      ],
+      "consoleLight.png": [
+        1920,
+        1200,
+        "c82b17e94de12e03ddfa3b27c9851938936f15470df59d9517b7d185b91bf9d4"
+      ],
+      "Dragging.png": [
+        1650,
+        1140,
+        "138c65de5b273eccf46797c56fa5de06c7201ff04f6d52cc57e1fb786362040f"
+      ],
+      "Editor.png": [
+        1650,
+        1140,
+        "28ff7ff4b65148dd84ed127545c4b3f0e0c623786f15f2eaf31539cbd5bd2ef9"
+      ],
+      "Flipped.png": [
+        1650,
+        1140,
+        "3fecf6ecf22c543ac975fd3374027e59103a150c187460ded6e2b0d8d4802e3b"
+      ],
+      "Framer.png": [
+        1650,
+        1140,
+        "4570c1a9448adbdecce2accbdc84fecec801a345efd0add13600d9a2d6e590e6"
+      ],
+      "HexCodec.png": [
+        1650,
+        1140,
+        "11695703433a3919982823cca1ae86d85075945ea60be68fcb826a2d05fe013f"
+      ],
+      "MainWindow.png": [
+        1500,
+        975,
+        "d20b3de3193f77ef1df7525386e78b8cbe93a77dc1661b8753ee852263d4be27"
+      ],
+      "OverflowMenu.png": [
+        263,
+        297,
+        "ab22356de8d3a198d9ae7bcb0627860a1fca1c0fe5e196585c6a5c5860407c03"
+      ],
+      "OverflowStrip.png": [
+        1020,
+        630,
+        "558099ff9f8db41dd3142414095eb89f3d9f09ec479fa59a4276c1e7408b4452"
+      ],
+      "Paired.png": [
+        1650,
+        1140,
+        "08b333e11c8fbcb376b9a44ac18c4e7763054e7a2c8da07f5e0726df63c7644d"
+      ],
+      "PatternFramer.png": [
+        1650,
+        1140,
+        "7874ccffbbaa0fba1aba6d6fbdfbf597c846ce88c2d6856671dcb5f7e17739f5"
+      ],
+      "PluginWindow.png": [
+        1500,
+        936,
+        "03d7223b9eb3275a5d5cd7232cf7fc2eeb2faf6c6076e7e776bce1306fa4c008"
+      ],
+      "ProcessorSelector.png": [
+        897,
+        540,
+        "03a1a499e33481daf86a8246e98ec7605c78aabc8d4a25a3398954005cc72e1e"
+      ],
+      "serial.png": [
+        1920,
+        1200,
+        "13451a12f6379728cd76c66b0bebed517533630d5bd6722365b5e94af4b6d4d0"
+      ],
+      "serialDark.png": [
+        1920,
+        1200,
+        "f6aa2c75ab03f9d1a8d13fe8cde507a3e21667fe2c89374809042c3d4dac2ab2"
+      ],
+      "serialLight.png": [
+        1920,
+        1200,
+        "b9f50a8227020e35c1238e6488c1d6ebefb32ee055366190b6952aa0eb70cccd"
+      ],
+      "socket.png": [
+        1920,
+        1200,
+        "678bc5b0f3d8481c0e4a28fe5c6b449a871bf79c5f602d323082147c1737c2a8"
+      ],
+      "socketDark.png": [
+        1920,
+        1200,
+        "33bf766a7bc31c29394a70620ca57c884cb52545c25a8e895a4c643d541825a7"
+      ],
+      "socketLight.png": [
+        1920,
+        1200,
+        "180a18d86fbcdcf90c66e1495b4d9fc760e32a60e40bcd6a15f8aa836a60d486"
+      ],
+      "TabContextMenu.png": [
+        1920,
+        1200,
+        "7e2d6634ecd523d3ad2d6242b18a7533f5a101d8d2b085448754364e3ac98e83"
+      ],
+      "TerminalMenu.png": [
+        1920,
+        1200,
+        "6531b61b32c6c7165c336c40c4c020d58125e442df53ff75d813eee958f6cf41"
+      ],
+      "TerminalProcessing.png": [
+        1650,
+        975,
+        "ec781caa4e08fa02bb3c7a3739b891c4e07ec45edaa0e7c7f3256e573a24d24e"
+      ],
+      "TimedFramer.png": [
+        1650,
+        1140,
+        "7ac74c79a2c3aaca3deb0f53b8204468881c58ed5f0b7c6a444fa757a1ed7e25"
+      ],
+      "Timestamp.png": [
+        1650,
+        1140,
+        "bb4ce970291243a2019890be0e5a996c5e015d9ddf121b018b2f6480baa88642"
+      ],
+      "TimestampColors.png": [
+        1650,
+        1140,
+        "4001e2a55121d1b217a9da955a9732fdfa9e5c73e84dcef3217427144b1948d9"
+      ],
+      "Type-Console.png": [
+        1650,
+        1001,
+        "699fb4bd3692b834ea6ee84a541129d2f7f2200f50378d946d6eea8df44e33f7"
+      ],
+      "Type-Serial.png": [
+        1650,
+        1001,
+        "f8af275d94e3e4ff1e8a1b56a9bcd11908d0c0d0e7dbbdebe79d04bc1b8b6c28"
+      ],
+      "Type-Socket.png": [
+        1650,
+        1001,
+        "30c3680427c849522be100af2ad03a5df10e62dfd408cdb9760e998802460510"
+      ],
+      "Uncompress.png": [
+        1650,
+        1140,
+        "ad0f4eac8386f3651a5f57893a6613de392da3baffdb7b58225b96f1f3a56713"
+      ],
+      "Welcome.png": [
+        1500,
+        975,
+        "d20b3de3193f77ef1df7525386e78b8cbe93a77dc1661b8753ee852263d4be27"
+      ]
+    },
+    "2": {
+      "ApplicationIcon.png": [
+        128,
+        128,
+        "02b244e05fb9cb7dd6f058f2db5a57bba72213378696790603a85f34c496ebd6"
+      ],
+      "ApplicationSettings.png": [
+        2560,
+        1600,
+        "2641c1db3d9640703ad60e79a675f464d91e7cdb853bbba972f1d0c1e7296e62"
+      ],
+      "Base64Codec2x.png": [
+        2200,
+        1520,
+        "4eb079ea4a5d6383974a489696c769844c9ac830df9ddcb61256c896bee9a38d"
+      ],
+      "CommandsDark.png": [
+        1624,
+        2048,
+        "8f21a04c1320335a36d3875b19b2fe10526709d0a152fd9c19d3ed4b2d459f7c"
+      ],
+      "CommandsLight.png": [
+        1624,
+        2048,
+        "8b282034666490c043d06c263285640e90e1b91df79f6b37390af28a647e281e"
+      ],
+      "Compress.png": [
+        2200,
+        1520,
+        "f0e89ec0edb46c16231d8ab9b1833f1e2b43aa40da7c542ed4cb531b4b2abd40"
+      ],
+      "console.png": [
+        2560,
+        1600,
+        "39708587279396dc5804f0a3a7b55cb01c6c0e96da4fc5eebcc928aa72dbe855"
+      ],
+      "consoleDark.png": [
+        2560,
+        1600,
+        "cbb4c1daa578016dbdf5f8d6a5e9949d827ce9cdb5b3067f720f204eb820394f"
+      ],
+      "consoleLight.png": [
+        2560,
+        1600,
+        "0e8273a5ff0e0416f61a696a170459b22f380e014896672f30c559643c44cead"
+      ],
+      "Dragging2x.png": [
+        2200,
+        1520,
+        "b5a48df781cc316dad759bb24ad729aace65eda7b0b3ebb84cb52fa84de43f14"
+      ],
+      "Editor2x.png": [
+        2200,
+        1520,
+        "84262253ed8ceafb4d0c99512b38a563a9e9c02ae42bfc52da322fd627000ebd"
+      ],
+      "Flipped2x.png": [
+        2200,
+        1520,
+        "afc56fb397e1429da82246455e759bb0a20a3c4d51090c5d640f75551dec3a92"
+      ],
+      "Framer2x.png": [
+        2200,
+        1520,
+        "ff2ea559d4c399af0bab7498ee0474408e649488f8326547a460ec94dff4379d"
+      ],
+      "HexCodec2x.png": [
+        2200,
+        1520,
+        "2278011df47504c0780be5e4a9c788c1cbbd1685305d7e5afb87d80cbd0ba06a"
+      ],
+      "MainWindow.png": [
+        2000,
+        1062,
+        "fc4ce3b825f96ec9a72918c10aa7ee0c32d6b95da02da75dfca42a8724150abf"
+      ],
+      "OverflowMenu.png": [
+        350,
+        396,
+        "9aa718e7fceb0961ce36b5ba0a03f3e912128e7039acd98cb72bc018fc728df0"
+      ],
+      "OverflowStrip.png": [
+        1360,
+        840,
+        "2cc4deb0a7068c3596e5c9173eb7edf96b3ef14c087c64d4b7c0317cb21fcfce"
+      ],
+      "Paired2x.png": [
+        2200,
+        1520,
+        "67dab31425cd2da3e734a38c92e6d49c065f0b2a79619a420a7a226801ed4dd2"
+      ],
+      "PatternFramer2x.png": [
+        2200,
+        1520,
+        "0949a8a01c559a63ab264faa24c3d2e20afac14222b0e1cf3b8edd40351d91aa"
+      ],
+      "PluginWindow.png": [
+        1824,
+        904,
+        "4595bf9161749314447a1b065c22c9e59e964a4f6268cf3797eaf4c82bb48952"
+      ],
+      "ProcessorSelector.png": [
+        1196,
+        720,
+        "dfd32893875a08e476779a42d61ea2dfdc8b569cde7854ebac39a13aa9185e89"
+      ],
+      "serial.png": [
+        2560,
+        1600,
+        "cc5ad9a320a6e653f8ddb06bbda4a687aca6d0fd1653f12ec835525783ff09ef"
+      ],
+      "serialDark.png": [
+        2560,
+        1600,
+        "14c7c3131c0d8da67db2d637227e19e6cc876d5a401b5d36ca18f7824dc3dd46"
+      ],
+      "serialLight.png": [
+        2560,
+        1600,
+        "de891baef8d58ee8bf67f09cfa46a9821d6dfbd579dab2d94485d8da1828328f"
+      ],
+      "socket.png": [
+        2560,
+        1600,
+        "b3b343bd157e8876b19137cf5f6c6c885366239b698f9c31474a143a7a069034"
+      ],
+      "socketDark.png": [
+        2560,
+        1600,
+        "19e95ce2585c056b090192ebdd3ee65503076104f025e590b810d8e9d97b3d05"
+      ],
+      "socketLight.png": [
+        2560,
+        1600,
+        "83b0cd68271a1341235b8cf9d9c9cd104c59f88be264ccca5b251d33e18c99ee"
+      ],
+      "TabContextMenu.png": [
+        2560,
+        1600,
+        "87e0d80f69441bf8cd6131dd1d2de7be9080e938e6d9c814afa09a395ed46282"
+      ],
+      "TerminalMenu.png": [
+        2560,
+        1600,
+        "4c752e40c9760e866188b3514d7a8dc10e2dbefd3ea485ea992152cbb1efb2f6"
+      ],
+      "TerminalProcessing.png": [
+        2200,
+        1300,
+        "88d825f1c001e4c0c81a6e60febc5b154e629dc87f15986befe40b41ff9d5899"
+      ],
+      "TimedFramer2x.png": [
+        2200,
+        1520,
+        "dbee5cd35fe16a994e23bce7c07f623d361b83e05bd9f728c7cfc47da955aa06"
+      ],
+      "Timestamp2x.png": [
+        2200,
+        1520,
+        "d002004b191ce449d756521edb914efb1e0a57cc095c2550ad83fb60276a00d5"
+      ],
+      "TimestampColors2x.png": [
+        2200,
+        1520,
+        "64a308a748a3f18a50ad48c3fcc0ef240801d2bcf7bb467d1617e4737f2e9b2f"
+      ],
+      "Type-Console.png": [
+        1920,
+        1000,
+        "906c3bded5170c9678e72aec30f231320d8fbb1dfe6da69b9187b07f27ebc47a"
+      ],
+      "Type-Serial.png": [
+        1920,
+        1000,
+        "6982d75406aca3cd8f3d90e25450b65575b12114428da5435381e44d47713bf2"
+      ],
+      "Type-Socket.png": [
+        1920,
+        1000,
+        "30643708fca54e3b217335c679d1d9c6d38314d1a7fecda679ea4589711f4234"
+      ],
+      "Uncompress.png": [
+        2200,
+        1520,
+        "8eb4c467d24c4044263fa78fa94595033c710346b85621a0659202029130b27f"
+      ],
+      "Welcome.png": [
+        2000,
+        1062,
+        "fc4ce3b825f96ec9a72918c10aa7ee0c32d6b95da02da75dfca42a8724150abf"
+      ]
+    },
+    "Extra": {
+      "Advanced.png": [
+        1100,
+        760,
+        "0aea773bbce88788b1ec79820d77966d43dad4cb07b1b7d607616bfc1aa9c823"
+      ],
+      "Appearance.png": [
+        1100,
+        760,
+        "3c8737cbc7dc00ab3f20df9d5281b8b085a5d411bafb55d13a39284542b63bd8"
+      ],
+      "AppliedNodeRemoval.png": [
+        1100,
+        760,
+        "56a1d7538c780472ebe4825d3eece3a3a58546cc8fd1753014fecf6acc54e06d"
+      ],
+      "Buffer.png": [
+        1100,
+        760,
+        "f1b0a871bece67e9ae152aa47c01130682caddc310aa09ed19cb41fbb75fc60b"
+      ],
+      "Buffered.png": [
+        1100,
+        760,
+        "bfb555fd8fce19aae5e8c17a579f02f4e9b0614d5cc84350fecab0cf44269f42"
+      ],
+      "CodeflowEditor-100.png": [
+        1180,
+        800,
+        "b1fb7317ab191cebb153829cb1e90b19b4fec7d932acfe028ae961d02f0a7433"
+      ],
+      "CodeflowEditor-Embedded-100.png": [
+        1180,
+        800,
+        "72f963fab5899fdf3397ab0ca4cfbef1301392a56b7a95f2bd1e501625c2987d"
+      ],
+      "CodeflowEditor-Execution-100.png": [
+        1180,
+        800,
+        "7ac28c1090df3ee5bea59fd0627d901e080b9ff63af0b12dea4f9433034356fd"
+      ],
+      "ConnectionRetry.png": [
+        1280,
+        800,
+        "3ffd0757f379fc9bf5b79afe46bccbfd39deb64328f092dd06bcc956fb67b572"
+      ],
+      "Favorites.png": [
+        1100,
+        760,
+        "f7ae36404ce3b96889baac5cb70786395a88b59f163c7a0946f799b7edd27e27"
+      ],
+      "FontPopup.png": [
+        1100,
+        760,
+        "ac1c07f698359ca14eeba8a861c8e266445747affe99ddc084232b87a0c270c1"
+      ],
+      "InplaceEditor.png": [
+        1100,
+        760,
+        "ee59c331f38067ebd9d4530d3ae539aca92b1669c2ca3bc2acc41ee563084d66"
+      ],
+      "Interactive.png": [
+        1100,
+        760,
+        "d04c2a7c04520eb6eb7c08c75b97843f248d9b47d99ad74d0ffb93e5ff9cbf05"
+      ],
+      "Lineflow.png": [
+        1100,
+        760,
+        "0d4db412172f1b6e815f7996b5930cbeb67b0d72e0cccc6ffcbc6b6f12fce2a7"
+      ],
+      "Reset.png": [
+        1100,
+        760,
+        "478de678c89d9f76ad7113e28f045296e6a3134346d50b6c437254d884da1ef7"
+      ],
+      "SessionPicker.png": [
+        1280,
+        800,
+        "458f841a4c712e166c35974f19850a150c57dfd7659336ba776d02a8133bf5ea"
+      ],
+      "Settings.png": [
+        1100,
+        760,
+        "f7ae36404ce3b96889baac5cb70786395a88b59f163c7a0946f799b7edd27e27"
+      ],
+      "Shortcuts.png": [
+        1100,
+        760,
+        "fcb92d737d1229c94f04d8bed8be86c99b2d34c9d5cb2bd01676490586379c3d"
+      ]
+    }
+  }
+}

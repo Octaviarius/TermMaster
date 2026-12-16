@@ -1063,8 +1063,8 @@ run the independent evaluations in phase 4.
   and confidence against each performance target. Keep hardware and external
   network tests opt-in.
 - [ ] **UI-52 Usability and first-module evaluation**
-  Repeat the four-scale visual matrix
-  and Python/C++ first-module comparison. With five unfamiliar participants,
-  require at least four correct predictions of Close view behavior and at least
-  four unaided Rx-only setups. Record scope errors, icon interpretation and fault
-  recovery separately. Keep participant-dependent checks open until observed.
+  - [x] Repeat the [four-scale visual matrix and Python/C++ first-module comparison](audit/interface-evaluation.md).
+  - [ ] Observe five unfamiliar participants using the [participant protocol](audit/interface-evaluation.md#participant-protocol).
+    Require at least four correct predictions of Close view behavior and at least
+    four unaided Rx-only setups. Record scope errors, icon interpretation and
+    fault recovery separately. Keep these checks open until observed.

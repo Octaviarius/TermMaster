@@ -11,6 +11,9 @@ Phase 2 results are recorded in [verification](verification.md#phase-2)
 and [application performance](../application-performance.md).
 Phase 3 [verification](verification.md#phase-3) includes the new
 [icon references](../iconography.md) and [dispatch measurements](benchmarks/Dispatch.json).
+Phase 4 records [performance and sustained load](integrated-performance.md)
+and [interface and first-module checks](interface-evaluation.md).
+The five-person study is pending.
 The original findings and screenshots describe the baseline. Use the
 [roadmap](../roadmap.md#audit-follow-up) for current implementation status.
 
