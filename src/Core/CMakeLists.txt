@@ -175,6 +175,7 @@ qt_add_library(${PROJECT_NAME} STATIC
     inc/Termaster/Core/Plugin/Plugin.h
     inc/Termaster/Core/Plugin/HostedPlugin.h
     inc/Termaster/Core/Plugin/PluginHost.h
+    inc/Termaster/Core/Plugin/TerminalRegistration.h
     inc/Termaster/Core/Terminal/SerialDevice.h
     inc/Termaster/Core/Terminal/ThreadedSerialDevice.h
     src/Terminal/ThreadedSerialDevice.cpp

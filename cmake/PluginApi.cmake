@@ -6,6 +6,7 @@ foreach(api_header IN ITEMS
     Plugin/Plugin.h
     Plugin/HostedPlugin.h
     Plugin/PluginHost.h
+    Plugin/TerminalRegistration.h
     Terminal/SerialDevice.h
     Processing/Processor.h
     Processing/SynchronousProcessor.h

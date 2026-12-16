@@ -1,3 +1,4 @@
+#include "../Plugin/TransportRegistrationChecks.h"
 #include "ConsolePlugin.h"
 
 #include <QAbstractItemView>
@@ -81,7 +82,7 @@ public:
     }
     void registerEditor(const QString& id, EditorFactory value) override
     {
-        if (editors.contains(id) || failRegistration == "editor")
+        if (editors.contains(id) || failRegistration == "editor" || failRegistration == id)
         {
             throw std::runtime_error("Synthetic editor collision");
         }
@@ -132,6 +133,10 @@ public:
     }
     void refreshTerminalActions() override
     {
+        if (failRegistration == "refresh")
+        {
+            throw std::runtime_error("Synthetic refresh failure");
+        }
     }
 };
 
@@ -139,6 +144,11 @@ class ConsolePluginTests final : public QObject
 {
     Q_OBJECT
 private slots:
+    void everyRegistrationCanRecover()
+    {
+        checkTransportRegistration<ConsolePlugin, FakeHost>();
+    }
+
     void lifecycleRetainsFactoriesUntilTypeRemoval()
     {
         FakeHost      host;

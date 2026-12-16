@@ -21,7 +21,7 @@ bool ConsolePlugin::startup(QString* error)
     {
         return true;
     }
-    if (!_editorsRegistered.isEmpty() || _typeRegistered || !_actionsRegistered.isEmpty())
+    if (!_registration.empty())
     {
         if (error)
         {
@@ -52,13 +52,13 @@ bool ConsolePlugin::startup(QString* error)
     }
     try
     {
-        _host->registerEditor("consoleEnvironment", [this](const QVariantMap&, QWidget* parent) {
+        _registration.addEditor(*_host, "consoleEnvironment", [this](const QVariantMap&, QWidget* parent) {
             auto editor = std::make_unique<EnvironmentEditor>(parent);
             _editors.removeIf([](const auto& item) { return item.isNull(); });
             _editors.append(editor.get());
             return editor;
         });
-        _editorsRegistered.append("consoleEnvironment");
+
         PluginHost::TerminalType type;
         type.id       = "console";
         type.title    = "Local console";
@@ -85,9 +85,10 @@ bool ConsolePlugin::startup(QString* error)
         type.settingsSchema        = schema.readAll();
         type.defaultSettingsSchema = defaultSchema.readAll();
         type.createDevice          = createConsoleDevice;
-        _host->registerTerminalType(std::move(type));
-        _typeRegistered = true;
+        _registration.addType(*_host, std::move(type));
         _registerActions();
+        _state = State::Running;
+        _host->refreshTerminalActions();
     }
     catch (const std::exception& exception)
     {
@@ -112,8 +113,6 @@ bool ConsolePlugin::startup(QString* error)
         }
         return false;
     }
-    _state = State::Running;
-    _host->refreshTerminalActions();
     return true;
 }
 bool ConsolePlugin::shutdown(QString* error)
@@ -123,24 +122,10 @@ bool ConsolePlugin::shutdown(QString* error)
         return true;
     }
     _state = State::Stopping;
-    if (_host && _typeRegistered && !_host->unregisterTerminalType("console", error))
+    if (_host && !_registration.clear(*_host, error))
     {
         _state = State::Failed;
         return false;
-    }
-    _typeRegistered = false;
-    if (_host)
-    {
-        while (!_actionsRegistered.isEmpty())
-        {
-            _host->unregisterAction(_actionsRegistered.last());
-            _actionsRegistered.removeLast();
-        }
-        while (!_editorsRegistered.isEmpty())
-        {
-            _host->unregisterEditor(_editorsRegistered.last());
-            _editorsRegistered.removeLast();
-        }
     }
     _editors.clear();
     _state = State::Stopped;
@@ -253,7 +238,7 @@ void ConsolePlugin::_registerActions()
                      "Refresh user environment and restart",   "settings",
                      "rotate-cw", Role::Additional                                                                             }
     };
-    _actionsRegistered.reserve(descriptions.size());
+
     for (const auto& item : descriptions)
     {
         PluginHost::Action action;
@@ -312,7 +297,6 @@ void ConsolePlugin::_registerActions()
                 _refreshEnvironment(true);
             }
         };
-        _host->registerAction(std::move(action));
-        _actionsRegistered.append(item.id);
+        _registration.addAction(*_host, std::move(action));
     }
 }

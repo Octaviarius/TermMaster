@@ -1,3 +1,4 @@
+#include "../Plugin/TransportRegistrationChecks.h"
 #include "SocketPlugin.h"
 
 #include <QTest>
@@ -75,7 +76,7 @@ public:
     }
     void registerEditor(const QString& id, EditorFactory value) override
     {
-        if (editors.contains(id) || failRegistration == "editor")
+        if (editors.contains(id) || failRegistration == "editor" || failRegistration == id)
         {
             throw std::runtime_error("Synthetic editor collision");
         }
@@ -130,6 +131,10 @@ public:
     }
     void refreshTerminalActions() override
     {
+        if (failRegistration == "refresh")
+        {
+            throw std::runtime_error("Synthetic refresh failure");
+        }
     }
 };
 
@@ -169,6 +174,11 @@ class SocketPluginTests final : public QObject
 {
     Q_OBJECT
 private slots:
+    void everyRegistrationCanRecover()
+    {
+        checkTransportRegistration<SocketPlugin, FakeHost>();
+    }
+
     void reconnectRevalidatesStateAndDispatchesInOrder()
     {
         FakeHost     host;
