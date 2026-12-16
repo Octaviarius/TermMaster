@@ -697,8 +697,12 @@ private:
         const int   lineHeight = qCeil(QFontMetricsF(display.font(), display.viewport()).height());
         const QRect strip(0, lineHeight, display.viewport()->width(), lineHeight);
         display.viewport()->render(&partial, strip.topLeft(), QRegion(strip));
-        const qreal dpr = full.devicePixelRatio();
-        const QRect pixels(0, qRound(strip.top() * dpr), qRound(strip.width() * dpr), qRound(strip.height() * dpr));
+        const qreal dpr    = full.devicePixelRatio();
+        // Round the two clip edges independently. At fractional scale the sum of
+        // rounded origin and height can include a pixel outside the rendered strip.
+        const int   top    = qRound(strip.top() * dpr);
+        const int   bottom = qRound((strip.bottom() + 1) * dpr);
+        const QRect pixels(0, top, qRound(strip.width() * dpr), bottom - top);
         QCOMPARE(partial.copy(pixels), full.copy(pixels));
     }
     Q_SLOT void synchronizedPresentationFinishesAfterTimeout()

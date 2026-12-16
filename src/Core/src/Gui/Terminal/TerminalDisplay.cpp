@@ -866,43 +866,52 @@ void TerminalDisplay::_afterInput(quint64 discarded, bool alternate, bool revers
 
 TerminalDisplay::CachedLine& TerminalDisplay::_layout(int index)
 {
-    auto&                         cached = _cache[index];
-    QVector<TerminalScreen::Cell> cells;
-    quint64                       revision;
-    // Source spans are cheap index metadata. Materialize only the horizontal
-    // viewport, even when a logical line joins a long soft-wrapped history.
-    const int firstColumn = std::max(0, horizontalScrollBar()->value() - 1);
-    const int lastColumn  = firstColumn + _terminalSize.width() + 3;
-    revision              = qHashMulti(size_t(0), firstColumn, lastColumn);
-    int visualColumn      = 0;
-    int layoutColumn      = firstColumn;
-    for (const auto& span : _visualRows[index].spans)
-    {
-        const int start = std::max(firstColumn, visualColumn);
-        const int end   = std::min(lastColumn, visualColumn + span.count);
-        if (start < end)
+    auto&       cached       = _cache[index];
+    const int   firstColumn  = std::max(0, horizontalScrollBar()->value() - 1);
+    const int   lastColumn   = firstColumn + _terminalSize.width() + 3;
+    const auto& spans        = _visualRows.at(index).spans;
+    auto        visitVisible = [&](auto visit) {
+        int visualColumn = 0;
+        for (const auto& span : spans)
         {
-            const auto& source = _screen.lines()[span.row];
-            revision           = qHashMulti(revision, source.revision, span.row, span.column, start, end);
-            if (cells.isEmpty())
+            const int start = std::max(firstColumn, visualColumn);
+            const int end   = std::min(lastColumn, visualColumn + span.count);
+            if (start < end)
             {
-                layoutColumn = start;
+                visit(span, start, end, visualColumn);
             }
-            for (int column = start; column < end; ++column)
+            visualColumn += span.count;
+            if (visualColumn >= lastColumn)
             {
-                cells.append(source.cells[span.column + column - visualColumn]);
+                break;
             }
         }
-        visualColumn += span.count;
-        if (visualColumn >= lastColumn)
-        {
-            break;
-        }
-    }
+    };
+
+    // Check source revisions before allocating or copying visible cells.
+    quint64 revision = qHashMulti(size_t(0), firstColumn, lastColumn);
+    visitVisible([&](const auto& span, int start, int end, int) {
+        revision = qHashMulti(revision, _screen.lines().at(span.row).revision, span.row, span.column, start, end);
+    });
     if (cached.revision == revision)
     {
         return cached;
     }
+
+    QVector<TerminalScreen::Cell> cells;
+    cells.reserve(lastColumn - firstColumn);
+    int layoutColumn = firstColumn;
+    visitVisible([&](const auto& span, int start, int end, int visualColumn) {
+        const auto& source = _screen.lines().at(span.row);
+        if (cells.isEmpty())
+        {
+            layoutColumn = start;
+        }
+        for (int column = start; column < end; ++column)
+        {
+            cells.append(source.cells[span.column + column - visualColumn]);
+        }
+    });
     cached.runs.clear();
     cached.blinking = false;
     for (int column = 0; column < cells.size();)

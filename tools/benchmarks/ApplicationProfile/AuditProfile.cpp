@@ -5,6 +5,7 @@
 #include <QDialog>
 #include <QElapsedTimer>
 #include <QFile>
+#include <QImage>
 #include <QJsonArray>
 #include <QJsonDocument>
 #include <QJsonObject>
@@ -12,6 +13,7 @@
 #include <QMenu>
 #include <QMenuBar>
 #include <QProcess>
+#include <QScrollBar>
 #include <QTabWidget>
 #include <QTemporaryDir>
 #include <QTimer>
@@ -269,6 +271,39 @@ void exercise(App& app, const Path& file, QJsonObject& report)
     QString error;
     auto&   window = app.mainWindow();
     window.resize(1100, 760);
+    const auto layoutCapture = qEnvironmentVariable("TERMASTER_AUDIT_LAYOUT");
+    if (!layoutCapture.isEmpty())
+    {
+        TerminalDisplay display;
+        display.resize(1100, 760);
+        display.show();
+        display.clearFocus();
+        display.receive(QByteArray("\x1b[?25l")
+                        + QByteArray("Sample \x1b[31mred\x1b[0m \xe7\x95\x8c e\xcc\x81 "
+                                     "abcdefghijklmnopqrstuvwxyz0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZ\r\n")
+                              .repeated(200));
+        QApplication::processEvents();
+        auto* viewport = display.viewport();
+        auto  image    = viewport->grab().toImage();
+        for (bool miss : {false, true})
+        {
+            auto* bar = display.verticalScrollBar();
+            check(bar->maximum() > display.terminalSize().height());
+            const auto start = cpu();
+            for (int i = 0; i < 400; ++i)
+            {
+                if (miss)
+                {
+                    bar->setValue(i % 2 ? bar->maximum() : 0);
+                }
+                viewport->render(&image);
+            }
+            report.insert(miss ? "missCpuMs" : "warmCpuMs", cpu() - start);
+        }
+        display.selectAll();
+        check(viewport->grab().save(layoutCapture));
+        return;
+    }
     check(app.createWorkspace(file, "Audit", &error), error);
     if (qEnvironmentVariableIsSet("TERMASTER_AUDIT_CATALOG"))
     {

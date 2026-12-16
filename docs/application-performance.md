@@ -951,3 +951,16 @@ p95 was 8.70 ms. Across turns heartbeat p95 was 10.01 ms (max 32.62).
 (11.11 s) and 91.5% of the original direct run (10.60 s).
 This isolates owner dispatch from physical transport. Screen, display and
 threaded device tests passed including replies and callback teardown.
+
+## PERF-47 · check terminal layout revisions before copying cells
+
+AuditProfile with TERMASTER_AUDIT_LAYOUT set to an output PNG measures 400
+warm viewport renders followed by 400 alternating scroll positions. Checking
+span revisions before assembly reduced default 100% CPU time from 156 to
+63 ms warm and 266 to 188 ms on misses. Warm improvements at 125%, 150% and
+200% were 5%, 8% and 4%. No measured miss cost increased. These single runs
+use coarse process CPU ticks. The 20% target applies to the default workload.
+All four native captures matched byte for byte. TerminalDisplayTests passed
+39/39 on each scale both native and offscreen after rounding physical clip
+edges independently. Earlier Windows clipboard reads intermittently returned
+empty strings. No clipboard behavior was changed.
