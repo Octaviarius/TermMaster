@@ -143,3 +143,14 @@ favorites. Reset tooltips describe the active override and inherited value.
 Four editor, settings and favorites suites and focused App checks passed.
 Native duplicate-name and catalog captures were inspected. No persistence
 format or inheritance behavior changed.
+
+## UI-50 · order recent shortcuts and support keyboard tab overflow
+
+The shortcut table sorts numeric command suffixes and labels ten recent
+workspace and ten session slots independently of history contents. Close
+uses a 24×20 target around the same 16×16 icon. Tab can focus the overflow
+button. Space, Down or Enter opens its menu and selection focuses the page.
+Native Windows checked edge clicks on a fully visible inactive tab and
+keyboard selection at widths 420, 680, 960 and 1280 at 100/125/150/200%.
+The narrow fixture uses compact captions beside the Fusion scroll controls.
+Offscreen tests passed. Shortcut and overflow captures were inspected.

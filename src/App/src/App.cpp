@@ -823,7 +823,7 @@ void App::_setupActions()
     for (std::size_t index = 0; index < _data->recentWorkspaces.size(); ++index)
     {
         auto* action                   = _addAction(QString("Workspace.Recent.%1").arg(index + 1),
-                                                    {},
+                                                    tr("Open recent workspace %1").arg(index + 1),
                                                     {},
                                                     {},
                                                     "file/recentWorkspaces",
@@ -837,7 +837,7 @@ void App::_setupActions()
             }
         });
         _data->recentSessions[index] = _addAction(QString("Session.Recent.%1").arg(index + 1),
-                                                  {},
+                                                  tr("Open recent session %1").arg(index + 1),
                                                   {},
                                                   {},
                                                   "session/recentSessions",

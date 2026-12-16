@@ -1032,7 +1032,7 @@ run the independent evaluations in phase 4.
   After PERF-49, add directory hints, a Favorites
   heading and reset scope. Preserve UUID selection, empty favorites, unavailable
   IDs and inherited values outside the active layer.
-- [ ] **UI-50 Shortcut ordering and keyboard navigation** (P2 · UX-07)
+- [x] **UI-50 Shortcut ordering and keyboard navigation** (P2 · UX-07)
   Label and naturally order all ten shortcut slots.
   Verify Close hit areas and keyboard focus on all four overflow fixtures.
 - [ ] **ICONS-3 Icon meaning and disabled visibility** (P2 · IC-01, IC-02, IC-03)
