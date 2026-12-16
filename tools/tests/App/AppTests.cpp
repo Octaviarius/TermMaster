@@ -4375,7 +4375,7 @@ content:
                                   "Local echo",
                                   "Wrap lines",
                                   "Settings..."}));
-            QVERIFY(!visible.contains("Close"));
+            QVERIFY(!visible.contains("Close view"));
             QTRY_COMPARE(_app.pluginHost().selectedDevice(type)->state(), SerialDevice::State::Closed);
             const auto capture = qEnvironmentVariable("TERMASTER_CONTROLS_CAPTURE");
             if (!capture.isEmpty())
@@ -4441,6 +4441,8 @@ content:
         QVERIFY(menu);
         QCOMPARE(_app.selectedTerminal(), terminalIds.at(0));
         QVERIFY(_menuAction(menu, "Serial.Close"));
+        QVERIFY(_menuAction(menu, "Serial.Close")->text().startsWith("Close view"));
+        QVERIFY(_menuAction(menu, "Serial.Close")->toolTip().contains("reopens disconnected"));
         QVERIFY(!_menuAction(menu, "Serial.New"));
         QVERIFY(!_menuAction(menu, "Console.Environment.Refresh"));
         QVERIFY(menu->actions().indexOf(_menuAction(menu, "Terminal.Start"))
@@ -7118,6 +7120,10 @@ content:
         QTest::qWait(1200);
         QCOMPARE(unavailable->attempts.load(), 1);
         unavailable->available = true;
+        // A native popup or a different window can take focus during the retry interval.
+        _app.mainWindow().activateWindow();
+        QTRY_COMPARE(QApplication::activeWindow(), &_app.mainWindow());
+        QTRY_VERIFY(start->isEnabled());
         start->trigger();
         QTRY_COMPARE(available->attempts.load(), 2);
         QTRY_COMPARE(unavailable->attempts.load(), 2);
@@ -7249,6 +7255,8 @@ content:
         QVERIFY(_app.saveSession(&error));
         // A deliberately closed view must not retain an earlier connected snapshot.
         host.closeSelectedTerminal();
+        QVERIFY(!_app.terminalIds().contains(ids.last()));
+        QVERIFY(_app.session()->objects().contains(ids.last()));
         const auto file = _app.session()->filePath();
         QVERIFY(_app.closeWorkspace(&error));
         Settings persisted(file, {"termaster.session", "Termaster session"});
@@ -7261,6 +7269,7 @@ content:
         }
         QVERIFY(_app.openWorkspace(workspacePath, &error));
         QCOMPARE(probes.size(), 8);
+        QVERIFY(_app.terminalIds().contains(ids.last()));
         // Both the open terminal and the terminal awaiting retry retain connection intent.
         QTRY_VERIFY(_app.saveSession(&error) && _app.session()->objects().value(ids[0] + "/connected").toBool());
         QTRY_COMPARE(probes[4]->backendState.load(), SerialDevice::State::Open);

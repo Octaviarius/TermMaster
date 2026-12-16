@@ -243,7 +243,7 @@ void ConsolePlugin::_registerActions()
         Description {                     "Console.Start",        "Start", "connection",               "play",    Role::Connect},
         Description {                      "Console.Stop",         "Stop", "connection",             "square", Role::Disconnect},
         Description {                   "Console.Restart",      "Restart", "connection",          "rotate-cw",    Role::Restart},
-        Description {                     "Console.Close",        "Close", "management",                  "x",      Role::Close},
+        Description {                     "Console.Close",   "Close view", "management",                  "x",      Role::Close},
         Description {                     "Console.Clear", "Clear screen",     "output",             "eraser",      Role::Clear},
         Description {                  "Console.Settings",  "Settings...",   "settings", "sliders-horizontal",   Role::Settings},
         Description {       "Console.Environment.Refresh",

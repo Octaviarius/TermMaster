@@ -890,7 +890,7 @@ void App::_setupActions()
                                            {},
                                            "session",
                                            "session");
-    _data->closeSessionAction->setToolTip(tr("Close the current session"));
+    _data->closeSessionAction->setToolTip(tr("Save and close this session. It will not reopen automatically."));
     connect(_data->closeSessionAction, &QAction::triggered, this, [this] {
         QString error;
         if (!closeSession(&error))
@@ -958,6 +958,7 @@ void App::_setupActions()
                             "file",
                             "application");
     quit->setMenuRole(QAction::QuitRole);
+    quit->setToolTip(tr("Save and exit. Reopening the workspace restores the active session."));
     connect(quit, &QAction::triggered, _data->window.get(), &QWidget::close);
 
     _data->editing       = std::make_unique<EditActions>(*_data->window, commands(), *mainMenu().findMenu("/edit"));
