@@ -294,6 +294,66 @@ private slots:
         }
     }
 
+    void executionHelpRecovery_data()
+    {
+        QTest::addColumn<QString>("mode");
+        QTest::addColumn<QString>("body");
+        QTest::addColumn<QString>("diagnostic");
+
+        QTest::newRow("deadline") << QString("process")
+                                  << QString("import time\n        time.sleep(1)\n        return data")
+                                  << QString("deadline exceeded");
+        QTest::newRow("exception") << QString("embedded") << QString("raise ValueError('bad packet')")
+                                   << QString("bad packet");
+    }
+
+    void executionHelpRecovery()
+    {
+        QFETCH(QString, mode);
+        QFETCH(QString, body);
+        QFETCH(QString, diagnostic);
+
+        QVariantMap options {
+            {"executionMode", mode}
+        };
+        if (mode == "process")
+        {
+            options.insert("timeoutMs", 150);
+        }
+
+        Fixture fixture;
+        {
+            const auto prepared = fixture.prepare(source(body), options);
+            if (!prepared && mode == "embedded" && fixture.error.contains("unavailable in this build"))
+            {
+                QSKIP("Optional embedded runtime was not built");
+            }
+            QVERIFY2(prepared, qPrintable(fixture.error));
+            auto processor = fixture.instantiate(prepared);
+            QVERIFY2(processor, qPrintable(fixture.error));
+
+            const auto failed = invoke(*processor, "hello");
+            QVERIFY(failed->completed);
+            QVERIFY(failed->outputs.isEmpty());
+            QVERIFY2(failed->error.contains(diagnostic), qPrintable(failed->error));
+
+            auto stopped = std::make_shared<bool>(false);
+            processor->cancel([stopped] { *stopped = true; });
+            QVERIFY(waitUntil([stopped] { return *stopped; }));
+            fixture.instances.clear();
+        }
+
+        const auto corrected = fixture.prepare(source("return data"), options);
+        QVERIFY2(corrected, qPrintable(fixture.error));
+        const auto restarted = fixture.instantiate(corrected);
+        QVERIFY2(restarted, qPrintable(fixture.error));
+
+        const auto result = invoke(*restarted, "hello");
+        QVERIFY2(result->completed && result->error.isEmpty(), qPrintable(result->error));
+        QCOMPARE(result->outputs.size(), 1);
+        QCOMPARE(result->joined(), QByteArray("hello"));
+    }
+
     void startupFailureReachesErrorChannel_data()
     {
         QTest::addColumn<QString>("mode");

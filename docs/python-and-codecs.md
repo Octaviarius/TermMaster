@@ -499,3 +499,13 @@ cover ten cases in each language using only the exported SDK and packaged runtim
 PacketRunner runs one trusted synchronous processor in a child process. The
 native fixture registers factories in a test catalog, cancels instances and
 checks unload. Both sets passed in a clean external directory on Windows x64.
+
+## HELP-5 · document Python trust boundaries and test restart after failure
+
+[Execution help](../src/PythonProcessor/Help/Execution.md) describes the user
+permissions of trusted scripts, shared process failures, native child cleanup
+and the limits of cooperative shutdown. CodeflowTests::executionHelpRecovery
+checks a 150 ms deadline in Separate process and a ValueError in Embedded.
+Each failed invocation emitted no packet. After cancellation, republishing the
+corrected handler and creating a new instance returned exactly one unchanged
+packet. The tests exercise the backend directly with synthetic input.
