@@ -40,15 +40,21 @@ public:
         Cancelling,
         Failed
     };
+    enum class FailureCause
+    {
+        Processing,
+        EditorStop
+    };
     struct Diagnostics
     {
-        State     state          = State::Bypass;
-        qsizetype pendingBytes   = 0;
-        qsizetype pendingChunks  = 0;
-        quint64   acceptedBytes  = 0;
-        quint64   forwardedBytes = 0;
-        quint64   failures       = 0;
-        QString   lastError;
+        State        state          = State::Bypass;
+        qsizetype    pendingBytes   = 0;
+        qsizetype    pendingChunks  = 0;
+        quint64      acceptedBytes  = 0;
+        quint64      forwardedBytes = 0;
+        quint64      failures       = 0;
+        QString      lastError;
+        FailureCause cause = FailureCause::Processing;
     };
     using Output = std::function<
         Processor::AcceptResult(const Processor::Chunk&, const TerminalSendQueue::Options&, QString*)>;
@@ -67,8 +73,8 @@ public:
     /** One 2x2 instance owns both directions; ports 0/1 are Rx/Tx. */
     void replaceDuplex(std::shared_ptr<Processor> processor, std::function<void()> ready = {});
     bool duplex() const;
-    /** Stop a failed lane (both lanes for duplex) without switching to bypass. */
-    void        fail(Direction direction, QString message);
+    /** Fail a lane without bypass. Duplex failures and explicit editor stops affect both lanes. */
+    void        fail(Direction direction, QString message, FailureCause cause = FailureCause::Processing);
     void        cancel(Direction direction, std::function<void()> ready = {});
     void        wake(Direction direction);
     Diagnostics diagnostics(Direction direction) const;
@@ -101,6 +107,7 @@ private:
         quint64                      forwardedBytes = 0;
         quint64                      failures       = 0;
         QString                      lastError;
+        FailureCause                 cause     = FailureCause::Processing;
         bool                         active    = false;
         bool                         replacing = false;
         bool                         failed    = false;

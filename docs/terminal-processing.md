@@ -277,3 +277,13 @@ Unknown paths fall back to lane state. No provider error payload is displayed
 by these controls. Native Rx, Tx and retry captures were inspected. Both HEX
 faults preserved the open transport and blocked traffic until explicit recovery.
 Initial invalid graphs also rejected traffic.
+
+An explicit editor Stop cancels both lanes together. An internal cause identifies
+this state independently of exception text. The status shows Rx/Tx stopped
+until restart, while provider failures show a fault. Neither permits bypass.
+CodeflowAppTests exercises both cases over synthetic TCP loopback in Separate
+process and Embedded. Checks cover NUL bytes, unchanged connection and saved
+selection, no raw exception text and removal of the button after restart.
+Set `TERMASTER_CODEFLOW_STATUS_CAPTURE` to an existing directory to save each
+button. All four native Windows captures showed readable labels. Offscreen
+captures in this environment substituted boxes for glyphs.

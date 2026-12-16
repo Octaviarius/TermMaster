@@ -232,6 +232,7 @@ void ProcessingRouter::_replacePair(std::array<std::shared_ptr<Processor>, 2> pr
             ++lane.generation;
             _clear(lane);
             lane.failed = false;
+            lane.cause  = FailureCause::Processing;
             lane.lastError.clear();
         }
         return;
@@ -365,6 +366,7 @@ void ProcessingRouter::_replaceLane(Direction                  direction,
     ++lane.generation;
     _clear(lane);
     lane.failed = false;
+    lane.cause  = FailureCause::Processing;
     lane.lastError.clear();
     if (lane.replacement && lane.replacement != processor)
     {
@@ -435,6 +437,7 @@ ProcessingRouter::Diagnostics ProcessingRouter::diagnostics(Direction direction)
     result.forwardedBytes = lane.forwardedBytes;
     result.failures       = lane.failures;
     result.lastError      = lane.lastError;
+    result.cause          = lane.cause;
     return result;
 }
 
@@ -450,24 +453,34 @@ qsizetype ProcessingRouter::pendingSubmissions(Direction direction) const
     return lane.inputs.size() + lane.outputs.size() + (lane.active ? 1 : 0);
 }
 
-void ProcessingRouter::fail(Direction direction, QString message)
+void ProcessingRouter::fail(Direction direction, QString message, FailureCause cause)
 {
     qCWarning(routerLog) << "Processing direction failed" << int(direction);
     message.truncate(4096);
     QPointer<ProcessingRouter> guard(this);
-    const bool                 shared = _duplex;
-    replace(direction, {});
+    // An editor stop targets the complete graph, including pending replacements.
+    const bool shared = _duplex || cause == FailureCause::EditorStop;
+    if (cause == FailureCause::EditorStop)
+    {
+        replaceDuplex({});
+    }
+    else
+    {
+        replace(direction, {});
+    }
     if (!guard)
     {
         return;
     }
     _lane(direction).failed    = true;
+    _lane(direction).cause     = cause;
     _lane(direction).lastError = message.left(4096);
     count(_lane(direction).failures, 1);
     if (shared)
     {
         auto& other     = _lane(direction == Direction::Rx ? Direction::Tx : Direction::Rx);
         other.failed    = true;
+        other.cause     = cause;
         other.lastError = message;
         count(other.failures, 1);
     }

@@ -3493,7 +3493,13 @@ void TerminalController::_refreshGroupControls(TerminalTabGroup* group)
     fault->setVisible(rxFailed || txFailed);
     if (rxFailed || txFailed)
     {
-        fault->setText(rxFailed && txFailed ? tr("Rx/Tx fault · Details") :
+        const bool stopped = rxFailed && txFailed
+                          && runtime->processing->diagnostics(ProcessingRouter::Direction::Rx).cause
+                                 == ProcessingRouter::FailureCause::EditorStop
+                          && runtime->processing->diagnostics(ProcessingRouter::Direction::Tx).cause
+                                 == ProcessingRouter::FailureCause::EditorStop;
+        fault->setText(stopped              ? tr("Rx/Tx stopped · Details") :
+                       rxFailed && txFailed ? tr("Rx/Tx fault · Details") :
                        rxFailed             ? tr("Rx fault · Details") :
                                               tr("Tx fault · Details"));
     }
@@ -4246,16 +4252,18 @@ bool TerminalController::controlProcessing(const QString& definition, bool resta
         {
             const QPointer<ProcessingRouter> router(item->second->processing.get());
             _stopLineRecorder(*item->second);
-            router->fail(ProcessingRouter::Direction::Rx, tr("Processing stopped from source editor"));
-            if (router)
-            {
-                router->fail(ProcessingRouter::Direction::Tx, tr("Processing stopped from source editor"));
-            }
+            router->fail(ProcessingRouter::Direction::Rx,
+                         tr("Processing stopped from source editor"),
+                         ProcessingRouter::FailureCause::EditorStop);
         }
         if (!self)
         {
             return fail(error, tr("Terminal controller closed while controlling source processing."));
         }
+    }
+    if (found && restart)
+    {
+        refreshTerminalActions();
     }
     return found || fail(error, tr("No active terminal diagram uses this source processor."));
 }

@@ -1012,10 +1012,16 @@ void TerminalProcessingPanel::_diagnostics()
     QStringList detail;
     for (int index = 0; index < 2; ++index)
     {
-        const auto value = _router.diagnostics(index == 0 ? ProcessingRouter::Direction::Rx :
-                                                            ProcessingRouter::Direction::Tx);
-        const auto title = index == 0 ? tr("Rx") : tr("Tx");
-        text.append(tr("%1: %2").arg(title, stateName(value.state)));
+        const auto value   = _router.diagnostics(index == 0 ? ProcessingRouter::Direction::Rx :
+                                                              ProcessingRouter::Direction::Tx);
+        const auto title   = index == 0 ? tr("Rx") : tr("Tx");
+        const bool stopped = value.state == ProcessingRouter::State::Failed
+                          && value.cause == ProcessingRouter::FailureCause::EditorStop;
+        text.append(tr("%1: %2").arg(title, stopped ? tr("Stopped") : stateName(value.state)));
+        if (stopped)
+        {
+            detail.append(tr("%1: Processing stopped from source editor").arg(title));
+        }
         detail.append(tr("%1 queue: %2 B, %3 chunks").arg(title).arg(value.pendingBytes).arg(value.pendingChunks));
         detail.append(tr("%1: accepted %2 B, forwarded %3 B, failures %4")
                           .arg(title)
