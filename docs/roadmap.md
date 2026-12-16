@@ -912,7 +912,7 @@ checking it off. Keep the outstanding PERF-42 Debug link check visible separatel
 
 ### Phase 1. Restore reproducible checks
 
-- [ ] **FLOW-44 Inplace editor capture lifecycle** (P1 · V-01)
+- [x] **FLOW-44 Inplace editor capture lifecycle** (P1 · V-01)
   Fix the Inplace capture lifecycle. Verify a fresh
   visible editor in 20 consecutive close/reopen captures on each of native and
   offscreen Qt. Reproduce independently before changing production behavior.

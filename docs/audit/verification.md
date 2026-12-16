@@ -11,9 +11,13 @@
 
 ## Optional capture and diagnostic failures
 
-**V-01, reproduced.** The opt-in `TERMASTER_INPLACE_CAPTURE` path exited with Windows access violation 0xc0000005 when run alone. Four combined scale runs stopped in the same case after the processing strip was saved and before InplaceEditor.png. The combined offscreen suite exited 0xc0000374, which is not independently attributed to one assertion. A separate local CDB run reached a first-chance access violation in `Qt6Widgets!QWidget::grab+0x4c` called by AppTests. Release symbols did not resolve the exact calling source line. No dump, user paths or process memory are included.
+**V-01, reproduced in AUDIT-1 and resolved in FLOW-44.** The opt-in `TERMASTER_INPLACE_CAPTURE` path exited with Windows access violation 0xc0000005 when run alone. Four combined scale runs stopped in the same case after the processing strip was saved and before InplaceEditor.png. The combined offscreen suite exited 0xc0000374, which is not independently attributed to one assertion. A separate local CDB run reached a first-chance access violation in `Qt6Widgets!QWidget::grab+0x4c` called by AppTests. Release symbols did not resolve the exact calling source line. No dump, user paths or process memory are included.
 
-The [fixture](../../tools/tests/App/AppTests.cpp#L6636) closes an editor, clicks to open again, looks it up by object name, processes events and grabs via a raw pointer. [The panel](../../src/App/src/Gui/Terminal/TerminalProcessingPanel.cpp#L452) raises an existing editor and sets WA_DeleteOnClose on creation at 555. Deferred deletion during the pump is a plausible explanation. It remains a hypothesis until an identity/lifetime probe confirms it. Check destruction with QPointer before reopening, and assert visibility and identity after events. This capture crash has **not** been established in ordinary interactive operation.
+The [fixture](../../tools/tests/App/AppTests.cpp#L6632) now waits for destruction
+through QPointer before reopening. The ordinary test checks a fresh visible editor
+and the capture checks it again after event processing. Release passed 20 consecutive
+isolated captures each on Windows and offscreen Qt. The original crash was isolated
+to the fixture. No change was made to the [panel](../../src/App/src/Gui/Terminal/TerminalProcessingPanel.cpp#L452).
 
 **V-02, reproduced separately.** With `TERMASTER_COMMAND_CAPTURE` set to a Buffered.png path, [bufferedCommandSubmission](../../tools/tests/App/AppTests.cpp#L5070) starts periodic sending in a synthetic fixture and expects commandStop to be hidden. The assertion returned false, isolated exit status 1. Confirm the intended visible Stop affordance before updating a fixture. The two tests without capture passed together (four passes including setup/cleanup). A normal release suite would miss both optional branches.
 
@@ -98,4 +102,4 @@ foreach ($scale in '1','1.25','1.5','2') {
 
 Additional captures at scale 1 use `TERMASTER_INPLACE_REMOVAL_CAPTURE` with liveInplaceNodeRemovalPreservesTransportAndRetriesAtomically, `TERMASTER_CODEFLOW_CAPTURE` with CodeflowEditorTests nativeCapture, `TERMASTER_PREFERENCES_CAPTURE` with globalShortcutDraftPersistence, and `TERMASTER_APP_GUI_CAPTURE` with sessionPickerKeepsIdentitySeparate and desiredConnectionSurvivesDeviceLoss. Some fixtures compose the real popup or tooltip onto a widget grab. SessionPicker uses a centered widget on a neutral canvas. The console and plugin manager excerpts omit machine-specific environment and directory rows. All are synthetic states. No production terminal contents were captured.
 
-For isolated reproduction only, set `TERMASTER_INPLACE_CAPTURE` to a temporary directory and run AppTests terminalInplaceProcessingPersistenceAndAtomicity, or set `TERMASTER_COMMAND_CAPTURE` to an absolute Buffered.png output path and run AppTests bufferedCommandSubmission. Use separate processes. The former can terminate the test process. Leave both unset for normal CTest.
+For isolated regression checks, set `TERMASTER_INPLACE_CAPTURE` to a temporary directory and run AppTests terminalInplaceProcessingPersistenceAndAtomicity, or set `TERMASTER_COMMAND_CAPTURE` to an absolute Buffered.png output path and run AppTests bufferedCommandSubmission. Use separate processes. Leave both unset for normal CTest.

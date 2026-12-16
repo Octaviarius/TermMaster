@@ -6630,11 +6630,12 @@ content:
         QCOMPARE(controller.selectedSettings().value("processing/inplace/lineflow").toMap(), firstDiagram);
 
         panel->findChild<QToolButton*>("lineflowInplace")->click();
-        auto* editor = panel->findChild<LineflowEditorDialog*>("inplaceLineflowEditor");
+        QPointer<LineflowEditorDialog> editor(panel->findChild<LineflowEditorDialog*>("inplaceLineflowEditor"));
         QVERIFY(editor);
         QVERIFY(!editor->model().insertNodeAt(TerminalProcessing::rootId(), 1, "native.gate", "rx", &error).isEmpty());
         QVERIFY2(editor->applyDraft(&error), qPrintable(error));
-        editor->close();
+        QVERIFY(editor->close());
+        QTRY_VERIFY(editor.isNull());
         const auto editedDiagram = controller.selectedSettings().value("processing/inplace/lineflow").toMap();
         QVERIFY(editedDiagram != firstDiagram);
         auto* mode = panel->findChild<QComboBox*>("processingMode");
@@ -6647,18 +6648,19 @@ content:
             QCOMPARE(controller.selectedSettings().value("processing/inplace/lineflow").toMap(), editedDiagram);
             QCOMPARE(controller.selectedSettings().value("processing/lineflow/type").toString(), QString("@inplace"));
         }
+        panel->findChild<QToolButton*>("lineflowInplace")->click();
+        QPointer<LineflowEditorDialog> inplaceEditor(panel->findChild<LineflowEditorDialog*>("inplaceLineflowEditor"));
+        QTRY_VERIFY(inplaceEditor && inplaceEditor->isVisible());
+        QCOMPARE(inplaceEditor->model().selectedBlock(), TerminalProcessing::rootId());
         if (!capture.isEmpty())
         {
-            panel->findChild<QToolButton*>("lineflowInplace")->click();
-            auto* inplaceEditor = panel->findChild<LineflowEditorDialog*>("inplaceLineflowEditor");
-            QVERIFY(inplaceEditor);
-            QCOMPARE(inplaceEditor->model().selectedBlock(), TerminalProcessing::rootId());
             inplaceEditor->setFixedSize(1100, 760);
             QApplication::processEvents();
+            QVERIFY(inplaceEditor && inplaceEditor->isVisible());
             QVERIFY(inplaceEditor->grab().save(QDir(capture).filePath("InplaceEditor.png")));
-            inplaceEditor->close();
-            QApplication::processEvents();
         }
+        QVERIFY(inplaceEditor && inplaceEditor->close());
+        QTRY_VERIFY(inplaceEditor.isNull());
 
         // A concurrent disk writer prevents both persistence and runtime replacement.
         QFile disk(_app.session()->filePath().toString());
