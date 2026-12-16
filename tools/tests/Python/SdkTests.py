@@ -84,6 +84,23 @@ class Client:
 
 
 class SdkTests(unittest.TestCase):
+    def test_partial_frames_overflow_and_reset(self):
+        from termaster import BoundedFrameBuffer
+        lines = BoundedFrameBuffer()
+        self.assertEqual(lines.feed(b"x" * 65536), [])
+        with self.assertRaisesRegex(ValueError, "byte limit"):
+            lines.feed(b"\n")
+        self.assertEqual(lines.feed(b"new\n"), [b"new\n"])
+        self.assertEqual(lines.feed(b"prefix"), [])
+        lines.reset()
+        self.assertEqual(lines.feed(b"\n"), [b"\n"])
+        packets = BoundedFrameBuffer(delimiter=None, max_frames=2)
+        self.assertEqual(packets.feed(b"\x03a"), [])
+        self.assertEqual(packets.feed(b"b\0\0"), [b"ab\0", b""])
+        with self.assertRaisesRegex(ValueError, "count limit"):
+            packets.feed(b"\0" * 3)
+        self.assertEqual(packets.feed(b"\0"), [b""])
+
     def test_inheritance_types_and_schema(self):
         class Mode(Enum):
             FIXED = "fixed"

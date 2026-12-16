@@ -1,15 +1,16 @@
-from termaster import Processor, Property, Input, Output, handles
+from termaster import BoundedFrameBuffer, Input, Output, Processor, handles
+
 
 class Delimiter(Processor):
     incoming = Input()
     outgoing = Output()
+
     def start(self):
-        self.pending = b""
+        self.frames = BoundedFrameBuffer()
+
     @handles(incoming, output=outgoing)
     def process(self, data):
-        if len(self.pending) + len(data) > 65536:
-            raise ValueError("buffer limit")
-        self.pending += data
-        parts = self.pending.split(b"\n")
-        self.pending = parts.pop()
-        return [part + b"\n" for part in parts]
+        return self.frames.feed(data)
+
+    def stop(self):
+        self.frames.reset()

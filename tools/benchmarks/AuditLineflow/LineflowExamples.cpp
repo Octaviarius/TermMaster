@@ -65,24 +65,39 @@ public:
                 break;
             case 4:
             case 5:
-                if (_pending.size() + data.size() > 65536)
+            {
+                if (data.size() > 65536 - _pending.size())
                 {
-                    error = QString::fromLatin1("buffer limit");
+                    _pending.clear();
+                    error = QString::fromLatin1("frame byte limit exceeded, buffer reset");
                     break;
                 }
-                _pending += data;
-                while (!_pending.isEmpty())
+                _pending.append(data.constData(), data.size());
+                qsizetype start = 0;
+                while (start < _pending.size())
                 {
-                    auto size = _kind == 4 ? _pending.indexOf('\n') + 1 :
-                                             qsizetype(static_cast<unsigned char>(_pending[0])) + 1;
-                    if (size == 0 || _pending.size() < size)
+                    const auto end = _kind == 4 ? _pending.indexOf('\n', start) + 1 :
+                                                  start + 1 + static_cast<unsigned char>(_pending.at(start));
+                    if (!end || end > _pending.size())
                     {
                         break;
                     }
-                    outputs.append(_kind == 4 ? _pending.first(size) : _pending.mid(1, size - 1));
-                    _pending.remove(0, size);
+                    if (outputs.size() >= 1024)
+                    {
+                        _pending.clear();
+                        error = QString::fromLatin1("frame count limit exceeded, buffer reset");
+                        break;
+                    }
+                    const auto offset = start + (_kind == 5 ? 1 : 0);
+                    outputs.append(_pending.mid(offset, end - offset));
+                    start = end;
+                }
+                if (error.isEmpty())
+                {
+                    _pending.remove(0, start);
                 }
                 break;
+            }
             case 6:
             {
                 if (_check)
@@ -279,6 +294,37 @@ int main(int argc, char** argv)
                 return 35;
             }
         }
+        if (kind == 4)
+        {
+            invoke(QByteArray(65536, 'x'));
+            if (!failure.isEmpty() || !result.isEmpty())
+            {
+                return 41;
+            }
+            invoke("\n");
+            if (failure.isEmpty() || !result.isEmpty())
+            {
+                return 42;
+            }
+            invoke("new\n");
+            if (result.size() != 1 || result.first().bytes != "new\n")
+            {
+                return 43;
+            }
+        }
+        if (kind == 5)
+        {
+            invoke(QByteArray(1025, '\0'));
+            if (failure.isEmpty() || !result.isEmpty())
+            {
+                return 44;
+            }
+            invoke(QByteArray(1, '\0'));
+            if (result.size() != 1 || !result.first().bytes.isEmpty())
+            {
+                return 45;
+            }
+        }
         QList<qint64> samples;
         QElapsedTimer total;
         total.start();
@@ -303,6 +349,14 @@ int main(int argc, char** argv)
             {     "working_set_bytes",     double(memory.WorkingSetSize)},
             {"peak_working_set_bytes", double(memory.PeakWorkingSetSize)}
         });
+        if (kind == 4 || kind == 5)
+        {
+            invoke(payload.first(1));
+            if (!result.isEmpty())
+            {
+                return 46;
+            }
+        }
         bool cancelled = false;
         instance.cancel([&] { cancelled = true; });
         if (!cancelled || invoke(payload) != Processor::AcceptResult::Rejected)
