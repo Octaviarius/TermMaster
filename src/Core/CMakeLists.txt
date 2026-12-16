@@ -234,6 +234,7 @@ target_compile_definitions(${PROJECT_NAME} PRIVATE
 if(WIN32)
     target_link_libraries(Core PRIVATE
         Advapi32
+        Dwrite
         Mincore
     )
 endif()

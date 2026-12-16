@@ -3,29 +3,37 @@
 
 #include <QAbstractItemView>
 #include <QApplication>
+#include <QCache>
 #include <QCheckBox>
 #include <QColorDialog>
 #include <QComboBox>
 #include <QDoubleSpinBox>
+#include <QElapsedTimer>
 #include <QFontDatabase>
 #include <QFontMetricsF>
+#include <QFutureWatcher>
 #include <QGroupBox>
 #include <QHBoxLayout>
 #include <QKeyEvent>
 #include <QLabel>
 #include <QLineEdit>
+#include <QListView>
 #include <QPainter>
 #include <QPlainTextEdit>
 #include <QPointer>
+#include <QPromise>
 #include <QRegularExpression>
 #include <QRegularExpressionValidator>
+#include <QScreen>
 #include <QSignalBlocker>
 #include <QSpinBox>
 #include <QStyle>
 #include <QStyledItemDelegate>
+#include <QThreadPool>
 #include <QTimer>
 #include <QToolButton>
 #include <QVBoxLayout>
+#include <QWheelEvent>
 #include <Termaster/Core/Gui/Settings/SettingsWidgetRegistry.h>
 #include <Termaster/Core/Gui/Terminal/TerminalDisplay.h>
 #include <algorithm>
@@ -33,6 +41,13 @@
 #include <functional>
 #include <limits>
 #include <stdexcept>
+
+#if defined(Q_OS_WIN) && defined(Q_CC_MSVC)
+#include <qt_windows.h>
+// Windows types must be defined before the DirectWrite headers.
+#include <dwrite_1.h>
+#include <wrl/client.h>
+#endif
 
 namespace
 {
@@ -54,7 +69,10 @@ public:
         _display->setHorizontalScrollBarPolicy(Qt::ScrollBarAlwaysOff);
         _display->setVerticalScrollBarPolicy(Qt::ScrollBarAlwaysOff);
         _display->setFixedHeight(220);
-        connect(_display, &TerminalDisplay::terminalSizeChanged, this, [this] { _scheduleSample(); });
+        connect(_display, &TerminalDisplay::terminalSizeChanged, this, [this] {
+            _sampleDirty = true;
+            _scheduleSample();
+        });
         contents->addWidget(_display);
         layout->addWidget(box);
     }
@@ -75,27 +93,45 @@ public:
         {
             appearance.insert(key, context.value("appearance/" + key));
         }
+        if (appearance == _appearance)
+        {
+            return;
+        }
+        _sampleDirty = true;
+        _appearance  = appearance;
         _display->setAppearance(appearance);
         const auto lineHeight = std::ceil(QFontMetricsF(_display->font(), _display->viewport()).height());
         _display->setFixedHeight(std::max(220, static_cast<int>(7 * lineHeight) + 2 * _display->frameWidth()));
-        _renderSample();
+        _scheduleSample();
+    }
+
+protected:
+    void showEvent(QShowEvent* event) override
+    {
+        SettingsFieldEditor::showEvent(event);
         _scheduleSample();
     }
 
 private:
+    QVariantMap      _appearance;
     TerminalDisplay* _display       = nullptr;
     bool             _samplePending = false;
+    bool             _sampleDirty   = true;
 
     void _scheduleSample()
     {
-        if (_samplePending)
+        if (!_sampleDirty || _samplePending || !isVisible())
         {
             return;
         }
         _samplePending = true;
         QTimer::singleShot(0, this, [this] {
             _samplePending = false;
-            _renderSample();
+            if (isVisible())
+            {
+                _sampleDirty = false;
+                _renderSample();
+            }
         });
     }
     void _renderSample()
@@ -161,10 +197,15 @@ protected:
     }
     bool event(QEvent* event) override
     {
-        if (event->type() != QEvent::Show && event->type() != QEvent::FocusIn && event->type() != QEvent::FocusOut)
+        if (event->type() != QEvent::Show && event->type() != QEvent::Hide && event->type() != QEvent::FocusIn
+            && event->type() != QEvent::FocusOut)
         {
             return Base::event(event);
         }
+        // Qt normalizes an incomplete draft on hide and focus changes. Such text has no
+        // corresponding numeric model value and must survive filtering and branch switches.
+        const bool preserve = !this->lineEdit()->hasAcceptableInput();
+        const auto text     = preserve ? this->lineEdit()->text() : QString {};
         const bool previous = _normalizing;
         _normalizing        = true;
         const QPointer<NumericSpinBox> guard(this);
@@ -172,6 +213,11 @@ protected:
         if (!guard)
         {
             return result;
+        }
+        if (preserve && this->lineEdit()->text() != text)
+        {
+            const QSignalBlocker blocker(this->lineEdit());
+            this->lineEdit()->setText(text);
         }
         _normalizing        = previous;
         const auto callback = _activated;
@@ -226,20 +272,190 @@ protected:
         return partial.match(text).hasMatch() ? QValidator::Intermediate : QValidator::Invalid;
     }
 };
+
+// Qt can populate every style of each Windows family on the first pitch query.
+// Read the shared DirectWrite metadata once, leaving unknown and mixed families to Qt.
+#if defined(Q_OS_WIN) && defined(Q_CC_MSVC)
+QHash<QString, bool> systemFontPitches()
+{
+    QHash<QString, bool> result;
+
+    using Microsoft::WRL::ComPtr;
+    ComPtr<IDWriteFactory>        factory;
+    ComPtr<IDWriteFontCollection> collection;
+    if (FAILED(DWriteCreateFactory(DWRITE_FACTORY_TYPE_SHARED,
+                                   __uuidof(IDWriteFactory),
+                                   reinterpret_cast<IUnknown**>(factory.GetAddressOf())))
+        || FAILED(factory->GetSystemFontCollection(&collection)))
+    {
+        return result;
+    }
+
+    QSet<QString> mixed;
+    auto          record = [&](IDWriteLocalizedStrings* names, bool fixed) {
+        for (UINT32 i = 0; i < names->GetCount(); ++i)
+        {
+            wchar_t name[256];
+            if (SUCCEEDED(names->GetString(i, name, std::size(name))))
+            {
+                const auto family = QString::fromWCharArray(name);
+                if (result.value(family, fixed) != fixed)
+                {
+                    mixed.insert(family);
+                }
+                result.insert(family, fixed);
+            }
+        }
+    };
+
+    for (UINT32 i = 0; i < collection->GetFontFamilyCount(); ++i)
+    {
+        ComPtr<IDWriteFontFamily>       family;
+        ComPtr<IDWriteLocalizedStrings> names;
+        if (FAILED(collection->GetFontFamily(i, &family)) || FAILED(family->GetFamilyNames(&names)))
+        {
+            continue;
+        }
+        for (UINT32 j = 0; j < family->GetFontCount(); ++j)
+        {
+            ComPtr<IDWriteFont>  font;
+            ComPtr<IDWriteFont1> face;
+            if (FAILED(family->GetFont(j, &font)) || FAILED(font.As(&face)))
+            {
+                continue;
+            }
+
+            const bool fixed = face->IsMonospacedFont();
+            record(names.Get(), fixed);
+            // Qt also exposes legacy Win32 family names for some weights and widths.
+            ComPtr<IDWriteLocalizedStrings> aliases;
+            BOOL                            available = FALSE;
+            if (SUCCEEDED(
+                    font->GetInformationalStrings(DWRITE_INFORMATIONAL_STRING_WIN32_FAMILY_NAMES, &aliases, &available))
+                && available)
+            {
+                record(aliases.Get(), fixed);
+            }
+        }
+    }
+    for (const auto& family : std::as_const(mixed))
+    {
+        result.remove(family);
+    }
+    return result;
+}
+#endif
+
+/** Shared by font editors of one registry. Metrics belong to a single display context. */
+struct FontCatalog
+{
+    QStringList                          names;
+    QHash<QString, bool>                 pitches;
+    qsizetype                            classified = 0;
+    QCache<QString, QSize>               sizes {128};
+    QFont                                font;
+    QPointer<QStyle>                     style;
+    int                                  dpi   = 0;
+    qreal                                scale = 0;
+    QFutureWatcher<QHash<QString, bool>> lookup;
+    QThreadPool                          workers;
+
+    bool preparePitches()
+    {
+#if defined(Q_OS_WIN) && defined(Q_CC_MSVC)
+        if (classified == 0 && QGuiApplication::platformName() == "windows")
+        {
+            if (!lookup.future().isValid())
+            {
+                // A cold system inventory can block for tens of milliseconds. Only
+                // DirectWrite runs here. The private pool drains on registry teardown.
+                workers.setMaxThreadCount(1);
+                workers.setExpiryTimeout(0);
+                QPromise<QHash<QString, bool>> promise;
+                promise.start();
+                lookup.setFuture(promise.future());
+                workers.start([promise = std::move(promise)]() mutable {
+                    promise.addResult(systemFontPitches());
+                    promise.finish();
+                });
+            }
+            if (!lookup.future().isFinished())
+            {
+                return false;
+            }
+            pitches = lookup.result();
+        }
+#endif
+        return true;
+    }
+};
+
+class FamilyCombo final : public QComboBox
+{
+public:
+    using QComboBox::QComboBox;
+    std::function<void()> prepare;
+
+    void showPopup() override
+    {
+        prepare();
+        QComboBox::showPopup();
+    }
+
+protected:
+    void keyPressEvent(QKeyEvent* event) override
+    {
+        prepare();
+        QComboBox::keyPressEvent(event);
+    }
+
+    void wheelEvent(QWheelEvent* event) override
+    {
+        prepare();
+        QComboBox::wheelEvent(event);
+    }
+};
+
 class FontFamilyDelegate final : public QStyledItemDelegate
 {
 public:
-    using QStyledItemDelegate::QStyledItemDelegate;
+    FontFamilyDelegate(QComboBox* combo, std::shared_ptr<FontCatalog> catalog) :
+        QStyledItemDelegate(combo), _combo(combo), _catalog(std::move(catalog))
+    {
+    }
 
     QSize sizeHint(const QStyleOptionViewItem& option, const QModelIndex& index) const override
     {
         const QString family = index.data(Qt::DisplayRole).toString();
-        QFont         sample = option.font;
+        auto&         cache  = *_catalog;
+        if (cache.font != option.font || cache.dpi != _combo->logicalDpiY()
+            || cache.scale != _combo->devicePixelRatioF() || cache.style != _combo->style())
+        {
+            cache.sizes.clear();
+            cache.font  = option.font;
+            cache.dpi   = _combo->logicalDpiY();
+            cache.scale = _combo->devicePixelRatioF();
+            cache.style = _combo->style();
+        }
+        if (const auto* size = cache.sizes.object(family))
+        {
+            return *size;
+        }
+        // Qt can ask for every row while laying out the popup. Only load a
+        // sample font for the current label. The delegate paints visible samples.
+        if (index.row() != _combo->currentIndex())
+        {
+            const QFontMetrics metrics(option.font);
+            return QSize(2 * metrics.horizontalAdvance(family) + 36, metrics.height() + 10);
+        }
+        QFont sample = option.font;
         sample.setFamily(family);
         const QFontMetrics normalMetrics(option.font);
         const QFontMetrics sampleMetrics(sample);
-        return QSize(normalMetrics.horizontalAdvance(family) + sampleMetrics.horizontalAdvance(family) + 36,
-                     std::max(normalMetrics.height(), sampleMetrics.height()) + 8);
+        const QSize        size(normalMetrics.horizontalAdvance(family) + sampleMetrics.horizontalAdvance(family) + 36,
+                                std::max(normalMetrics.height(), sampleMetrics.height()) + 8);
+        cache.sizes.insert(family, new QSize(size));
+        return size;
     }
 
     void paint(QPainter* painter, const QStyleOptionViewItem& option, const QModelIndex& index) const override
@@ -286,20 +502,34 @@ public:
         }
         painter->restore();
     }
+
+private:
+    QComboBox*                   _combo;
+    std::shared_ptr<FontCatalog> _catalog;
 };
 
 class FontFamilyEditor final : public SettingsFieldEditor
 {
 public:
-    explicit FontFamilyEditor(QWidget* parent) : SettingsFieldEditor(parent)
+    FontFamilyEditor(QWidget* parent, std::shared_ptr<FontCatalog> catalog) :
+        SettingsFieldEditor(parent), _catalog(std::move(catalog))
     {
         auto* layout = new QHBoxLayout(this);
         layout->setContentsMargins(0, 0, 0, 0);
-        _families = QFontDatabase::families();
-        _combo    = new QComboBox(this);
+        _combo          = new FamilyCombo(this);
+        _combo->prepare = [this] {
+            if (!_populated)
+            {
+                _populate();
+            }
+            _sizePopup();
+        };
+        auto* list = new QListView(_combo);
+        list->setUniformItemSizes(true);
+        _combo->setView(list);
         _combo->setObjectName("settingsFontFamily");
         _combo->setAccessibleName(tr("Font family"));
-        _combo->setItemDelegate(new FontFamilyDelegate(_combo));
+        _combo->setItemDelegate(new FontFamilyDelegate(_combo, _catalog));
         _combo->setLabelDrawingMode(QComboBox::LabelDrawingMode::UseDelegate);
         _combo->setSizeAdjustPolicy(QComboBox::AdjustToMinimumContentsLengthWithIcon);
         _combo->setMinimumContentsLength(26);
@@ -312,7 +542,18 @@ public:
         _filter->setToolTip(tr("Filter available font families without changing the selected value"));
         _filter->addItems({tr("All fonts"), tr("Monospaced"), tr("Proportional")});
         layout->addWidget(_filter);
-        connect(_filter, &QComboBox::currentIndexChanged, this, [this] { _refresh(); });
+        connect(_filter, &QComboBox::currentIndexChanged, this, [this] { _populate(); });
+        connect(&_catalog->lookup, &QFutureWatcherBase::finished, this, [this] {
+            if (_populated && !_combo->isEnabledTo(this))
+            {
+                _populate();
+            }
+        });
+        connect(qApp, &QGuiApplication::fontDatabaseChanged, this, [this] {
+            _populated = false;
+            _combo->setEnabled(true);
+            _refresh();
+        });
         connect(_combo, &QComboBox::activated, this, [this](int index) {
             _value = _combo->itemText(index);
             emit valueChanged();
@@ -330,31 +571,89 @@ public:
     }
 
 private:
-    QComboBox*  _combo  = nullptr;
-    QComboBox*  _filter = nullptr;
-    QStringList _families;
-    QVariant    _value;
+    std::shared_ptr<FontCatalog> _catalog;
+    FamilyCombo*                 _combo  = nullptr;
+    QComboBox*                   _filter = nullptr;
+    QVariant                     _value;
+    bool                         _populated = false;
 
     void _refresh()
     {
+        if (_populated)
+        {
+            _populate();
+            return;
+        }
+
         const QSignalBlocker blocker(_combo);
         _combo->clear();
-        const int filter = _filter->currentIndex();
-        for (const auto& family : _families)
+        _combo->addItem(_value.toString());
+        _combo->setToolTip(_value.toString());
+    }
+
+    void _populate()
+    {
+        const QSignalBlocker blocker(_combo);
+        if (_catalog->names.isEmpty())
         {
-            const bool fixed = QFontDatabase::isFixedPitch(family);
-            if (filter == 0 || (filter == 1 && fixed) || (filter == 2 && !fixed))
+            _catalog->names = QFontDatabase::families();
+        }
+        const int filter = _filter->currentIndex();
+        _populated       = true;
+        QStringList names;
+        if (filter == 0)
+        {
+            names = _catalog->names;
+        }
+        else
+        {
+            // Keep the filter and the rest of the dialog usable during cold font engine loads.
+            if (!_catalog->preparePitches())
             {
-                _combo->addItem(family);
+                _combo->setEnabled(false);
+                _combo->setToolTip(tr("Checking installed fonts…"));
+                return;
+            }
+            QElapsedTimer slice;
+            slice.start();
+            while (_catalog->classified < _catalog->names.size())
+            {
+                const auto& family = _catalog->names.at(_catalog->classified++);
+                if (!_catalog->pitches.contains(family))
+                {
+                    _catalog->pitches.insert(family, QFontDatabase::isFixedPitch(family));
+                }
+                if (slice.elapsed() >= 4)
+                {
+                    _combo->setEnabled(false);
+                    _combo->setToolTip(tr("Checking installed fonts…"));
+                    QTimer::singleShot(0, this, [this] {
+                        if (!_combo->isEnabledTo(this))
+                        {
+                            _populate();
+                        }
+                    });
+                    return;
+                }
+            }
+            for (const auto& family : std::as_const(_catalog->names))
+            {
+                if (_catalog->pitches.value(family) == (filter == 1))
+                {
+                    names.append(family);
+                }
             }
         }
+        _combo->setEnabled(true);
+        _combo->clear();
+        _combo->addItems(names);
         int selected = _combo->findText(_value.toString(), Qt::MatchExactly);
         if (selected < 0)
         {
             // Keep unavailable or filtered-out configured names visible without substituting a font.
             _combo->insertItem(0, _value.toString());
             _combo->setItemData(0,
-                                _families.contains(_value.toString()) ?
+                                _catalog->names.contains(_value.toString()) ?
                                     tr("Current family retained outside the selected filter") :
                                     tr("Configured family is unavailable on this computer"),
                                 Qt::ToolTipRole);
@@ -362,16 +661,17 @@ private:
         }
         _combo->setCurrentIndex(selected);
         _combo->setToolTip(_value.toString());
+        _sizePopup();
+    }
+
+    void _sizePopup()
+    {
         QStyleOptionViewItem option;
         option.initFrom(_combo);
-        option.font = _combo->font();
-        int width   = _combo->width();
-        for (int row = 0; row < _combo->count(); ++row)
-        {
-            width = std::max(width,
-                             _combo->itemDelegate()->sizeHint(option, _combo->model()->index(row, 0)).width() + 24);
-        }
-        _combo->view()->setMinimumWidth(width);
+        const auto selected = _combo->model()->index(_combo->currentIndex(), 0);
+        const auto width    = std::max(_combo->itemDelegate()->sizeHint(option, selected).width() + 24,
+                                       _combo->fontMetrics().horizontalAdvance(QString(52, 'M')));
+        _combo->view()->setMinimumWidth(std::min(width, _combo->screen()->availableGeometry().width() - 32));
     }
 };
 
@@ -583,7 +883,12 @@ public:
             }
             _line->installEventFilter(this);
             (_integer ? static_cast<QAbstractSpinBox*>(_integer) : _number)->installEventFilter(this);
-            connect(_line, &QLineEdit::textChanged, this, [this] { _changed(); });
+            connect(_line, &QLineEdit::textChanged, this, [this] {
+                if (!(_integer ? _integer->normalizing() : _number->normalizing()))
+                {
+                    _changed();
+                }
+            });
         }
         else if (hint == "color")
         {
@@ -865,6 +1170,18 @@ const QStringList builtins {"filePath",
 
 SettingsWidgetRegistry::SettingsWidgetRegistry(QObject* parent) : QObject(parent)
 {
+    auto catalog = std::make_shared<FontCatalog>();
+    connect(qApp, &QGuiApplication::fontDatabaseChanged, this, [catalog] {
+        catalog->names.clear();
+        catalog->lookup.setFuture({});
+        catalog->workers.clear();
+        catalog->pitches.clear();
+        catalog->classified = 0;
+        catalog->sizes.clear();
+    });
+    _factories.insert("fontFamily", [catalog](const SettingsSchema::Field&, QWidget* parentWidget) {
+        return new FontFamilyEditor(parentWidget, catalog);
+    });
 }
 
 void SettingsWidgetRegistry::registerWidget(const QString& name, Factory factory)
@@ -878,6 +1195,10 @@ void SettingsWidgetRegistry::registerWidget(const QString& name, Factory factory
 
 bool SettingsWidgetRegistry::unregisterWidget(const QString& name)
 {
+    if (builtins.contains(name))
+    {
+        return false;
+    }
     for (const auto& editor : _live.value(name))
     {
         if (editor)
@@ -887,6 +1208,14 @@ bool SettingsWidgetRegistry::unregisterWidget(const QString& name)
     }
     _live.remove(name);
     return _factories.remove(name) != 0;
+}
+
+void SettingsWidgetRegistry::checkWidget(const QString& name) const
+{
+    if (!name.isEmpty() && !builtins.contains(name) && !_factories.contains(name))
+    {
+        throw std::invalid_argument(("Unknown settings widget: " + name).toStdString());
+    }
 }
 
 SettingsFieldEditor* SettingsWidgetRegistry::create(const SettingsSchema::Field& field, QWidget* parent)
@@ -903,10 +1232,7 @@ SettingsFieldEditor* SettingsWidgetRegistry::create(const SettingsSchema::Field&
         _live[field.widget].append(editor);
         return editor;
     }
-    if (!field.widget.isEmpty() && !builtins.contains(field.widget))
-    {
-        throw std::invalid_argument(("Unknown settings widget: " + field.widget).toStdString());
-    }
+    checkWidget(field.widget);
     if (field.widget == "filePath" || field.widget == "directoryPath")
     {
         return new PathEditor(field, parent);
@@ -918,10 +1244,6 @@ SettingsFieldEditor* SettingsWidgetRegistry::create(const SettingsSchema::Field&
     if (field.widget == "terminalPreview")
     {
         return new TerminalPreviewEditor(field, parent);
-    }
-    if (field.widget == "fontFamily")
-    {
-        return new FontFamilyEditor(parent);
     }
     if (field.widget == "hexInteger")
     {

@@ -12,6 +12,7 @@ class SettingsWidgetRegistry : public QObject
 public:
     using Factory = std::function<SettingsFieldEditor*(const SettingsSchema::Field&, QWidget*)>;
     explicit SettingsWidgetRegistry(QObject* parent = nullptr);
+    void                 checkWidget(const QString& name) const;
     void                 registerWidget(const QString& name, Factory factory);
     bool                 unregisterWidget(const QString& name);
     SettingsFieldEditor* create(const SettingsSchema::Field& field, QWidget* parent);

@@ -96,19 +96,25 @@ TerminalDisplay::TerminalDisplay(QWidget* parent) : QAbstractScrollArea(parent)
     });
     _blinkTimer.setInterval(500);
     connect(&_blinkTimer, &QTimer::timeout, this, [this] {
-        _blinkVisible = !_blinkVisible;
+        _blinkVisible   = !_blinkVisible;
+        // A static preview has neither a focused cursor nor blinking text.
+        bool needsPaint = hasFocus() && _screen.cursorVisible();
         for (auto it = _cache.begin(); it != _cache.end();)
         {
             if (it->second.blinking)
             {
-                it = _cache.erase(it);
+                needsPaint = true;
+                it         = _cache.erase(it);
             }
             else
             {
                 ++it;
             }
         }
-        viewport()->update();
+        if (needsPaint)
+        {
+            viewport()->update();
+        }
     });
     _blinkTimer.start();
     _syncTimer.setSingleShot(true);

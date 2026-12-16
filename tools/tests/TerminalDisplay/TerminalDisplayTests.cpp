@@ -678,6 +678,41 @@ private:
         pixel = display.viewport()->grab().toImage().pixelColor(4, 4);
         QCOMPARE(pixel, QColor(Qt::red));
     }
+    Q_SLOT void previewOnlyRepaintsForBlinkingContent()
+    {
+        class PaintCounter final : public QObject
+        {
+        public:
+            int  count = 0;
+            bool eventFilter(QObject*, QEvent* event) override
+            {
+                if (event->type() == QEvent::Paint)
+                {
+                    ++count;
+                }
+                return false;
+            }
+        };
+
+        TerminalDisplay display;
+        display.resize(500, 220);
+        display.setFocusPolicy(Qt::NoFocus);
+        display.receive("\x1b[?25lStatic preview");
+        display.show();
+        QVERIFY(QTest::qWaitForWindowExposed(&display));
+        QCoreApplication::processEvents();
+
+        PaintCounter paints;
+        display.viewport()->installEventFilter(&paints);
+        QTest::qWait(1150);
+        QCOMPARE(paints.count, 0);
+
+        display.receive("\r\n\x1b[5mBlink\x1b[0m");
+        QTRY_VERIFY(paints.count > 0);
+        paints.count = 0;
+        QTRY_VERIFY(paints.count >= 2);
+    }
+
     Q_SLOT void partialRepaintMatchesFullRendering()
     {
         TerminalDisplay display;

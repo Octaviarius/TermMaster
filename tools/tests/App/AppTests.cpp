@@ -3199,6 +3199,8 @@ content:
         auto* table    = dialog->findChild<QTableView*>("shortcutTable");
         auto* sequence = dialog->findChild<QKeySequenceEdit*>("shortcutSequence");
         QVERIFY(search && table && sequence);
+        table->resizeColumnToContents(0);
+        const int allCommandsWidth = table->columnWidth(0);
         for (const auto& scope : {QString("Workspace"), QString("Session")})
         {
             search->setText(scope + ".Recent.");
@@ -3213,6 +3215,18 @@ content:
         }
         search->setText("Fixture.Shortcut");
         QCOMPARE(table->model()->rowCount(), 1);
+        table->resizeColumnToContents(0);
+        const int filteredWidth = table->columnWidth(0);
+        QVERIFY(filteredWidth < allCommandsWidth);
+        const auto initialFont = table->font();
+        auto       larger      = initialFont;
+        larger.setPixelSize(28);
+        table->setFont(larger);
+        table->resizeColumnToContents(0);
+        QVERIFY(table->columnWidth(0) > filteredWidth);
+        table->setFont(initialFont);
+        table->resizeColumnToContents(0);
+        QCOMPARE(table->columnWidth(0), filteredWidth);
         table->selectRow(0);
         sequence->setKeySequence(QKeySequence("Ctrl+Alt+F9"));
         QVERIFY(model->isDirty());
@@ -3839,6 +3853,24 @@ content:
         controller.showSelectedTerminalSettings();
         auto* dialog = _app.mainWindow().findChild<SettingsDialog*>("settingsDialog");
         QVERIFY(dialog);
+        QCOMPARE(dialog->findChildren<SettingsFormWidget*>().size(), 1);
+        auto* serialDraft = dialog->pageModel("terminal.connection");
+        dialog->setPageChoice("terminal.connection", "console");
+        QCOMPARE(dialog->findChildren<SettingsFormWidget*>().size(), 2);
+        auto* consoleDraft = dialog->pageModel("terminal.connection");
+        dialog->setPageChoice("terminal.connection", "socket");
+        QCOMPARE(dialog->findChildren<SettingsFormWidget*>().size(), 3);
+        dialog->setPageChoice("terminal.connection", "serial");
+        QCOMPARE(dialog->pageModel("terminal.connection"), serialDraft);
+        QCOMPARE(dialog->findChildren<SettingsFormWidget*>().size(), 3);
+        QCOMPARE(_app.session()->objects().value(id).toMap().value("type").toString(), QString("serial"));
+        auto* port   = dialog->findChild<QComboBox*>("serialPortCombo");
+        auto* search = dialog->findChild<QLineEdit*>("settingsSearch");
+        QVERIFY(port && search);
+        search->setText("baud");
+        QTRY_VERIFY(!port->isVisible());
+        search->clear();
+        QTRY_VERIFY(port->isVisible());
         const auto capture = qEnvironmentVariable("TERMASTER_TYPE_BUNDLED_CAPTURE");
         if (!capture.isEmpty())
         {
@@ -3860,6 +3892,8 @@ content:
             QVERIFY(dialog->grab().save(capture + "-Socket.png"));
         }
         dialog->setPageChoice("terminal.connection", "console");
+        QCOMPARE(dialog->pageModel("terminal.connection"), consoleDraft);
+        QCOMPARE(dialog->findChildren<SettingsFormWidget*>().size(), 3);
         dialog->findChild<QDialogButtonBox*>()->button(QDialogButtonBox::Apply)->click();
         QVERIFY2(dialog->findChild<QLabel*>("settingsError")->text().isEmpty(),
                  qPrintable(dialog->findChild<QLabel*>("settingsError")->text()));
@@ -3944,6 +3978,35 @@ content:
         QTRY_VERIFY(dialog.isNull());
     }
 
+    Q_SLOT void unvisitedBranchSearchUsesLiveSelection()
+    {
+        Settings owner(QString {});
+        QVERIFY(owner.setValue("other/encoding", "varint"));
+        auto                   schema = std::make_shared<SettingsSchema>(settingsVariantFixture());
+        SettingsWidgetRegistry registry;
+        SettingsDialog         dialog(registry, {});
+        dialog.addPage("first", "Test", "First", {}, schema, owner.node("first"));
+        dialog.addPage("other", "Test", "Other", {}, schema, owner.node("other"));
+        QCOMPARE(dialog.findChildren<SettingsFormModel*>().size(), 0);
+        QCOMPARE(dialog.findChildren<SettingsFormWidget*>().size(), 0);
+        dialog.show();
+        QCOMPARE(dialog.currentPage(), "first");
+        auto* search = dialog.findChild<QLineEdit*>("settingsSearch");
+        search->setText("Packet format");
+        QCOMPARE(dialog.currentPage(), "first");
+        QCOMPARE(dialog.findChildren<SettingsFormModel*>().size(), 1);
+        search->setText("maximum BYTES");
+        QCOMPARE(dialog.currentPage(), "other");
+        auto* model = dialog.pageModel("other");
+        QCOMPARE(model->value("encoding").toString(), "varint");
+        model->setValue("encoding", "fixed");
+        QVERIFY(dialog.currentPage().isEmpty());
+        search->setText("options");
+        QVERIFY(dialog.selectPage("other"));
+        QCOMPARE(dialog.pageModel("other"), model);
+        QCOMPARE(dialog.findChildren<SettingsFormWidget*>().size(), 2);
+    }
+
     Q_SLOT void preferencesNavigationSearchAndPreview()
     {
         QString error;
@@ -3961,7 +4024,18 @@ content:
         QVERIFY(tree);
         QVERIFY(search);
         QCOMPARE(tree->model()->rowCount(), 2);
+        QCOMPARE(dialog->findChildren<SettingsFormWidget*>().size(), 1);
+        const auto controls = dialog->findChildren<QWidget*>().size();
+        QVERIFY(dialog->pageModel("application.logging"));
+        QCOMPARE(dialog->findChildren<QWidget*>().size(), controls);
+        QVERIFY(!dialog->findChild<TerminalDisplay*>("settingsAppearancePreview"));
+        search->setText("appearance/fontFamily");
+        QCOMPARE(dialog->currentPage(), "application.terminal");
+        QCOMPARE(dialog->findChildren<SettingsFormWidget*>().size(), 2);
+        search->clear();
+        QVERIFY(dialog->selectPage("application.appearance"));
         QVERIFY(dialog->selectPage("application.terminal"));
+        QCOMPARE(dialog->findChildren<SettingsFormWidget*>().size(), 2);
         auto*      model         = dialog->pageModel("application.terminal");
         const auto inheritedSize = model->value("fontSize");
         auto*      preview       = dialog->findChild<TerminalDisplay*>("settingsAppearancePreview");
@@ -4000,6 +4074,11 @@ content:
         }
         QVERIFY(active);
         QCOMPARE(active->visibleFields(), QStringList {"background"});
+        search->setText("CoLoRs");
+        QVERIFY(active->visibleFields().contains("foreground"));
+        QVERIFY(active->visibleFields().contains("background"));
+        search->setText("appearance/fontFam");
+        QCOMPARE(active->visibleFields(), QStringList {"fontFamily"});
         search->setText("no-such-setting-5689");
         QCOMPARE(tree->model()->rowCount(), 0);
         search->clear();
@@ -5042,6 +5121,8 @@ content:
         QVERIFY(applicationDialog->pageModel("application.serial"));
         QVERIFY(!applicationDialog->pageModel("workspace.serial.suggestions"));
         QVERIFY(!applicationDialog->pageModel("terminal.connection"));
+        QVERIFY(!applicationDialog->findChild<QComboBox*>("serialPortCombo"));
+        QVERIFY(applicationDialog->selectPage("application.serial"));
         auto* defaultPort = applicationDialog->findChild<QComboBox*>("serialPortCombo");
         QVERIFY(defaultPort && defaultPort->isEditable());
         defaultPort->setEditText("COM_GLOBAL_DRAFT");

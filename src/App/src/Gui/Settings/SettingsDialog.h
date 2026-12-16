@@ -7,6 +7,8 @@
 #include <Termaster/Core/SettingsOverlay.h>
 #include <functional>
 #include <memory>
+#include <variant>
+class QStandardItem;
 
 class SettingsSchema;
 class SettingsWidgetRegistry;
@@ -53,31 +55,43 @@ public:
     bool               selectPage(const QString& id);
     QString            currentPage() const;
     HelpSource::Topic  helpContext() const;
-    SettingsFormModel* pageModel(const QString& id) const;
+    SettingsFormModel* pageModel(const QString& id);
     void               refreshInheritedValues();
     Q_SIGNAL void      closing();
     Q_SIGNAL void      applied();
     Q_SIGNAL void      helpRequested();
 
 private:
+    using Target = std::variant<Settings::Node, SettingsOverlay>;
     struct Variant
     {
-        QString             choice;
-        SettingsFormModel*  model;
-        SettingsFormWidget* form;
+        QString                               choice;
+        std::shared_ptr<const SettingsSchema> schema;
+        Target                                target;
+        SettingsFormModel*                    model = nullptr;
+        SettingsFormWidget*                   form  = nullptr;
     };
     struct Page
     {
-        QString             id;
-        QString             category;
-        QString             title;
-        QString             description;
-        SettingsFormModel*  model;
-        SettingsFormWidget* form;
-        QWidget*            widget;
-        QComboBox*          choices = nullptr;
-        QString             originalChoice;
-        QList<Variant>      variants;
+        QString        id;
+        QString        category;
+        QString        title;
+        QString        description;
+        QStandardItem* item;
+        QWidget*       widget;
+        QList<Variant> variants;
+        QComboBox*     choices = nullptr;
+        QString        originalChoice;
+        int            selected = 0;
+
+        Variant& active()
+        {
+            return variants[selected];
+        }
+        const Variant& active() const
+        {
+            return variants.at(selected);
+        }
     };
     enum Role
     {
@@ -88,6 +102,7 @@ private:
     SettingsWidgetRegistry&       _registry;
     std::function<bool(QString*)> _persist;
     QList<Page>                   _pages;
+    QHash<QString, qsizetype>     _pageIndex;
     QLineEdit*                    _search;
     QTreeView*                    _tree;
     QStandardItemModel*           _treeModel;
@@ -99,18 +114,21 @@ private:
     bool                          _pendingPersistence = false;
     bool                          _initialGeometrySet = false;
 
-    void _checkPage(const QString&                               id,
-                    const QString&                               category,
-                    const QString&                               title,
-                    const std::shared_ptr<const SettingsSchema>& schema) const;
-    void _addPage(const QString&     id,
-                  const QString&     category,
-                  const QString&     title,
-                  const QString&     description,
-                  SettingsFormModel* model);
-    void _fitToScreen();
-    void _filterPages();
-    void _showSelection();
-    bool _apply();
-    void _updateButtons();
+    void               _checkPage(const QString&                               id,
+                                  const QString&                               category,
+                                  const QString&                               title,
+                                  const std::shared_ptr<const SettingsSchema>& schema) const;
+    void               _addPage(const QString& id,
+                                const QString& category,
+                                const QString& title,
+                                const QString& description,
+                                Variant        variant);
+    void               _indexPage(Page& page);
+    SettingsFormModel* _ensureModel(Page& page);
+    bool               _materialize(Page& page);
+    void               _fitToScreen();
+    void               _filterPages();
+    void               _showSelection();
+    bool               _apply();
+    void               _updateButtons();
 };

@@ -549,12 +549,13 @@ bool introducesFields(const QVariantMap& schema, const QVariantMap& common, cons
 
 struct SettingsSchema::Data
 {
-    QList<Field>     fields;
-    QList<Group>     groups;
-    QString          discriminator;
-    QString          widget;
-    QVariantMap      presentation;
-    valijson::Schema schema;
+    QList<Field>              fields;
+    QHash<QString, qsizetype> indices;
+    QList<Group>              groups;
+    QString                   discriminator;
+    QString                   widget;
+    QVariantMap               presentation;
+    valijson::Schema          schema;
 };
 
 QVariant SettingsSchema::parseValue(const QByteArray& yaml)
@@ -904,6 +905,21 @@ SettingsSchema::SettingsSchema(const QByteArray& yamlDescriptor) : _data(std::ma
             }
             return a.order == b.order ? a.key < b.key : a.order < b.order;
         });
+        for (qsizetype i = 0; i < _data->fields.size(); ++i)
+        {
+            auto& field = _data->fields[i];
+            _data->indices.insert(field.key, i);
+            QStringList terms {field.key, field.title, field.description, field.settingsPath, field.group};
+            for (const auto& group : std::as_const(_data->groups))
+            {
+                if (group.id == field.group)
+                {
+                    terms.append(group.title);
+                    break;
+                }
+            }
+            field.searchText = terms.join('\n');
+        }
     }
     catch (const std::invalid_argument&)
     {
@@ -932,18 +948,21 @@ QString SettingsSchema::discriminator() const
     return _data->discriminator;
 }
 
+const SettingsSchema::Field* SettingsSchema::field(const QString& key) const
+{
+    const auto index = _data->indices.value(key, -1);
+    return index < 0 ? nullptr : &_data->fields.at(index);
+}
+
 bool SettingsSchema::isActive(const QString& key, const QVariantMap& document) const
 {
-    for (const auto& field : _data->fields)
+    const auto* descriptor = field(key);
+    if (!descriptor || descriptor->variants.isEmpty())
     {
-        if (field.key == key)
-        {
-            const auto selection = document.value(_data->discriminator);
-            return field.variants.isEmpty()
-                || (selection.typeId() == QMetaType::QString && field.variants.contains(selection.toString()));
-        }
+        return descriptor != nullptr;
     }
-    return false;
+    const auto selection = document.value(_data->discriminator);
+    return selection.typeId() == QMetaType::QString && descriptor->variants.contains(selection.toString());
 }
 
 QVariantMap SettingsSchema::activeValues(const QVariantMap& document) const

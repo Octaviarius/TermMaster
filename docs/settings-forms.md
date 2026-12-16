@@ -545,7 +545,7 @@ The 2026-11-09 Qt 6.12.0 / MSVC Debug verification passed all 26 configured CTes
 suites, including numeric stepping, scientific notation, wide exact integers,
 untouched invalid-value focus/confirmation, direct and accessibility setters,
 enum precedence and reset alignment. Native reset/spinbox captures at scales
-1 and 2 were visually checked; see [command iconography](iconography.md#verification).
+1 and 2 were visually checked; see [command iconography](iconography.md#historical-verification-from-november-2026).
 
 ## Settings presentation and global shortcuts
 
@@ -721,3 +721,44 @@ inspected at 100% and 200%. See the
 [acceptance record](benchmarks/SharedPathInput/Acceptance.json),
 [source/runtime capture](images/path-input/SourceEditor-100.png) and
 [console capture](images/path-input/Console-100.png).
+
+## SET-41. Settings page and editor lifetime
+
+App retains compiled resource schemas across dialogs. The embedded descriptors
+are language independent. Dialogs rebuild their translated controls and use the
+current terminal registrations. The navigation index contains the page and
+field metadata of the active type and discriminator. A model-only request reads
+the bound scope without creating a view. For example, the logging descriptor
+validates tag names through a local Draft 7 definition before the tag table
+exists. Explicit Apply also constructs the view of a programmatically edited
+draft for custom input checks before writing any target.
+
+Selection creates a form once per page and terminal type. The form creates
+common and active fields in schema order and inserts previously unseen fields
+on a branch change. Visited controls remain attached to their own drafts until
+dialog destruction. The registry must outlive the form and remain available for
+later branch changes. Invalid text in an inactive editor survives switching and
+does not block another variant. The connection controller still owns the
+terminal identity, original conflict snapshot and per-type temporary storage.
+An inherited field reserves the space for its reset button. The first override
+creates the action in tab order and subsequent resets retain it. The shortcuts
+table reuses measured widths until its data, filter or display context changes.
+
+The font editor initially exposes only the configured label. Popup, key and
+wheel navigation populate the selector. On native Windows with MSVC, the first
+pitch filter requests shared DirectWrite metadata on a registry-owned worker
+for unambiguous system families and their Win32 aliases. Unresolved families
+and other platforms use Qt font queries in short GUI-thread slices. The family
+control waits for the result while the filter stays usable. The registry
+shares the current inventory,
+classifications and up to 128 sample measurements. Database changes invalidate
+the inventory. UI font, style and display metric changes invalidate sizes.
+
+Serial inventory runs while the selector is visible. Returning within the
+current polling period reuses a fresh result and schedules the remaining
+interval. The serial plugin registration owns a shared cache of standard icons.
+Style, theme and palette changes invalidate decorations. Preview sample updates
+are coalesced and wait for visibility. Static previews with a hidden cursor
+avoid periodic repaint requests from the blink timer. The [original measurements](settings-gui-results.md)
+and [follow-up measurements](settings-gui-follow-up.md) separate opening, first
+visits, revisits, typing and first-use costs.

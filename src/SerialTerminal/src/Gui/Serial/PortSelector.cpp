@@ -138,8 +138,17 @@ bool PortModel::Port::operator==(const Port& other) const
     };
     return fields(*this) == fields(other);
 }
-PortModel::PortModel(QObject* parent) : QAbstractListModel(parent)
+PortModel::PortModel(QObject* parent, std::shared_ptr<Icons> icons) :
+    QAbstractListModel(parent), _icons(icons ? std::move(icons) : std::make_shared<Icons>())
 {
+}
+void PortModel::invalidateIcons()
+{
+    _icons->standard.clear();
+    if (!_ports.isEmpty())
+    {
+        emit dataChanged(index(0), index(rowCount() - 1), {Qt::DecorationRole});
+    }
 }
 int PortModel::rowCount(const QModelIndex& parent) const
 {
@@ -202,7 +211,19 @@ QVariant PortModel::data(const QModelIndex& index, int role) const
         {
             icon = QStyle::SP_DriveNetIcon;
         }
-        return QApplication::style()->standardIcon(icon);
+        auto*      style = QApplication::style();
+        const auto key   = QApplication::palette().cacheKey();
+        if (_icons->style != style || _icons->paletteKey != key)
+        {
+            _icons->standard.clear();
+            _icons->style      = style;
+            _icons->paletteKey = key;
+        }
+        if (!_icons->standard.contains(icon))
+        {
+            _icons->standard.insert(icon, style->standardIcon(icon));
+        }
+        return _icons->standard.value(icon);
     }
     return {};
 }
@@ -268,9 +289,12 @@ QList<PortModel::Port> PortModel::availablePorts()
     }
     return ports;
 }
-PortSelector::PortSelector(const QVariantMap& options, QWidget* parent, Inventory inventory) :
-    QWidget(parent), _model(new PortModel(this)), _combo(new QComboBox(this)), _details(new QLabel(this)),
-    _inventory(std::move(inventory))
+PortSelector::PortSelector(const QVariantMap&                options,
+                           QWidget*                          parent,
+                           Inventory                         inventory,
+                           std::shared_ptr<PortModel::Icons> icons) :
+    QWidget(parent), _model(new PortModel(this, std::move(icons))), _combo(new QComboBox(this)),
+    _details(new QLabel(this)), _inventory(std::move(inventory))
 {
     if (!_inventory)
     {
@@ -310,10 +334,11 @@ PortSelector::PortSelector(const QVariantMap& options, QWidget* parent, Inventor
             callback();
         }
     });
-    connect(&_timer, &QTimer::timeout, this, [this] { refresh(); });
-    const int interval = qBound(500, options.value("refreshIntervalMs", 1000).toInt(), 60000);
-    _timer.start(interval);
-    refresh();
+    _interval = qBound(500, options.value("refreshIntervalMs", 1000).toInt(), 60000);
+    connect(&_timer, &QTimer::timeout, this, [this] {
+        _timer.start(_interval);
+        refresh();
+    });
 }
 PortSelector::~PortSelector()
 {
@@ -381,7 +406,35 @@ void PortSelector::refresh()
         _snapshot = snapshot->ports;
         _applySnapshot();
     });
+    _lastRequest.start();
     _worker->start();
+}
+void PortSelector::showEvent(QShowEvent* event)
+{
+    QWidget::showEvent(event);
+    // Clearing a filter can reveal the same row several times in one polling period.
+    const auto age = _lastRequest.isValid() ? _lastRequest.elapsed() : _interval;
+    if (age < _interval)
+    {
+        _timer.start(_interval - static_cast<int>(age));
+        return;
+    }
+    _timer.start(_interval);
+    refresh();
+}
+void PortSelector::hideEvent(QHideEvent* event)
+{
+    _timer.stop();
+    QWidget::hideEvent(event);
+}
+bool PortSelector::event(QEvent* event)
+{
+    if (event->type() == QEvent::StyleChange || event->type() == QEvent::PaletteChange
+        || event->type() == QEvent::ThemeChange)
+    {
+        _model->invalidateIcons();
+    }
+    return QWidget::event(event);
 }
 void PortSelector::_applySnapshot()
 {

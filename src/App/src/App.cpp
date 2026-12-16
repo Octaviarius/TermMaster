@@ -153,52 +153,52 @@ Q_LOGGING_CATEGORY(appSessionTrace, "termaster.app.session.trace", QtInfoMsg)
 
 struct App::Data
 {
-    SaveQueue                                       saves;
-    SessionLabels                                   labels {512};
-    ApplicationPaths                                paths;
-    Logging                                         logging;
-    Settings                                        defaults {QString {}};
-    Settings                                        settings;
-    SettingsOverlay                                 configuration {defaults.node(""), settings.node("settings")};
-    Settings                                        pluginSettings;
-    std::unique_ptr<Workspace>                      workspace;
-    std::unique_ptr<Session>                        session;
-    CommandRegistry                                 commands;
-    CommandShortcuts                                shortcuts {&commands};
-    SettingsWidgetRegistry                          settingsWidgets;
-    std::shared_ptr<SettingsSchema>                 loggingSchema;
-    std::unique_ptr<ProcessorFavorites>             processorFavorites;
-    std::unique_ptr<MainWindow>                     window;
-    std::unique_ptr<TerminalController>             terminals;
-    std::unique_ptr<EditActions>                    editing;
-    QPointer<QDialog>                               pluginWindow;
-    std::unique_ptr<HelpController>                 help;
-    QPointer<ThirdPartyDialog>                      thirdPartyWindow;
-    QPointer<LineflowEditorDialog>                  lineflowWindow;
-    QPointer<QAction>                               lineflowAction;
-    QMap<QString, QPointer<QAction>>                sourceActions;
-    QMap<QString, QPointer<SourceEditorDialog>>     sourceWindows;
-    QPointer<SettingsDialog>                        settingsWindow;
-    QMap<SettingsContext, QPointer<SettingsDialog>> settingsWindows;
-    QPointer<QAction>                               createSessionAction;
-    QPointer<QAction>                               openSessionAction;
-    QPointer<QAction>                               saveSessionAction;
-    QPointer<QAction>                               closeSessionAction;
-    QPointer<QAction>                               renameSessionAction;
-    QPointer<QAction>                               workspaceSettingsAction;
-    QPointer<QAction>                               sessionSettingsAction;
-    QPointer<QAction>                               saveAction;
-    QPointer<QAction>                               closeAction;
-    QPointer<QAction>                               toolbarAction;
-    QPointer<QAction>                               fullScreenAction;
-    std::array<QPointer<QAction>, 10>               recentWorkspaces;
-    std::array<QPointer<QAction>, 10>               recentSessions;
-    bool                                            closePending = false;
-    bool                                            closeReady   = false;
-    bool                                            shuttingDown = false;
-    QString                                         saveFailure;
-    bool                                            settingsLoaded        = false;
-    bool                                            applyingConfiguration = false;
+    SaveQueue                                             saves;
+    SessionLabels                                         labels {512};
+    ApplicationPaths                                      paths;
+    Logging                                               logging;
+    Settings                                              defaults {QString {}};
+    Settings                                              settings;
+    SettingsOverlay                                       configuration {defaults.node(""), settings.node("settings")};
+    Settings                                              pluginSettings;
+    std::unique_ptr<Workspace>                            workspace;
+    std::unique_ptr<Session>                              session;
+    CommandRegistry                                       commands;
+    CommandShortcuts                                      shortcuts {&commands};
+    SettingsWidgetRegistry                                settingsWidgets;
+    QHash<QString, std::shared_ptr<const SettingsSchema>> schemas;
+    std::unique_ptr<ProcessorFavorites>                   processorFavorites;
+    std::unique_ptr<MainWindow>                           window;
+    std::unique_ptr<TerminalController>                   terminals;
+    std::unique_ptr<EditActions>                          editing;
+    QPointer<QDialog>                                     pluginWindow;
+    std::unique_ptr<HelpController>                       help;
+    QPointer<ThirdPartyDialog>                            thirdPartyWindow;
+    QPointer<LineflowEditorDialog>                        lineflowWindow;
+    QPointer<QAction>                                     lineflowAction;
+    QMap<QString, QPointer<QAction>>                      sourceActions;
+    QMap<QString, QPointer<SourceEditorDialog>>           sourceWindows;
+    QPointer<SettingsDialog>                              settingsWindow;
+    QMap<SettingsContext, QPointer<SettingsDialog>>       settingsWindows;
+    QPointer<QAction>                                     createSessionAction;
+    QPointer<QAction>                                     openSessionAction;
+    QPointer<QAction>                                     saveSessionAction;
+    QPointer<QAction>                                     closeSessionAction;
+    QPointer<QAction>                                     renameSessionAction;
+    QPointer<QAction>                                     workspaceSettingsAction;
+    QPointer<QAction>                                     sessionSettingsAction;
+    QPointer<QAction>                                     saveAction;
+    QPointer<QAction>                                     closeAction;
+    QPointer<QAction>                                     toolbarAction;
+    QPointer<QAction>                                     fullScreenAction;
+    std::array<QPointer<QAction>, 10>                     recentWorkspaces;
+    std::array<QPointer<QAction>, 10>                     recentSessions;
+    bool                                                  closePending = false;
+    bool                                                  closeReady   = false;
+    bool                                                  shuttingDown = false;
+    QString                                               saveFailure;
+    bool                                                  settingsLoaded        = false;
+    bool                                                  applyingConfiguration = false;
     // Shutdown may still use commands, views, workspace and settings.
     PluginManager plugins;
 
@@ -221,6 +221,23 @@ struct App::Data
                 {         "ui/toolbarVisible",                                                         true}
         },
             {});
+    }
+
+    std::shared_ptr<const SettingsSchema> schema(const QString& resource)
+    {
+        // Embedded YAML is language independent. Translated page strings belong to each dialog.
+        if (const auto cached = schemas.value(resource))
+        {
+            return cached;
+        }
+        QFile file(":/Termaster/App/" + resource);
+        if (!file.open(QIODevice::ReadOnly))
+        {
+            throw std::runtime_error(file.errorString().toStdString());
+        }
+        auto compiled = std::make_shared<SettingsSchema>(file.readAll());
+        schemas.insert(resource, compiled);
+        return compiled;
     }
 
     SettingsOverlay applicationSettings()
@@ -1543,16 +1560,7 @@ void App::_configureLogging(bool allowUnloadedSettings)
     QString error;
     try
     {
-        if (!_data->loggingSchema)
-        {
-            QFile file(":/Termaster/App/Logging.yaml");
-            if (!file.open(QIODevice::ReadOnly))
-            {
-                throw std::runtime_error(file.errorString().toStdString());
-            }
-            _data->loggingSchema = std::make_shared<SettingsSchema>(file.readAll());
-        }
-        const auto& schema  = *_data->loggingSchema;
+        const auto& schema  = *_data->schema("Logging.yaml");
         // Unrelated invalid preferences must not erase a saved logging opt-out.
         const auto snapshot = _data->settings.value("settings/logging", QVariantMap {});
         if (snapshot.typeId() != QMetaType::QVariantMap)
@@ -2175,14 +2183,6 @@ void App::_showSettings(SettingsContext context)
                 _data->settingsWindow = nullptr;
             }
         });
-        const auto schema = [](const QString& resource) {
-            QFile file(":/Termaster/App/" + resource);
-            if (!file.open(QIODevice::ReadOnly))
-            {
-                throw std::runtime_error(file.errorString().toStdString());
-            }
-            return std::make_shared<SettingsSchema>(file.readAll());
-        };
         if (context == SettingsContext::Terminal)
         {
             dialog->setWindowTitle(tr("Terminal settings"));
@@ -2207,26 +2207,26 @@ void App::_showSettings(SettingsContext context)
                                 "Application",
                                 "Keyboard shortcuts",
                                 "Global command shortcuts. Changes take effect after Apply.",
-                                schema("Shortcuts.yaml"),
+                                _data->schema("Shortcuts.yaml"),
                                 _data->settings.node("settings"));
                 dialog->addPage("application.logging",
                                 "Application",
                                 "Logging",
                                 "Diagnostic outputs and tag-specific minimum levels.",
-                                schema("Logging.yaml"),
+                                _data->schema("Logging.yaml"),
                                 _data->settings.node("settings/logging"));
                 dialog->addPage("application.appearance",
                                 "Application",
                                 "Interface",
                                 "Application interface options.",
-                                schema("SettingsSchema.yaml"),
+                                _data->schema("SettingsSchema.yaml"),
                                 target);
             }
             dialog->addPage(scope + ".terminal",
                             "Terminals",
                             "Text and screen",
                             "Default terminal appearance and input settings.",
-                            schema("TerminalAppearance.yaml"),
+                            _data->schema("TerminalAppearance.yaml"),
                             target);
             _data->terminals->addDefaultSettingsPages(*dialog, scope, target);
             dialog->selectPage(context == SettingsContext::Application ? "application.appearance" :

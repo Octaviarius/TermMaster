@@ -55,9 +55,12 @@ bool SerialPlugin::startup(QString* error)
     }
     try
     {
-        _registration.addEditor(*_host, "serialPortSelector", [](const QVariantMap& options, QWidget* parent) {
-            return std::make_unique<PortSelector>(options, parent);
-        });
+        _registration
+            .addEditor(*_host,
+                       "serialPortSelector",
+                       [icons = std::make_shared<PortModel::Icons>()](const QVariantMap& options, QWidget* parent) {
+                           return std::make_unique<PortSelector>(options, parent, PortSelector::Inventory {}, icons);
+                       });
 
         _registration.addEditor(*_host, "serialBaudRateSelector", [this](const QVariantMap&, QWidget* parent) {
             const auto rates = _host->workspaceSettings().value("serial").toMap().value("baudRates");
