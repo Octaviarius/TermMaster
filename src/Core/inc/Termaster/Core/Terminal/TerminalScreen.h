@@ -46,15 +46,59 @@ public:
         bool           defaultForeground = true;
         bool           defaultBackground = true;
         QColor         underlineColor;
-        UnderlineStyle underlineStyle = UnderlineStyle::None;
+        UnderlineStyle underlineStyle                = UnderlineStyle::None;
+        bool           operator==(const Cell&) const = default;
+    };
+
+    /** Mutable screen rows use direct slots. Frozen rows can share equal cells by index. */
+    class Cells
+    {
+    public:
+        Cells() = default;
+        Cells(QVector<Cell> values) : _values(std::move(values))
+        {
+        }
+
+        qsizetype size() const
+        {
+            return _columns.isEmpty() ? _values.size() : _columns.size();
+        }
+        const Cell& at(qsizetype column) const
+        {
+            return _values.at(_columns.isEmpty() ? column : _columns.at(column));
+        }
+        const Cell& operator[](qsizetype column) const
+        {
+            return at(column);
+        }
+        const Cell& first() const
+        {
+            return at(0);
+        }
+        bool compact() const
+        {
+            return !_columns.isEmpty();
+        }
+
+    private:
+        friend class TerminalScreen;
+        QVector<Cell>    _values;
+        QVector<quint16> _columns;
+
+        void  _freeze();
+        Cell& operator[](qsizetype column)
+        {
+            Q_ASSERT(_columns.isEmpty());
+            return _values[column];
+        }
     };
     struct Line
     {
-        QVector<Cell> cells;
-        quint64       revision = 0;
+        Cells   cells;
+        quint64 revision    = 0;
         /** The next source row continues an automatic terminal wrap. */
-        bool softWrapped       = false;
-        int  wrappedColumns    = 0;
+        bool softWrapped    = false;
+        int  wrappedColumns = 0;
     };
     using HistoryRowHandler = std::function<void(const Line&)>;
 

@@ -276,8 +276,9 @@ bool TerminalDisplay::hasContent() const
 {
     for (const auto& line : _screen.lines())
     {
-        for (const auto& cell : line.cells)
+        for (int column = 0; column < line.cells.size(); ++column)
         {
+            const auto& cell = line.cells[column];
             if (cell.width > 0)
             {
                 for (QChar character : cell.text)
@@ -865,13 +866,14 @@ void TerminalDisplay::_afterInput(quint64 discarded, bool alternate, bool revers
 
 TerminalDisplay::CachedLine& TerminalDisplay::_layout(int index)
 {
-    auto&                cached = _cache[index];
-    TerminalScreen::Line row;
+    auto&                         cached = _cache[index];
+    QVector<TerminalScreen::Cell> cells;
+    quint64                       revision;
     // Source spans are cheap index metadata. Materialize only the horizontal
     // viewport, even when a logical line joins a long soft-wrapped history.
     const int firstColumn = std::max(0, horizontalScrollBar()->value() - 1);
     const int lastColumn  = firstColumn + _terminalSize.width() + 3;
-    row.revision          = qHashMulti(size_t(0), firstColumn, lastColumn);
+    revision              = qHashMulti(size_t(0), firstColumn, lastColumn);
     int visualColumn      = 0;
     int layoutColumn      = firstColumn;
     for (const auto& span : _visualRows[index].spans)
@@ -881,14 +883,14 @@ TerminalDisplay::CachedLine& TerminalDisplay::_layout(int index)
         if (start < end)
         {
             const auto& source = _screen.lines()[span.row];
-            row.revision       = qHashMulti(row.revision, source.revision, span.row, span.column, start, end);
-            if (row.cells.isEmpty())
+            revision           = qHashMulti(revision, source.revision, span.row, span.column, start, end);
+            if (cells.isEmpty())
             {
                 layoutColumn = start;
             }
             for (int column = start; column < end; ++column)
             {
-                row.cells.append(source.cells[span.column + column - visualColumn]);
+                cells.append(source.cells[span.column + column - visualColumn]);
             }
         }
         visualColumn += span.count;
@@ -897,15 +899,15 @@ TerminalDisplay::CachedLine& TerminalDisplay::_layout(int index)
             break;
         }
     }
-    if (cached.revision == row.revision)
+    if (cached.revision == revision)
     {
         return cached;
     }
     cached.runs.clear();
     cached.blinking = false;
-    for (int column = 0; column < row.cells.size();)
+    for (int column = 0; column < cells.size();)
     {
-        const auto& cell = row.cells[column];
+        const auto& cell = cells[column];
         if (cell.width == 0)
         {
             ++column;
@@ -937,9 +939,9 @@ TerminalDisplay::CachedLine& TerminalDisplay::_layout(int index)
         if (plainSpace(cell))
         {
             int end = column + 1;
-            while (end < row.cells.size())
+            while (end < cells.size())
             {
-                const auto& next           = row.cells[end];
+                const auto& next           = cells[end];
                 const auto  nextBackground = bool(next.attributes & TerminalScreen::Inverse) != _screen.mode(5) ?
                                                  next.foreground :
                                                  next.background;
@@ -970,9 +972,9 @@ TerminalDisplay::CachedLine& TerminalDisplay::_layout(int index)
         };
         if (fixedAscii(cell))
         {
-            while (end < row.cells.size())
+            while (end < cells.size())
             {
-                const auto& next = row.cells[end];
+                const auto& next = cells[end];
                 if (!fixedAscii(next) || next.foreground != cell.foreground || next.background != cell.background
                     || next.attributes != cell.attributes || next.underlineStyle != cell.underlineStyle
                     || next.underlineColor != cell.underlineColor)
@@ -1026,7 +1028,7 @@ TerminalDisplay::CachedLine& TerminalDisplay::_layout(int index)
         cached.runs.push_back(std::move(run));
         column = end;
     }
-    cached.revision = row.revision;
+    cached.revision = revision;
     return cached;
 }
 
