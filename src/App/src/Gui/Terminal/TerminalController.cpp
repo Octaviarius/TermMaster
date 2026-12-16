@@ -1369,7 +1369,8 @@ bool TerminalController::createTerminal(const QString&     type,
     {
         return false;
     }
-    if (!_materialize(id, error))
+    auto terminal = _prepareTerminal(id, error);
+    if (!terminal)
     {
         _session->objects().remove(id);
         return false;
@@ -1377,9 +1378,9 @@ bool TerminalController::createTerminal(const QString&     type,
     auto       presentation  = _session->presentation();
     const bool hadOrder      = presentation.contains("tabOrder");
     const auto previousOrder = presentation.value("tabOrder");
-    if (!_rememberTabOrder(error) || !(_saveQueue ? _session->syncAsync(*_saveQueue, error) : _session->sync(error)))
+    if (!_rememberTabOrder(error, id)
+        || !(_saveQueue ? _session->syncAsync(*_saveQueue, error) : _session->sync(error)))
     {
-        _close(id);
         _session->objects().remove(id);
         if (hadOrder)
         {
@@ -1391,6 +1392,7 @@ bool TerminalController::createTerminal(const QString&     type,
         }
         return false;
     }
+    _publishTerminal(std::move(terminal));
     refreshTerminalActions();
     return true;
 }
@@ -1403,33 +1405,66 @@ bool TerminalController::_materialize(const QString&   id,
     {
         return true;
     }
+    auto terminal = _prepareTerminal(id, error, retainedDisplay, retainedEditor);
+    if (!terminal)
+    {
+        return false;
+    }
+    _publishTerminal(std::move(terminal));
+    return true;
+}
+
+std::unique_ptr<TerminalController::Runtime> TerminalController::_prepareTerminal(const QString&   id,
+                                                                                  QString*         error,
+                                                                                  TerminalDisplay* retainedDisplay,
+                                                                                  CommandEditor*   retainedEditor)
+{
     const auto definition = _session->objects().value(id).toMap();
     const auto typeId     = definition.value("type").toString();
     if (!_types.contains(typeId))
     {
-        return fail(error, "Terminal module is unavailable");
+        fail(error, "Terminal module is unavailable");
+        return {};
     }
     auto& type = _types.at(typeId);
     if (definition.value("module").toString() != type.registration.plugin)
     {
-        return fail(error, "Terminal module does not match its type");
+        fail(error, "Terminal module does not match its type");
+        return {};
     }
     auto terminal = std::make_unique<Runtime>(
         SettingsOverlay(_session->settings(), _session->objects().node(id + "/settings")));
     if (!_validate(type, terminal->settings, error))
     {
-        return false;
+        return {};
     }
     terminal->id   = id;
     terminal->type = typeId;
     terminal->name = definition.value("name", id).toString();
+    auto rollback  = qScopeGuard([&] {
+        if (terminal->editor && retainedEditor)
+        {
+            terminal->editor->disconnect(this);
+            terminal->editor->setParent(nullptr);
+        }
+        if (terminal->display && retainedDisplay)
+        {
+            terminal->display->disconnect(this);
+            terminal->display->setFocusProxy(nullptr);
+            terminal->display->setParent(nullptr);
+            if (terminal->panel == retainedDisplay)
+            {
+                terminal->panel = nullptr;
+            }
+        }
+        else if (terminal->display && !terminal->display->parent())
+        {
+            delete terminal->display.data();
+        }
+    });
     try
     {
-        terminal->device = std::make_unique<ThreadedSerialDevice>(type.registration.createDevice);
-        if (!terminal->device)
-        {
-            return fail(error, "Terminal device factory returned null");
-        }
+        terminal->device  = std::make_unique<ThreadedSerialDevice>(type.registration.createDevice);
         terminal->display = retainedDisplay ? retainedDisplay : new TerminalDisplay;
         terminal->display->setObjectName("terminalDisplay");
         terminal->display->setProperty("terminalId", id);
@@ -1441,16 +1476,16 @@ bool TerminalController::_materialize(const QString&   id,
         terminal->panel = type.registration.createPanel ?
                               type.registration.createPanel(terminal->display, effective, nullptr) :
                               terminal->display.data();
-        if (!terminal->panel)
+        if (!terminal->panel || !terminal->display
+            || (terminal->panel != terminal->display && !terminal->panel->isAncestorOf(terminal->display)))
         {
-            if (!retainedDisplay)
-            {
-                delete terminal->display.data();
-            }
-            return fail(error, "Terminal panel factory returned null");
+            fail(error,
+                 terminal->panel ? "Terminal panel must own the display" : "Terminal panel factory returned null");
+            return {};
         }
         auto* content   = terminal->panel.data();
         auto* container = new QWidget;
+        terminal->panel = container;
         auto* layout    = new QVBoxLayout(container);
         layout->setContentsMargins(0, 0, 0, 0);
         layout->setSpacing(0);
@@ -1466,13 +1501,8 @@ bool TerminalController::_materialize(const QString&   id,
         terminal->editor = retainedEditor ? retainedEditor : new CommandEditor(terminalArea);
         terminal->editor->setParent(terminalArea);
         terminal->editor->setSettings(terminal->settings.value("input").toMap());
-        if (terminal->advanced)
-        {
-            terminal->advanced->configure(terminal->settings.value("input").toMap());
-        }
         terminal->display->setFocusProxy(terminal->editor->buffered() ? terminal->editor.data() : nullptr);
         terminalLayout->addWidget(terminal->editor);
-        terminal->panel      = container;
         terminal->sender     = std::make_unique<TerminalSendQueue>(*terminal->device);
         terminal->processing = std::make_unique<ProcessingRouter>();
         terminal->advanced   = std::make_unique<AdvancedSender>(*terminal->sender, *terminal->device);
@@ -1504,30 +1534,30 @@ bool TerminalController::_materialize(const QString&   id,
             terminalLayout->addWidget(terminal->processingPanel);
             terminal->processingPanel->hide();
         }
+        _bindTerminal(*terminal);
     }
     catch (const std::exception& exception)
     {
-        if (retainedDisplay)
-        {
-            retainedDisplay->setParent(nullptr);
-        }
-        else
-        {
-            delete terminal->display.data();
-        }
-        if (retainedEditor)
-        {
-            retainedEditor->setParent(nullptr);
-        }
-        return fail(error, QString::fromUtf8(exception.what()));
+        fail(error, QString::fromUtf8(exception.what()));
+        return {};
     }
-    auto* device  = terminal->device.get();
-    auto* panel   = terminal->panel.data();
-    auto* display = terminal->display.data();
-    terminal->reconnect.setSingleShot(true);
-    terminal->reconnect.setInterval(1000);
-    connect(&terminal->reconnect, &QTimer::timeout, this, [this, id] { _attemptConnection(id); });
-    _terminals.emplace(id, std::move(terminal));
+    catch (...)
+    {
+        fail(error, "Unknown terminal factory failure");
+        return {};
+    }
+    rollback.dismiss();
+    return terminal;
+}
+
+void TerminalController::_bindTerminal(Runtime& prepared)
+{
+    const auto id      = prepared.id;
+    auto*      device  = prepared.device.get();
+    auto*      display = prepared.display.data();
+    prepared.reconnect.setSingleShot(true);
+    prepared.reconnect.setInterval(1000);
+    connect(&prepared.reconnect, &QTimer::timeout, this, [this, id] { _attemptConnection(id); });
     const QPointer<TerminalController> self(this);
     SerialDevice::Callbacks            callbacks;
     callbacks.received = [self, id](const QByteArray& bytes) {
@@ -1622,7 +1652,7 @@ bool TerminalController::_materialize(const QString&   id,
         }
     });
     device->resize(display->terminalSize().width(), display->terminalSize().height());
-    auto* editor = _terminals.at(id)->editor.data();
+    auto* editor = prepared.editor.data();
     connect(editor, &CommandEditor::settingChanged, this, [this, id](const QString& key, const QVariant& value) {
         const auto it = _terminals.find(id);
         if (it == _terminals.end())
@@ -1650,7 +1680,7 @@ bool TerminalController::_materialize(const QString&   id,
         }
         refreshTerminalActions();
     });
-    auto* router = _terminals.at(id)->processing.get();
+    auto* router = prepared.processing.get();
     router->setOutput(ProcessingRouter::Direction::Rx,
                       [self, id](const Processor::Chunk& chunk, const TerminalSendQueue::Options&, QString*) {
                           if (!self || !self->_terminals.contains(id))
@@ -1711,10 +1741,10 @@ bool TerminalController::_materialize(const QString&   id,
             refreshTerminalActions();
         },
         Qt::QueuedConnection);
-    connect(_terminals.at(id)->sender.get(), &TerminalSendQueue::changed, router, [router] {
+    connect(prepared.sender.get(), &TerminalSendQueue::changed, router, [router] {
         router->wake(ProcessingRouter::Direction::Tx);
     });
-    auto* advanced = _terminals.at(id)->advanced.get();
+    auto* advanced = prepared.advanced.get();
     connect(advanced, &AdvancedSender::stopped, this, [this, id] {
         const QPointer<TerminalController> self(this);
         const auto                         it = _terminals.find(id);
@@ -1795,7 +1825,7 @@ bool TerminalController::_materialize(const QString&   id,
             _showTerminalMessage(id, error);
         }
     });
-    connect(_terminals.at(id)->sender.get(), &TerminalSendQueue::failed, this, [this, id](const QString& error) {
+    connect(prepared.sender.get(), &TerminalSendQueue::failed, this, [this, id](const QString& error) {
         _showTerminalMessage(id, error);
     });
     editor->setSendCallback([this, id](const QString& text, const QString& terminator, const QString& custom) {
@@ -1872,17 +1902,26 @@ bool TerminalController::_materialize(const QString&   id,
             _changed(id);
         }
     });
+}
+
+void TerminalController::_publishTerminal(std::unique_ptr<Runtime> terminal)
+{
+    const auto id      = terminal->id;
+    auto*      panel   = terminal->panel.data();
+    auto*      display = terminal->display.data();
     panel->setProperty("terminalId", id);
     auto* group = _findGroup(_placements.value(id));
     if (!group)
     {
         group = _window.terminalWorkspace().initialGroup();
     }
-    _terminals.at(id)->group  = group;
-    _terminals.at(id)->window = qobject_cast<DetachedTerminalWindow*>(group->window());
+    terminal->group  = group;
+    terminal->window = qobject_cast<DetachedTerminalWindow*>(group->window());
     _placements.insert(id, group->id());
-    auto&     tabs  = group->tabs();
-    const int index = tabs.addTab(panel, _terminals.at(id)->name);
+    auto&      tabs = group->tabs();
+    const auto name = terminal->name;
+    _terminals.emplace(id, std::move(terminal));
+    const int index = tabs.addTab(panel, name);
     if (_batchDepth > 0)
     {
         _batchSelected         = panel;
@@ -1896,7 +1935,6 @@ bool TerminalController::_materialize(const QString&   id,
         display->setFocus();
     }
     _changed(id);
-    return true;
 }
 void TerminalController::_beginBatch()
 {
@@ -2081,7 +2119,7 @@ void TerminalController::_restore()
     }
 }
 
-bool TerminalController::_rememberTabOrder(QString* error)
+bool TerminalController::_rememberTabOrder(QString* error, const QString& pending)
 {
     if (!_session)
     {
@@ -2107,6 +2145,11 @@ bool TerminalController::_rememberTabOrder(QString* error)
                     visible.append(id);
                     visibleIds.insert(id);
                 }
+            }
+            if (!pending.isEmpty() && group == _window.terminalWorkspace().initialGroup())
+            {
+                visible.append(pending);
+                visibleIds.insert(pending);
             }
         }
     }

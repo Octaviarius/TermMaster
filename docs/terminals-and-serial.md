@@ -395,3 +395,19 @@ and [process exit persistence](../tools/tests/App/AppTests.cpp#L548).
 
 A previously saved false flag cannot recover discarded intent. Starting the
 terminal again establishes the request for future saves.
+
+## APP-38 · stage terminal creation before publishing a view
+
+TerminalController prepares a private runtime, verifies plugin panel ownership
+and binds callbacks before publishing the runtime and tab. A new definition
+and prospective tab order must pass session validation and save admission
+first. Failed creation removes the definition and restores the previous order.
+The retained-widget path detaches borrowed display and editor on failure.
+A queued write can still fail after admission under the existing save contract.
+
+Before extraction the ownership fixture accepted a detached display and a
+failed session check emitted two tab changes. Six injected failures now leave
+no view, selection notification, settings change or retained fixture widget.
+One hundred synthetic close/restore cycles emitted one selection per transition.
+Native and offscreen Windows checks also covered type replacement, rollback
+and batch restoration. No real device was opened.

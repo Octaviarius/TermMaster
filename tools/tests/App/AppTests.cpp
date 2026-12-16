@@ -2542,6 +2542,124 @@ content:
         QCOMPARE(probe->attempts.load(), 0);
     }
 
+    Q_SLOT void terminalCreationRollback_data()
+    {
+        QTest::addColumn<QString>("boundary");
+        for (const auto* boundary :
+             {"device-null", "device-throw", "panel-null", "panel-throw", "panel-ownership", "session-validation"})
+        {
+            QTest::newRow(boundary) << QString::fromLatin1(boundary);
+        }
+    }
+
+    Q_SLOT void terminalCreationRollback()
+    {
+        QFETCH(QString, boundary);
+        QTemporaryDir temporary;
+        QString       error;
+        QVERIFY(_app.createWorkspace(Path(temporary.filePath("Rollback.termaster")), "Rollback", &error));
+        QVERIFY(_app.createSession("Test", &error));
+        auto&                    controller = static_cast<TerminalController&>(_app.pluginHost());
+        QPointer<QWidget>        display;
+        QPointer<QWidget>        wrapper;
+        PluginHost::TerminalType type;
+        type.id     = "rollbackProbe";
+        type.title  = "Rollback probe";
+        type.plugin = "Synthetic";
+        type.settingsSchema
+            = "version: 1\ntype: termaster.settings-schema\ndescription: Probe\ncontent: {type: object, properties: {}}\n";
+        type.createDevice = [boundary]() -> std::unique_ptr<SerialDevice> {
+            if (boundary == "device-null")
+            {
+                return {};
+            }
+            if (boundary == "device-throw")
+            {
+                throw std::runtime_error("Device failure");
+            }
+            return std::make_unique<ReconnectDevice>(std::make_shared<ReconnectDevice::Probe>());
+        };
+        type.createPanel = [&](QWidget* view, const QVariantMap&, QWidget*) -> QWidget* {
+            display = view;
+            if (boundary == "panel-null")
+            {
+                return nullptr;
+            }
+            if (boundary == "panel-throw")
+            {
+                throw std::runtime_error("Panel failure");
+            }
+            wrapper = new QWidget;
+            if (boundary != "panel-ownership")
+            {
+                view->setParent(wrapper);
+            }
+            return wrapper;
+        };
+        controller.registerTerminalType(type);
+        auto       presentation = _app.session()->presentation();
+        const auto cleanup      = qScopeGuard([&] {
+            presentation.remove("terminalLayout");
+            _closeTemporaryWorkspace();
+            controller.unregisterTerminalType(type.id);
+        });
+        if (boundary == "session-validation")
+        {
+            QVERIFY(presentation.setValue("terminalLayout", "invalid"));
+        }
+        const auto before = presentation.values();
+        auto*      tabs   = &static_cast<MainWindow&>(_app.mainWindow()).terminalTabs();
+        QSignalSpy changed(tabs, &QTabWidget::currentChanged);
+        QSignalSpy selected(&controller, &TerminalController::selectionChanged);
+        QVERIFY(!_app.createTerminal(type.id, {}, "Probe", &error));
+        QVERIFY(!error.isEmpty());
+        QVERIFY(_app.session()->objects().values().isEmpty());
+        QCOMPARE(presentation.values(), before);
+        QCOMPARE(tabs->count(), 0);
+        QVERIFY(controller.terminalIds().isEmpty());
+        QVERIFY(display.isNull() && wrapper.isNull());
+        QCOMPARE(changed.count(), 0);
+        QCOMPARE(selected.count(), 0);
+    }
+
+    Q_SLOT void terminalCreationReopen()
+    {
+        QTemporaryDir temporary;
+        QString       error;
+        QVERIFY(_app.createWorkspace(Path(temporary.filePath("Reopen.termaster")), "Reopen", &error));
+        QVERIFY(_app.createSession("Test", &error));
+        auto&                    controller = static_cast<TerminalController&>(_app.pluginHost());
+        PluginHost::TerminalType type;
+        type.id     = "cycleProbe";
+        type.title  = "Cycle probe";
+        type.plugin = "Synthetic";
+        type.settingsSchema
+            = "version: 1\ntype: termaster.settings-schema\ndescription: Probe\ncontent: {type: object, properties: {}}\n";
+        type.createDevice = [] {
+            return std::make_unique<ReconnectDevice>(std::make_shared<ReconnectDevice::Probe>());
+        };
+        controller.registerTerminalType(type);
+        const auto cleanup = qScopeGuard([&] {
+            _closeTemporaryWorkspace();
+            controller.unregisterTerminalType(type.id);
+        });
+        QVERIFY2(_app.createTerminal(type.id, {}, "Reopen fixture", &error), qPrintable(error));
+        const auto id = _app.selectedTerminal();
+        QSignalSpy selected(&controller, &TerminalController::selectionChanged);
+        for (int i = 0; i < 100; ++i)
+        {
+            controller.setSession(nullptr);
+            QCOMPARE(selected.count(), 1);
+            selected.clear();
+            controller.setSession(_app.session());
+            QCOMPARE(selected.count(), 1);
+            selected.clear();
+            QCOMPARE(controller.terminalIds(), QStringList {id});
+            QCOMPARE(_app.selectedTerminal(), id);
+            QCoreApplication::sendPostedEvents(nullptr, QEvent::DeferredDelete);
+        }
+    }
+
     Q_SLOT void bulkTerminalRestoreAndClosePublishFinalState()
     {
         QTemporaryDir temporary;
