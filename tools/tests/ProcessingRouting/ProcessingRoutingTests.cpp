@@ -6,6 +6,7 @@
 #include <QTest>
 #include <Termaster/Core/Processing/NativeProcessors.h>
 #include <Termaster/Core/Processing/ProcessorRegistry.h>
+#include <Termaster/Core/Processing/ThreadedProcessor.h>
 
 class DelayedProcessor final : public Processor
 {
@@ -363,6 +364,37 @@ private slots:
         router.cancel(direction);
         processor->acknowledgement();
         QCoreApplication::processEvents();
+    }
+
+    void threadedBypassStorage()
+    {
+        ProcessorRegistry registry;
+        registerNativeProcessors(registry, "native");
+        QString error;
+        auto    processor = ThreadedProcessor::create(registry.prepare("native.bypass", {}, {}, &error), {}, &error);
+        QVERIFY2(processor, qPrintable(error));
+        ProcessingRouter router;
+        const auto       rx = ProcessingRouter::Direction::Rx;
+        router.replace(rx, processor);
+        QList<QByteArray> received;
+        router.setOutput(rx, [&](const auto& chunk, const auto&, QString*) {
+            received.append(chunk.bytes);
+            return Processor::AcceptResult::Accepted;
+        });
+        QByteArray owned(65536, 'q');
+        owned[42] = '\0';
+        QCOMPARE(router.submit(rx, {owned}), Processor::AcceptResult::Accepted);
+        QByteArray storage = owned;
+        storage.detach();
+        QCOMPARE(router.submit(rx, {QByteArray::fromRawData(storage.constData(), storage.size())}),
+                 Processor::AcceptResult::Accepted);
+        storage.fill('z');
+        QTRY_COMPARE(received.size(), 2);
+        QCOMPARE(received.at(0), owned);
+        QCOMPARE(received.at(1), owned);
+        QVERIFY(received.at(0).constData() == owned.constData());
+        QVERIFY(received.at(1).constData() != storage.constData());
+        router.cancel(rx);
     }
 
     void packetsOwnBytesAndPreserveOptions()

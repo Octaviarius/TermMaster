@@ -2,6 +2,7 @@
 
 #include <QLoggingCategory>
 #include <QPointer>
+#include <Termaster/Core/Processing/PacketStorage.h>
 #include <algorithm>
 #include <limits>
 
@@ -110,10 +111,8 @@ Processor::AcceptResult ProcessingRouter::submit(Direction                      
     }
     count(lane.acceptedBytes, quint64(chunk.bytes.size()));
     lane.inputBytes += chunk.bytes.size();
-    lane.inputs.enqueue({
-        {QByteArray(chunk.bytes.constData(), chunk.bytes.size()), chunk.port},
-        options
-    });
+    retainPacketBytes(chunk.bytes, "router.in");
+    lane.inputs.enqueue({std::move(chunk), options});
     _schedule();
     return Processor::AcceptResult::Accepted;
 }
@@ -343,8 +342,8 @@ void ProcessingRouter::_output(Direction                         source,
         return;
     }
 
-    chunk.port          = 0;
-    chunk.bytes         = QByteArray(chunk.bytes.constData(), chunk.bytes.size());
+    chunk.port = 0;
+    retainPacketBytes(chunk.bytes, "router.out");
     target.outputBytes += chunk.bytes.size();
     target.outputs.enqueue({std::move(chunk), direction == source ? options : TerminalSendQueue::Options {}});
     _schedule();
