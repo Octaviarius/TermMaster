@@ -115,3 +115,13 @@ current session. Keep these commands out of the toolbar and per-tab menus.
 Stopping clears requested connection state and cancels automatic retries while
 retaining the tabs. The tab menu always offers Close, including for a backend
 that registers no presentation actions.
+
+## UI-46 · distinguish bulk terminal targets in menus
+
+Selected connection actions precede management and output commands.
+Bulk actions occupy a separate group after settings, with a live count of
+eligible targets across windows. Execution rechecks the same eligibility
+and panel identity. Context menus omit bulk actions and follow window order.
+Windows Release controls, mixed-state bulk and detached shortcut tests passed
+without wrong-target actions. Main and context captures were inspected.
+Default and rebound shortcuts are unchanged.

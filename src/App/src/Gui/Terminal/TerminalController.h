@@ -209,7 +209,8 @@ private:
     void        _setLineRecorder(Runtime& terminal, const QVariantMap& configuration, bool replace = false);
     void        _stopLineRecorder(Runtime& terminal);
     void        _close(const QString& id, bool preservePlacement = false);
-    bool        _canSetAllConnections(bool requested) const;
+    int         _connectionTargetCount(bool requested) const;
+    QString     _bulkLabel(const QString& id) const;
     void        _setAllConnections(bool requested);
     void        _setConnectionRequested(QString id, bool requested);
     void        _changed(const QString& id);
