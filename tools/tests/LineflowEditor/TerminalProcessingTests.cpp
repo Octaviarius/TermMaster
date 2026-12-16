@@ -344,6 +344,9 @@ private:
         auto* mode     = panel.findChild<QComboBox*>("processingMode");
         auto* selector = panel.findChild<QComboBox*>("lineflowProcessor");
         QVERIFY(mode && selector);
+        auto* scope = panel.findChild<QLabel*>("processingScope");
+        QVERIFY(scope && scope->isVisible());
+        QVERIFY(scope->text().contains("Applies now"));
         QCOMPARE(mode->count(), 2);
         QVERIFY(!panel.findChild<QComboBox*>("processingPropertyDirection"));
         QVERIFY(!panel.findChild<QComboBox*>("rxProcessor"));
@@ -353,6 +356,7 @@ private:
         QCOMPARE(selector->findData("native.hex-encoder"), -1);
         QVERIFY(selector->findData("test.protocol") >= 0);
         select(mode, "lineflow");
+        QVERIFY(scope->text().contains("2×2"));
         QCOMPARE(applied.value("lineflow").toMap().value("type").toString(), QString("@inplace"));
         QVERIFY(applied.value("inplace").toMap().value("lineflow").toMap().contains(TerminalProcessing::rootId()));
         select(selector, "test.protocol");
@@ -399,6 +403,10 @@ private:
         QVERIFY(editor);
         editor->setValue(false);
         emit editor->valueChanged();
+        select(mode, "bypass");
+        QCOMPARE(mode->currentData().toString(), QString("lineflow"));
+        QVERIFY(applied.isEmpty());
+        QVERIFY(panel.propertiesWidget()->findChild<QLabel*>("processingError")->text().contains("revert"));
         auto external = initial;
         external.insert("external", true);
         panel.setConfiguration(external);

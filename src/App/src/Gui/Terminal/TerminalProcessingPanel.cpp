@@ -25,6 +25,7 @@
 #include <Termaster/Core/Processing/ProcessorRegistry.h>
 #include <Termaster/Core/Settings.h>
 #include <Termaster/Core/SettingsSchema.h>
+#include <algorithm>
 #include <exception>
 
 namespace
@@ -70,18 +71,25 @@ TerminalProcessingPanel::TerminalProcessingPanel(ProcessorRegistry&      registr
     setObjectName("terminalProcessing");
     auto* bar = new QHBoxLayout(this);
     bar->setContentsMargins(4, 2, 4, 2);
+    _scope = new QLabel(this);
+    _scope->setObjectName("processingScope");
+    bar->addWidget(_scope);
     _modeSelector = new QComboBox(this);
     _modeSelector->setObjectName("processingMode");
     _modeSelector->addItem(tr("Bypass"), "bypass");
     _modeSelector->addItem(tr("Lineflow"), "lineflow");
-    _modeSelector->setToolTip(tr("Terminal processing"));
+    _modeSelector->setItemData(1, tr("Requires a 2×2 diagram. For Rx only, leave Tx empty."), Qt::ToolTipRole);
+    _modeSelector->setToolTip(tr("Changing mode takes effect immediately on this terminal."));
+    _modeSelector->setAccessibleName(tr("Live processing mode"));
     bar->addWidget(_modeSelector);
     _selector = new ProcessorSelector(this, favorites);
     _selector->setObjectName("lineflowProcessor");
     _selector->setMaximumWidth(440);
     _selector->setMinimumContentsLength(18);
     _selector->setSizeAdjustPolicy(QComboBox::AdjustToMinimumContentsLengthWithIcon);
-    _selector->setToolTip(tr("Receive and transmit Lineflow diagram"));
+    _selector->setToolTip(
+        tr("Select a 2×2 diagram to apply it immediately. For receive only, edit Rx and leave Tx empty."));
+    _selector->setAccessibleName(tr("Live 2×2 diagram"));
     bar->addWidget(_selector, 1);
     _selector->setTopology(2);
     _selector->setInplaceAvailable(true);
@@ -92,7 +100,7 @@ TerminalProcessingPanel::TerminalProcessingPanel(ProcessorRegistry&      registr
     bar->addWidget(_inplaceButton);
     connect(_inplaceButton, &QToolButton::clicked, this, &TerminalProcessingPanel::_editInplace);
     connect(_modeSelector, &QComboBox::activated, this, [this] {
-        if (_updating)
+        if (_updating || !_canSwitch())
         {
             return;
         }
@@ -120,6 +128,10 @@ TerminalProcessingPanel::TerminalProcessingPanel(ProcessorRegistry&      registr
         applyDraft(&error);
     });
     connect(_selector, &QComboBox::activated, this, [this] {
+        if (!_canSwitch())
+        {
+            return;
+        }
         QString error;
         if (!_flush(&error))
         {
@@ -156,6 +168,7 @@ TerminalProcessingPanel::TerminalProcessingPanel(ProcessorRegistry&      registr
     _table = new ProcessingPropertyTable(_properties);
     _table->setObjectName("processingPropertyTable");
     auto* folds = new QHBoxLayout;
+    folds->addWidget(new QLabel(tr("Draft properties"), _properties));
     folds->addStretch();
     for (const bool expand : {false, true})
     {
@@ -427,6 +440,7 @@ void TerminalProcessingPanel::_mode(const QString& mode)
     _updating          = true;
     _modeSelector->setCurrentIndex(_modeSelector->findData(mode));
     _updating = false;
+    _scope->setText(enabled ? tr("Applies now · 2×2") : tr("Applies now"));
     _selector->setVisible(enabled);
     _inplaceButton->setVisible(enabled);
 }
@@ -451,6 +465,10 @@ void TerminalProcessingPanel::_catalog()
 
 void TerminalProcessingPanel::_editInplace()
 {
+    if (!_canSwitch())
+    {
+        return;
+    }
     if (_inplaceEditor)
     {
         _inplaceEditor->raise();
@@ -556,6 +574,20 @@ void TerminalProcessingPanel::_editInplace()
     editor->model().setSelectedBlock(root);
     _inplaceEditor = editor;
     editor->show();
+}
+
+bool TerminalProcessingPanel::_canSwitch()
+{
+    if (_draft == _baseline
+        && std::none_of(_nodes.begin(), _nodes.end(), [](const auto& node) { return node->model->isDirty(); }))
+    {
+        return true;
+    }
+    _mode(TerminalProcessing::mode(_draft));
+    _catalog();
+    _properties->show();
+    _error->setText(tr("Apply or revert the draft before changing mode or diagram."));
+    return false;
 }
 
 bool TerminalProcessingPanel::_flush(QString* error)

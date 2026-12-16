@@ -60,6 +60,7 @@ private:
     QVariantMap                             _draft;
     Apply                                   _apply;
     ProcessorSelector*                      _selector;
+    QLabel*                                 _scope;
     QComboBox*                              _modeSelector;
     QToolButton*                            _inplaceButton;
     QPointer<LineflowEditorDialog>          _inplaceEditor;
@@ -76,6 +77,7 @@ private:
     void                                    _editInplace();
     void                                    _clearRows();
     void                                    _showProperties();
+    bool                                    _canSwitch();
     bool                                    _flush(QString* error);
     void                                    _diagnostics();
     void                                    _editInline(const QString&     path,
