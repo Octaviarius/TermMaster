@@ -1248,7 +1248,7 @@ page and survive provider changes without losing unrelated drafts or settings.
   by another administrator. Preserve existing running shells. Refuse a launch
   if the requested identity or privilege cannot be established. Report the
   actual running shell privilege separately from the saved checkbox.
-- [ ] **UI-55 Indicate application and console privileges independently** (P2)
+- [x] **UI-55 Indicate application and console privileges independently** (P2)
   Show application privilege and a shield beside the tab name only for a
   verified elevated shell. Use the tooltip **Running as administrator**.
   Test mixed tabs, checkbox edits, launch failure, exit and restart.

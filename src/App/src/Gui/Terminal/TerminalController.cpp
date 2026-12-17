@@ -3973,11 +3973,14 @@ void TerminalController::_changed(const QString& id)
             // Presentation failures retain the registered terminal type label.
         }
     }
+    const bool administrator = terminal.type == "console" && terminal.device->state() == SerialDevice::State::Open
+                            && terminal.device->shellPrivilege() == SerialDevice::Privilege::Administrator;
     terminal.group->setTabPresentation(index,
                                        tabTitle,
                                        detail,
                                        Icons::icon(typeIcon),
-                                       QIcon(":/Termaster/App/Status/" + icon + ".svg"));
+                                       QIcon(":/Termaster/App/Status/" + icon + ".svg"),
+                                       administrator);
     if (tabs.currentWidget() == terminal.panel)
     {
         terminal.group->statusBar().showMessage(
@@ -3991,6 +3994,10 @@ void TerminalController::_changed(const QString& id)
     }
     const auto desired = terminal.connectionRequested ? tr("Connected") : tr("Disconnected");
     QString    tooltip = type;
+    if (administrator)
+    {
+        tooltip += "\n" + tr("Running as administrator");
+    }
     if (!parameter.isEmpty())
     {
         tooltip += "\n" + parameter;

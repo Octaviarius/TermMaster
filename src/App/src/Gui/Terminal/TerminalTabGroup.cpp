@@ -271,7 +271,8 @@ void TerminalTabGroup::setTabPresentation(int            index,
                                           const QString& title,
                                           const QString& detail,
                                           const QIcon&   typeIcon,
-                                          const QIcon&   statusIcon)
+                                          const QIcon&   statusIcon,
+                                          bool           administrator)
 {
     auto* bar = _tabs->tabBar();
     if (index < 0 || index >= bar->count())
@@ -319,6 +320,7 @@ void TerminalTabGroup::setTabPresentation(int            index,
         titleLabel->setTextFormat(Qt::PlainText);
         titleLabel->setAttribute(Qt::WA_TransparentForMouseEvents);
         titleRow->addWidget(titleLabel);
+        titleRow->setObjectName("terminalTitleRow");
         titleRow->addStretch();
         caption->addLayout(titleRow);
         auto* detailLabel = new QLabel(header);
@@ -357,7 +359,26 @@ void TerminalTabGroup::setTabPresentation(int            index,
     titleLabel->setText(title);
     detailLabel->setText(detail);
     detailLabel->setVisible(!detail.isEmpty());
-    if (created || captionChanged)
+    auto*      shield           = header->findChild<QLabel*>("terminalAdministrator");
+    const bool privilegeChanged = (shield != nullptr) != administrator;
+    if (privilegeChanged && administrator)
+    {
+        auto* titleRow = header->findChild<QHBoxLayout*>("terminalTitleRow");
+        shield         = new QLabel(header);
+        shield->setObjectName("terminalAdministrator");
+        shield->setFixedSize(16, 16);
+        shield->setPixmap(
+            QIcon(":/Termaster/App/Status/Administrator.svg").pixmap(QSize(16, 16), header->devicePixelRatioF()));
+        shield->setToolTip(tr("Running as administrator"));
+        shield->setAccessibleName(shield->toolTip());
+        titleRow->insertWidget(titleRow->count() - 1, shield);
+        shield->show();
+    }
+    else if (privilegeChanged)
+    {
+        delete shield;
+    }
+    if (created || captionChanged || privilegeChanged)
     {
         header->layout()->activate();
         header->adjustSize();

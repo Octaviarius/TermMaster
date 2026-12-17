@@ -319,3 +319,8 @@ shell status is propagated across the transport worker in hosted ABI 15.0.
 Release coverage includes standard ConPTY, environment validation, worker
 state transitions, simulated helper traffic and hidden parent overrides.
 UAC and cross-account launches remain outside automated acceptance.
+
+UI-55 marks elevated application windows in their titles. A separate shield
+and accessible tooltip appear on verified running administrator shells only.
+Windows tests checked simulated mixed tabs, exit and restart, ordinary console
+lifecycle and caption geometry. These checks did not request elevation.

@@ -123,6 +123,7 @@ qt_add_resources(App "connectionStatusIcons"
     PREFIX "/Termaster/App/Status"
     BASE "${CMAKE_CURRENT_SOURCE_DIR}/Res/Status"
     FILES
+        "${CMAKE_CURRENT_SOURCE_DIR}/Res/Status/Administrator.svg"
         "${CMAKE_CURRENT_SOURCE_DIR}/Res/Status/Closed.svg"
         "${CMAKE_CURRENT_SOURCE_DIR}/Res/Status/Open.svg"
         "${CMAKE_CURRENT_SOURCE_DIR}/Res/Status/Busy.svg"
