@@ -289,6 +289,7 @@ int main(int argc, char* argv[])
     parser.addOption({"pipe", "Parent pipe", "name"});
     parser.addOption({"nonce", "Handshake nonce", "hex"});
     parser.addOption({"parent", "Parent process", "pid"});
+    parser.addOption({"standard", "Require a standard desktop token"});
     parser.addOption({"test-mode", "Run without elevation for synthetic verification"});
     if (!parser.parse(application.arguments()))
     {
@@ -306,7 +307,7 @@ int main(int argc, char* argv[])
     {
         return 2;
     }
-    if (!parser.isSet("test-mode"))
+    if (parser.isSet("standard") || !parser.isSet("test-mode"))
     {
         HANDLE          token = nullptr;
         TOKEN_ELEVATION elevation {};
@@ -317,7 +318,7 @@ int main(int argc, char* argv[])
         }
         const auto success = GetTokenInformation(token, TokenElevation, &elevation, sizeof(elevation), &size);
         CloseHandle(token);
-        if (!success || !elevation.TokenIsElevated)
+        if (!success || bool(elevation.TokenIsElevated) == parser.isSet("standard"))
         {
             return 3;
         }

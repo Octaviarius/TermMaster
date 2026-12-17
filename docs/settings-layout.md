@@ -457,7 +457,7 @@ page and remain stable across translations.
   and [existing persistence boundaries](configuration-service.md).
 - **Local Console (TERM-52, APP-41, TERM-53, UI-55).** Keep **Run as
   administrator** in Launch for each local console. Follow the
-  [planned Windows launch matrix and privilege indicators](local-console.md#planned-windows-console-privileges).
+  [Windows launch matrix and privilege indicators](local-console.md#windows-console-privileges).
   The checkbox describes the requested privilege for the next launch.
   The tab shield reflects the running shell's verified privilege.
 - Verify all four layouts, type changes, search and page reset with multiple

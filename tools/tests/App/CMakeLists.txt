@@ -36,6 +36,22 @@ set_tests_properties(RegisteredSettingsTests PROPERTIES
     ENVIRONMENT "QT_QPA_PLATFORM=offscreen;QT_FORCE_STDERR_LOGGING=1"
 )
 
+if(WIN32)
+    # Interactive desktop verification only. No CTest entry or automatic UAC.
+    add_executable(ConsoleUacProbe EXCLUDE_FROM_ALL
+        ConsoleUacProbe.cpp
+    )
+    target_compile_features(ConsoleUacProbe PRIVATE cxx_std_20)
+    target_link_libraries(ConsoleUacProbe PRIVATE
+        App
+        Qt6::Test
+    )
+    target_include_directories(ConsoleUacProbe PRIVATE
+        "${CMAKE_SOURCE_DIR}/src/App/src"
+    )
+    add_dependencies(ConsoleUacProbe ConsoleTerminal)
+endif()
+
 qt_add_executable(AppTests
     AppTests.cpp
 )
