@@ -150,7 +150,7 @@ private:
         require(dialog, "Missing application settings");
         auto* search = dialog->findChild<QLineEdit*>("settingsSearch");
         _measure("unvisited", [&] { search->setText("appearance/fontFamily"); });
-        require(dialog->currentPage() == "application.terminal", "Search did not open text settings");
+        require(dialog->currentPage() == "terminal.fontColors", "Search did not open text settings");
         search->clear();
         auto* families = dialog->findChild<QComboBox*>("settingsFontFamily");
         auto* filter   = dialog->findChild<QComboBox*>("settingsFontFilter");
@@ -167,7 +167,7 @@ private:
             _measure("filter" + QString::number(index), [&] { filter->setCurrentIndex(index); }, true, families);
             require(families->currentText() == selected, "Filter changed the selection");
         }
-        auto* model = dialog->pageModel("application.terminal");
+        auto* model = dialog->pageModel("terminal.fontColors");
         _measure("edit", [&] { model->setValue("fontSize", 17.0); });
         require(model->isDirty(), "Draft edit lost");
         _measure("reset", [&] { model->removeValue("fontSize"); });
@@ -192,8 +192,9 @@ private:
         require(dialog, "Missing terminal dialog");
         for (const auto& type : QStringList {"console", "socket", "serial"})
         {
-            _measure("variant/" + type, [&] { dialog->setPageChoice("terminal.connection", type); });
-            require(dialog->pageChoice("terminal.connection") == type, "Wrong connection type");
+            _measure("variant/" + type, [&] { dialog->pageModel("connections.general")->setValue("type", type); });
+            require(dialog->pageModel("connections.general")->value("type").toString() == type,
+                    "Wrong connection type");
         }
         _measure("cancel", [&] { dialog->reject(); }, false);
         require(!dialog, "Retained terminal dialog");
@@ -213,7 +214,6 @@ private:
 
     void _exercise()
     {
-        const auto prefix   = _scope.toLower();
         const bool terminal = _scope == "Terminal";
         auto*      command  = _app.commands().find(_scope + ".Settings");
         require(terminal || (command && !command->actions().isEmpty()), "Missing settings command");
@@ -240,9 +240,9 @@ private:
         }
         require(dialog
                     && dialog->currentPage()
-                           == (terminal                ? "terminal.connection" :
-                               _scope == "Application" ? "application.appearance" :
-                                                         prefix + ".terminal"),
+                           == (terminal                ? "connections.serial" :
+                               _scope == "Application" ? "interface.toolbars" :
+                                                         "terminal.fontColors"),
                 "Wrong initial page");
         require(dialog->findChild<SettingsFormWidget*>() != nullptr, "Missing initial form");
         auto row       = _rows.last().toObject();
@@ -263,7 +263,16 @@ private:
         {
             for (const auto& page : pages)
             {
-                const auto id = prefix + "." + page;
+                const QMap<QString, QString> mapped {
+                    {  "terminal",   "terminal.fontColors"},
+                    {   "display",   "terminal.fontColors"},
+                    {"connection",    "connections.serial"},
+                    {    "serial",    "connections.serial"},
+                    {   "logging",   "environment.logging"},
+                    { "shortcuts", "environment.shortcuts"},
+                    {"appearance",    "interface.toolbars"}
+                };
+                const auto id = mapped.value(page);
                 require(dialog->currentPage() != id, "Already selected " + id);
                 bool selected = false;
                 _measure((pass ? "again/" : "page/") + page, [&] { selected = dialog->selectPage(id); });

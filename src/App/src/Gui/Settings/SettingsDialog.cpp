@@ -1,6 +1,5 @@
 #include "SettingsDialog.h"
 
-#include <QComboBox>
 #include <QDialogButtonBox>
 #include <QHBoxLayout>
 #include <QHeaderView>
@@ -132,96 +131,9 @@ void SettingsDialog::addPage(const QString&                        id,
     _addPage(id, category, title, description, {{}, std::move(schema), std::move(target)});
 }
 
-void SettingsDialog::addPageVariant(const QString&                        id,
-                                    const QString&                        choice,
-                                    const QString&                        label,
-                                    std::shared_ptr<const SettingsSchema> schema,
-                                    SettingsOverlay                       target)
+void SettingsDialog::setTargetCheck(std::function<bool()> check)
 {
-    if (choice.trimmed().isEmpty() || label.trimmed().isEmpty() || !schema || !target.isValid())
-    {
-        throw std::invalid_argument("Settings variants require a choice, label, schema and valid target");
-    }
-    _registry.checkWidget(schema->widget());
-    for (const auto& field : schema->fields())
-    {
-        _registry.checkWidget(field.widget);
-    }
-    for (auto& page : _pages)
-    {
-        if (page.id != id)
-        {
-            continue;
-        }
-        if (!page.choices)
-        {
-            page.choices = new QComboBox(page.widget);
-            page.choices->setObjectName(id + ".type");
-            page.choices->setAccessibleName(tr("Terminal type"));
-            auto* row = new QHBoxLayout;
-            row->addWidget(new QLabel(tr("Type"), page.widget));
-            row->addWidget(page.choices, 1);
-            static_cast<QVBoxLayout*>(page.widget->layout())->insertLayout(2, row);
-            page.originalChoice  = choice;
-            page.active().choice = choice;
-            page.choices->addItem(label, choice);
-            connect(page.choices, &QComboBox::currentIndexChanged, this, [this, id] {
-                for (auto& item : _pages)
-                {
-                    if (item.id != id)
-                    {
-                        continue;
-                    }
-                    if (auto* form = item.active().form)
-                    {
-                        form->hide();
-                    }
-                    item.selected = item.choices->currentIndex();
-                    _indexPage(item);
-                    break;
-                }
-                _error->clear();
-                _filterPages();
-                _updateButtons();
-            });
-            return;
-        }
-        if (page.choices->findData(choice) >= 0)
-        {
-            throw std::invalid_argument("Settings variant choices must be unique");
-        }
-        page.variants.append({choice, std::move(schema), std::move(target)});
-        page.choices->addItem(label, choice);
-        return;
-    }
-    throw std::invalid_argument("Unknown settings variant page");
-}
-
-QString SettingsDialog::pageChoice(const QString& id) const
-{
-    for (const auto& page : _pages)
-    {
-        if (page.id == id && page.choices)
-        {
-            return page.choices->currentData().toString();
-        }
-    }
-    return {};
-}
-
-void SettingsDialog::setPageChoice(const QString& id, const QString& choice)
-{
-    for (const auto& page : _pages)
-    {
-        if (page.id == id && page.choices)
-        {
-            const int index = page.choices->findData(choice);
-            if (index >= 0)
-            {
-                page.choices->setCurrentIndex(index);
-            }
-        }
-    }
+    _targetCheck = std::move(check);
 }
 
 void SettingsDialog::observe(PluginManager& manager, Project project, Bind bind)
@@ -623,29 +535,18 @@ void SettingsDialog::_addPage(const QString&                    id,
                                                                       categoryId,
                                                                       section->metadata.icon,
                                                                       IconRole::Category) :
-                                             Icons::icon(category == "Terminals" || category == "Terminal" ?
-                                                             "square-terminal" :
-                                                             "app-window"),
+                                             Icons::icon("square-terminal"),
                                    category);
         parent->setData(categoryId, CategoryIdRole);
         parent->setData(category, SearchRole);
         _treeModel->appendRow(parent);
     }
-    const auto pageIcon = id.endsWith("logging")                            ? "scan-text" :
-                          id.endsWith("shortcuts")                          ? "keyboard" :
-                          id.endsWith("appearance")                         ? "panels-top-left" :
-                          id.endsWith("terminal") || id.endsWith("display") ? "text-cursor" :
-                          id.endsWith("serial")                             ? "cable" :
-                          id.endsWith("socket")                             ? "network" :
-                          id.endsWith("console")                            ? "terminal" :
-                          id.endsWith("suggestions")                        ? "pencil" :
-                                                                              "plug";
-    auto*      item     = new QStandardItem(navigation ? _registry.navigationIcon(navigation->owner,
-                                                                                  id,
-                                                                                  navigation->metadata.icon,
-                                                                                  IconRole::Page) :
-                                                         Icons::icon(pageIcon),
-                                            title);
+    auto* item = new QStandardItem(navigation ? _registry.navigationIcon(navigation->owner,
+                                                                         id,
+                                                                         navigation->metadata.icon,
+                                                                         IconRole::Page) :
+                                                Icons::icon("plug"),
+                                   title);
     item->setData(id, PageIdRole);
     _pageIndex.insert(id, _pages.size());
     _pages.append({id, category, title, description, item, widget, {std::move(variant)}});
@@ -659,27 +560,33 @@ void SettingsDialog::_addPage(const QString&                    id,
 
 void SettingsDialog::_indexPage(Page& page)
 {
-    const auto& variant = page.active();
-    const auto& schema  = *variant.schema;
     QStringList search {page.category, page.title, page.description};
-    QVariant    selection;
-    if (const auto* field = schema.field(schema.discriminator()))
+    for (const auto& group : page.layout.groups)
     {
-        selection = variant.model ? variant.model->value(field->key) :
-                                    std::visit(
-                                        [&](const auto& target) {
-                                            return target.isValid() ?
-                                                       target.value(field->settingsPath, field->defaultValue) :
-                                                       QVariant {};
-                                        },
-                                        variant.target);
+        search.append(group.metadata.title);
     }
-    for (const auto& field : schema.fields())
+    for (const auto& variant : page.variants)
     {
-        if (field.variants.isEmpty()
-            || (selection.typeId() == QMetaType::QString && field.variants.contains(selection.toString())))
+        const auto& schema = *variant.schema;
+        QVariant    selection;
+        if (const auto* field = schema.field(schema.discriminator()))
         {
-            search.append(field.searchText);
+            selection = variant.model ? variant.model->value(field->key) :
+                                        std::visit(
+                                            [&](const auto& target) {
+                                                return target.isValid() ?
+                                                           target.value(field->settingsPath, field->defaultValue) :
+                                                           QVariant {};
+                                            },
+                                            variant.target);
+        }
+        for (const auto& field : schema.fields())
+        {
+            if (field.variants.isEmpty()
+                || (selection.typeId() == QMetaType::QString && field.variants.contains(selection.toString())))
+            {
+                search.append(field.searchText);
+            }
         }
     }
     const QSignalBlocker blocker(_tree->selectionModel());
@@ -711,7 +618,7 @@ SettingsFormModel* SettingsDialog::_ensureModel(Page& page, Variant& variant)
                 this,
                 [this, model, discriminator, id = page.id](const QString& key) {
                     auto& current = _pages[_pageIndex.value(id)];
-                    if (key == discriminator && current.active().model == model)
+                    if (key == discriminator && (current.composed() || current.active().model == model))
                     {
                         _indexPage(current);
                         _filterPages();
@@ -802,10 +709,7 @@ void SettingsDialog::_filterPages()
         // The proxy can temporarily select a different row while it removes matches.
         const QSignalBlocker blocker(_tree->selectionModel());
         _filter->setFilterFixedString(query);
-        if (!query.isEmpty())
-        {
-            _tree->expandAll();
-        }
+        _tree->expandAll();
         if (selected.isEmpty() || !selectPage(selected))
         {
             const auto first = _filter->index(0, 0);
@@ -857,10 +761,6 @@ void SettingsDialog::_showSelection()
 
 bool SettingsDialog::Page::dirty() const
 {
-    if (choices && choices->currentData().toString() != originalChoice)
-    {
-        return true;
-    }
     for (const auto& part : variants)
     {
         if ((composed() || &part == &active()) && part.model && part.model->isDirty())
@@ -873,6 +773,11 @@ bool SettingsDialog::Page::dirty() const
 
 bool SettingsDialog::_apply()
 {
+    if (_targetCheck && !_targetCheck())
+    {
+        _error->setText(tr("The selected settings target has changed. Reopen settings."));
+        return false;
+    }
     QList<Page*> targets;
     for (auto it = _pages.rbegin(); it != _pages.rend(); ++it)
     {
@@ -938,13 +843,6 @@ bool SettingsDialog::_apply()
         return false;
     }
     _pendingPersistence = false;
-    for (auto& page : _pages)
-    {
-        if (page.choices)
-        {
-            page.originalChoice = page.choices->currentData().toString();
-        }
-    }
     refreshInheritedValues();
     _error->clear();
     _updateButtons();

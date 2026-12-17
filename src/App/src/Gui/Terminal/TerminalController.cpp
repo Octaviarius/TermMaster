@@ -830,11 +830,7 @@ void TerminalController::registerTerminalType(TerminalType type)
                                        std::make_shared<SettingsSchema>(type.workspaceSettingsSchema);
     type.workspaceSettingsSchema = QByteArray(type.workspaceSettingsSchema.constData(),
                                               type.workspaceSettingsSchema.size());
-    auto defaultSchema           = type.defaultSettingsSchema.isEmpty() ?
-                                       schema :
-                                       std::make_shared<SettingsSchema>(type.defaultSettingsSchema);
-    type.defaultSettingsSchema = QByteArray(type.defaultSettingsSchema.constData(), type.defaultSettingsSchema.size());
-    const auto page            = SettingsPages::connection(id, type.title, type.settingsSchema);
+    const auto page              = SettingsPages::connection(id, type.title, type.settingsSchema);
     if (_settingsRegistry)
     {
         _settingsRegistry->registerSchema(type.plugin, page, {type.plugin, "connections/" + id});
@@ -853,9 +849,7 @@ void TerminalController::registerTerminalType(TerminalType type)
             throw;
         }
     }
-    _types
-        .emplace(id,
-                 Type {std::move(type), page, std::move(schema), std::move(workspaceSchema), std::move(defaultSchema)});
+    _types.emplace(id, Type {std::move(type), page, std::move(schema), std::move(workspaceSchema)});
     _restore();
 }
 bool TerminalController::unregisterTerminalType(const QString& type, QString* error)
@@ -873,6 +867,14 @@ bool TerminalController::unregisterTerminalType(const QString& type, QString* er
         return false;
     }
     _closeSettings();
+    if (const auto* current = _current(); current && current->type == type)
+    {
+        const auto dialogs = _connectionDrafts.keys();
+        for (auto* dialog : dialogs)
+        {
+            delete dialog;
+        }
+    }
     delete _creation.data();
     QStringList remove;
     for (const auto& [id, terminal] : _terminals)
@@ -4458,27 +4460,6 @@ bool TerminalController::_applyProcessing(const QString&     id,
     return true;
 }
 
-void TerminalController::addDefaultSettingsPages(SettingsDialog& dialog, const QString& scope, SettingsOverlay settings)
-{
-    for (const auto& [id, type] : _types)
-    {
-        dialog.addPage(scope + "." + id,
-                       "Terminals",
-                       type.registration.title,
-                       "Default connection parameters for terminals in this scope.",
-                       type.defaultSchema,
-                       settings);
-        if (scope == "workspace" && type.workspaceSchema)
-        {
-            dialog.addPage(scope + "." + id + ".suggestions",
-                           "Terminals",
-                           type.registration.title + " suggestions",
-                           "Additional baud rates offered in this workspace.",
-                           type.workspaceSchema,
-                           settings);
-        }
-    }
-}
 void TerminalController::setSettingsRegistry(SettingsRegistry& registry)
 {
     _settingsRegistry = &registry;
@@ -4545,55 +4526,12 @@ void TerminalController::observeSettings(SettingsDialog& dialog, PluginManager& 
     });
 }
 
-void TerminalController::addSettingsPages(SettingsDialog& dialog)
-{
-    if (auto* terminal = _current())
-    {
-        dialog.addPage("terminal.display",
-                       "Terminal",
-                       "Text and screen",
-                       "Overrides for the selected terminal.",
-                       _appearanceSchema(),
-                       terminal->settings);
-        ConnectionDraft draft;
-        draft.values     = std::make_shared<Settings>(QString {});
-        draft.baseline   = _session->objects().value(terminal->id).toMap();
-        const auto local = draft.baseline.value("settings").toMap();
-        draft.values->setValue(terminal->type, local);
-        auto target = SettingsOverlay(_session->settings(), draft.values->node(terminal->type));
-        dialog.addPage("terminal.connection",
-                       "Terminal",
-                       "Connection",
-                       "Changing type stops the connection. Connect explicitly after applying the new settings.",
-                       _types.at(terminal->type).schema,
-                       target);
-        dialog.addPageVariant("terminal.connection",
-                              terminal->type,
-                              _types.at(terminal->type).registration.title,
-                              _types.at(terminal->type).schema,
-                              target);
-        for (const auto& [id, type] : _types)
-        {
-            if (id != terminal->type)
-            {
-                dialog.addPageVariant("terminal.connection",
-                                      id,
-                                      type.registration.title,
-                                      type.schema,
-                                      SettingsOverlay(_session->settings(), draft.values->node(id)));
-            }
-        }
-        _connectionDrafts.insert(&dialog, std::move(draft));
-        connect(&dialog, &QObject::destroyed, this, [this, key = &dialog] { _connectionDrafts.remove(key); });
-    }
-}
-
 bool TerminalController::saveSettings(SettingsDialog& dialog, QString* error)
 {
     const auto draft    = _connectionDrafts.find(&dialog);
     const auto id       = dialog.property("terminalId").toString();
     auto*      identity = dialog.pageModel("connections.general");
-    const auto type     = identity ? identity->value("type").toString() : dialog.pageChoice("terminal.connection");
+    const auto type     = identity ? identity->value("type").toString() : QString {};
     if (!_session || draft == _connectionDrafts.end() || !_terminals.contains(id) || !_types.contains(type))
     {
         return fail(error, tr("The terminal or selected type is no longer available."));

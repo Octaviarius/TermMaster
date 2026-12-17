@@ -82,11 +82,9 @@ public:
     SettingsOverlay         selectedSettings();
     void                    setSettingsRegistry(SettingsRegistry& registry);
     void                    observeSettings(SettingsDialog& dialog, PluginManager& manager);
-    void                    addSettingsPages(SettingsDialog& dialog);
     bool                    saveSettings(SettingsDialog& dialog, QString* error);
-    void addDefaultSettingsPages(SettingsDialog& dialog, const QString& scope, SettingsOverlay settings);
-    void applySettings();
-    bool controlProcessing(const QString& definition, bool restart, QString* error = nullptr);
+    void                    applySettings();
+    bool                    controlProcessing(const QString& definition, bool restart, QString* error = nullptr);
 
     QVariantMap   workspaceSettings() const override;
     void          showMessage(const QString& message) override;
@@ -122,7 +120,6 @@ private:
         std::shared_ptr<const SettingsSchema> page;
         std::shared_ptr<SettingsSchema>       schema;
         std::shared_ptr<SettingsSchema>       workspaceSchema;
-        std::shared_ptr<SettingsSchema>       defaultSchema;
     };
     struct Runtime;
     struct PreparedProcessing

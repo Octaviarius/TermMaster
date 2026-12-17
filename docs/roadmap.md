@@ -1229,7 +1229,7 @@ page and survive provider changes without losing unrelated drafts or settings.
   Bind Processors and Favorites to their existing workspace owners. Preserve
   catalog transactions, shared favorites, explicit empty lists and unavailable
   IDs. Check that page reset cannot delete a processor definition.
-- [ ] **APP-40 Switch all settings entry points to registered layouts** (P0)
+- [x] **APP-40 Switch all settings entry points to registered layouts** (P0)
   Use the four existing menu actions and show the scope in each window title.
   Omit the Settings for selector. Revalidate the target on open and Apply.
   Close before target release. Confirm all 48

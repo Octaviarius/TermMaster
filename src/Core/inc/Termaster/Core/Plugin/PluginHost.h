@@ -49,7 +49,6 @@ public:
         /** Optional pure presentation callback over effective settings; no I/O or event processing. */
         std::function<QString(const QVariantMap&)> tabTitle;
         QByteArray                                 settingsSchema;
-        QByteArray                                 defaultSettingsSchema;
         QByteArray                                 workspaceSettingsSchema;
         /** Runs on the terminal transport worker. The returned device and all of its resources
          * must belong to that thread; the host joins it before releasing the factory/provider.

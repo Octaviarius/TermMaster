@@ -1,6 +1,5 @@
 <RCC>
     <qresource prefix="/ConsoleTerminal">
         <file>Settings.yaml</file>
-        <file>Defaults.yaml</file>
     </qresource>
 </RCC>

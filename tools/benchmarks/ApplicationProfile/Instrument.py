@@ -46,7 +46,7 @@ SETTINGS_TARGETS = {
     'src/App/src/App.cpp': ['App::_showSettings'],
     'src/App/src/Gui/Settings/SettingsDialog.cpp': [
         'SettingsDialog::SettingsDialog', 'SettingsDialog::setVisible', 'SettingsDialog::_addPage',
-        'SettingsDialog::addPageVariant', 'SettingsDialog::_materialize', 'SettingsDialog::_ensureModel',
+        'SettingsDialog::setTree', 'SettingsDialog::_materialize', 'SettingsDialog::_ensureModel',
         'SettingsDialog::_indexPage', 'SettingsDialog::_apply', 'SettingsDialog::_filterPages', 'SettingsDialog::_showSelection'],
     'src/Core/src/SettingsSchema.cpp': ['SettingsSchema::SettingsSchema', 'SettingsSchema::validate'],
     'src/Core/src/Gui/Settings/SettingsFormModel.cpp': [

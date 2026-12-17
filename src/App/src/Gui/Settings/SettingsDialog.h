@@ -16,7 +16,6 @@ class SettingsSchema;
 class SettingsWidgetRegistry;
 class SettingsFormModel;
 class SettingsFormWidget;
-class QComboBox;
 class QLabel;
 class QDialogButtonBox;
 class QLineEdit;
@@ -35,30 +34,23 @@ public:
     SettingsDialog(SettingsWidgetRegistry& registry, std::function<bool(QString*)> persist, QWidget* parent = nullptr);
     ~SettingsDialog() override;
     using Project = std::function<SettingsRegistry::Tree(const SettingsRegistry&)>;
-    void observe(PluginManager& manager, Project project, Bind bind);
-    void refreshTree();
-    void switchTarget();
-    void setTree(const SettingsRegistry::Tree& tree, const Bind& bind);
-    void addPage(const QString&                        id,
-                 const QString&                        category,
-                 const QString&                        title,
-                 const QString&                        description,
-                 std::shared_ptr<const SettingsSchema> schema,
-                 Settings::Node                        target);
-    void addPage(const QString&                        id,
-                 const QString&                        category,
-                 const QString&                        title,
-                 const QString&                        description,
-                 std::shared_ptr<const SettingsSchema> schema,
-                 SettingsOverlay                       target);
-    /** Alternative forms share one navigation entry; inactive drafts are retained and never applied. */
-    void               addPageVariant(const QString&                        id,
-                                      const QString&                        choice,
-                                      const QString&                        label,
-                                      std::shared_ptr<const SettingsSchema> schema,
-                                      SettingsOverlay                       target);
-    QString            pageChoice(const QString& id) const;
-    void               setPageChoice(const QString& id, const QString& choice);
+    void               observe(PluginManager& manager, Project project, Bind bind);
+    void               refreshTree();
+    void               switchTarget();
+    void               setTree(const SettingsRegistry::Tree& tree, const Bind& bind);
+    void               addPage(const QString&                        id,
+                               const QString&                        category,
+                               const QString&                        title,
+                               const QString&                        description,
+                               std::shared_ptr<const SettingsSchema> schema,
+                               Settings::Node                        target);
+    void               addPage(const QString&                        id,
+                               const QString&                        category,
+                               const QString&                        title,
+                               const QString&                        description,
+                               std::shared_ptr<const SettingsSchema> schema,
+                               SettingsOverlay                       target);
+    void               setTargetCheck(std::function<bool()> check);
     void               setVisible(bool visible) override;
     bool               hasHeightForWidth() const override;
     bool               selectPage(const QString& id);
@@ -91,9 +83,6 @@ private:
         QStandardItem*         item;
         QWidget*               widget;
         QList<Variant>         variants;
-        QComboBox*             choices = nullptr;
-        QString                originalChoice;
-        int                    selected = 0;
         SettingsRegistry::Page layout;
 
         bool composed() const
@@ -104,11 +93,11 @@ private:
 
         Variant& active()
         {
-            return variants[selected];
+            return variants.first();
         }
         const Variant& active() const
         {
-            return variants.at(selected);
+            return variants.first();
         }
     };
     enum Role
@@ -135,7 +124,8 @@ private:
     QWidget*                              _empty;
     QLabel*                               _error;
     QDialogButtonBox*                     _buttons;
-    SettingsLayout::Scope                 _scope              = SettingsLayout::Scope::Application;
+    SettingsLayout::Scope                 _scope = SettingsLayout::Scope::Application;
+    std::function<bool()>                 _targetCheck;
     bool                                  _pendingPersistence = false;
     bool                                  _initialGeometrySet = false;
 

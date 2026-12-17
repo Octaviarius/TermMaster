@@ -61,7 +61,8 @@ private:
         model.setValue("host", "");
         QVERIFY(!model.isValid());
         Settings          defaults(directory.filePath("Defaults.yaml"));
-        SettingsFormModel defaultModel(_schema("Defaults"), defaults.node(""));
+        SettingsFormModel defaultModel(SettingsSchema::forScope(schema, SettingsLayout::Scope::Workspace),
+                                       defaults.node(""));
         QVERIFY(defaultModel.isValid());
     }
     Q_SLOT void presentationAndSearch()

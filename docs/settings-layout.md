@@ -524,3 +524,9 @@ FLOW-52 exposes the existing Lineflow catalog editor and a workspace favorites
 checklist. The favorites draft preserves unavailable IDs and explicit empty
 lists. Apply rejects concurrent edits and delegates to ProcessorFavorites.
 The catalog action has no draft mutation or delete operation.
+
+APP-40 activates the four menu entry points. Tests with all three bundled
+providers found 13 Application, 10 Workspace, 8 Session and 8 selected Terminal
+pages and 48 original fields. The creation wizard retains its standalone
+schemas. Removing the duplicate default transport templates changes the hosted
+plugin interface to 14.0. Rebuild all hosted modules together.

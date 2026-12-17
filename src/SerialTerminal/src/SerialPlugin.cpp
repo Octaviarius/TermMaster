@@ -39,16 +39,12 @@ bool SerialPlugin::startup(QString* error)
     }
     _state = State::Starting;
     QFile schema(":/SerialTerminal/Settings.yaml");
-    QFile defaultSchema(":/SerialTerminal/Defaults.yaml");
     QFile workspaceSchema(":/SerialTerminal/WorkspaceSettings.yaml");
-    if (!schema.open(QIODevice::ReadOnly) || !workspaceSchema.open(QIODevice::ReadOnly)
-        || !defaultSchema.open(QIODevice::ReadOnly))
+    if (!schema.open(QIODevice::ReadOnly) || !workspaceSchema.open(QIODevice::ReadOnly))
     {
         if (error)
         {
-            *error = !schema.isOpen() ?
-                         schema.errorString() :
-                         (!workspaceSchema.isOpen() ? workspaceSchema.errorString() : defaultSchema.errorString());
+            *error = !schema.isOpen() ? schema.errorString() : workspaceSchema.errorString();
         }
         _state = State::Failed;
         return false;
@@ -73,7 +69,6 @@ bool SerialPlugin::startup(QString* error)
         type.plugin                  = "SerialTerminal";
         type.tabTitle                = [](const QVariantMap&) { return QStringLiteral("Serial"); };
         type.settingsSchema          = schema.readAll();
-        type.defaultSettingsSchema   = defaultSchema.readAll();
         type.workspaceSettingsSchema = workspaceSchema.readAll();
         type.createDevice            = createSerialDevice;
         _registration.addType(*_host, std::move(type));
