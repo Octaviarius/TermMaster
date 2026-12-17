@@ -374,7 +374,7 @@ capability permits partial writes; UDP reports atomic writes so the shared outpu
 queue preserves datagram boundaries. Byte/line timing belongs to native Pacer
 processing, which reports an error when byte spacing would split a packet.
 Rebuild every hosted plugin against this SDK. Interface IID
-`org.octaviarius.Termaster.HostedPlugin/14.0` rejects older hosted binary interfaces.
+`org.octaviarius.Termaster.HostedPlugin/15.0` rejects older hosted binary interfaces.
 
 ## Native processor registrations
 
@@ -412,7 +412,7 @@ type or shell label; empty, oversized or invalid labels fall back to the registe
 type title. The callback must not perform I/O or process events. Arguments and
 environment values must not be exposed in labels. The host owns copied label text.
 Rebuild hosted plugins against the current SDK; its IID is
-`org.octaviarius.Termaster.HostedPlugin/14.0`.
+`org.octaviarius.Termaster.HostedPlugin/15.0`.
 
 The current processor SDK uses metadata API 3. Plugins must be rebuilt against
 this SDK; older API-1/API-2 binaries are rejected before loading. Source-language

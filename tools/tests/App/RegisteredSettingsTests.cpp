@@ -159,6 +159,12 @@ private slots:
                 const auto projected = SettingsSchema::forScope(schema, scope);
                 Settings   stored(QString {});
                 Settings   base(QString {});
+                QVERIFY(base.setValue("transport/runAsAdministrator", true));
+                if (module == "Console" && scope == Scope::Terminal)
+                {
+                    SettingsFormModel nonLocal(projected, SettingsOverlay(base.node(""), stored.node("")));
+                    QVERIFY(!nonLocal.value("runAsAdministrator").toBool());
+                }
                 QVERIFY(stored.setValue("transport/host", "example.invalid"));
                 QVERIFY(stored.setValue("transport/runAsAdministrator", true));
                 SettingsFormModel draft(projected, SettingsOverlay(base.node(""), stored.node("")));

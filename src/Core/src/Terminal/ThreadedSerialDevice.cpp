@@ -37,6 +37,7 @@ struct ThreadedSerialDevice::Private
         QString    error;
         qint64     count         = 0;
         State      state         = State::Closed;
+        Privilege  privilege     = Privilege::Unknown;
         bool       atomicWrites  = false;
         bool       autoReconnect = true;
         quint64    generation    = 0;
@@ -272,8 +273,12 @@ struct ThreadedSerialDevice::Private
         {
             return;
         }
-        auto event          = _event(Kind::State, generation);
-        event.state         = state;
+        auto event  = _event(Kind::State, generation);
+        event.state = state;
+        if (state == State::Open)
+        {
+            event.privilege = _device->shellPrivilege();
+        }
         event.atomicWrites  = _device->atomicWrites();
         event.autoReconnect = _device->autoReconnect();
         {
@@ -565,6 +570,11 @@ SerialDevice::State ThreadedSerialDevice::state() const
     return _state;
 }
 
+SerialDevice::Privilege ThreadedSerialDevice::shellPrivilege() const
+{
+    return _state == State::Open ? _privilege : Privilege::Unknown;
+}
+
 void ThreadedSerialDevice::setCallbacks(Callbacks callbacks)
 {
     _callbacks = std::move(callbacks);
@@ -747,6 +757,7 @@ void ThreadedSerialDevice::_dispatch()
                 }
                 break;
             case Private::Kind::State:
+                _privilege     = event.privilege;
                 _atomicWrites  = event.atomicWrites;
                 _autoReconnect = event.autoReconnect;
                 if (_state != event.state)

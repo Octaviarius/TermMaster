@@ -240,7 +240,9 @@ private:
                     _fail(error);
                     return;
                 }
-                _send(Type::Ready);
+                _send(Type::Ready,
+                      _device.shellPrivilege() == SerialDevice::Privilege::Administrator ? "administrator" :
+                                                                                           "standard");
             }
             else if (_started && type == Type::Input && payload.size() <= 64 * 1024)
             {

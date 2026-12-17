@@ -102,17 +102,31 @@ SettingsFormModel::SettingsFormModel(std::shared_ptr<const SettingsSchema> schem
     {
         throw std::invalid_argument("Settings schema is null");
     }
-    _valid    = [target] { return target.isValid(); };
-    _contains = [target](const QString& key) { return target.contains(key); };
-    _read     = [target](const QString& key) { return target.value(key); };
-    _patch    = [target](const QVariantMap& values, const QStringList& removed, QString* error) mutable {
+    _valid = [target] { return target.isValid(); };
+    _read  = [target](const QString& key) { return target.value(key); };
+    _patch = [target](const QVariantMap& values, const QStringList& removed, QString* error) mutable {
         return target.applyValues(values, removed, error);
     };
     _supportsInheritance = true;
-    _distance            = [target](const QString& key) { return target.inheritedDistance(key); };
-    _hasLocal            = [target](const QString& key) { return target.containsOverride(key); };
-    _hasInherited        = [target](const QString& key) { return target.containsInherited(key); };
-    _readInherited       = [target](const QString& key) { return target.inheritedValue(key); };
+    QSet<QString> localOnly;
+    for (const auto& field : _schema->fields())
+    {
+        if (field.scopes == SettingsLayout::Scopes(SettingsLayout::Scope::Terminal))
+        {
+            localOnly.insert(field.settingsPath);
+        }
+    }
+    _contains = [target, localOnly](const QString& key) {
+        return localOnly.contains(key) ? target.containsOverride(key) : target.contains(key);
+    };
+    _distance = [target, localOnly](const QString& key) {
+        return localOnly.contains(key) ? -1 : target.inheritedDistance(key);
+    };
+    _hasLocal     = [target](const QString& key) { return target.containsOverride(key); };
+    _hasInherited = [target, localOnly](const QString& key) {
+        return !localOnly.contains(key) && target.containsInherited(key);
+    };
+    _readInherited = [target](const QString& key) { return target.inheritedValue(key); };
     reload();
 }
 

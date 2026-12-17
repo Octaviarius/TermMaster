@@ -111,6 +111,10 @@ SerialDevice::State ElevatedConsoleDevice::state() const
 {
     return _state;
 }
+SerialDevice::Privilege ElevatedConsoleDevice::shellPrivilege() const
+{
+    return _state == State::Open ? _privilege : Privilege::Unknown;
+}
 void ElevatedConsoleDevice::setCallbacks(Callbacks callbacks)
 {
     _callbacks = std::move(callbacks);
@@ -340,8 +344,10 @@ void ElevatedConsoleDevice::_read()
                 ConsoleHostProtocol::frame(Type::Start, QJsonDocument(start).toJson(QJsonDocument::Compact)));
             continue;
         }
-        if (type == Type::Ready && _state == State::Opening && payload.isEmpty())
+        if (type == Type::Ready && _state == State::Opening
+            && (payload == "administrator" || (_launcher && payload == "standard")))
         {
+            _privilege = payload == "administrator" ? Privilege::Administrator : Privilege::Standard;
             _startup.stop();
             _server.close();
             _setState(State::Open);

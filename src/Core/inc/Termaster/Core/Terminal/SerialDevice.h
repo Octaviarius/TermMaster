@@ -22,6 +22,12 @@ public:
         Closing,
         Failed
     };
+    enum class Privilege
+    {
+        Unknown,
+        Standard,
+        Administrator
+    };
     struct Callbacks
     {
         std::function<void(const QByteArray&)> received;
@@ -57,6 +63,11 @@ public:
     /** Optional terminal geometry, in character cells; serial transports ignore it. */
     virtual void resize(int, int)
     {
+    }
+    /** Actual shell identity while open. A requested configuration is never evidence. */
+    virtual Privilege shellPrivilege() const
+    {
+        return Privilege::Unknown;
     }
     /** Connection devices may retry; local processes are restarted only explicitly. */
     virtual bool autoReconnect() const
