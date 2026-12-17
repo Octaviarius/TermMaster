@@ -1245,7 +1245,9 @@ public:
         _add = new QPushButton(tr("Add"), this);
         _add->setAutoDefault(false);
         _add->setObjectName("addTag");
-        layout->addWidget(_add, 0, Qt::AlignTop);
+        layout->addWidget(_add, 0, Qt::AlignVCenter);
+        _scroll->setAlignment(Qt::AlignLeft | Qt::AlignVCenter);
+        setFixedHeight(_scroll->height());
         connect(_input, &QLineEdit::textChanged, this, [this] { _validate(); });
         connect(_add, &QPushButton::clicked, this, [this] { _append(); });
         _input->installEventFilter(this);
@@ -1422,7 +1424,7 @@ QIcon SettingsWidgetRegistry::navigationIcon(const QString& owner,
         auto result = _icons.value(owner).value(name);
         if (result.isNull() && !name.contains('/') && !name.contains('\\'))
         {
-            result = Icons::icon(name);
+            result = Icons::navigationIcon(name);
         }
         if (!result.isNull())
         {
@@ -1430,7 +1432,7 @@ QIcon SettingsWidgetRegistry::navigationIcon(const QString& owner,
         }
         qWarning().noquote() << "Unknown settings icon" << owner << id << name;
     }
-    return Icons::icon(role == IconRole::Category ? "app-window" : "sliders-horizontal");
+    return Icons::navigationIcon(role == IconRole::Category ? "app-window" : "sliders-horizontal");
 }
 
 void SettingsWidgetRegistry::registerWidget(const QString& name, Factory factory)

@@ -23,7 +23,8 @@ namespace
 class PaletteIconEngine final : public QIconEngine
 {
 public:
-    explicit PaletteIconEngine(QByteArray svg, QColor color) : _svg(std::move(svg)), _color(color)
+    explicit PaletteIconEngine(QByteArray svg, QColor color, bool navigation) :
+        _svg(std::move(svg)), _color(color), _navigation(navigation)
     {
         _cacheKey = QStringLiteral("Termaster.Icon.")
                   + QString::fromLatin1(QCryptographicHash::hash(_svg, QCryptographicHash::Sha256).toHex());
@@ -31,7 +32,7 @@ public:
 
     QIconEngine* clone() const override
     {
-        return new PaletteIconEngine(_svg, _color);
+        return new PaletteIconEngine(_svg, _color, _navigation);
     }
 
     void paint(QPainter* painter, const QRect& rect, QIcon::Mode mode, QIcon::State state) override
@@ -55,8 +56,7 @@ public:
 
     QPixmap scaledPixmap(const QSize& size, QIcon::Mode mode, QIcon::State, qreal scale) override
     {
-        const auto color = _color.isValid() ? _color :
-                                              QApplication::palette().color(QPalette::Active, QPalette::ButtonText);
+        const auto color = _glyphColor(mode);
         const auto key   = _cacheKey
                          + QString(".%1.%2x%3.%4.%5")
                                .arg(color.name(QColor::HexRgb))
@@ -83,13 +83,24 @@ public:
 private:
     QByteArray _svg;
     QColor     _color;
+    bool       _navigation;
     QString    _cacheKey;
+
+    QColor _glyphColor(QIcon::Mode mode) const
+    {
+        if (_color.isValid())
+        {
+            return _color;
+        }
+        return QApplication::palette().color(QPalette::Active,
+                                             _navigation && mode == QIcon::Selected ? QPalette::HighlightedText :
+                                                                                      QPalette::ButtonText);
+    }
 
     void _paintVector(QPainter* painter, const QRect& rect, QIcon::Mode mode)
     {
-        const auto palette = QApplication::palette();
-        auto       svg     = _svg;
-        const auto color   = _color.isValid() ? _color : palette.color(QPalette::Active, QPalette::ButtonText);
+        auto       svg   = _svg;
+        const auto color = _glyphColor(mode);
         svg.replace("currentColor", color.name(QColor::HexRgb).toUtf8());
         QSvgRenderer renderer(svg);
         const auto   side = qMin(rect.width(), rect.height());
@@ -107,9 +118,7 @@ private:
         painter->restore();
     }
 };
-} // namespace
-
-QIcon Icons::icon(const QString& name, const QColor& color)
+QIcon loadIcon(const QString& name, const QColor& color, bool navigation)
 {
     initializeActionIcons();
     QFile file(":/Termaster/Core/Icons/" + name + ".svg");
@@ -117,7 +126,18 @@ QIcon Icons::icon(const QString& name, const QColor& color)
     {
         return {};
     }
-    return QIcon(new PaletteIconEngine(file.readAll(), color));
+    return QIcon(new PaletteIconEngine(file.readAll(), color, navigation));
+}
+} // namespace
+
+QIcon Icons::icon(const QString& name, const QColor& color)
+{
+    return loadIcon(name, color, false);
+}
+
+QIcon Icons::navigationIcon(const QString& name)
+{
+    return loadIcon(name, {}, true);
 }
 
 QIcon Icons::processorBlock(bool composite, bool duplex)

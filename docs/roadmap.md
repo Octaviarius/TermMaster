@@ -1253,7 +1253,7 @@ page and survive provider changes without losing unrelated drafts or settings.
   verified elevated shell. Use the tooltip **Running as administrator**.
   Test mixed tabs, checkbox edits, launch failure, exit and restart.
 
-- [ ] **Interactive Windows acceptance for APP-41, TERM-53 and UI-55**
+- [ ] **TERM-53.1 Interactive Windows acceptance for APP-41, TERM-53 and UI-55**
   Verify UAC refusal, approval, repeat launch, another administrator, session
   recovery and shield transitions on a Windows desktop with explicit opt-in.
   Live connections prevent the first relaunch. Screen history is not transferred.
@@ -1271,7 +1271,7 @@ independently of the settings window.
   suspended targets, conflicting writes, save failure and retry, target
   replacement and restart. Compare owner documents for unintended writes,
   lost overrides and unknown keys. Check for retained widgets and plugin leases.
-- [ ] **UI-54 Verify settings layout and accessibility** (P1)
+- [x] **UI-54 Verify settings layout and accessibility** (P1)
   Compare native captures in both palettes at 100%, 125%, 150% and 200%.
   Check labels, source indicators, icons, keyboard focus, previews, tag editing,
   resizing, Unicode, reset placement and mixed-privilege tab indicators.

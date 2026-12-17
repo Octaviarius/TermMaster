@@ -153,6 +153,21 @@ private:
         }
     }
 
+    Q_SLOT void settingsSelectionFollowsHighlightedText()
+    {
+        const auto original = QApplication::palette();
+        const auto restore  = qScopeGuard([&] { QApplication::setPalette(original); });
+        const auto icon     = Icons::navigationIcon("square-terminal");
+        for (const auto color : {QColor(Qt::white), QColor(Qt::black)})
+        {
+            auto palette = original;
+            palette.setColor(QPalette::Active, QPalette::HighlightedText, color);
+            QApplication::setPalette(palette);
+            QCOMPARE(icon.pixmap(24, 24, QIcon::Selected).toImage(),
+                     Icons::icon("square-terminal", color).pixmap(24, 24).toImage());
+        }
+    }
+
     Q_SLOT void selectionPreservesNormalPixels()
     {
         const auto original = QApplication::palette();

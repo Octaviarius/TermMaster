@@ -40,11 +40,13 @@ SettingsDialog::SettingsDialog(SettingsWidgetRegistry&       registry,
     navigationLayout->setContentsMargins(0, 0, 0, 0);
     _search = new QLineEdit(navigation);
     _search->setObjectName("settingsSearch");
+    _search->setAccessibleName(tr("Search settings"));
     _search->setPlaceholderText(tr("Search settings..."));
     _search->setClearButtonEnabled(true);
     navigationLayout->addWidget(_search);
     _tree = new QTreeView(navigation);
     _tree->setObjectName("settingsTree");
+    _tree->setAccessibleName(tr("Settings categories and pages"));
     _tree->setHeaderHidden(true);
     _tree->setIconSize(QSize(SettingsWidgetRegistry::iconSize, SettingsWidgetRegistry::iconSize));
     _tree->setUniformRowHeights(true);
