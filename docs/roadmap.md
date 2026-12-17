@@ -1114,24 +1114,28 @@ APP-40. Exercise the new components through tests and native dialog fixtures
 during the transition. Preserve saved paths, owner boundaries and SET-41 lazy
 construction throughout. Each task includes its affected tests and documentation.
 
+Priorities express criticality. P0 covers prerequisites and release blockers,
+P1 covers core behavior, P2 covers usability improvements and P3 covers
+documentation. Task order accounts for dependencies.
+
 ### Phase 1. Describe and resolve settings
 
-- [ ] **SET-42 Capture the current settings inventory and behavior**
+- [ ] **SET-42 Capture the current settings inventory and behavior** (P0)
   Map the 48 existing schema fields to their owners, paths, defaults, validators
   and proposed [destinations](settings-layout.md#field-placement). Record
   deliberate scope changes. Capture baseline open, navigation and search costs
   with fixed synthetic targets. Verify round trips with unknown keys.
-- [ ] **SET-43 Parse layout and page descriptors**
+- [ ] **SET-43 Parse layout and page descriptors** (P0)
   Parse versioned layouts, windows, category metadata, page declarations and
   extensions, scope restrictions and placement hints. Test the five specification
   examples, invalid ID/target combinations, schema limits and existing standalone
   forms used outside settings windows.
-- [ ] **SET-44 Resolve registrations and insertion points**
+- [ ] **SET-44 Resolve registrations and insertion points** (P0)
   Collect owner-qualified declarations before resolving references. Compose new
   categories, pages, groups and rows by stable ID. Check duplicate IDs, missing
   targets, restricted bindings and overlapping paths. Suspend unresolved
   contributions and restore them when the target returns.
-- [ ] **SET-45 Build the ordered tree for each target**
+- [ ] **SET-45 Build the ordered tree for each target** (P0)
   Apply window overrides, scope narrowing and terminal-type filters. Resolve
   numeric order and relative constraints deterministically, including ties,
   absent anchors and cycles. Remove empty branches and resolve the initial page.
@@ -1142,20 +1146,20 @@ descriptors and confirms that unavailable fields cannot enter the search index.
 
 ### Phase 2. Open registration to plugins
 
-- [ ] **PLUGINS-5 Expose settings registration through PluginHost**
+- [ ] **PLUGINS-5 Expose settings registration through PluginHost** (P0)
   Add layout and schema registration with host-assigned ownership, copied
   descriptors, per-target bindings and rollback on startup failure. Allow
   plugins without a terminal backend. Rebuild the SDK, host and bundled plugins
   together. Reject plugin attempts to redefine windows or write outside grants.
-- [ ] **PLUGINS-6 Register editors, previews and custom page bodies**
+- [ ] **PLUGINS-6 Register editors, previews and custom page bodies** (P0)
   Reuse the editor registry. Add preview and page factories with explicit
   insertion points for third-party groups and rows. Keep validation, draft
   state and Apply under host control. Test failed creation and teardown.
-- [ ] **ICONS-5 Resolve category and page icons by key**
+- [ ] **ICONS-5 Resolve category and page icons by key** (P1)
   Support bundled glyphs and owner-qualified plugin icons. Add the approved
   star through the pinned icon resource process. Verify missing-key fallbacks,
   diagnostics, ownership and palette-aware 20 logical pixel tree icons.
-- [ ] **PLUGINS-7 Exercise registration across module boundaries**
+- [ ] **PLUGINS-7 Exercise registration across module boundaries** (P1)
   Build a test plugin from the [monitoring example](settings-layout.md#plugin-contributions-to-existing-categories-and-pages).
   Add a page to Connections, a group to Serial Port and a field to Communication.
   Also exercise a plugin-owned category. Load providers in both orders, disable
@@ -1166,23 +1170,23 @@ without modifying their descriptors or registering a terminal type.
 
 ### Phase 3. Compose and edit settings in the dialog
 
-- [ ] **UI-53 Build navigation and search from the resolved tree**
+- [ ] **UI-53 Build navigation and search from the resolved tree** (P0)
   Bind SettingsDialog to stable category and page IDs, explicit icons and the
   selected target. Keep selection across refreshes and fall back when a page
   disappears. Search eligible metadata before constructing forms. Test duplicate
   translated titles, no results and keyboard navigation.
-- [ ] **SET-46 Compose independent drafts on a shared page**
+- [ ] **SET-46 Compose independent drafts on a shared page** (P0)
   Render contributions in page order with their own schemas, variants and
   storage bindings. Keep custom pages extensible. Validate dirty drafts before
   writes, reveal errors hidden by search and preserve conflicts and retry state.
   Verify that a plugin row never enters a terminal transport configuration.
-- [ ] **SET-47 Show inheritance and reset the current page**
+- [ ] **SET-47 Show inheritance and reset the current page** (P1)
   Show muted inherited sources and blue local sources with a reset arrow to
   the right of each editor, including equal-valued overrides. Restore factory
   or inherited values in the draft. Include eligible plugin rows hidden by
   search. Skip inactive, read-only and non-resettable
   controls. Test Apply, OK and Cancel with two dirty pages and changing parents.
-- [ ] **PLUGINS-8 Refresh open dialogs safely on plugin changes**
+- [ ] **PLUGINS-8 Refresh open dialogs safely on plugin changes** (P0)
   Preserve unaffected selection and edits. Resolve affected dirty drafts or
   defer unload. Release dependent editors, icons, previews and callbacks before
   unloading code. Test removal of both the extension and the target provider
@@ -1193,58 +1197,58 @@ page and survive provider changes without losing unrelated drafts or settings.
 
 ### Phase 4. Move built-in settings into the four windows
 
-- [ ] **APP-39 Declare the application layout and general pages**
+- [ ] **APP-39 Declare the application layout and general pages** (P1)
   Supply the five categories, window titles, initial pages and order overrides.
   Register Keyboard Shortcuts, Plugins, Logging, Toolbars and Status Bars.
   Keep plugin enablement and dependencies with the existing manager. Test
   disabling a provider whose settings are open.
-- [ ] **SET-48 Split the shared terminal preferences**
+- [ ] **SET-48 Split the shared terminal preferences** (P1)
   Register Font & Colors, Screen, Input, Sending and Favorite Commands across
   all four scopes. Preserve live preview, shortcut and command behavior and
   all 15 shared field bindings. Verify edits and inherited resets per scope.
-- [ ] **TERM-50 Select the active connection type in General**
+- [ ] **TERM-50 Select the active connection type in General** (P1)
   Bind name and type to the selected terminal. Replace the eligible connection
   page and search results immediately on a draft type change. Keep per-type
   drafts, apply only the chosen type and restore the original on Cancel.
   Test connection intent and ensure editing alone never touches a device.
-- [ ] **TERM-51 Register Serial Port and workspace speed suggestions**
+- [ ] **TERM-51 Register Serial Port and workspace speed suggestions** (P1)
   Place Device, Communication and Control signals under Serial Port. Add
   workspace-only Custom baud rates with removable tags, an inline Add speed
   input and a right-aligned Add button. Test duplicates, limits and terminal-only
   port validation. Workspace defaults must work without a selected port.
   Keep arbitrary valid speeds editable.
-- [ ] **TERM-52 Register Socket and Local Console**
+- [ ] **TERM-52 Register Socket and Local Console** (P1)
   Apply the per-field scope matrix to endpoints, local binding, TCP options,
   launch and environment. Preserve hidden saved values. Keep Run as administrator
   specific to each console. Verify type isolation using disconnected fixtures.
-- [ ] **FLOW-51 Integrate terminal Lineflow settings**
+- [ ] **FLOW-51 Integrate terminal Lineflow settings** (P1)
   Connect the terminal-only page to the existing Bypass, 2×2 Lineflow and
   Inplace controls. Preserve local definitions and inactive selections.
   Verify cancellation, validation failures and preview isolation.
-- [ ] **FLOW-52 Integrate workspace processors and favorites**
+- [ ] **FLOW-52 Integrate workspace processors and favorites** (P1)
   Bind Processors and Favorites to their existing workspace owners. Preserve
   catalog transactions, shared favorites, explicit empty lists and unavailable
   IDs. Check that page reset cannot delete a processor definition.
-- [ ] **APP-40 Switch all settings entry points to registered layouts**
+- [ ] **APP-40 Switch all settings entry points to registered layouts** (P0)
   Use the four existing menu actions and show the scope in each window title.
   Omit the Settings for selector. Revalidate the target on open and Apply.
   Close before target release. Confirm all 48
   original fields are accounted for. After checking callers, remove superseded
   page assembly, title matching, icon suffix rules and redundant schema copies
   and tests. Retain active validation and non-dialog consumers.
-- [ ] **APP-41 Retain Windows elevation for the current application run**
+- [ ] **APP-41 Retain Windows elevation for the current application run** (P1)
   Reconcile the current unelevated GUI rule with the
   [requested privilege model](local-console.md#planned-windows-console-privileges).
   Cover session continuity, plugin and script privileges and original user
   identity. Request UAC on the first elevated launch. Preserve standard
   operation on refusal. Verify no repeat prompt after approval during the
   same run and no saved consent across restarts.
-- [ ] **TERM-53 Launch each local console with its own privilege level**
+- [ ] **TERM-53 Launch each local console with its own privilege level** (P1)
   After APP-41, exercise all four launch combinations, including approval
   by another administrator. Preserve existing running shells. Refuse a launch
   if the requested identity or privilege cannot be established. Report the
   actual running shell privilege separately from the saved checkbox.
-- [ ] **UI-55 Indicate application and console privileges independently**
+- [ ] **UI-55 Indicate application and console privileges independently** (P2)
   Show application privilege and a shield beside the tab name only for a
   verified elevated shell. Use the tooltip **Running as administrator**.
   Test mixed tabs, checkbox edits, launch failure, exit and restart.
@@ -1257,25 +1261,25 @@ independently of the settings window.
 
 ### Phase 5. Verify the integrated settings workflow
 
-- [ ] **PLUGINS-9 Verify persistence and lifecycle end to end**
+- [ ] **PLUGINS-9 Verify persistence and lifecycle end to end** (P0)
   Run the monitoring plugin against the real four windows. Cover reload,
   suspended targets, conflicting writes, save failure and retry, target
   replacement and restart. Compare owner documents for unintended writes,
   lost overrides and unknown keys. Check for retained widgets and plugin leases.
-- [ ] **UI-54 Verify settings layout and accessibility**
+- [ ] **UI-54 Verify settings layout and accessibility** (P1)
   Compare native captures in both palettes at 100%, 125%, 150% and 200%.
   Check labels, source indicators, icons, keyboard focus, previews, tag editing,
   resizing, Unicode, reset placement and mixed-privilege tab indicators.
   Use simulated privilege states for default tests. Record real Windows UAC
   acceptance separately when explicitly authorized.
-- [ ] **PERF-52 Measure registered settings and run regression suites**
+- [ ] **PERF-52 Measure registered settings and run regression suites** (P1)
   Repeat SET-42 workloads with and without extensions. Map split pages to
   equivalent actions and report new operations separately. Compare against
   [SET-41 targets](settings-gui-performance.md#8-acceptance-and-reporting),
   including the open first-pass Application navigation result. Run affected
   Debug and Release suites and full configured Release CTest. Record skips,
   timing misses and limitations separately.
-- [ ] **HELP-6 Publish settings and SDK examples**
+- [ ] **HELP-6 Publish settings and SDK examples** (P3)
   Update user help, plugin authoring instructions and implementation status.
   Verify every published YAML example and the SDK example from a clean build.
   Document extension IDs, icon keys, scope rules, reset behavior and diagnostics.
