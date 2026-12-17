@@ -10,6 +10,7 @@
 #include "Gui/Settings/FavoritesEditor.h"
 #include "Gui/Settings/LoggingTagsEditor.h"
 #include "Gui/Settings/SettingsDialog.h"
+#include "Gui/Settings/SettingsPages.h"
 #include "Gui/Settings/ShortcutEditor.h"
 #include "Gui/Terminal/TerminalController.h"
 #include "Processing/WorkspaceProcessingEdit.h"
@@ -282,6 +283,10 @@ App::App(int& argc, char** argv, const Options& options) : QApplication(argc, ar
         _data->window->showMessage(error);
     });
     registerNativeProcessors(_data->plugins.processors(), "core.processing");
+    SettingsPages::install(_data->plugins.settingsRegistry());
+    _data->settingsWidgets.registerWidget("pluginManager", [this](const SettingsSchema::Field&, QWidget* parent) {
+        return new SettingsActionEditor(tr("Manage plugins…"), [this] { _showPluginManager(); }, parent);
+    });
     _data->settingsWidgets.registerWidget("commandShortcuts", [this](const SettingsSchema::Field&, QWidget* parent) {
         return new ShortcutEditor(_data->commands, _data->shortcuts, parent);
     });

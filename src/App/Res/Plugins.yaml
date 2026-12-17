@@ -1,0 +1,16 @@
+version: 1
+type: termaster.settings-schema
+description: Plugin management
+content:
+  title: Plugins
+  type: object
+  x-page: {id: environment.plugins, category: environment, icon: puzzle, order: 20, scopes: [application]}
+  x-groups: [{id: installed, title: Installed plugins}]
+  required: [manage]
+  properties:
+    manage:
+      title: Enablement and dependencies
+      type: boolean
+      default: true
+      x-group: installed
+      x-widget: pluginManager
