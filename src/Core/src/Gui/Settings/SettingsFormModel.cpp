@@ -313,7 +313,17 @@ void SettingsFormModel::_reload(bool force)
     }
 }
 
+bool SettingsFormModel::canApply(QString* error)
+{
+    return _apply(error, false);
+}
+
 bool SettingsFormModel::apply(QString* error)
+{
+    return _apply(error, true);
+}
+
+bool SettingsFormModel::_apply(QString* error, bool commit)
 {
     if (error)
     {
@@ -420,6 +430,10 @@ bool SettingsFormModel::apply(QString* error)
     if (!validation.isEmpty())
     {
         return fail(validation.first().path + ": " + validation.first().message);
+    }
+    if (!commit)
+    {
+        return true;
     }
     if (!_patch(patch, removed, error))
     {

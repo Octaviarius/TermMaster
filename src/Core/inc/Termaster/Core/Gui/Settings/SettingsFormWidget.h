@@ -3,6 +3,7 @@
 #include <QPointer>
 #include <Termaster/Core/Gui/Settings/SettingsFormModel.h>
 #include <Termaster/Core/Gui/Settings/SettingsWidgetRegistry.h>
+#include <Termaster/Core/SettingsRegistry.h>
 class QLabel;
 class QCheckBox;
 class QFormLayout;
@@ -16,7 +17,12 @@ class SettingsFormWidget : public QWidget
 {
     Q_OBJECT
 public:
-    SettingsFormWidget(SettingsFormModel& model, SettingsWidgetRegistry& registry, QWidget* parent = nullptr);
+    SettingsFormWidget(SettingsFormModel&            model,
+                       SettingsWidgetRegistry&       registry,
+                       QWidget*                      parent = nullptr,
+                       const SettingsRegistry::Page* page   = nullptr,
+                       const QString&                owner  = {},
+                       SettingsFormWidget*           shared = nullptr);
     /** Filters presentation without modifying the draft or validation state. */
     void                 setFilter(const QString& text);
     bool                 hasMatches() const;
@@ -43,6 +49,9 @@ private:
     };
     static constexpr int                 _resetWidth = 20;
     SettingsWidgetRegistry&              _registry;
+    QHash<QString, int>                  _positions;
+    bool                                 _composed   = false;
+    bool                                 _customBody = false;
     QVariant                             _selection;
     QIcon                                _resetIcon;
     QVariantMap                          _context;

@@ -30,6 +30,7 @@ public:
     void                         reload();
     /** Refresh a clean draft when effective values, ownership or masked parents changed. */
     void          refreshIfChanged();
+    bool          canApply(QString* error = nullptr);
     bool          apply(QString* error = nullptr);
     void          setInputError(const QString& key, const QString& error);
     Q_SIGNAL void fieldChanged(const QString& key);
@@ -56,6 +57,7 @@ private:
     QHash<QString, QString>                                               _inputErrors;
     QList<SettingsSchema::Error>                                          _schemaErrors;
     QList<SettingsSchema::Error>                                          _errors;
+    bool                                                                  _apply(QString* error, bool commit);
     void                                                                  _updateErrors();
     void                                                                  _reload(bool force);
     QVariantMap                                                           _current() const;

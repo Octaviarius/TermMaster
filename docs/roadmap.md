@@ -1175,7 +1175,7 @@ without modifying their descriptors or registering a terminal type.
   selected target. Keep selection across refreshes and fall back when a page
   disappears. Search eligible metadata before constructing forms. Test duplicate
   translated titles, no results and keyboard navigation.
-- [ ] **SET-46 Compose independent drafts on a shared page** (P0)
+- [x] **SET-46 Compose independent drafts on a shared page** (P0)
   Render contributions in page order with their own schemas, variants and
   storage bindings. Keep custom pages extensible. Validate dirty drafts before
   writes, reveal errors hidden by search and preserve conflicts and retry state.

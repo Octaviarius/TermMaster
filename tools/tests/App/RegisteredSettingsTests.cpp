@@ -1,6 +1,7 @@
 #include "Gui/Settings/SettingsDialog.h"
 
 #include <QDialogButtonBox>
+#include <QGroupBox>
 #include <QLineEdit>
 #include <QPushButton>
 #include <QTreeView>
@@ -29,7 +30,7 @@ description: Serial
 content:
   type: object
   title: Port
-  x-page: {id: port, category: first, icon: cable, scopes: [workspace]}
+  x-page: {id: port, category: first, icon: cable, scopes: [workspace, terminal]}
   x-groups: [{id: communication, title: Communication}]
   properties:
     speed: {title: Baud rate, type: integer, minimum: 1, default: 115200, x-group: communication}
@@ -56,6 +57,56 @@ class RegisteredSettingsTests final : public QObject
     Q_OBJECT
 
 private slots:
+    void contributedDrafts()
+    {
+        auto registry = fixture();
+        registry.registerSchema("plugin",
+                                std::make_shared<const SettingsSchema>(R"(version: 1
+type: termaster.settings-schema
+description: Extension
+content:
+  type: object
+  x-page: {target: port}
+  required: [speed, portName]
+  properties:
+    speed: {title: Show speed, type: integer, minimum: 1, default: 10, x-group: communication}
+    portName: {type: string, minLength: 1, x-scopes: [terminal]}
+)"),
+                                {"plugin", "plugin"});
+        SettingsWidgetRegistry widgets;
+        Settings               settings(QString {});
+        SettingsDialog         dialog(widgets, {});
+        const auto             tree = registry.resolve().project({SettingsLayout::Scope::Workspace});
+        dialog.setTree(tree, [&](const auto& binding) { return settings.node(binding.node); });
+        dialog.show();
+        auto* base  = dialog.pageModel("port");
+        auto* extra = dialog.pageModel("port", "plugin");
+        QVERIFY(base && extra && base != extra);
+        QVERIFY(!extra->schema().field("portName"));
+        QCOMPARE(dialog.findChildren<QGroupBox*>().size(), 1);
+        auto* apply = dialog.findChild<QDialogButtonBox*>()->button(QDialogButtonBox::Apply);
+        base->setValue("speed", 9600);
+        extra->setValue("speed", 0);
+        apply->click();
+        QVERIFY(!settings.contains("serial/speed"));
+        extra->setValue("speed", 30);
+        QVERIFY(settings.setValue("plugin/speed", 12));
+        apply->click();
+        QVERIFY(!settings.contains("serial/speed"));
+        extra->reload();
+        extra->setValue("speed", 40);
+        apply->click();
+        QCOMPARE(settings.value("serial/speed").toInt(), 9600);
+        QCOMPARE(settings.value("plugin/speed").toInt(), 40);
+        QVERIFY(!settings.contains("plugin/portName"));
+        const auto capture = qEnvironmentVariable("TERMASTER_LAYOUT_CAPTURE");
+        if (!capture.isEmpty())
+        {
+            QApplication::processEvents();
+            QVERIFY(dialog.grab().save(capture));
+        }
+    }
+
     void navigation()
     {
         SettingsWidgetRegistry widgets;

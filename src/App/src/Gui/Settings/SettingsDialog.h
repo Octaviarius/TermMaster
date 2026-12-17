@@ -59,7 +59,7 @@ public:
     bool               selectPage(const QString& id);
     QString            currentPage() const;
     HelpSource::Topic  helpContext() const;
-    SettingsFormModel* pageModel(const QString& id);
+    SettingsFormModel* pageModel(const QString& id, const QString& node = {});
     void               refreshInheritedValues();
     Q_SIGNAL void      closing();
     Q_SIGNAL void      applied();
@@ -76,16 +76,23 @@ private:
     };
     struct Page
     {
-        QString        id;
-        QString        category;
-        QString        title;
-        QString        description;
-        QStandardItem* item;
-        QWidget*       widget;
-        QList<Variant> variants;
-        QComboBox*     choices = nullptr;
-        QString        originalChoice;
-        int            selected = 0;
+        QString                id;
+        QString                category;
+        QString                title;
+        QString                description;
+        QStandardItem*         item;
+        QWidget*               widget;
+        QList<Variant>         variants;
+        QComboBox*             choices = nullptr;
+        QString                originalChoice;
+        int                    selected = 0;
+        SettingsRegistry::Page layout;
+
+        bool composed() const
+        {
+            return !layout.metadata.id.isEmpty();
+        }
+        bool dirty() const;
 
         Variant& active()
         {
@@ -130,7 +137,7 @@ private:
                                 const SettingsRegistry::Category* section    = nullptr,
                                 const SettingsRegistry::Page*     navigation = nullptr);
     void               _indexPage(Page& page);
-    SettingsFormModel* _ensureModel(Page& page);
+    SettingsFormModel* _ensureModel(Page& page, Variant& variant);
     bool               _materialize(Page& page);
     void               _fitToScreen();
     void               _filterPages();

@@ -62,6 +62,9 @@ public:
 
     explicit SettingsSchema(const QByteArray& yamlDescriptor);
     ~SettingsSchema();
+    /** Project scope-restricted properties before validation or draft creation. */
+    static std::shared_ptr<const SettingsSchema> forScope(std::shared_ptr<const SettingsSchema> schema,
+                                                          SettingsLayout::Scope                 scope);
     Q_DISABLE_COPY_MOVE(SettingsSchema)
 
     /** Null for standalone forms. Empty extension scopes inherit from the target. */

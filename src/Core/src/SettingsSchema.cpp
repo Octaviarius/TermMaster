@@ -586,6 +586,7 @@ SettingsSchema::Page pageMetadata(const QVariantMap& root)
 
 struct SettingsSchema::Data
 {
+    QVariantMap               descriptor;
     std::optional<Page>       page;
     QList<Field>              fields;
     QHash<QString, qsizetype> indices;
@@ -664,7 +665,8 @@ SettingsSchema::SettingsSchema(const QByteArray& yamlDescriptor) : _data(std::ma
         auto rootUi         = root;
         if (root.contains("x-page"))
         {
-            _data->page = pageMetadata(root);
+            _data->page       = pageMetadata(root);
+            _data->descriptor = envelope;
         }
         QSet<QString> groupIds;
         if (rootUi.contains("x-groups"))
@@ -986,6 +988,55 @@ SettingsSchema::SettingsSchema(const QByteArray& yamlDescriptor) : _data(std::ma
 }
 
 SettingsSchema::~SettingsSchema() = default;
+
+std::shared_ptr<const SettingsSchema> SettingsSchema::forScope(std::shared_ptr<const SettingsSchema> schema,
+                                                               SettingsLayout::Scope                 scope)
+{
+    QSet<QString> excluded;
+    for (const auto& field : schema->fields())
+    {
+        if (field.scopes && !field.scopes.testFlag(scope))
+        {
+            excluded.insert(field.key);
+        }
+    }
+    if (excluded.isEmpty())
+    {
+        return schema;
+    }
+    require(!excluded.contains(schema->discriminator()), "Cannot hide the variant selector");
+
+    auto       envelope = schema->_data->descriptor;
+    auto       root     = envelope.value("content").toMap();
+    const auto prune    = [&](QVariantMap& object) {
+        auto properties = object.value("properties").toMap();
+        auto required   = object.value("required").toList();
+        for (const auto& key : excluded)
+        {
+            properties.remove(key);
+            required.removeAll(key);
+        }
+        object.insert("properties", properties);
+        if (object.contains("required"))
+        {
+            object.insert("required", required);
+        }
+    };
+    prune(root);
+    if (root.contains("oneOf"))
+    {
+        auto variants = root.value("oneOf").toList();
+        for (auto& variant : variants)
+        {
+            auto branch = resolvedField(variant.toMap(), root);
+            prune(branch);
+            variant = branch;
+        }
+        root.insert("oneOf", variants);
+    }
+    envelope.insert("content", root);
+    return std::make_shared<const SettingsSchema>(serializeValue(envelope));
+}
 
 const SettingsSchema::Page* SettingsSchema::page() const
 {

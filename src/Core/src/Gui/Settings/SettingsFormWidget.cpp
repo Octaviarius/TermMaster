@@ -97,16 +97,36 @@ void sizeReset(QToolButton* reset, const QWidget* control, int height = -1)
 }
 } // namespace
 
-SettingsFormWidget::SettingsFormWidget(SettingsFormModel& model, SettingsWidgetRegistry& registry, QWidget* parent) :
-    QWidget(parent), _registry(registry), _model(&model)
+SettingsFormWidget::SettingsFormWidget(SettingsFormModel&            model,
+                                       SettingsWidgetRegistry&       registry,
+                                       QWidget*                      parent,
+                                       const SettingsRegistry::Page* page,
+                                       const QString&                owner,
+                                       SettingsFormWidget*           shared) :
+    QWidget(parent), _registry(registry), _composed(page != nullptr),
+    _customBody(registry.isPageBody(model.schema().widget())), _model(&model)
 {
-    auto* outer = new QVBoxLayout(this);
-    outer->setContentsMargins(0, 0, 0, 0);
-    auto* scroll = new QScrollArea(this);
-    scroll->setWidgetResizable(true);
-    auto* contents = new FormContents(scroll->viewport());
-    _body          = new QVBoxLayout(contents);
-    auto addGroup  = [&](const QString& id, const QString& title) {
+    if (shared)
+    {
+        hide();
+        _body   = shared->_body;
+        _groups = shared->_groups;
+    }
+    else
+    {
+        auto* outer = new QVBoxLayout(this);
+        outer->setContentsMargins(0, 0, 0, 0);
+        auto* scroll = new QScrollArea(this);
+        scroll->setWidgetResizable(true);
+        auto* contents = new FormContents(scroll->viewport());
+        _body          = new QVBoxLayout(contents);
+        scroll->setWidget(contents);
+        scroll->viewport()->setAutoFillBackground(false);
+        contents->setAutoFillBackground(false);
+        outer->addWidget(scroll);
+    }
+    auto* contents = _body->parentWidget();
+    auto  addGroup = [&](const QString& id, const QString& title) {
         if (_groups.contains(id))
         {
             return;
@@ -120,32 +140,65 @@ SettingsFormWidget::SettingsFormWidget(SettingsFormModel& model, SettingsWidgetR
         _groups.insert(id, {title, box, form});
         _body->addWidget(box);
     };
-    for (const auto& group : model.schema().groups())
+    if (page)
     {
-        addGroup(group.id, group.title);
+        for (const auto& group : page->groups)
+        {
+            addGroup(group.metadata.id, group.metadata.title);
+            int position = 0;
+            for (const auto& row : group.rows)
+            {
+                if (row.binding.owner == owner)
+                {
+                    _positions.insert(row.key, position);
+                }
+                ++position;
+            }
+        }
+    }
+    else
+    {
+        for (const auto& group : model.schema().groups())
+        {
+            addGroup(group.id, group.title);
+        }
     }
     for (const auto& field : model.schema().fields())
     {
         addGroup(field.group, field.group.isEmpty() ? tr("Settings") : field.group);
-        registry.checkWidget(field.widget);
+        if (!_customBody)
+        {
+            registry.checkWidget(field.widget);
+        }
     }
-    _ensureActiveRows();
-    if (!model.schema().widget().isEmpty())
+    if (!shared)
     {
-        SettingsSchema::Field presentation;
-        presentation.widget       = model.schema().widget();
-        presentation.presentation = model.schema().presentation();
-        _auxiliary                = registry.create(presentation, contents);
-        _body->insertWidget(0, _auxiliary);
-        _refreshContext();
+        _body->addStretch();
     }
-    _body->addStretch();
+    if (_customBody)
+    {
+        QStringList keys;
+        for (const auto& field : model.schema().fields())
+        {
+            keys.append(field.key);
+        }
+        _auxiliary = registry.createBody(model, keys, contents);
+        _body->insertWidget(0, _auxiliary);
+    }
+    else
+    {
+        _ensureActiveRows();
+        if (!model.schema().widget().isEmpty())
+        {
+            SettingsSchema::Field presentation;
+            presentation.widget       = model.schema().widget();
+            presentation.presentation = model.schema().presentation();
+            _auxiliary                = registry.create(presentation, contents);
+            _body->insertWidget(0, _auxiliary);
+            _refreshContext();
+        }
+    }
     _applyFilter();
-    scroll->setWidget(contents);
-    // Opaque nested backgrounds cause Qt to repaint the editor subtree twice on return.
-    scroll->viewport()->setAutoFillBackground(false);
-    contents->setAutoFillBackground(false);
-    outer->addWidget(scroll);
     connect(&model, &SettingsFormModel::fieldChanged, this, &SettingsFormWidget::_refresh);
     connect(&model, &SettingsFormModel::validationChanged, this, &SettingsFormWidget::_refreshErrors);
     connect(&model, &QObject::destroyed, this, [this] { setEnabled(false); });
@@ -175,9 +228,28 @@ void SettingsFormWidget::_ensureActiveRows()
 
 void SettingsFormWidget::_addField(const SettingsSchema::Field& field, int row)
 {
-    const auto& group       = _groups[field.group];
-    auto*       container   = new QWidget(group.box);
-    auto*       fieldLayout = new QVBoxLayout(container);
+    const auto& group     = _groups[field.group];
+    auto*       container = new QWidget(group.box);
+    if (_composed)
+    {
+        const auto position = _positions.value(field.key, field.order);
+        container->setProperty("settingsPosition", position);
+        row = 0;
+        while (row < group.form->rowCount())
+        {
+            auto* item = group.form->itemAt(row, QFormLayout::FieldRole);
+            if (!item)
+            {
+                item = group.form->itemAt(row, QFormLayout::SpanningRole);
+            }
+            if (item && item->widget()->property("settingsPosition").toInt() > position)
+            {
+                break;
+            }
+            ++row;
+        }
+    }
+    auto* fieldLayout = new QVBoxLayout(container);
     fieldLayout->setContentsMargins(0, 0, 0, 0);
     auto* controlRow = new QHBoxLayout;
     controlRow->setContentsMargins(0, 0, 0, 0);
@@ -313,7 +385,7 @@ void SettingsFormWidget::_applyFilter()
     }
     QList<QFormLayout*> changedLayouts;
     QSet<QString>       visibleGroups;
-    _hasMatches = false;
+    _hasMatches = _customBody;
     for (const auto& field : _model->schema().fields())
     {
         auto it = _rows.find(field.key);
@@ -324,7 +396,8 @@ void SettingsFormWidget::_applyFilter()
         const auto& group   = _groups[field.group];
         const bool  visible = _model->isActive(field.key)
                            && (_filter.isEmpty() || field.searchText.contains(_filter, Qt::CaseInsensitive)
-                               || (field.group.isEmpty() && group.title.contains(_filter, Qt::CaseInsensitive)));
+                               || ((_composed || field.group.isEmpty())
+                                   && group.title.contains(_filter, Qt::CaseInsensitive)));
         if (visible != it->visible)
         {
             // Showing a child can synchronously activate its parent layout. Batch row changes.
@@ -349,13 +422,24 @@ void SettingsFormWidget::_applyFilter()
     }
     for (auto it = _groups.cbegin(); it != _groups.cend(); ++it)
     {
-        const bool visible = visibleGroups.contains(it.key());
+        bool visible = visibleGroups.contains(it.key());
+        if (_composed && !visible)
+        {
+            for (int i = 0; i < it->form->rowCount(); ++i)
+            {
+                if (it->form->isRowVisible(i))
+                {
+                    visible = true;
+                    break;
+                }
+            }
+        }
         if (it->box->isHidden() == visible)
         {
             it->box->setVisible(visible);
         }
     }
-    if (!_hasMatches && !_empty)
+    if (!_composed && !_hasMatches && !_empty)
     {
         _empty = new QLabel(tr("No settings match your search."), _body->parentWidget());
         _empty->setTextFormat(Qt::PlainText);
@@ -506,7 +590,7 @@ void SettingsFormWidget::_refreshErrors()
         return;
     }
     const auto key = _model->schema().discriminator();
-    if (!key.isEmpty())
+    if (!_customBody && !key.isEmpty())
     {
         const auto selection = _model->value(key);
         if (_selection.typeId() != selection.typeId() || _selection != selection)
@@ -583,7 +667,14 @@ void SettingsFormWidget::focusFirstError()
         {
             auto* control = _editors.value(field.key)->primaryControl();
             control->setFocus(Qt::OtherFocusReason);
-            findChild<QScrollArea*>()->ensureWidgetVisible(control);
+            for (auto* view = control->parentWidget(); view; view = view->parentWidget())
+            {
+                if (auto* scroll = qobject_cast<QScrollArea*>(view))
+                {
+                    scroll->ensureWidgetVisible(control);
+                    break;
+                }
+            }
             return;
         }
     }
