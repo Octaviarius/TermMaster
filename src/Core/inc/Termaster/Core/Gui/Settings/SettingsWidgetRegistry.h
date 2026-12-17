@@ -12,7 +12,18 @@ class SettingsWidgetRegistry : public QObject
 {
     Q_OBJECT
 public:
+    enum class IconRole
+    {
+        Category,
+        Page
+    };
+    static constexpr int iconSize = 20;
+
     using Factory = std::function<SettingsFieldEditor*(const SettingsSchema::Field&, QWidget*)>;
+    void  registerIcon(const QString& owner, const QString& name, const QIcon& icon);
+    void  removeIcons(const QString& owner);
+    QIcon navigationIcon(const QString& owner, const QString& id, const QString& name, IconRole role) const;
+
     explicit SettingsWidgetRegistry(QObject* parent = nullptr);
     void                 checkWidget(const QString& name) const;
     void                 registerWidget(const QString& name, Factory factory);
@@ -26,6 +37,7 @@ public:
     SettingsFieldEditor* create(const SettingsSchema::Field& field, QWidget* parent);
 
 private:
+    QHash<QString, QHash<QString, QIcon>>                _icons;
     QSet<QString>                                        _bodies;
     QHash<QString, Factory>                              _factories;
     QHash<QString, QList<QPointer<SettingsFieldEditor>>> _live;

@@ -1155,7 +1155,7 @@ descriptors and confirms that unavailable fields cannot enter the search index.
   Reuse the editor registry. Add preview and page factories with explicit
   insertion points for third-party groups and rows. Keep validation, draft
   state and Apply under host control. Test failed creation and teardown.
-- [ ] **ICONS-5 Resolve category and page icons by key** (P1)
+- [x] **ICONS-5 Resolve category and page icons by key** (P1)
   Support bundled glyphs and owner-qualified plugin icons. Add the approved
   star through the pinned icon resource process. Verify missing-key fallbacks,
   diagnostics, ownership and palette-aware 20 logical pixel tree icons.

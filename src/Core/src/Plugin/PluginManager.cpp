@@ -890,6 +890,7 @@ bool PluginManager::_startRecord(Record& record)
                              const auto clearSettings = qScopeGuard([this] {
                                  if (_host)
                                  {
+                                     _host->_settingsIcon   = {};
                                      _host->_settingsWidget = {};
                                      _host->_settingsLayout = {};
                                      _host->_settingsSchema = {};
@@ -897,7 +898,14 @@ bool PluginManager::_startRecord(Record& record)
                              });
                              if (_host)
                              {
-                                 const auto owner       = entry.info.id;
+                                 const auto owner     = entry.info.id;
+                                 _host->_settingsIcon = [this, owner](const QString& name, const QIcon& icon) {
+                                     if (!_widgets)
+                                     {
+                                         throw std::logic_error("Missing GUI registry");
+                                     }
+                                     _widgets->registerIcon(owner, name, icon);
+                                 };
                                  _host->_settingsWidget = [this, owner](const QString&             name,
                                                                         PluginHost::SettingsWidget kind,
                                                                         PluginHost::EditorFactory  factory) {
@@ -1039,6 +1047,10 @@ bool PluginManager::_stopRecord(Record& record)
     }
     if (complete)
     {
+        if (_widgets)
+        {
+            _widgets->removeIcons(entry.info.id);
+        }
         for (const auto& key : _widgetNames.take(entry.info.id))
         {
             _widgets->unregisterWidget(key);

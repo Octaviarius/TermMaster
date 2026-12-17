@@ -385,8 +385,7 @@ and window-specific positions come from the layout above.
 | processing | processing.processors | Processors | blocks | 20 | W |
 | processing | processing.favorites | Favorites | star | 30 | W |
 
-The `star` glyph shown in the mockup needs to be added to the bundled icon
-set before implementation. The existing `scan-text` glyph identifies Logging.
+The `star` glyph is bundled for both favorites pages. The existing `scan-text` glyph identifies Logging.
 
 | Window | Visible categories in order | Initial page | Page count |
 | --- | --- | --- | ---: |

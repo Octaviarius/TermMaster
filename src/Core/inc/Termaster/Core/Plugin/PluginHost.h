@@ -150,6 +150,15 @@ public:
         _settingsWidget(id, kind, std::move(factory));
     }
 
+    void registerSettingsIcon(const QString& name, const QIcon& icon)
+    {
+        if (!_settingsIcon)
+        {
+            throw std::logic_error("Settings icons require plugin startup");
+        }
+        _settingsIcon(name, icon);
+    }
+
     /** Startup-only. Binding is a relative node below this plugin in each eligible scope. */
     void registerSettingsSchema(const QByteArray& descriptor, const QString& binding = {})
     {
@@ -198,6 +207,7 @@ private:
     ProcessorCatalog* _processorCatalog = nullptr;
     QString           _processorOwner;
     friend class PluginManager;
+    std::function<void(const QString&, const QIcon&)>                  _settingsIcon;
     std::function<void(const QString&, SettingsWidget, EditorFactory)> _settingsWidget;
     std::function<void(const QByteArray&)>                             _settingsLayout;
     std::function<void(const QByteArray&, const QString&)>             _settingsSchema;

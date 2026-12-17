@@ -34,6 +34,7 @@
 #include <QToolButton>
 #include <QVBoxLayout>
 #include <QWheelEvent>
+#include <Termaster/Core/Gui/Icons.h>
 #include <Termaster/Core/Gui/Settings/SettingsFormModel.h>
 #include <Termaster/Core/Gui/Settings/SettingsWidgetRegistry.h>
 #include <Termaster/Core/Gui/Terminal/TerminalDisplay.h>
@@ -1235,6 +1236,59 @@ SettingsWidgetRegistry::SettingsWidgetRegistry(QObject* parent) : QObject(parent
     _factories.insert("fontFamily", [catalog](const SettingsSchema::Field&, QWidget* parentWidget) {
         return new FontFamilyEditor(parentWidget, catalog);
     });
+}
+
+void SettingsWidgetRegistry::registerIcon(const QString& owner, const QString& name, const QIcon& icon)
+{
+    if (owner.isEmpty() || !name.startsWith(owner + ".") || name.size() == owner.size() + 1 || icon.isNull()
+        || _icons.value(owner).contains(name))
+    {
+        throw std::invalid_argument("Invalid or duplicate plugin icon");
+    }
+    // Snapshot pixels while the plugin engine is live. Tree copies can survive unload.
+    QIcon copy;
+    for (const auto size : {iconSize, 25, 30, 40})
+    {
+        for (const auto mode : {QIcon::Normal, QIcon::Selected, QIcon::Disabled})
+        {
+            const auto pixmap = icon.pixmap(QSize(size, size), 1.0, mode);
+            if (!pixmap.isNull())
+            {
+                copy.addPixmap(pixmap.copy(), mode);
+            }
+        }
+    }
+    if (copy.isNull())
+    {
+        throw std::invalid_argument("Empty plugin icon");
+    }
+    _icons[owner].insert(QString(name.constData(), name.size()), copy);
+}
+
+void SettingsWidgetRegistry::removeIcons(const QString& owner)
+{
+    _icons.remove(owner);
+}
+
+QIcon SettingsWidgetRegistry::navigationIcon(const QString& owner,
+                                             const QString& id,
+                                             const QString& name,
+                                             IconRole       role) const
+{
+    if (!name.isEmpty())
+    {
+        auto result = _icons.value(owner).value(name);
+        if (result.isNull() && !name.contains('/') && !name.contains('\\'))
+        {
+            result = Icons::icon(name);
+        }
+        if (!result.isNull())
+        {
+            return result;
+        }
+        qWarning().noquote() << "Unknown settings icon" << owner << id << name;
+    }
+    return Icons::icon(role == IconRole::Category ? "app-window" : "sliders-horizontal");
 }
 
 void SettingsWidgetRegistry::registerWidget(const QString& name, Factory factory)
