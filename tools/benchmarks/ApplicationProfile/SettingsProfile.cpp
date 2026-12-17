@@ -53,7 +53,7 @@ public:
         app.installEventFilter(this);
     }
 
-    QJsonArray run(int rounds, int offset)
+    QJsonArray run(int rounds, int offset, bool navigationOnly)
     {
         const QStringList scopes {"Application", "Workspace", "Session", "Terminal"};
         for (_round = 0; _round < rounds; ++_round)
@@ -64,9 +64,12 @@ public:
                 _exercise();
             }
         }
-        _scope = "Extra";
-        _round = 0;
-        _extras();
+        if (!navigationOnly)
+        {
+            _scope = "Extra";
+            _round = 0;
+            _extras();
+        }
         return _rows;
     }
 
@@ -293,9 +296,10 @@ private:
 
 int main(int argc, char** argv)
 {
-    if (argc != 5)
+    const bool navigationOnly = argc == 6 && QByteArray(argv[5]) == "--navigation-only";
+    if (argc != 5 && !navigationOnly)
     {
-        fprintf(stderr, "Usage: SettingsProfile plugins output.json rounds offset\n");
+        fprintf(stderr, "Usage: SettingsProfile plugins output.json rounds offset [--navigation-only]\n");
         return 2;
     }
     const auto    plugins = QString::fromLocal8Bit(argv[1]);
@@ -324,7 +328,7 @@ int main(int argc, char** argv)
                     error);
             drain();
             Probe      probe(app);
-            const auto rows  = probe.run(rounds, offset);
+            const auto rows  = probe.run(rounds, offset, navigationOnly);
             const auto bytes = QJsonDocument(QJsonObject {
                                                  {"platform", app.platformName()},
                                                  {    "rows",               rows}
