@@ -352,6 +352,7 @@ App::App(int& argc, char** argv, const Options& options) : QApplication(argc, ar
                     _data->window->showMessage(tr("No editor is registered for composition type %1.").arg(kind));
                 }
             });
+    _data->plugins.setSettingsWidgets(&settingsWidgets());
     _data->plugins.setHost(_data->terminals.get());
     _data->help = std::make_unique<HelpController>(commands(), _data->plugins, _data->window.get(), this);
     connect(_data->terminals.get(), &TerminalController::selectionChanged, this, [this] {

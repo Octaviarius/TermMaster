@@ -783,6 +783,68 @@ private:
         QCOMPARE(local.value("appearance/foreground").toString(), "#123456");
     }
 
+    Q_SLOT void customPageDraftAndTeardown()
+    {
+        class Body final : public PluginHost::FieldEditor
+        {
+        public:
+            QWidget*              view = new QWidget;
+            QVariant              data;
+            std::function<void()> changed;
+            QWidget*              widget() override
+            {
+                return view;
+            }
+            QVariant value() const override
+            {
+                return data;
+            }
+            void setValue(const QVariant& value) override
+            {
+                data = value;
+            }
+            void setChangedCallback(std::function<void()> callback) override
+            {
+                changed = std::move(callback);
+            }
+        };
+        SettingsWidgetRegistry registry;
+        Body*                  plugin = nullptr;
+        registry.registerPluginWidget(
+            "fixture.body",
+            [&](const auto&, QWidget*) {
+                auto result = std::make_unique<Body>();
+                plugin      = result.get();
+                return result;
+            },
+            PluginHost::SettingsWidget::Page);
+        auto     descriptor = schema("a: {type: integer, minimum: 1, default: 1}\nb: {type: integer, default: 2}",
+                                     "  x-widget: fixture.body\n");
+        Settings settings(QString {});
+        SettingsFormModel                    draft(descriptor, settings.node(""));
+        std::unique_ptr<SettingsFieldEditor> body(registry.createBody(draft, {"a"}, nullptr));
+        QCOMPARE(plugin->data.toMap().size(), 1);
+        plugin->data = QVariantMap {
+            {"a", 0},
+            {"b", 6}
+        };
+        plugin->changed();
+        QVERIFY(!draft.isValid());
+        QCOMPARE(draft.value("b").toInt(), 2);
+        QVERIFY(!settings.contains("a"));
+        draft.setValue("a", 9);
+        QCOMPARE(plugin->data.toMap().value("a").toInt(), 9);
+        QVERIFY_THROWS_EXCEPTION(std::logic_error, registry.unregisterWidget("fixture.body"));
+        body.reset();
+        QVERIFY(registry.unregisterWidget("fixture.body"));
+        registry.registerPluginWidget(
+            "fixture.body",
+            [](const auto&, QWidget*) { return std::unique_ptr<PluginHost::FieldEditor>(); },
+            PluginHost::SettingsWidget::Page);
+        QVERIFY_THROWS_EXCEPTION(std::invalid_argument, registry.createBody(draft, {"a"}, nullptr));
+        QVERIFY(registry.unregisterWidget("fixture.body"));
+    }
+
     Q_SLOT void terminalSchemaRoundTrip()
     {
         QTemporaryDir directory;
