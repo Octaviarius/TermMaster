@@ -65,6 +65,13 @@ target_compile_definitions(AppTests PRIVATE
     TERMASTER_SERIAL_PLUGIN_FILE="$<TARGET_FILE:SerialTerminal>"
 )
 
+if(TARGET MonitoringPlugin)
+    add_dependencies(AppTests MonitoringPlugin)
+    target_compile_definitions(AppTests PRIVATE
+        TERMASTER_MONITOR_FILE="$<TARGET_FILE:MonitoringPlugin>"
+    )
+endif()
+
 qt_add_executable(CommandEditorTests
     CommandEditorTests.cpp
 )

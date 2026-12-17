@@ -1266,7 +1266,7 @@ independently of the settings window.
 
 ### Phase 5. Verify the integrated settings workflow
 
-- [ ] **PLUGINS-9 Verify persistence and lifecycle end to end** (P0)
+- [x] **PLUGINS-9 Verify persistence and lifecycle end to end** (P0)
   Run the monitoring plugin against the real four windows. Cover reload,
   suspended targets, conflicting writes, save failure and retry, target
   replacement and restart. Compare owner documents for unintended writes,

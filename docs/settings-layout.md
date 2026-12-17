@@ -530,3 +530,10 @@ providers found 13 Application, 10 Workspace, 8 Session and 8 selected Terminal
 pages and 48 original fields. The creation wizard retains its standalone
 schemas. Removing the duplicate default transport templates changes the hosted
 plugin interface to 14.0. Rebuild all hosted modules together.
+
+PLUGINS-9 ran acme.monitor in all four real menu windows with a disconnected
+serial fixture. Tests covered target suspension before serial registration,
+dirty disable refusal, reload with an unrelated draft, conflicting writes,
+retry, preservation of unknown keys and transport data, and workspace reopening.
+The transport transition tests exercised failed saves and retry in main and
+detached windows. The Release integration and registered settings suites passed.
