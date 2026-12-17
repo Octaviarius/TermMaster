@@ -1110,10 +1110,8 @@ Follow the [settings layout specification](settings-layout.md). Deliver tasks in
 the order below. Each phase builds on the previous phase's verified result.
 Use the [interaction notes](settings-layout.md#interaction-and-acceptance)
 as acceptance criteria for the corresponding tasks.
-Keep the existing dialogs usable until the complete replacement is ready in
-APP-40. Exercise the new components through tests and native dialog fixtures
-during the transition. Preserve saved paths, owner boundaries and SET-41 lazy
-construction throughout. Each task includes its affected tests and documentation.
+APP-40 activated the registered pages in all four windows. Preserve saved
+paths, owner boundaries and SET-41 lazy construction. Each task includes its affected tests and documentation.
 
 Priorities express criticality. P0 covers prerequisites and release blockers,
 P1 covers core behavior, P2 covers usability improvements and P3 covers
@@ -1123,7 +1121,7 @@ documentation. Task order accounts for dependencies.
 
 - [x] **SET-42 Capture the current settings inventory and behavior** (P0)
   Map the [48 existing schema fields](settings-baseline.md) to their owners, paths, defaults, validators
-  and proposed [destinations](settings-layout.md#field-placement). Record
+  and [destinations](settings-layout.md#field-placement). Record
   deliberate scope changes. Capture baseline open, navigation and search costs
   with fixed synthetic targets. Verify round trips with unknown keys.
 - [x] **SET-43 Parse layout and page descriptors** (P0)
@@ -1238,8 +1236,7 @@ page and survive provider changes without losing unrelated drafts or settings.
   page assembly, title matching, icon suffix rules and redundant schema copies
   and tests. Retain active validation and non-dialog consumers.
 - [x] **APP-41 Retain Windows elevation for the current application run** (P1)
-  Reconcile the current unelevated GUI rule with the
-  [requested privilege model](local-console.md#windows-console-privileges).
+  Apply the [Windows privilege model](local-console.md#windows-console-privileges).
   Cover session continuity, plugin and script privileges and original user
   identity. Request UAC on the first elevated launch. Preserve standard
   operation on refusal. Verify no repeat prompt after approval during the
@@ -1257,13 +1254,13 @@ page and survive provider changes without losing unrelated drafts or settings.
 - [x] **TERM-53.1 Interactive Windows acceptance for APP-41, TERM-53 and UI-55**
   Verify approval, repeat launch, mixed privileges, session recovery and
   shield transitions on a Windows desktop with explicit opt-in.
-- [ ] Verify refusal and approval by a different Windows administrator.
+- [ ] Verify real UAC refusal and approval under a different administrator account.
+  These remain separate from the successful desktop run.
 - [x] **UI-56 Shorten local console tab details** (P1)
   Keep the configured path in the tooltip and show only the executable filename.
 
-
 **Phase result.** With the built-in providers alone, verify the
-[window matrix](settings-layout.md#proposed-window-layouts) of 13 Application,
+[window matrix](settings-layout.md#window-layouts) of 13 Application,
 10 Workspace, 8 Session and 8 Terminal pages for each supported terminal type.
 Only the current type appears in Terminal. Verify mixed console privileges
 independently of the settings window.
@@ -1288,7 +1285,7 @@ independently of the settings window.
   including the open first-pass Application navigation result. Run affected
   Debug and Release suites and full configured Release CTest. Record skips,
   timing misses and limitations separately.
-- [ ] **HELP-6 Publish settings and SDK examples** (P3)
+- [x] **HELP-6 Publish settings and SDK examples** (P3)
   Update user help, plugin authoring instructions and implementation status.
   Verify every published YAML example and the SDK example from a clean build.
   Document extension IDs, icon keys, scope rules, reset behavior and diagnostics.

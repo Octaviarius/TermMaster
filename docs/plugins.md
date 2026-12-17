@@ -491,7 +491,9 @@ a path-to-value map via setValue. Page receives the permitted active draft
 paths and returns edits via value and the changed callback. Declare public
 groups on the page schema for generated extension rows. The host validates
 and persists drafts. It defers teardown while editors remain live.
-Rebuild all hosted plugins against IID 13.
+Rebuild all hosted plugins against HostedPlugin IID 15.0. The stable
+plugin discovery IID remains 1.0. Removing duplicate transport templates
+and adding shell privilege reporting changed the hosted binary interface.
 
 ### Monitoring example
 
@@ -501,3 +503,41 @@ page under Connections. Serial diagnostics target the existing Serial Port
 page and Communication group. The integration suite loads a separate test
 provider and verifies both startup orders, removal and restoration. The
 example contributes settings only and performs no monitoring or I/O.
+
+### Build and inspect the settings example
+
+Use a fresh build directory in a matching Qt 6 and C++20 kit. From the
+repository root, set `$build` to an absolute Termaster build directory
+containing the published SDK and set `$qt` to the Qt kit prefix. In a
+PowerShell MSVC development shell run
+
+```powershell
+$sdk = Join-Path $build "plugin/PluginApi/lib/cmake/TermasterPluginApi"
+cmake -G Ninja -S examples/SettingsPlugin -B build/MonitoringExample -DCMAKE_BUILD_TYPE=Release "-DTermasterPluginApi_DIR=$sdk" "-DCMAKE_PREFIX_PATH=$qt"
+cmake --build build/MonitoringExample
+```
+
+The example output is under `build/MonitoringExample/example/MonitoringPlugin/bin`.
+Use the DLL from that directory in an isolated test plugin directory with
+the matching SerialTerminal build. Enable **Settings example** in the
+plugin manager. Inspect these registrations in the [startup function](../examples/SettingsPlugin/MonitoringPlugin.cpp).
+
+| Descriptor | Placement | Expected scope |
+| --- | --- | --- |
+| [Layout](../examples/SettingsPlugin/Layout.yaml) | Category `acme.monitor.tools` with the bundled `scan-text` icon | Visible only with an eligible page |
+| [Display](../examples/SettingsPlugin/Display.yaml) | Page `acme.monitor.display` under Monitoring | Workspace |
+| [Monitoring](../examples/SettingsPlugin/Monitoring.yaml) | Page `acme.monitor.capture` under Connections | Workspace and Terminal |
+| [Diagnostics](../examples/SettingsPlugin/Diagnostics.yaml) | Extend `connections.serial` in `communication` and add `acme.monitor.diagnostics` | Serial terminals |
+
+For a custom glyph call `registerSettingsIcon` with an owner-qualified key
+such as `acme.monitor.captureIcon` and a QIcon during startup. Reference the
+same key in the category or page. A missing key falls back to a generic
+glyph. Check diagnostics for the owner, target ID and failed reference.
+If a page is missing, verify its scope, terminal type and provider first.
+A missing group suspends the dependent contribution until it can resolve.
+Never duplicate the target's ID to extend a page.
+
+**Restore defaults** resets eligible fields on the current page across
+contributors. Each binding still writes through its own owner. Apply or
+discard affected drafts before unloading a plugin. Disabling a provider
+does not delete stored settings. Re-enable it to restore eligible rows.

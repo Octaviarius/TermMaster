@@ -23,12 +23,9 @@ QByteArray descriptor(const QByteArray& content)
 class SettingsSchemaTests : public QObject
 {
     Q_OBJECT
-private slots:
-    void publishedLayouts()
+private:
+    static QList<QByteArray> _published(QFile& source)
     {
-        using Scope = SettingsLayout::Scope;
-        QFile source(QFINDTESTDATA("../../../docs/settings-layout.md"));
-        QVERIFY(source.open(QIODevice::ReadOnly | QIODevice::Text));
         QList<QByteArray> examples;
         const auto        text  = source.readAll();
         qsizetype         start = 0;
@@ -36,10 +33,46 @@ private slots:
         {
             start          += 8;
             const auto end  = text.indexOf("\n```", start);
-            QVERIFY(end > start);
+            if (end <= start)
+            {
+                return {};
+            }
             examples.append(text.mid(start, end - start));
             start = end;
         }
+        return examples;
+    }
+
+private slots:
+    void publishedForms()
+    {
+        QFile source(QFINDTESTDATA("../../../docs/settings-forms.md"));
+        QVERIFY(source.open(QIODevice::ReadOnly | QIODevice::Text));
+        const auto examples = _published(source);
+        QCOMPARE(examples.size(), 2);
+        const SettingsSchema serial(examples.first());
+        QVERIFY(serial.validate(serial.withDefaults()).isEmpty());
+        QVERIFY(!serial
+                     .validate({
+                         {"baudRate", 1}
+        })
+                     .isEmpty());
+
+        const SettingsSchema packet(examples.last());
+        const auto           values = packet.withDefaults({
+            {"encoding", "varint"}
+        });
+        QVERIFY(packet.validate(values).isEmpty());
+        QCOMPARE(values.value("maxBytes").toInt(), 5);
+        QVERIFY(!values.contains("width"));
+    }
+
+    void publishedLayouts()
+    {
+        using Scope = SettingsLayout::Scope;
+        QFile source(QFINDTESTDATA("../../../docs/settings-layout.md"));
+        QVERIFY(source.open(QIODevice::ReadOnly | QIODevice::Text));
+        const auto examples = _published(source);
         QCOMPARE(examples.size(), 5);
         const SettingsLayout layout(examples[0]);
         QCOMPARE(layout.categories().size(), 5);
@@ -54,6 +87,8 @@ private slots:
         QCOMPARE(serial.field("portName")->scopes, SettingsLayout::Scopes(Scope::Terminal));
         const SettingsSchema speeds(examples[2]);
         QCOMPARE(speeds.page()->target, serial.page()->id);
+        QVERIFY(speeds.field("baudRates"));
+        QCOMPARE(speeds.field("baudRates")->widget, "integerTags");
         QCOMPARE(speeds.page()->scopes, SettingsLayout::Scopes(Scope::Workspace));
         const SettingsSchema monitoring(examples[3]);
         QCOMPARE(monitoring.page()->category, serial.page()->category);

@@ -318,6 +318,31 @@ content:
         QVERIFY(!manager.processors().type("saved.code")->available);
     }
 
+    Q_SLOT void publishedPluginPreferences()
+    {
+        QFile source(QFINDTESTDATA("../../../docs/plugins.md"));
+        QVERIFY(source.open(QIODevice::ReadOnly | QIODevice::Text));
+        const auto       guide = source.readAll();
+        const QByteArray fence = "```yaml\n";
+        QCOMPARE(guide.count(fence), 1);
+        const auto start = guide.indexOf(fence) + fence.size();
+        const auto end   = guide.indexOf("\n```", start);
+        QVERIFY(end > start);
+
+        QTemporaryDir directory;
+        QVERIFY(directory.isValid());
+        QFile example(directory.filePath("plugins.yaml"));
+        QVERIFY(example.open(QIODevice::WriteOnly));
+        QCOMPARE(example.write(guide.mid(start, end - start)), end - start);
+        example.close();
+
+        Settings settings(example.fileName(), {"termaster.plugins", "Plugin activation preferences"});
+        QString  error;
+        QVERIFY2(settings.load(&error), qPrintable(error));
+        QVERIFY(settings.value("enabled/example.provider").toBool());
+        QVERIFY(settings.value("enabled/example.consumer").toBool());
+    }
+
     Q_SLOT void independentSdkConsumer()
     {
         const QByteArray external = qgetenv("TERMASTER_EXTERNAL_PLUGIN");
