@@ -1120,8 +1120,8 @@ documentation. Task order accounts for dependencies.
 
 ### Phase 1. Describe and resolve settings
 
-- [ ] **SET-42 Capture the current settings inventory and behavior** (P0)
-  Map the 48 existing schema fields to their owners, paths, defaults, validators
+- [x] **SET-42 Capture the current settings inventory and behavior** (P0)
+  Map the [48 existing schema fields](settings-baseline.md) to their owners, paths, defaults, validators
   and proposed [destinations](settings-layout.md#field-placement). Record
   deliberate scope changes. Capture baseline open, navigation and search costs
   with fixed synthetic targets. Verify round trips with unknown keys.

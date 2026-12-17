@@ -783,6 +783,38 @@ private:
         QCOMPARE(local.value("appearance/foreground").toString(), "#123456");
     }
 
+    Q_SLOT void terminalSchemaRoundTrip()
+    {
+        QTemporaryDir directory;
+        QVERIFY(directory.isValid());
+        const auto path = directory.filePath("session.yaml");
+        QFile      input(QFINDTESTDATA("../../../src/SerialTerminal/Resources/Settings.yaml"));
+        QVERIFY(input.open(QIODevice::ReadOnly));
+        auto          descriptor = std::make_shared<const SettingsSchema>(input.readAll());
+        const QString root       = "objects/test/settings/";
+
+        Settings settings(path);
+        QVERIFY(settings.setValue(root + "transport/portName", "COM999"));
+        QVERIFY(settings.setValue(root + "transport/vendor/serial", "0007"));
+        QVERIFY(settings.setValue(root + "unavailablePlugin/enabled", true));
+        QVERIFY(settings.sync());
+
+        Settings loaded(path);
+        QVERIFY(loaded.load());
+        SettingsFormModel form(descriptor, loaded.node("objects/test/settings"));
+        form.setValue("baudRate", 250000);
+        QString error;
+        QVERIFY2(form.apply(&error), qPrintable(error));
+        QVERIFY(loaded.sync());
+
+        Settings reopened(path);
+        QVERIFY(reopened.load());
+        QCOMPARE(reopened.value(root + "transport/baudRate").toInt(), 250000);
+        QCOMPARE(reopened.value(root + "transport/portName").toString(), "COM999");
+        QCOMPARE(reopened.value(root + "transport/vendor/serial").toString(), "0007");
+        QVERIFY(reopened.value(root + "unavailablePlugin/enabled").toBool());
+    }
+
     Q_SLOT void defaultsCancelAndAtomicApply()
     {
         QTemporaryDir directory;
