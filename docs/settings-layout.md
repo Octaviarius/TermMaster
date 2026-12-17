@@ -537,3 +537,17 @@ dirty disable refusal, reload with an unrelated draft, conflicting writes,
 retry, preservation of unknown keys and transport data, and workspace reopening.
 The transport transition tests exercised failed saves and retry in main and
 detached windows. The Release integration and registered settings suites passed.
+
+UI-54 exercised the Windows platform plugin at scale factors 1, 1.25, 1.5
+and 2 with light and dark Qt palettes. Run AppTests with
+TERMASTER_LAYOUT_CAPTURE_DIR set to a fresh directory, TERMASTER_SETTINGS_PALETTE
+set to light or dark and QT_SCALE_FACTOR set explicitly. Use
+terminalTypeSettingsBundledDescriptors and privilegeIndicators, with
+TERMASTER_TYPE_BUNDLED_CAPTURE and TERMASTER_LAYOUT_CAPTURE for the extra
+terminal and tab captures. All eight runs passed (344 images in total).
+Automated checks cover page selection, decorations, visible source widths,
+screen bounds and reset placement after resize. Sampled captures include
+Unicode names, a selected menu row, tag alignment and simulated shell state.
+Only bundled navigation glyphs follow selected text. Command and processor
+icons preserve their normal pixels. The palettes do not simulate OS high
+contrast or assistive technology.

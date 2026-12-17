@@ -316,7 +316,12 @@ void SettingsFormWidget::_addField(const SettingsSchema::Field& field, int row)
     {
         auto* label = new QLabel(title, group.box);
         label->setTextFormat(Qt::PlainText);
-        label->setBuddy(editorWidget);
+        auto* control = editorWidget->primaryControl();
+        if (control->accessibleName().isEmpty())
+        {
+            control->setAccessibleName(title);
+        }
+        label->setBuddy(control);
         label->setToolTip(field.description);
         group.form->insertRow(row, label, container);
     }

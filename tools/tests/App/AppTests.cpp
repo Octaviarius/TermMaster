@@ -3944,6 +3944,67 @@ content:
     }
 #endif
 
+    void _checkSettingsWindow(SettingsDialog* window)
+    {
+        const auto output = qEnvironmentVariable("TERMASTER_LAYOUT_CAPTURE_DIR");
+        if (output.isEmpty())
+        {
+            return;
+        }
+        QVERIFY(QDir().mkpath(output));
+        const auto  original   = window->currentPage();
+        auto*       navigation = window->findChild<QTreeView*>("settingsTree");
+        const auto* model      = navigation->model();
+        auto*       restore    = window->findChild<QDialogButtonBox*>()->button(QDialogButtonBox::RestoreDefaults);
+        QVERIFY(restore && restore->isVisible());
+        QCOMPARE(restore->text(), "Restore defaults");
+        for (int i = 0; i < model->rowCount(); ++i)
+        {
+            const auto group = model->index(i, 0);
+            QVERIFY(!group.data(Qt::DecorationRole).value<QIcon>().isNull());
+            for (int j = 0; j < model->rowCount(group); ++j)
+            {
+                const auto page = model->index(j, 0, group);
+                QVERIFY(!page.data(Qt::DecorationRole).value<QIcon>().isNull());
+                navigation->setCurrentIndex(page);
+                QApplication::processEvents();
+                const auto id = window->currentPage();
+                QVERIFY(!id.isEmpty());
+                QVERIFY2(window->findChild<QLabel*>("settingsError")->text().isEmpty(), qPrintable(id));
+                QVERIFY2(window->screen()->availableGeometry().contains(window->frameGeometry()), qPrintable(id));
+                for (auto* label : window->findChildren<QLabel*>())
+                {
+                    if (!label->isVisible() || !label->objectName().startsWith("source_"))
+                    {
+                        continue;
+                    }
+                    QVERIFY2(label->fontMetrics().horizontalAdvance(label->text()) <= label->width(), qPrintable(id));
+                }
+                if (id == "connections.general")
+                {
+                    window->pageModel(id)->setValue("name", QString::fromUtf8("Порт Ω • 接続"));
+                }
+                if (id == "connections.serial")
+                {
+                    if (auto* tags = window->pageModel(id, "connections/serial/suggestions"))
+                    {
+                        tags->setValue("baudRates", QVariantList {250000, 500000, 921600});
+                    }
+                }
+                QApplication::processEvents();
+                const auto name = window->windowTitle().section(' ', 0, 0) + "-" + id + ".png";
+                QVERIFY(window->grab().save(QDir(output).filePath(name)));
+            }
+        }
+        QVERIFY(window->selectPage(original));
+        const auto size = window->size();
+        window->resize(760, 470);
+        QApplication::processEvents();
+        QVERIFY(window->rect().contains(restore->mapTo(window, restore->rect().center())));
+        window->resize(size);
+        QApplication::processEvents();
+    }
+
     Q_SLOT void terminalTypeSettingsBundledDescriptors()
     {
         QTemporaryDir temporary;
@@ -4011,6 +4072,7 @@ content:
                 pages += model->rowCount(model->index(i, 0));
             }
             QCOMPARE(pages, count);
+            _checkSettingsWindow(window);
             delete window;
         }
         QVERIFY(_app.createTerminal("serial",
@@ -4030,6 +4092,17 @@ content:
         QCOMPARE(tree->rowCount(tree->index(0, 0)), 2);
         QCOMPARE(tree->rowCount(tree->index(1, 0)), 5);
         QCOMPARE(tree->rowCount(tree->index(2, 0)), 1);
+        if (!qEnvironmentVariableIsEmpty("TERMASTER_LAYOUT_CAPTURE_DIR"))
+        {
+            _checkSettingsWindow(dialog);
+            dialog->reject();
+            QCoreApplication::sendPostedEvents(nullptr, QEvent::DeferredDelete);
+            _app.mainWindow().activateWindow();
+            QApplication::processEvents();
+            controller.showSelectedTerminalSettings();
+            dialog = _app.mainWindow().findChild<SettingsDialog*>("settingsDialog");
+            QVERIFY(dialog);
+        }
         auto* serialDraft = dialog->pageModel("connections."
                                               + dialog->pageModel("connections.general")->value("type").toString());
         dialog->pageModel("connections.general")->setValue("type", "console");
@@ -8608,7 +8681,22 @@ int main(int argc, char* argv[])
         App::Options options;
         options.dataDirectory    = temporary.path() + "/data";
         options.pluginsDirectory = temporary.path() + "/plugins";
-        App      app(argc, argv, options);
+        App app(argc, argv, options);
+        if (qEnvironmentVariable("TERMASTER_SETTINGS_PALETTE") == "dark")
+        {
+            QApplication::styleHints()->setColorScheme(Qt::ColorScheme::Dark);
+            QPalette palette(QColor("#303030"));
+            palette.setColor(QPalette::Window, QColor("#22252a"));
+            palette.setColor(QPalette::Base, QColor("#191c20"));
+            palette.setColor(QPalette::Text, QColor("#eeeeee"));
+            palette.setColor(QPalette::WindowText, QColor("#eeeeee"));
+            palette.setColor(QPalette::ButtonText, QColor("#eeeeee"));
+            palette.setColor(QPalette::Link, QColor("#66baff"));
+            palette.setColor(QPalette::PlaceholderText, QColor("#a8b3bd"));
+            palette.setColor(QPalette::Highlight, QColor("#145a9a"));
+            palette.setColor(QPalette::HighlightedText, QColor("#ffffff"));
+            QApplication::setPalette(palette);
+        }
         AppTests tests(app);
         window = &app.mainWindow();
         action = app.commands().find("Application.Plugins")->actions().first();
