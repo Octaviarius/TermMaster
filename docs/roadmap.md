@@ -1130,7 +1130,7 @@ documentation. Task order accounts for dependencies.
   extensions, scope restrictions and placement hints. Test the five specification
   examples, invalid ID/target combinations, schema limits and existing standalone
   forms used outside settings windows.
-- [ ] **SET-44 Resolve registrations and insertion points** (P0)
+- [x] **SET-44 Resolve registrations and insertion points** (P0)
   Collect owner-qualified declarations before resolving references. Compose new
   categories, pages, groups and rows by stable ID. Check duplicate IDs, missing
   targets, restricted bindings and overlapping paths. Suspend unresolved
