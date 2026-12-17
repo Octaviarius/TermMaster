@@ -1094,9 +1094,10 @@ run the independent evaluations in phase 4.
 - [x] 5. Create page forms and previews on demand while retaining visited drafts.
 - [x] 6. Implement [lazy oneOf fields and independent connection variants](settings-gui-performance.md#6-variants).
 - [x] 7. Eliminate redundant draft, validation, preview and Apply work.
-- [ ] 8. Complete [acceptance](settings-gui-performance.md#8-acceptance-and-reporting).
-  [Follow-up measurements](settings-performance.md#follow-up-acceptance) meet 24 of 25 targets.
-  First-pass Application navigation remains at 8.64 ms against the 8 ms target.
+- [x] 8. Complete [acceptance](settings-gui-performance.md#8-acceptance-and-reporting).
+  The [registered settings run](settings-performance.md#set-41-target-check) met all
+  25 median targets in both configurations. First-pass Application navigation
+  was 6.55 ms against the 8 ms target.
 
 ## TERM-49. Terminal selection and paste
 
@@ -1280,7 +1281,7 @@ independently of the settings window.
   resizing, Unicode, reset placement and mixed-privilege tab indicators.
   Use simulated privilege states for default tests. Record real Windows UAC
   acceptance separately when explicitly authorized.
-- [ ] **PERF-52 Measure registered settings and run regression suites** (P1)
+- [x] **PERF-52 Measure registered settings and run regression suites** (P1)
   Repeat SET-42 workloads with and without extensions. Map split pages to
   equivalent actions and report new operations separately. Compare against
   [SET-41 targets](settings-gui-performance.md#8-acceptance-and-reporting),

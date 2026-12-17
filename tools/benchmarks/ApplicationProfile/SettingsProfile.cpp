@@ -22,6 +22,7 @@
 #include <Termaster/Core/CommandRegistry.h>
 #include <Termaster/Core/Gui/Settings/SettingsFormWidget.h>
 #include <Termaster/Core/Path.h>
+#include <Termaster/Core/Plugin/PluginManager.h>
 #include <cstdio>
 #include <stdexcept>
 
@@ -76,11 +77,14 @@ public:
 protected:
     bool eventFilter(QObject* object, QEvent* event) override
     {
-        if (_watching && event->type() == QEvent::Paint && object->isWidgetType()
-            && (static_cast<QWidget*>(object)->window()->objectName() == "settingsDialog"
-                || static_cast<QWidget*>(object)->window()->windowType() == Qt::Popup))
+        if (_watching && event->type() == QEvent::Paint && object->isWidgetType())
         {
-            _painted = true;
+            const auto* window = static_cast<QWidget*>(object)->window();
+            if (_popup ? window == _popup && window->isVisible() :
+                         window->objectName() == "settingsDialog" || window->windowType() == Qt::Popup)
+            {
+                _painted = true;
+            }
         }
         return false;
     }
@@ -92,6 +96,7 @@ private:
     int        _round    = 0;
     bool       _painted  = false;
     bool       _watching = false;
+    QWidget*   _popup    = nullptr;
 
     template <typename Action>
     void _measure(const QString& stage, Action action, bool paint = true, QComboBox* pending = nullptr)
@@ -152,15 +157,32 @@ private:
         _measure("unvisited", [&] { search->setText("appearance/fontFamily"); });
         require(dialog->currentPage() == "terminal.fontColors", "Search did not open text settings");
         search->clear();
+        if (dialog->currentPage() != "terminal.fontColors")
+        {
+            require(dialog->selectPage("terminal.fontColors"), "Missing text settings after clear");
+        }
+        dialog->activateWindow();
+        drain();
         auto* families = dialog->findChild<QComboBox*>("settingsFontFamily");
         auto* filter   = dialog->findChild<QComboBox*>("settingsFontFilter");
         require(families && filter, "Missing font selectors");
+        require(families->isVisible() && families->isEnabled(), "Font selector unavailable");
+        families->setFocus();
+        drain();
         const auto selected = families->currentText();
         for (const auto& step : QStringList {"firstPopup", "secondPopup"})
         {
+            // The dialog may repaint before the native combo animation completes.
+            _popup = families->view()->window();
             _measure(step, [&] { families->showPopup(); });
-            require(families->view()->isVisible() && families->count() > 1, "Missing font choices");
+            _popup = nullptr;
+            require(families->view()->isVisible() && families->count() > 1,
+                    step
+                        + QString(" missing font choices (popup %1, count %2)")
+                              .arg(families->view()->isVisible())
+                              .arg(families->count()));
             families->hidePopup();
+            drain();
         }
         for (const int index : {1, 2, 0})
         {
@@ -189,7 +211,8 @@ private:
                 dialog = qobject_cast<SettingsDialog*>(widget);
             }
         }
-        require(dialog, "Missing terminal dialog");
+        require(dialog && dialog->selectPage("connections.general"), "Missing connection selector");
+        drain();
         for (const auto& type : QStringList {"console", "socket", "serial"})
         {
             _measure("variant/" + type, [&] { dialog->pageModel("connections.general")->setValue("type", type); });
@@ -296,6 +319,31 @@ private:
         require(!dialog->currentPage().isEmpty(), "No matching page");
         _measure("noMatch", [&] { search->setText("zzzz-nothing"); });
         require(dialog->currentPage().isEmpty(), "Unexpected search match");
+
+        search->clear();
+        drain();
+        QStringList additional {"terminal.screen", "terminal.input"};
+        if (terminal)
+        {
+            additional.append("processing.lineflow");
+        }
+        const bool monitoring = qEnvironmentVariableIsSet("TERMASTER_PROFILE_MONITOR")
+                             && (terminal || _scope == "Workspace");
+        if (monitoring)
+        {
+            additional.append("acme.monitor.capture");
+        }
+        for (int pass = 0; pass < 2; ++pass)
+        {
+            for (const auto& id : additional)
+            {
+                require(dialog->currentPage() != id, "Already selected " + id);
+                bool selected = false;
+                _measure((pass ? "repeatExtra/" : "extra/") + id, [&] { selected = dialog->selectPage(id); });
+                require(selected && dialog->currentPage() == id, "Failed to select " + id);
+            }
+        }
+        require(bool(dialog->pageModel("acme.monitor.capture")) == monitoring, "Unexpected Monitoring visibility");
         dialog->reject();
         drain();
         require(!dialog, "Dialog was not destroyed");
@@ -326,6 +374,10 @@ int main(int argc, char** argv)
         try
         {
             QString error;
+            if (qEnvironmentVariableIsSet("TERMASTER_PROFILE_MONITOR"))
+            {
+                require(app.plugins().setEnabled("acme.monitor", true, &error), error);
+            }
             require(app.createWorkspace(Path(directory.filePath("Profile.termaster")), "Profile", &error), error);
             require(app.createSession("Synthetic", &error), error);
             require(app.createTerminal("serial",
