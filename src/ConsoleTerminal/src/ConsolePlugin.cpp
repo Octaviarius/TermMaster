@@ -40,12 +40,11 @@ bool ConsolePlugin::startup(QString* error)
     }
     _state = State::Starting;
     QFile schema(":/ConsoleTerminal/Settings.yaml");
-    QFile defaultSchema(":/ConsoleTerminal/Defaults.yaml");
-    if (!schema.open(QIODevice::ReadOnly) || !defaultSchema.open(QIODevice::ReadOnly))
+    if (!schema.open(QIODevice::ReadOnly))
     {
         if (error)
         {
-            *error = !schema.isOpen() ? schema.errorString() : defaultSchema.errorString();
+            *error = schema.errorString();
         }
         _state = State::Failed;
         return false;
@@ -82,9 +81,8 @@ bool ConsolePlugin::startup(QString* error)
             }
             return base;
         };
-        type.settingsSchema        = schema.readAll();
-        type.defaultSettingsSchema = defaultSchema.readAll();
-        type.createDevice          = createConsoleDevice;
+        type.settingsSchema = schema.readAll();
+        type.createDevice   = createConsoleDevice;
         _registration.addType(*_host, std::move(type));
         _registerActions();
         _state = State::Running;

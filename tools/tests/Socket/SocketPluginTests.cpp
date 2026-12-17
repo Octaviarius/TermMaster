@@ -241,7 +241,7 @@ private slots:
         QCOMPARE(host.type.title, "Socket");
         QVERIFY(plugin.startup());
         QVERIFY(host.type.settingsSchema.contains("enum: [TCP, UDP]"));
-        QVERIFY(host.type.defaultSettingsSchema.contains("minLength: 0"));
+        QVERIFY(host.type.settingsSchema.contains("x-scopes: [session, terminal]"));
         QVERIFY(!host.type.createPanel);
         QCOMPARE(host.actions.size(), 7);
         QVERIFY(host.editors.isEmpty());

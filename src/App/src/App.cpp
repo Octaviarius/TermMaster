@@ -14,6 +14,7 @@
 #include "Gui/Settings/SettingsPages.h"
 #include "Gui/Settings/ShortcutEditor.h"
 #include "Gui/Terminal/TerminalController.h"
+#include "Gui/Terminal/TerminalProcessingPanel.h"
 #include "Processing/WorkspaceProcessingEdit.h"
 
 #include <QCache>
@@ -327,19 +328,18 @@ App::App(int& argc, char** argv, const Options& options) : QApplication(argc, ar
                     dialog->releaseEditors();
                 }
             }
-            const auto dialogs = _data->settingsWindows.values();
-            for (const auto& dialog : dialogs)
+            for (const auto& dialog : _data->settingsWindows)
             {
-                delete dialog.data();
+                if (dialog)
+                {
+                    for (auto* panel : dialog->findChildren<TerminalProcessingPanel*>())
+                    {
+                        panel->releaseEditors();
+                    }
+                }
             }
         },
-        [this] {
-            _showSettings(SettingsContext::Terminal);
-            if (_data->settingsWindow)
-            {
-                _data->settingsWindow->selectPage("terminal.connection");
-            }
-        },
+        [this] { _showSettings(SettingsContext::Terminal); },
         this);
     _data->terminals->setSaveQueue(_data->saves);
     _data->terminals->setProcessorRegistry(_data->plugins.processors());
@@ -390,6 +390,11 @@ App::App(int& argc, char** argv, const Options& options) : QApplication(argc, ar
 App::~App()
 {
     _data->shuttingDown = true;
+    const auto dialogs  = _data->settingsWindows.values();
+    for (const auto& dialog : dialogs)
+    {
+        delete dialog.data();
+    }
     _data->saves.flush();
     _data->saves.setErrorHandler({});
     _data->help.reset();
@@ -2149,9 +2154,12 @@ void App::_showSettings(SettingsContext context)
     {
         auto* workspace = _data->workspace.get();
         auto* session   = _data->session.get();
+        auto  favorites = context == SettingsContext::Workspace ?
+                              std::make_shared<ProcessorFavoritesDraft>(*_data->processorFavorites) :
+                              nullptr;
         auto* dialog    = new SettingsDialog(
             settingsWidgets(),
-            [this, context](QString* error) {
+            [this, context, favorites](QString* error) {
                 if (context == SettingsContext::Application)
                 {
                     const auto assignments = _data->settings.value("settings/shortcuts", QVariantMap {}).toMap();
@@ -2172,7 +2180,9 @@ void App::_showSettings(SettingsContext context)
                 }
                 if (context == SettingsContext::Workspace)
                 {
-                    return _data->workspace && _data->workspace->syncAsync(_data->saves, error);
+                    return _data->workspace && _data->processorFavorites
+                        && favorites->apply(*_data->processorFavorites, error)
+                        && _data->workspace->syncAsync(_data->saves, error);
                 }
                 if (context == SettingsContext::Terminal)
                 {
@@ -2197,54 +2207,67 @@ void App::_showSettings(SettingsContext context)
                 _data->settingsWindow = nullptr;
             }
         });
+        const auto terminalId = _data->terminals->selectedTerminal();
+        dialog->setTargetCheck([this, context, workspace, session, terminalId, dialog] {
+            if (_data->settingsWindows.value(context) != dialog)
+            {
+                return false;
+            }
+            if (context == SettingsContext::Application)
+            {
+                return true;
+            }
+            if (_data->workspace.get() != workspace)
+            {
+                return false;
+            }
+            if (context == SettingsContext::Workspace)
+            {
+                return true;
+            }
+            if (_data->session.get() != session)
+            {
+                return false;
+            }
+            return context == SettingsContext::Session || _data->terminals->selectedTerminal() == terminalId;
+        });
         if (context == SettingsContext::Terminal)
         {
-            dialog->setWindowTitle(tr("Terminal settings"));
-            dialog->setProperty("terminalId", _data->terminals->selectedTerminal());
-            _data->terminals->addSettingsPages(*dialog);
-            dialog->selectPage("terminal.connection");
+            dialog->setProperty("terminalId", terminalId);
+            _data->terminals->observeSettings(*dialog, _data->plugins);
         }
         else
         {
-            const auto scope  = context == SettingsContext::Application ? QString("application") :
-                                context == SettingsContext::Workspace   ? QString("workspace") :
-                                                                          QString("session");
-            auto       target = context == SettingsContext::Application ? _data->applicationSettings() :
-                                context == SettingsContext::Workspace   ? workspace->settings() :
-                                                                          session->settings();
-            dialog->setWindowTitle(context == SettingsContext::Application ? tr("Application settings") :
-                                   context == SettingsContext::Workspace   ? tr("Workspace settings") :
-                                                                             tr("Session settings"));
-            if (context == SettingsContext::Application)
-            {
-                dialog->addPage("application.shortcuts",
-                                "Application",
-                                "Keyboard shortcuts",
-                                "Global command shortcuts. Changes take effect after Apply.",
-                                _data->schema("Shortcuts.yaml"),
-                                _data->settings.node("settings"));
-                dialog->addPage("application.logging",
-                                "Application",
-                                "Logging",
-                                "Diagnostic outputs and tag-specific minimum levels.",
-                                _data->schema("Logging.yaml"),
-                                _data->settings.node("settings/logging"));
-                dialog->addPage("application.appearance",
-                                "Application",
-                                "Interface",
-                                "Application interface options.",
-                                _data->schema("SettingsSchema.yaml"),
-                                target);
-            }
-            dialog->addPage(scope + ".terminal",
-                            "Terminals",
-                            "Text and screen",
-                            "Default terminal appearance and input settings.",
-                            _data->schema("TerminalAppearance.yaml"),
-                            target);
-            _data->terminals->addDefaultSettingsPages(*dialog, scope, target);
-            dialog->selectPage(context == SettingsContext::Application ? "application.appearance" :
-                                                                         scope + ".terminal");
+            using Scope        = SettingsLayout::Scope;
+            const auto scope   = context == SettingsContext::Application ? Scope::Application :
+                                 context == SettingsContext::Workspace   ? Scope::Workspace :
+                                                                           Scope::Session;
+            auto       target  = context == SettingsContext::Application ? _data->applicationSettings() :
+                                 context == SettingsContext::Workspace   ? workspace->settings() :
+                                                                           session->settings();
+            auto       actions = std::make_shared<Settings>(QString {});
+            dialog->observe(
+                _data->plugins,
+                [scope](const SettingsRegistry& registry) { return registry.resolve().project({scope}); },
+                [target, actions, favorites](const SettingsRegistry::Binding& b) -> SettingsDialog::Target {
+                    if (b.node == "actions")
+                    {
+                        return actions->node("");
+                    }
+                    if (b.node == "favorites" && favorites)
+                    {
+                        return favorites->node();
+                    }
+                    if (b.node.startsWith("plugins/"))
+                    {
+                        return target.node(b.node);
+                    }
+                    if (b.node.startsWith("settings/"))
+                    {
+                        return target.node(b.node.mid(9));
+                    }
+                    return target;
+                });
         }
         connect(dialog, &SettingsDialog::applied, this, &App::_applyConfiguration);
         connect(dialog, &SettingsDialog::applied, this, [this, dialog] {

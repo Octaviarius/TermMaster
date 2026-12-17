@@ -36,12 +36,11 @@ bool SocketPlugin::startup(QString* error)
     }
     _state = State::Starting;
     QFile schema(":/SocketTerminal/Settings.yaml");
-    QFile defaultSchema(":/SocketTerminal/Defaults.yaml");
-    if (!schema.open(QIODevice::ReadOnly) || !defaultSchema.open(QIODevice::ReadOnly))
+    if (!schema.open(QIODevice::ReadOnly))
     {
         if (error)
         {
-            *error = !schema.isOpen() ? schema.errorString() : defaultSchema.errorString();
+            *error = schema.errorString();
         }
         _state = State::Failed;
         return false;
@@ -56,9 +55,8 @@ bool SocketPlugin::startup(QString* error)
             return settings.value("transport").toMap().value("protocol").toString() == "udp" ? QStringLiteral("UDP") :
                                                                                                QStringLiteral("TCP");
         };
-        type.settingsSchema        = schema.readAll();
-        type.defaultSettingsSchema = defaultSchema.readAll();
-        type.createDevice          = createSocketDevice;
+        type.settingsSchema = schema.readAll();
+        type.createDevice   = createSocketDevice;
         _registration.addType(*_host, std::move(type));
         _registerActions();
         _state = State::Running;

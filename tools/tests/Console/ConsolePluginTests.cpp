@@ -263,8 +263,8 @@ private slots:
         ConsolePlugin plugin;
         plugin.setHost(&host);
         QVERIFY(plugin.startup());
-        for (const auto& descriptor : {host.type.settingsSchema, host.type.defaultSettingsSchema})
         {
+            const auto& descriptor = host.type.settingsSchema;
             QVERIFY(descriptor.contains("x-widget: filePath"));
             QVERIFY(descriptor.contains("x-widget: directoryPath"));
             QVERIFY(descriptor.contains("placeholder: Automatic (leave empty)"));

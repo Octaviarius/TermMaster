@@ -3118,8 +3118,8 @@ content:
         _app.commands().find("Application.Settings")->actions().first()->trigger();
         dialog = _app.mainWindow().findChild<SettingsDialog*>("settingsDialog");
         QVERIFY(dialog);
-        QVERIFY(dialog->selectPage("application.terminal"));
-        auto* model = dialog->pageModel("application.terminal");
+        QVERIFY(dialog->selectPage("terminal.screen"));
+        auto* model = dialog->pageModel("terminal.screen");
         QVERIFY(model);
         SettingsFieldEditor* editor = nullptr;
         for (auto* form : dialog->findChildren<SettingsFormWidget*>())
@@ -3187,13 +3187,13 @@ content:
             auto* dialog = _app.mainWindow().findChild<SettingsDialog*>("settingsDialog");
             if (dialog)
             {
-                dialog->selectPage("application.shortcuts");
+                dialog->selectPage("environment.shortcuts");
             }
             return dialog;
         };
         QPointer<SettingsDialog> dialog(open());
         QVERIFY(dialog);
-        auto* model = dialog->pageModel("application.shortcuts");
+        auto* model = dialog->pageModel("environment.shortcuts");
         QVERIFY(model);
         auto* search   = dialog->findChild<QLineEdit*>("shortcutSearch");
         auto* table    = dialog->findChild<QTableView*>("shortcutTable");
@@ -3259,7 +3259,7 @@ content:
         QTRY_VERIFY(dialog.isNull());
         QCOMPARE(command->shortcut(), QKeySequence("Ctrl+Alt+F8"));
         dialog                  = open();
-        model                   = dialog->pageModel("application.shortcuts");
+        model                   = dialog->pageModel("environment.shortcuts");
         QVariantMap assignments = original.toMap();
         assignments.insert("Fixture.Shortcut", "Ctrl+Alt+F9");
         assignments.insert("Fixture.Late", "Ctrl+Alt+F10");
@@ -3290,7 +3290,7 @@ content:
             filter->setText("Workspace");
             QApplication::processEvents();
             QVERIFY(dialog->grab().save(QDir(capture).filePath("Shortcuts.png")));
-            dialog->selectPage("application.terminal");
+            dialog->selectPage("terminal.fontColors");
             QApplication::processEvents();
             QVERIFY(dialog->grab().save(QDir(capture).filePath("Appearance.png")));
             auto* family = dialog->findChild<QComboBox*>("settingsFontFamily");
@@ -3305,8 +3305,8 @@ content:
             painter.end();
             QVERIFY(image.save(QDir(capture).filePath("FontPopup.png")));
             family->hidePopup();
-            dialog->selectPage("application.appearance");
-            dialog->pageModel("application.terminal")->setValue("wrapLines", false);
+            dialog->selectPage("interface.toolbars");
+            dialog->pageModel("terminal.screen")->setValue("wrapLines", false);
             QApplication::processEvents();
             QVERIFY(dialog->grab().save(QDir(capture).filePath("Reset.png")));
         }
@@ -3344,15 +3344,15 @@ content:
             auto* dialog = _app.mainWindow().findChild<SettingsDialog*>("settingsDialog");
             if (dialog)
             {
-                dialog->selectPage("application.appearance");
+                dialog->selectPage("interface.toolbars");
             }
             return dialog;
         };
         QPointer<SettingsDialog> dialog(open());
         QVERIFY(dialog);
-        auto*      model   = dialog->pageModel("application.appearance");
+        auto*      model   = dialog->pageModel("interface.toolbars");
         const auto editors = dialog->findChildren<ActionLayoutEditor*>();
-        QCOMPARE(editors.size(), 4);
+        QCOMPARE(editors.size(), 2);
         auto*              editor = editors.first();
         const QVariantList selectors {"command:Unavailable.Plugin", "group:connection"};
         model->setValue("embeddedToolbar", selectors);
@@ -3369,7 +3369,7 @@ content:
 
         dialog = open();
         QVERIFY(dialog);
-        model  = dialog->pageModel("application.appearance");
+        model  = dialog->pageModel("interface.toolbars");
         editor = dialog->findChildren<ActionLayoutEditor*>().first();
         model->setValue("embeddedToolbar", selectors);
         auto* selector = editor->findChild<QComboBox*>("actionLayoutSelector");
@@ -3518,8 +3518,8 @@ content:
         _app.commands().find("Application.Settings")->actions().first()->trigger();
         settings = _app.mainWindow().findChild<SettingsDialog*>("settingsDialog");
         QVERIFY(settings);
-        QVERIFY(settings->selectPage("application.terminal"));
-        auto* model = settings->pageModel("application.terminal");
+        QVERIFY(settings->selectPage("terminal.screen"));
+        auto* model = settings->pageModel("terminal.screen");
         QVERIFY(model);
         const bool draftValue = !model->value("wrapLines").toBool();
         model->setValue("wrapLines", draftValue);
@@ -3536,7 +3536,7 @@ content:
         QTRY_VERIFY(helpDialog() && helpDialog()->isVisible());
         browser = helpDialog()->findChild<HelpBrowser*>("helpBrowser");
         QVERIFY(browser);
-        QVERIFY(browser->currentTopic().startsWith("settings.application.terminal"));
+        QVERIFY(browser->currentTopic().startsWith("settings.terminal.screen"));
         text = browser->findChild<QTextBrowser*>("helpText");
         QVERIFY(text);
         QVERIFY(text->toPlainText().contains("Parameters"));
@@ -3554,12 +3554,12 @@ content:
         QTRY_VERIFY(helpDialog() && helpDialog()->isVisible());
         browser = helpDialog()->findChild<HelpBrowser*>("helpBrowser");
         QVERIFY(browser);
-        QVERIFY(browser->currentTopic().startsWith("settings.application.terminal"));
+        QVERIFY(browser->currentTopic().startsWith("settings.terminal.screen"));
         QCOMPARE(applied.count(), 0);
         QVERIFY(model->isDirty());
         helpDialog()->close();
         QTRY_VERIFY(!helpDialog());
-        QVERIFY(settings->selectPage("application.shortcuts"));
+        QVERIFY(settings->selectPage("environment.shortcuts"));
         auto* shortcutSearch = settings->findChild<QLineEdit*>("shortcutSearch");
         shortcutSearch->setText("Help.Contents");
         auto* shortcutTable = settings->findChild<QTableView*>("shortcutTable");
@@ -3720,14 +3720,22 @@ content:
         };
         QPointer<SettingsDialog> dialog = openSettings();
         QVERIFY(dialog);
-        QCOMPARE(dialog->pageChoice("terminal.connection"), first.id);
-        dialog->pageModel("terminal.connection")->setValue("endpoint", "first draft");
-        dialog->setPageChoice("terminal.connection", second.id);
-        dialog->pageModel("terminal.connection")->setValue("endpoint", "new");
-        dialog->setPageChoice("terminal.connection", first.id);
-        QCOMPARE(dialog->pageModel("terminal.connection")->value("endpoint").toString(), QString("first draft"));
-        dialog->setPageChoice("terminal.connection", second.id);
-        QCOMPARE(dialog->pageModel("terminal.connection")->value("endpoint").toString(), QString("new"));
+        QCOMPARE(dialog->pageModel("connections.general")->value("type").toString(), first.id);
+        dialog->pageModel("connections." + dialog->pageModel("connections.general")->value("type").toString())
+            ->setValue("endpoint", "first draft");
+        dialog->pageModel("connections.general")->setValue("type", second.id);
+        dialog->pageModel("connections." + dialog->pageModel("connections.general")->value("type").toString())
+            ->setValue("endpoint", "new");
+        dialog->pageModel("connections.general")->setValue("type", first.id);
+        QCOMPARE(dialog->pageModel("connections." + dialog->pageModel("connections.general")->value("type").toString())
+                     ->value("endpoint")
+                     .toString(),
+                 QString("first draft"));
+        dialog->pageModel("connections.general")->setValue("type", second.id);
+        QCOMPARE(dialog->pageModel("connections." + dialog->pageModel("connections.general")->value("type").toString())
+                     ->value("endpoint")
+                     .toString(),
+                 QString("new"));
         QCOMPARE(_app.session()->objects().value(id).toMap().value("type").toString(), first.id);
         dialog->reject();
         QTRY_VERIFY(dialog.isNull());
@@ -3739,12 +3747,13 @@ content:
         QTRY_COMPARE(probe->attempts.load(), 1);
         dialog = openSettings();
         QVERIFY(dialog);
-        dialog->setPageChoice("terminal.connection", second.id);
+        dialog->pageModel("connections.general")->setValue("type", second.id);
         auto* apply = dialog->findChild<QDialogButtonBox*>()->button(QDialogButtonBox::Apply);
         apply->click();
         QCOMPARE(_app.session()->objects().value(id).toMap().value("type").toString(), first.id);
-        dialog->pageModel("terminal.connection")->setValue("endpoint", "new");
-        dialog->pageModel("terminal.display")->setValue("fontSize", 19.0);
+        dialog->pageModel("connections." + dialog->pageModel("connections.general")->value("type").toString())
+            ->setValue("endpoint", "new");
+        dialog->pageModel("terminal.fontColors")->setValue("fontSize", 19.0);
         const auto sessionFile = _app.session()->filePath().toString();
         const auto backup      = sessionFile + ".saved";
         QVERIFY(QFile::rename(sessionFile, backup));
@@ -3778,25 +3787,28 @@ content:
         QTest::qWait(40);
         QCOMPARE(probe->attempts.load(), 1);
         // An external connection edit wins over a stale dialog draft.
-        dialog->pageModel("terminal.connection")->setValue("endpoint", "stale");
+        dialog->pageModel("connections." + dialog->pageModel("connections.general")->value("type").toString())
+            ->setValue("endpoint", "stale");
         QVERIFY(controller.selectedSettings().setValue("transport/endpoint", "external"));
         apply->click();
         QCOMPARE(controller.selectedSettings().value("transport/endpoint").toString(), QString("external"));
         QVERIFY(!dialog->findChild<QLabel*>("settingsError")->text().isEmpty());
         QVERIFY(controller.selectedSettings().setValue("transport/endpoint", "new"));
         // Same-type edits also use the isolated draft.
-        dialog->pageModel("terminal.connection")->setValue("endpoint", "edited");
+        dialog->pageModel("connections." + dialog->pageModel("connections.general")->value("type").toString())
+            ->setValue("endpoint", "edited");
         apply->click();
         QCOMPARE(controller.selectedSettings().value("transport/endpoint").toString(), QString("edited"));
-        dialog->setPageChoice("terminal.connection", broken.id);
-        dialog->pageModel("terminal.connection")->setValue("endpoint", "broken");
+        dialog->pageModel("connections.general")->setValue("type", broken.id);
+        dialog->pageModel("connections." + dialog->pageModel("connections.general")->value("type").toString())
+            ->setValue("endpoint", "broken");
         apply->click();
         QVERIFY(!dialog->findChild<QLabel*>("settingsError")->text().isEmpty());
         QCOMPARE(_app.session()->objects().value(id).toMap().value("type").toString(), second.id);
         QVERIFY(display && input);
         QVERIFY(display->text().contains("retained-history"));
         QCOMPARE(input->toPlainText(), QString("unsent draft"));
-        dialog->setPageChoice("terminal.connection", second.id);
+        dialog->pageModel("connections.general")->setValue("type", second.id);
         apply->click();
         if (qEnvironmentVariableIsSet("TERMASTER_TYPE_CAPTURE"))
         {
@@ -3842,6 +3854,43 @@ content:
         }
         QVERIFY(_app.createWorkspace(Path(temporary.filePath("Types.termaster")), "Types", &error));
         QVERIFY(_app.createSession("Types", &error));
+        const auto catalog = _app.plugins().settingsRegistry().resolve();
+        QVERIFY(catalog.diagnostics.isEmpty());
+        int fields = 0;
+        for (const auto& category : catalog.categories)
+        {
+            for (const auto& page : category.pages)
+            {
+                if (category.metadata.id != "processing" && page.metadata.id != "environment.plugins")
+                {
+                    for (const auto& group : page.groups)
+                    {
+                        fields += group.rows.size();
+                    }
+                }
+            }
+        }
+        QCOMPARE(fields, 48);
+        for (const auto& [command, count] : QList<QPair<QString, int>> {
+                 {"Application.Settings", 13},
+                 {  "Workspace.Settings", 10},
+                 {    "Session.Settings",  8}
+        })
+        {
+            auto* action = _app.commands().find(command);
+            QVERIFY(action);
+            action->actions().first()->trigger();
+            auto* window = _app.mainWindow().findChild<SettingsDialog*>("settingsDialog");
+            QVERIFY(window);
+            const auto* model = window->findChild<QTreeView*>("settingsTree")->model();
+            int         pages = 0;
+            for (int i = 0; i < model->rowCount(); ++i)
+            {
+                pages += model->rowCount(model->index(i, 0));
+            }
+            QCOMPARE(pages, count);
+            delete window;
+        }
         QVERIFY(_app.createTerminal("serial",
                                     {
                                         {"transport", QVariantMap {{"portName", "COM999"}}}
@@ -3854,15 +3903,23 @@ content:
         auto* dialog = _app.mainWindow().findChild<SettingsDialog*>("settingsDialog");
         QVERIFY(dialog);
         QCOMPARE(dialog->findChildren<SettingsFormWidget*>().size(), 1);
-        auto* serialDraft = dialog->pageModel("terminal.connection");
-        dialog->setPageChoice("terminal.connection", "console");
-        QCOMPARE(dialog->findChildren<SettingsFormWidget*>().size(), 2);
-        auto* consoleDraft = dialog->pageModel("terminal.connection");
-        dialog->setPageChoice("terminal.connection", "socket");
-        QCOMPARE(dialog->findChildren<SettingsFormWidget*>().size(), 3);
-        dialog->setPageChoice("terminal.connection", "serial");
-        QCOMPARE(dialog->pageModel("terminal.connection"), serialDraft);
-        QCOMPARE(dialog->findChildren<SettingsFormWidget*>().size(), 3);
+        const auto* tree = dialog->findChild<QTreeView*>("settingsTree")->model();
+        QCOMPARE(tree->rowCount(), 3);
+        QCOMPARE(tree->rowCount(tree->index(0, 0)), 2);
+        QCOMPARE(tree->rowCount(tree->index(1, 0)), 5);
+        QCOMPARE(tree->rowCount(tree->index(2, 0)), 1);
+        auto* serialDraft = dialog->pageModel("connections."
+                                              + dialog->pageModel("connections.general")->value("type").toString());
+        dialog->pageModel("connections.general")->setValue("type", "console");
+        QCOMPARE(dialog->findChildren<SettingsFormWidget*>().size(), 1);
+        auto* consoleDraft = dialog->pageModel("connections."
+                                               + dialog->pageModel("connections.general")->value("type").toString());
+        dialog->pageModel("connections.general")->setValue("type", "socket");
+        QCOMPARE(dialog->findChildren<SettingsFormWidget*>().size(), 1);
+        dialog->pageModel("connections.general")->setValue("type", "serial");
+        QCOMPARE(dialog->pageModel("connections." + dialog->pageModel("connections.general")->value("type").toString()),
+                 serialDraft);
+        QCOMPARE(dialog->findChildren<SettingsFormWidget*>().size(), 1);
         QCOMPARE(_app.session()->objects().value(id).toMap().value("type").toString(), QString("serial"));
         auto* port   = dialog->findChild<QComboBox*>("serialPortCombo");
         auto* search = dialog->findChild<QLineEdit*>("settingsSearch");
@@ -3877,8 +3934,9 @@ content:
             QTest::qWait(80);
             QVERIFY(dialog->grab().save(capture + "-Serial.png"));
         }
-        dialog->setPageChoice("terminal.connection", "socket");
-        auto* socket = dialog->pageModel("terminal.connection");
+        dialog->pageModel("connections.general")->setValue("type", "socket");
+        auto* socket = dialog->pageModel("connections."
+                                         + dialog->pageModel("connections.general")->value("type").toString());
         QVERIFY(socket->schema().fields().size() > 4);
         socket->setValue("host", "127.0.0.1");
         socket->setValue("port", 5000);
@@ -3891,9 +3949,12 @@ content:
             QTest::qWait(60);
             QVERIFY(dialog->grab().save(capture + "-Socket.png"));
         }
-        dialog->setPageChoice("terminal.connection", "console");
-        QCOMPARE(dialog->pageModel("terminal.connection"), consoleDraft);
-        QCOMPARE(dialog->findChildren<SettingsFormWidget*>().size(), 3);
+        dialog->pageModel("connections.general")->setValue("type", "console");
+        QCOMPARE(dialog->pageModel("connections." + dialog->pageModel("connections.general")->value("type").toString()),
+                 consoleDraft);
+        QCOMPARE(dialog->findChildren<SettingsFormWidget*>().size(), 2);
+        QVERIFY(!dialog->pageModel("connections.socket"));
+        QVERIFY(!dialog->pageModel("connections.serial"));
         dialog->findChild<QDialogButtonBox*>()->button(QDialogButtonBox::Apply)->click();
         QVERIFY2(dialog->findChild<QLabel*>("settingsError")->text().isEmpty(),
                  qPrintable(dialog->findChild<QLabel*>("settingsError")->text()));
@@ -3931,43 +3992,43 @@ content:
         _app.commands().find("Application.Settings")->actions().first()->trigger();
         QPointer<SettingsDialog> dialog(_app.mainWindow().findChild<SettingsDialog*>("settingsDialog"));
         QVERIFY(dialog);
-        QVERIFY(dialog->pageModel("application.appearance"));
-        QVERIFY(!dialog->pageModel("workspace.terminal"));
-        QVERIFY(!dialog->pageModel("terminal.connection"));
-        for (const auto& field : dialog->pageModel("application.appearance")->schema().fields())
+        QVERIFY(dialog->pageModel("interface.toolbars"));
+        QVERIFY(!dialog->pageModel("processing.favorites"));
+        QVERIFY(!dialog->pageModel("connections.general"));
+        for (const auto& field : dialog->pageModel("interface.toolbars")->schema().fields())
         {
             QVERIFY(field.key != "statusBar");
         }
-        auto* model = dialog->pageModel("application.terminal");
+        auto* model = dialog->pageModel("terminal.fontColors");
         model->setValue("fontSize", 23.0);
         QCOMPARE(_app.settings().value("settings/appearance/fontSize"), previousFont);
         dialog->reject();
         QTRY_VERIFY(dialog.isNull());
         _app.commands().find("Application.Settings")->actions().first()->trigger();
         dialog = _app.mainWindow().findChild<SettingsDialog*>("settingsDialog");
-        model  = dialog->pageModel("application.terminal");
+        model  = dialog->pageModel("terminal.fontColors");
         model->setValue("fontSize", 23.0);
         dialog->findChild<QDialogButtonBox*>()->button(QDialogButtonBox::Apply)->click();
         QCOMPARE(_app.settings().value("settings/appearance/fontSize").toDouble(), 23.0);
         QVERIFY(!_app.workspace()->settings().containsOverride("appearance/fontSize"));
         QVERIFY(_app.createSession("Settings session", &error));
         QVERIFY(dialog);
-        auto* applicationDraft = dialog->pageModel("application.terminal");
+        auto* applicationDraft = dialog->pageModel("terminal.fontColors");
         applicationDraft->setValue("fontSize", 18.0);
         _app.commands().find("Session.Settings")->actions().first()->trigger();
         QVERIFY(dialog);
         QVERIFY(applicationDraft->isDirty());
         for (auto* candidate : _app.mainWindow().findChildren<SettingsDialog*>("settingsDialog"))
         {
-            if (candidate->pageModel("session.terminal"))
+            if (candidate->windowTitle() == "Session settings")
             {
                 dialog = candidate;
             }
         }
-        QVERIFY(dialog->pageModel("session.terminal"));
-        QVERIFY(!dialog->pageModel("application.appearance"));
-        QVERIFY(!dialog->pageModel("workspace.terminal"));
-        auto*      font      = dialog->pageModel("session.terminal");
+        QVERIFY(dialog->pageModel("terminal.fontColors"));
+        QVERIFY(!dialog->pageModel("interface.toolbars"));
+        QVERIFY(!dialog->pageModel("processing.favorites"));
+        auto*      font      = dialog->pageModel("terminal.fontColors");
         const auto inherited = font->value("fontSize");
         font->setValue("fontSize", 19.0);
         QCOMPARE(_app.session()->settings().value("appearance/fontSize", inherited), inherited);
@@ -4023,20 +4084,20 @@ content:
         auto*      search  = dialog->findChild<QLineEdit*>("settingsSearch");
         QVERIFY(tree);
         QVERIFY(search);
-        QCOMPARE(tree->model()->rowCount(), 2);
+        QCOMPARE(tree->model()->rowCount(), 3);
         QCOMPARE(dialog->findChildren<SettingsFormWidget*>().size(), 1);
         const auto controls = dialog->findChildren<QWidget*>().size();
-        QVERIFY(dialog->pageModel("application.logging"));
+        QVERIFY(dialog->pageModel("environment.logging"));
         QCOMPARE(dialog->findChildren<QWidget*>().size(), controls);
         QVERIFY(!dialog->findChild<TerminalDisplay*>("settingsAppearancePreview"));
         search->setText("appearance/fontFamily");
-        QCOMPARE(dialog->currentPage(), "application.terminal");
+        QCOMPARE(dialog->currentPage(), "terminal.fontColors");
         QCOMPARE(dialog->findChildren<SettingsFormWidget*>().size(), 2);
         search->clear();
-        QVERIFY(dialog->selectPage("application.appearance"));
-        QVERIFY(dialog->selectPage("application.terminal"));
+        QVERIFY(dialog->selectPage("interface.toolbars"));
+        QVERIFY(dialog->selectPage("terminal.fontColors"));
         QCOMPARE(dialog->findChildren<SettingsFormWidget*>().size(), 2);
-        auto*      model         = dialog->pageModel("application.terminal");
+        auto*      model         = dialog->pageModel("terminal.fontColors");
         const auto inheritedSize = model->value("fontSize");
         auto*      preview       = dialog->findChild<TerminalDisplay*>("settingsAppearancePreview");
         QVERIFY(preview);
@@ -4063,7 +4124,7 @@ content:
         QVERIFY(!(_app.settings().value("settings/appearance/fontSize").toDouble() == 21.0));
         search->setText("background");
         QCOMPARE(tree->model()->rowCount(), 1);
-        QCOMPARE(dialog->currentPage(), QString("application.terminal"));
+        QCOMPARE(dialog->currentPage(), QString("terminal.fontColors"));
         SettingsFormWidget* active = nullptr;
         for (auto* form : dialog->findChildren<SettingsFormWidget*>())
         {
@@ -4090,7 +4151,7 @@ content:
         {
             QVERIFY(QDir().mkpath(capture));
             dialog->setFixedSize(1280, 800);
-            QVERIFY(dialog->selectPage("application.terminal"));
+            QVERIFY(dialog->selectPage("terminal.fontColors"));
             QApplication::processEvents();
             QVERIFY(dialog->grab().save(QDir(capture).filePath("ApplicationSettings.png")));
         }
@@ -4201,7 +4262,8 @@ content:
         host.showSelectedTerminalSettings();
         auto* dialog = _app.mainWindow().findChild<SettingsDialog*>("settingsDialog");
         QVERIFY(dialog);
-        auto* model = dialog->pageModel("terminal.connection");
+        auto* model = dialog->pageModel("connections."
+                                        + dialog->pageModel("connections.general")->value("type").toString());
         QVERIFY(model);
         QVERIFY(_app.workspace()->settings().setValue("transport/host", "inherited.example"));
         dialog->refreshInheritedValues();
@@ -4345,7 +4407,7 @@ content:
         host.showSelectedTerminalSettings();
         dialog = _app.mainWindow().findChild<SettingsDialog*>("settingsDialog");
         QVERIFY(dialog);
-        model               = dialog->pageModel("terminal.connection");
+        model = dialog->pageModel("connections." + dialog->pageModel("connections.general")->value("type").toString());
         const auto longHost = QString(180, 'a') + ".example";
         model->setValue("host", longHost);
         dialog->findChild<QDialogButtonBox*>()->button(QDialogButtonBox::Apply)->click();
@@ -4526,7 +4588,8 @@ content:
         host.showSelectedTerminalSettings();
         auto* dialog = _app.mainWindow().findChild<SettingsDialog*>("settingsDialog");
         QVERIFY(dialog);
-        auto* model = dialog->pageModel("terminal.connection");
+        auto* model = dialog->pageModel("connections."
+                                        + dialog->pageModel("connections.general")->value("type").toString());
         QVERIFY(model && model->isValid());
         QCOMPARE(model->value("protocol").toString(), "TCP");
         model->setValue("protocol", "UDP");
@@ -4881,8 +4944,8 @@ content:
             // Native rendering preview only: editing elevation must not launch UAC.
             _app.pluginHost().showSelectedTerminalSettings();
             auto* dialog = _app.mainWindow().findChild<SettingsDialog*>("settingsDialog");
-            QVERIFY(dialog && dialog->selectPage("terminal.connection"));
-            auto* model = dialog->pageModel("terminal.connection");
+            QVERIFY(dialog && dialog->selectPage("connections.console"));
+            auto* model = dialog->pageModel("connections.console");
             model->setValue("program", "pwsh.exe");
             model->setValue("arguments", QVariantList {});
             model->setValue("runAsAdministrator", true);
@@ -4932,7 +4995,7 @@ content:
         _app.pluginHost().showSelectedTerminalSettings();
         QTRY_VERIFY(_app.mainWindow().findChild<SettingsDialog*>());
         auto* settings = _app.mainWindow().findChild<SettingsDialog*>();
-        QVERIFY(settings->pageModel("terminal.connection"));
+        QVERIFY(settings->pageModel("connections.console"));
         SettingsFormWidget* launchForm = nullptr;
         for (auto* candidate : settings->findChildren<SettingsFormWidget*>())
         {
@@ -4945,7 +5008,7 @@ content:
         auto* shell = launchForm->editor("program")->findChild<PathInput*>();
         QVERIFY(shell && !shell->lineEdit()->isReadOnly());
         QCOMPARE(shell->path(), transport.value("program").toString());
-        auto* consoleModel = settings->pageModel("terminal.connection");
+        auto* consoleModel = settings->pageModel("connections.console");
         consoleModel->setValue("program", QString("invalid") + QChar(QChar::Null));
         QVERIFY(!consoleModel->isValid());
         consoleModel->setValue("program", transport.value("program"));
@@ -4961,6 +5024,10 @@ content:
             _app.mainWindow().resize(1280, 800);
             QVERIFY(_app.mainWindow().grab().save(QDir(capture).filePath("ConsoleTerminal.png")));
         }
+        QVERIFY(consoleModel->isDirty());
+        QVERIFY(!_app.plugins().setEnabled("ConsoleTerminal", false, &error));
+        QVERIFY(error.contains("Local Console"));
+        consoleModel->reload();
         QVERIFY2(_app.plugins().setEnabled("ConsoleTerminal", false, &error), qPrintable(error));
         QVERIFY(_app.terminalIds().isEmpty());
         QVERIFY(!_app.commands().find("Console.New"));
@@ -5105,7 +5172,7 @@ content:
         _app.commands().find("Workspace.Settings")->actions().first()->trigger();
         auto* workspaceDialog = _app.mainWindow().findChild<SettingsDialog*>("settingsDialog");
         QVERIFY(workspaceDialog);
-        auto* workspaceModel = workspaceDialog->pageModel("workspace.serial.suggestions");
+        auto* workspaceModel = workspaceDialog->pageModel("connections.serial", "connections/serial/suggestions");
         QVERIFY(workspaceModel);
         workspaceModel->setValue("baudRates", QVariantList {123456, 123456});
         QVERIFY(!workspaceModel->isValid());
@@ -5113,25 +5180,24 @@ content:
         QVERIFY(workspaceModel->isValid());
         QVERIFY(workspaceModel->apply(&error));
         QVERIFY(_app.saveWorkspace(&error));
-        QVERIFY(!workspaceDialog->pageModel("terminal.connection"));
+        QVERIFY(!workspaceDialog->pageModel("connections.general"));
         delete workspaceDialog;
         _app.commands().find("Application.Settings")->actions().first()->trigger();
         auto* applicationDialog = _app.mainWindow().findChild<SettingsDialog*>("settingsDialog");
-        QVERIFY(applicationDialog->pageModel("application.serial"));
-        QVERIFY(!applicationDialog->pageModel("workspace.serial.suggestions"));
-        QVERIFY(!applicationDialog->pageModel("terminal.connection"));
+        QVERIFY(applicationDialog->pageModel("connections.serial"));
+        QVERIFY(!applicationDialog->pageModel("connections.serial", "connections/serial/suggestions"));
+        QVERIFY(!applicationDialog->pageModel("connections.general"));
         QVERIFY(!applicationDialog->findChild<QComboBox*>("serialPortCombo"));
-        QVERIFY(applicationDialog->selectPage("application.serial"));
+        QVERIFY(applicationDialog->selectPage("connections.serial"));
         auto* defaultPort = applicationDialog->findChild<QComboBox*>("serialPortCombo");
-        QVERIFY(defaultPort && defaultPort->isEditable());
-        defaultPort->setEditText("COM_GLOBAL_DRAFT");
+        QVERIFY(!defaultPort);
         QCOMPARE(_app.settings().value("settings/transport/portName", QString()).toString(), QString());
         delete applicationDialog;
         _app.commands().find("Serial.Settings")->actions().first()->trigger();
         QPointer<SettingsDialog> settings(_app.mainWindow().findChild<SettingsDialog*>("settingsDialog"));
         QVERIFY(settings);
-        QVERIFY(!settings->pageModel("workspace.serial"));
-        QVERIFY(!settings->pageModel("application.appearance"));
+        QVERIFY(!settings->pageModel("connections.serial", "connections/serial/suggestions"));
+        QVERIFY(!settings->pageModel("interface.toolbars"));
         SettingsFormWidget* workspaceForm  = nullptr;
         SettingsFormWidget* connectionForm = nullptr;
         for (auto* form : settings->findChildren<SettingsFormWidget*>())
@@ -5151,8 +5217,8 @@ content:
         QVERIFY(port && port->isEditable());
         QCOMPARE(port->currentText(), QString("COM_TERMASTER_TEST_UNUSED"));
         auto* terminalTree = settings->findChild<QTreeView*>("settingsTree");
-        QCOMPARE(terminalTree->model()->rowCount(), 1);
-        QCOMPARE(terminalTree->model()->index(0, 0).data().toString(), QString("Terminal"));
+        QCOMPARE(terminalTree->model()->rowCount(), 3);
+        QCOMPARE(terminalTree->model()->index(0, 0).data().toString(), QString("Connections"));
         auto* baud = connectionForm->editor("baudRate")->findChild<QComboBox*>("baudRateSelector");
         QVERIFY(baud);
         QVERIFY(baud->isEditable());
@@ -5160,7 +5226,7 @@ content:
         QVERIFY(baud->findData(250000) >= 0);
         QCOMPARE(baud->currentText(), "115200");
         baud->setEditText("234567");
-        auto* connectionModel = settings->pageModel("terminal.connection");
+        auto* connectionModel = settings->pageModel("connections.serial");
         QVERIFY(connectionModel->isValid());
         QCOMPARE(connectionModel->value("baudRate").toInt(), 234567);
         QVERIFY(connectionModel->canReset("baudRate"));
@@ -5172,7 +5238,7 @@ content:
         QVERIFY(tabs->tabBar()->tabButton(tabs->currentIndex(), QTabBar::LeftSide));
         QVERIFY(!tabs->tabBar()->tabButton(tabs->currentIndex(), QTabBar::LeftSide)->grab().isNull());
         QCOMPARE(_tabCaption(tabs, tabs->currentIndex()), QString("Serial\nCOM_TERMASTER_TEST_UNUSED"));
-        QVERIFY(settings->selectPage("terminal.connection"));
+        QVERIFY(settings->selectPage("connections.serial"));
         if (QGuiApplication::platformName() == "windows")
         {
             QTRY_VERIFY(settings->screen()->availableGeometry().contains(settings->frameGeometry()));
@@ -5444,7 +5510,7 @@ content:
             QVERIFY(_app.mainWindow().grab().save(QDir(captureFile.absolutePath()).filePath(interactiveName)));
             _app.commands().find("Application.Settings")->actions().first()->trigger();
             auto* settings = _app.mainWindow().findChild<SettingsDialog*>("settingsDialog");
-            QVERIFY(settings && settings->selectPage("application.terminal"));
+            QVERIFY(settings && settings->selectPage("terminal.commands"));
             settings->setFixedSize(1100, 760);
             QTest::qWait(100);
             for (auto* area : settings->findChildren<QScrollArea*>())
@@ -7153,8 +7219,8 @@ content:
             auto* restore = _app.mainWindow().findChild<SettingsDialog*>("settingsDialog");
             if (restore)
             {
-                restore->selectPage("application.shortcuts");
-                auto* model = restore->pageModel("application.shortcuts");
+                restore->selectPage("environment.shortcuts");
+                auto* model = restore->pageModel("environment.shortcuts");
                 if (model)
                 {
                     model->setValue("assignments", originalAssignments);
@@ -7311,8 +7377,8 @@ content:
         _app.commands().find("Application.Settings")->actions().first()->trigger();
         QPointer<SettingsDialog> dialog(_app.mainWindow().findChild<SettingsDialog*>("settingsDialog"));
         QVERIFY(dialog);
-        dialog->selectPage("application.shortcuts");
-        auto* model = dialog->pageModel("application.shortcuts");
+        dialog->selectPage("environment.shortcuts");
+        auto* model = dialog->pageModel("environment.shortcuts");
         QVERIFY(model);
         const auto capture = qEnvironmentVariable("TERMASTER_APP_GUI_CAPTURE");
         if (!capture.isEmpty())
@@ -7349,8 +7415,8 @@ content:
         _app.commands().find("Application.Settings")->actions().first()->trigger();
         dialog = _app.mainWindow().findChild<SettingsDialog*>("settingsDialog");
         QVERIFY(dialog);
-        dialog->selectPage("application.shortcuts");
-        model = dialog->pageModel("application.shortcuts");
+        dialog->selectPage("environment.shortcuts");
+        model = dialog->pageModel("environment.shortcuts");
         assignments.insert("Terminal.Start", "");
         model->setValue("assignments", assignments);
         dialog->findChild<QDialogButtonBox*>()->button(QDialogButtonBox::Apply)->click();
@@ -8201,7 +8267,7 @@ int main(int argc, char* argv[])
                 }
                 app.commands().find("Application.Settings")->actions().first()->trigger();
                 auto* dialog = app.mainWindow().findChild<SettingsDialog*>("settingsDialog");
-                auto* model  = dialog ? dialog->pageModel("application.logging") : nullptr;
+                auto* model  = dialog ? dialog->pageModel("environment.logging") : nullptr;
                 if (!model)
                 {
                     result = 102;
@@ -8233,7 +8299,7 @@ int main(int argc, char* argv[])
                                     {"termaster:transport", "warning"}
                 });
                 model->setValue("file", true);
-                dialog->selectPage("application.logging");
+                dialog->selectPage("environment.logging");
                 const auto capture = qEnvironmentVariable("TERMASTER_APP_GUI_CAPTURE");
                 if (!capture.isEmpty())
                 {
