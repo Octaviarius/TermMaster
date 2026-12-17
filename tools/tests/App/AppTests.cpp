@@ -3823,6 +3823,127 @@ content:
         QCOMPARE(probe->attempts.load(), 1);
     }
 
+#ifdef TERMASTER_MONITOR_FILE
+    Q_SLOT void monitoringAcrossWindows()
+    {
+        QTemporaryDir            directory;
+        QString                  error;
+        QStringList              files;
+        QPointer<SettingsDialog> application;
+        const auto               cleanup = qScopeGuard([&] {
+            delete application.data();
+            _closeTemporaryWorkspace();
+            _app.plugins().setEnabled("acme.monitor", false);
+            _app.plugins().setEnabled("SerialTerminal", false);
+            for (const auto& file : files)
+            {
+                QFile::remove(file);
+            }
+            _app.plugins().rescan();
+        });
+        QVERIFY(QDir().mkpath(_app.plugins().directory()));
+        for (const auto* source : {TERMASTER_MONITOR_FILE, TERMASTER_SERIAL_PLUGIN_FILE})
+        {
+            const auto destination = QDir(_app.plugins().directory()).filePath(QFileInfo(source).fileName());
+            QVERIFY(QFile::copy(source, destination));
+            files.append(destination);
+        }
+        QVERIFY(_app.plugins().rescan(&error));
+        QVERIFY2(_app.plugins().setEnabled("acme.monitor", true, &error), qPrintable(error));
+        QVERIFY(!_app.plugins().settingsRegistry().resolve().diagnostics.isEmpty());
+        QVERIFY(_app.plugins().setEnabled("SerialTerminal", true, &error));
+        const auto file = Path(directory.filePath("Monitor.termaster"));
+        QVERIFY(_app.createWorkspace(file, "Test", &error));
+        QVERIFY(_app.createSession("Monitor", &error));
+        QVERIFY(_app.createTerminal("serial",
+                                    {
+                                        { "transport",
+                                         QVariantMap {
+                                              {"portName", "COM999"}
+                                          } }
+        },
+                                    "Disconnected",
+                                    &error));
+        const auto id        = _app.selectedTerminal();
+        const auto initial   = _app.session()->objects().value(id).toMap();
+        const auto transport = initial.value("settings").toMap().value("transport");
+        const auto open      = [&](const QString& name) -> SettingsDialog* {
+            _app.commands().find(name + ".Settings")->actions().first()->trigger();
+            for (auto* dialog : _app.mainWindow().findChildren<SettingsDialog*>("settingsDialog"))
+            {
+                if (dialog->windowTitle() == name + " settings")
+                {
+                    return dialog;
+                }
+            }
+            return nullptr;
+        };
+        application = open("Application");
+        QVERIFY(application && !application->pageModel("acme.monitor.capture"));
+        QPointer<SettingsDialog> session = open("Session");
+        QVERIFY(session && !session->pageModel("acme.monitor.capture"));
+        QPointer<SettingsDialog> workspace = open("Workspace");
+        QVERIFY(workspace && workspace->selectPage("acme.monitor.display"));
+        auto* display = workspace->pageModel("acme.monitor.display");
+        display->setValue("showLegend", false);
+        QVERIFY(!_app.plugins().setEnabled("acme.monitor", false, &error));
+        QVERIFY(display->isDirty());
+        workspace->findChild<QDialogButtonBox*>()->button(QDialogButtonBox::Apply)->click();
+        QVERIFY(!display->isDirty());
+        const QString root = "plugins/acme.monitor/";
+        QVERIFY(_app.workspace()->settings().containsOverride(root + "showLegend"));
+        QVERIFY(!_app.settings().contains("settings/" + root + "showLegend"));
+        QVERIFY(!_app.session()->settings().containsOverride(root + "showLegend"));
+        auto* unaffected = workspace->pageModel("terminal.screen");
+        unaffected->setValue("wrapLines", false);
+        QPointer<SettingsFormModel> previous = display;
+        QVERIFY2(_app.plugins().reload("acme.monitor", &error), qPrintable(error));
+        QVERIFY(!previous);
+        QCOMPARE(workspace->pageModel("terminal.screen"), unaffected);
+        QVERIFY(unaffected->isDirty());
+        QVERIFY(workspace->pageModel("acme.monitor.display"));
+        _app.mainWindow().activateWindow();
+        QApplication::processEvents();
+        _app.pluginHost().showSelectedTerminalSettings();
+        QPointer<SettingsDialog> terminal;
+        for (auto* dialog : _app.mainWindow().findChildren<SettingsDialog*>("settingsDialog"))
+        {
+            if (dialog->property("terminalId").toString() == id)
+            {
+                terminal = dialog;
+            }
+        }
+        QVERIFY(terminal);
+        QVERIFY(terminal->selectPage("connections.serial"));
+        auto* extra = terminal->pageModel("connections.serial", "plugins/acme.monitor");
+        QVERIFY(extra);
+        extra->setValue("showRate", true);
+        auto node = _app.session()->objects().node(id + "/settings");
+        QVERIFY(node.setValue(root + "serial/showRate", false));
+        QVERIFY(node.setValue(root + "future", "untouched"));
+        auto* apply = terminal->findChild<QDialogButtonBox*>()->button(QDialogButtonBox::Apply);
+        apply->click();
+        QVERIFY(extra->isDirty());
+        extra->reload();
+        extra->setValue("showRate", true);
+        apply->click();
+        QVERIFY2(terminal->findChild<QLabel*>("settingsError")->text().isEmpty(),
+                 qPrintable(terminal->findChild<QLabel*>("settingsError")->text()));
+        QVERIFY(node.value(root + "serial/showRate").toBool());
+        QCOMPARE(node.value("transport"), transport);
+        QVERIFY(!_app.pluginHost().connectionRequested("serial"));
+        QVERIFY(_app.closeWorkspace(&error));
+        QVERIFY(!terminal && !workspace && !session && application);
+        QVERIFY(_app.openWorkspace(file, &error));
+        QVERIFY(_app.session());
+        const auto restored = _app.session()->objects().node(id + "/settings");
+        QCOMPARE(restored.value(root + "future"), "untouched");
+        QCOMPARE(restored.value("transport"), transport);
+        QVERIFY(restored.value(root + "serial/showRate").toBool());
+        QVERIFY(!_app.workspace()->settings().value(root + "showLegend", true).toBool());
+    }
+#endif
+
     Q_SLOT void terminalTypeSettingsBundledDescriptors()
     {
         QTemporaryDir temporary;
