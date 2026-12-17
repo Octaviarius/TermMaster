@@ -1202,7 +1202,7 @@ page and survive provider changes without losing unrelated drafts or settings.
   Register Keyboard Shortcuts, Plugins, Logging, Toolbars and Status Bars.
   Keep plugin enablement and dependencies with the existing manager. Test
   disabling a provider whose settings are open.
-- [ ] **SET-48 Split the shared terminal preferences** (P1)
+- [x] **SET-48 Split the shared terminal preferences** (P1)
   Register Font & Colors, Screen, Input, Sending and Favorite Commands across
   all four scopes. Preserve live preview, shortcut and command behavior and
   all 15 shared field bindings. Verify edits and inherited resets per scope.

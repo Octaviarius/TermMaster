@@ -1,3 +1,5 @@
+#include "Gui/Settings/ActionLayoutEditor.h"
+#include "Gui/Settings/FavoritesEditor.h"
 #include "Gui/Settings/SettingsDialog.h"
 #include "Gui/Settings/SettingsPages.h"
 
@@ -61,9 +63,71 @@ class RegisteredSettingsTests final : public QObject
     Q_OBJECT
 
 private slots:
-    void applicationLayout()
+    void initTestCase()
     {
         Q_INIT_RESOURCE(appSettingsSchema);
+    }
+
+    void sharedPreferences()
+    {
+        SettingsRegistry registry("@app");
+        SettingsPages::install(registry);
+        QFile source(":/Termaster/App/TerminalAppearance.yaml");
+        QVERIFY(source.open(QIODevice::ReadOnly));
+        SettingsSchema combined(source.readAll());
+        const auto     catalog = registry.resolve();
+        using Scope            = SettingsLayout::Scope;
+        for (auto scope : {Scope::Application, Scope::Workspace, Scope::Session, Scope::Terminal})
+        {
+            Settings base(QString {});
+            Settings local(QString {});
+            QVERIFY(base.setValue("appearance/fontSize", 12));
+            auto tree = catalog.project({scope, "serial"});
+            tree.categories.removeIf([](const auto& c) { return c.metadata.id != "terminal"; });
+            tree.selectedPage = "terminal.fontColors";
+            QSet<QString> paths;
+            for (const auto& category : tree.categories)
+            {
+                if (category.metadata.id != "terminal")
+                {
+                    continue;
+                }
+                QCOMPARE(category.pages.size(), 5);
+                for (const auto& page : category.pages)
+                {
+                    for (const auto& group : page.groups)
+                    {
+                        for (const auto& row : group.rows)
+                        {
+                            QCOMPARE(row.field().settingsPath, combined.field(row.key)->settingsPath);
+                            paths.insert(row.field().settingsPath);
+                        }
+                    }
+                }
+            }
+            QCOMPARE(paths.size(), 15);
+            SettingsWidgetRegistry widgets;
+            widgets.registerWidget("commandFavorites",
+                                   [](const auto&, QWidget* parent) { return new FavoritesEditor(parent); });
+            widgets.registerWidget("actionLayout",
+                                   [](const auto&, QWidget* parent) { return new ActionLayoutEditor(parent); });
+            SettingsDialog dialog(widgets, {});
+            dialog.setTree(tree, [&](const auto&) { return SettingsOverlay(base.node(""), local.node("")); });
+            QVERIFY(dialog.selectPage("terminal.fontColors"));
+            auto* font = dialog.pageModel("terminal.fontColors");
+            QCOMPARE(font->schema().widget(), "terminalPreview");
+            font->setValue("fontSize", 14);
+            QVERIFY(font->apply());
+            QCOMPARE(local.value("appearance/fontSize").toInt(), 14);
+            font->restoreDefaults();
+            QVERIFY(font->apply());
+            QVERIFY(!local.contains("appearance/fontSize"));
+            QCOMPARE(font->value("fontSize").toInt(), 12);
+        }
+    }
+
+    void applicationLayout()
+    {
         SettingsRegistry registry("@app");
         SettingsPages::install(registry);
         const auto catalog = registry.resolve();
