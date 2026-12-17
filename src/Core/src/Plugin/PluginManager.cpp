@@ -262,6 +262,28 @@ bool PluginManager::setEnabled(const QHash<QString, bool>& states, QString* erro
 
     QScopedValueRollback guard(_busy, true);
     QString              cause;
+    QSet<QString>        disabling;
+    for (const auto& [path, record] : _records)
+    {
+        if (record->loader && !states.value(record->entry.info.id, true))
+        {
+            disabling.insert(path);
+        }
+    }
+    for (const auto& path : _dependentClosure(disabling))
+    {
+        emit settingsRemovalRequested(_records.at(path)->entry.info.id, cause);
+        if (!cause.isEmpty())
+        {
+            if (error)
+            {
+                *error = cause;
+            }
+            _report(cause);
+            return false;
+        }
+    }
+
     if (!_saveEnabledStates(states, &cause))
     {
         if (error)
@@ -992,6 +1014,22 @@ bool PluginManager::_stopRecord(Record& record)
     auto& entry  = record.entry;
     entry.status = Status::Stopping;
     QString cause;
+    emit    settingsRemovalRequested(entry.info.id, cause);
+    if (!cause.isEmpty())
+    {
+        entry.status = Status::Running;
+        entry.error  = cause;
+        _report(cause);
+        return false;
+    }
+    emit       settingsRemoving(entry.info.id);
+    bool       removed = false;
+    const auto refresh = qScopeGuard([&] {
+        if (!removed)
+        {
+            emit settingsRemovalAborted();
+        }
+    });
     for (const auto& key : _widgetNames.value(entry.info.id))
     {
         if (_widgets->inUse(key))
@@ -1056,6 +1094,7 @@ bool PluginManager::_stopRecord(Record& record)
             _widgets->unregisterWidget(key);
         }
         _registry.removeOwner(entry.info.id);
+        removed = true;
     }
     if (complete && record.loader->unload())
     {

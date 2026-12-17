@@ -485,3 +485,9 @@ fields. Restore defaults operates on active draft models on the selected page,
 including filtered rows. Node fields require a schema default. Cancel leaves
 the owners unchanged. Release form and dialog tests and a Windows capture
 verified the control and equal-valued local overrides.
+
+PLUGINS-8 adds synchronous removal preflight and dialog observation. The host checks
+dependent providers before persisting disablement. Open registered dialogs drop
+affected widgets before factory teardown. Reprojection retains surviving models
+by schema identity. Release tests exercised three extension cycles, queued work,
+dirty removal refusal and fallback on target loss.
