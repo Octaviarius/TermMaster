@@ -160,3 +160,12 @@ Commands.json matches across scales before accepting new captures. Record
 the tested source revision and build when adding a new reference directory.
 IconTests now also uses play, square and Close view in its synthetic menu
 and sets the Windows scheme before applying each palette.
+
+## Settings tree
+
+Navigation uses 20 logical pixels. The star in
+[Core resources](../src/Core/Res/Icons/star.svg) was fetched unchanged via the
+physical Ethernet adapter from the [pinned Lucide revision](../components/lucide/SOURCE.md).
+It uses the same [license](../components/lucide/LICENSE). Plugins register
+qualified keys with registerSettingsIcon during startup. The host snapshots
+the supplied normal, selected and disabled pixels at 100–200% before unload.

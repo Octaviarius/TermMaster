@@ -18,6 +18,7 @@
 #include <QTreeWidget>
 #include <QVBoxLayout>
 #include <Termaster/Core/Gui/Icons.h>
+#include <Termaster/Core/Gui/Settings/SettingsWidgetRegistry.h>
 #include <memory>
 
 namespace
@@ -45,6 +46,28 @@ class IconTests final : public QObject
 {
     Q_OBJECT
 private:
+    Q_SLOT void registeredNavigationIcons()
+    {
+        using Role = SettingsWidgetRegistry::IconRole;
+        SettingsWidgetRegistry widgets;
+        const auto             star = Icons::icon("star");
+        QVERIFY(!star.isNull());
+        widgets.registerIcon("probe", "probe.star", star);
+        QVERIFY_THROWS_EXCEPTION(std::invalid_argument, widgets.registerIcon("other", "probe.star", star));
+        QVERIFY_THROWS_EXCEPTION(std::invalid_argument, widgets.registerIcon("probe", "probe.star", star));
+        const auto icon = widgets.navigationIcon("probe", "id", "probe.star", Role::Page);
+        widgets.removeIcons("probe");
+        for (const auto size : {20, 25, 30, 40})
+        {
+            QCOMPARE(icon.pixmap(size).size(), QSize(size, size));
+        }
+        QTest::ignoreMessage(QtWarningMsg, "Unknown settings icon probe id probe.star");
+        QCOMPARE(widgets.navigationIcon("probe", "id", "probe.star", Role::Page).pixmap(20).toImage(),
+                 Icons::icon("sliders-horizontal").pixmap(20).toImage());
+        QCOMPARE(widgets.navigationIcon("probe", "id", {}, Role::Category).pixmap(20).toImage(),
+                 Icons::icon("app-window").pixmap(20).toImage());
+    }
+
     Q_SLOT void cachedPaintingMatchesVectorAtFractionalOrigins()
     {
         const auto icon = Icons::icon("square-terminal", QColor(Qt::black));
