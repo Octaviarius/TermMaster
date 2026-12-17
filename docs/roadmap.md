@@ -1236,7 +1236,7 @@ page and survive provider changes without losing unrelated drafts or settings.
   original fields are accounted for. After checking callers, remove superseded
   page assembly, title matching, icon suffix rules and redundant schema copies
   and tests. Retain active validation and non-dialog consumers.
-- [ ] **APP-41 Retain Windows elevation for the current application run** (P1)
+- [x] **APP-41 Retain Windows elevation for the current application run** (P1)
   Reconcile the current unelevated GUI rule with the
   [requested privilege model](local-console.md#planned-windows-console-privileges).
   Cover session continuity, plugin and script privileges and original user
@@ -1252,6 +1252,11 @@ page and survive provider changes without losing unrelated drafts or settings.
   Show application privilege and a shield beside the tab name only for a
   verified elevated shell. Use the tooltip **Running as administrator**.
   Test mixed tabs, checkbox edits, launch failure, exit and restart.
+
+- [ ] **Interactive Windows acceptance for APP-41, TERM-53 and UI-55**
+  Verify UAC refusal, approval, repeat launch, another administrator, session
+  recovery and shield transitions on a Windows desktop with explicit opt-in.
+  Live connections prevent the first relaunch. Screen history is not transferred.
 
 **Phase result.** With the built-in providers alone, verify the
 [window matrix](settings-layout.md#proposed-window-layouts) of 13 Application,

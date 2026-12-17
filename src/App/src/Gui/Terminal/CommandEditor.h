@@ -25,6 +25,7 @@ public:
     void setSettings(const QVariantMap& input);
     void setSendCallback(SendCallback callback);
     bool buffered() const;
+    bool hasDraft() const;
     /** Request a mode change through the settings owner. */
     void setBuffered(bool buffered);
     void requestFile(bool lines = false);

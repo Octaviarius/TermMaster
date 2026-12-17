@@ -1,5 +1,6 @@
 #include "TerminalController.h"
 
+#include "../../ApplicationElevation.h"
 #include "../../Processing/TerminalProcessing.h"
 #include "../../Terminal/AdvancedSender.h"
 #include "../../Terminal/ProcessingRouter.h"
@@ -2022,7 +2023,7 @@ void TerminalController::_restore()
     const auto session = _session;
     for (const auto& id : connections)
     {
-        _setConnectionRequested(id, true);
+        _setConnectionRequested(id, true, true);
         if (!self || _session != session)
         {
             return;
@@ -4806,7 +4807,43 @@ void TerminalController::_setAllConnections(bool requested)
     }
 }
 
-void TerminalController::_setConnectionRequested(QString id, bool requested)
+void TerminalController::setAdministratorLaunch(std::function<bool(const QString&, QString*)> launch)
+{
+    _administratorLaunch = std::move(launch);
+}
+
+bool TerminalController::canRelaunch(QString* error) const
+{
+    for (const auto& [id, terminal] : _terminals)
+    {
+        if (terminal->connectionRequested || terminal->advanced->active()
+            || (terminal->device->state() != SerialDevice::State::Closed
+                && terminal->device->state() != SerialDevice::State::Failed))
+        {
+            return fail(error, tr("Stop active connections and transfers before restarting as administrator."));
+        }
+        if (terminal->editor->hasDraft()
+            || (terminal->processingPanel && terminal->processingPanel->hasPendingProperties()))
+        {
+            return fail(error, tr("Finish unsent input and processing edits before restarting as administrator."));
+        }
+    }
+    return true;
+}
+
+bool TerminalController::resumeConsole(const QString& id, QString* error)
+{
+    const auto it = _terminals.find(id);
+    if (ApplicationElevation::level() != ApplicationElevation::Level::Administrator || it == _terminals.end()
+        || it->second->type != "console" || !it->second->settings.value("transport/runAsAdministrator").toBool())
+    {
+        return fail(error, tr("The requested administrator console is no longer available."));
+    }
+    _setConnectionRequested(id, true);
+    return true;
+}
+
+void TerminalController::_setConnectionRequested(QString id, bool requested, bool restoring)
 {
     qCDebug(terminalTrace) << "Connection request changed" << id;
     const auto it = _terminals.find(id);
@@ -4821,6 +4858,45 @@ void TerminalController::_setConnectionRequested(QString id, bool requested)
         {
             return;
         }
+#ifdef Q_OS_WIN
+        if (terminal.type == "console" && terminal.settings.value("transport/runAsAdministrator").toBool()
+            && ApplicationElevation::level() != ApplicationElevation::Level::Administrator)
+        {
+            if (_relaunching)
+            {
+                return;
+            }
+            QString cause;
+            if (restoring)
+            {
+                cause = tr("Connect explicitly to approve restarting as administrator.");
+            }
+            else if (!canRelaunch(&cause) || !_administratorLaunch)
+            {
+                if (cause.isEmpty())
+                {
+                    cause = tr("Administrator launch is unavailable.");
+                }
+            }
+            else
+            {
+                _relaunching = true;
+                const QPointer<TerminalController> self(this);
+                if (_administratorLaunch(id, &cause) || !self)
+                {
+                    return;
+                }
+                _relaunching = false;
+            }
+            if (_terminals.contains(id))
+            {
+                _showTerminalMessage(id, cause);
+            }
+            return;
+        }
+#else
+        Q_UNUSED(restoring)
+#endif
         terminal.completion.clear();
         terminal.connectionRequested = true;
         terminal.lastError.clear();

@@ -343,6 +343,11 @@ void CommandEditor::setSendCallback(SendCallback callback)
     _send = std::move(callback);
 }
 
+bool CommandEditor::hasDraft() const
+{
+    return !_editor->document()->isEmpty();
+}
+
 bool CommandEditor::buffered() const
 {
     return _settings.value(QStringLiteral("mode")).toString() == QStringLiteral("buffered");
