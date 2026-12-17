@@ -109,6 +109,7 @@ SettingsFormModel::SettingsFormModel(std::shared_ptr<const SettingsSchema> schem
         return target.applyValues(values, removed, error);
     };
     _supportsInheritance = true;
+    _distance            = [target](const QString& key) { return target.inheritedDistance(key); };
     _hasLocal            = [target](const QString& key) { return target.containsOverride(key); };
     _hasInherited        = [target](const QString& key) { return target.containsInherited(key); };
     _readInherited       = [target](const QString& key) { return target.inheritedValue(key); };
@@ -145,6 +146,31 @@ bool SettingsFormModel::supportsInheritance() const
 bool SettingsFormModel::hasOverride(const QString& key) const
 {
     return _local.contains(key);
+}
+
+int SettingsFormModel::inheritedDistance(const QString& key) const
+{
+    const auto* field = _schema->field(key);
+    return field && _distance ? _distance(field->settingsPath) : -1;
+}
+
+void SettingsFormModel::restoreDefaults()
+{
+    for (const auto& field : _schema->fields())
+    {
+        if (field.readOnly || !isActive(field.key))
+        {
+            continue;
+        }
+        if (canReset(field.key))
+        {
+            removeValue(field.key);
+        }
+        else if (!_supportsInheritance && field.hasDefault)
+        {
+            setValue(field.key, field.defaultValue);
+        }
+    }
 }
 
 bool SettingsFormModel::canReset(const QString& key) const

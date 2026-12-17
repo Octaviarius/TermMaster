@@ -1180,7 +1180,7 @@ without modifying their descriptors or registering a terminal type.
   storage bindings. Keep custom pages extensible. Validate dirty drafts before
   writes, reveal errors hidden by search and preserve conflicts and retry state.
   Verify that a plugin row never enters a terminal transport configuration.
-- [ ] **SET-47 Show inheritance and reset the current page** (P1)
+- [x] **SET-47 Show inheritance and reset the current page** (P1)
   Show muted inherited sources and blue local sources with a reset arrow to
   the right of each editor, including equal-valued overrides. Restore factory
   or inherited values in the draft. Include eligible plugin rows hidden by

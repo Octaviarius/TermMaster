@@ -22,7 +22,8 @@ public:
                        QWidget*                      parent = nullptr,
                        const SettingsRegistry::Page* page   = nullptr,
                        const QString&                owner  = {},
-                       SettingsFormWidget*           shared = nullptr);
+                       SettingsFormWidget*           shared = nullptr,
+                       SettingsLayout::Scope         scope  = SettingsLayout::Scope::Application);
     /** Filters presentation without modifying the draft or validation state. */
     void                 setFilter(const QString& text);
     bool                 hasMatches() const;
@@ -53,6 +54,8 @@ private:
     bool                                 _composed   = false;
     bool                                 _customBody = false;
     QVariant                             _selection;
+    SettingsLayout::Scope                _scope;
+    QHash<QString, QLabel*>              _sources;
     QIcon                                _resetIcon;
     QVariantMap                          _context;
     bool                                 _building = false;

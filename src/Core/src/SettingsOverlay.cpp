@@ -59,6 +59,16 @@ bool SettingsOverlay::containsInherited(const QString& key) const
         && _service->_inherited(_key(key)).has_value();
 }
 
+int SettingsOverlay::inheritedDistance(const QString& key) const
+{
+    if (!containsInherited(key))
+    {
+        return -1;
+    }
+    const auto path = _service->_prefix.isEmpty() ? _key(key) : _service->_prefix + '/' + _key(key);
+    return 1 + _service->_parent->inspect(path).distance;
+}
+
 QVariant SettingsOverlay::inheritedValue(const QString& key, const QVariant& fallback) const
 {
     if (!isValid() || !ConfigurationService::_validKey(key) || !ConfigurationService::_validKey(_key(key)))
