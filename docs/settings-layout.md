@@ -495,3 +495,7 @@ dirty removal refusal and fallback on target loss.
 APP-39 installs the five categories and four window policies from SettingsLayout.yaml.
 The interface pages reuse the group action schema also consumed by help.
 The Plugins action opens the manager that owns enablement and dependencies.
+
+SET-48 splits the existing terminal appearance descriptor for navigation. The
+creation dialog still consumes the complete descriptor. The registered pages
+retain its 15 storage paths, command editors and the font and color preview.

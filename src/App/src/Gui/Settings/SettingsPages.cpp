@@ -102,6 +102,64 @@ void SettingsPages::install(SettingsRegistry& registry)
     add("Logging", "settings/logging");
     add("Plugins", "actions");
 
+    const auto         terminal = SettingsSchema::parseValue(resource("TerminalAppearance")).toMap();
+    const QVariantList all {"application", "workspace", "session", "terminal"};
+    section(registry,
+            terminal,
+            "terminal.fontColors",
+            "Font & Colors",
+            "text-cursor",
+            10,
+            {
+                {  "text",   "Font",   {"fontFamily", "fontSize"}},
+                {"colors", "Colors", {"foreground", "background"}}
+    },
+            all,
+            true);
+    section(registry,
+            terminal,
+            "terminal.screen",
+            "Screen",
+            "app-window",
+            20,
+            {
+                {"cursor",  "Cursor",             {"cursorShape"}},
+                {"screen", "Display", {"wrapLines", "scrollback"}}
+    },
+            all);
+    section(registry,
+            terminal,
+            "terminal.input",
+            "Input",
+            "keyboard",
+            30,
+            {
+                {    "input",  "Keyboard", {"inputMode", "localEcho"}},
+                {"clipboard", "Clipboard",            {"pastePolicy"}}
+    },
+            all);
+    section(registry,
+            terminal,
+            "terminal.sending",
+            "Sending",
+            "arrow-right",
+            40,
+            {
+                {"commands",         "Commands", {"terminator", "customTerminator", "disconnectedPolicy"}},
+                {"periodic", "Periodic sending",                                             {"periodMs"}}
+    },
+            all);
+    section(registry,
+            terminal,
+            "terminal.commands",
+            "Favorite Commands",
+            "star",
+            50,
+            {
+                {"commands", "Commands", {"favorites"}}
+    },
+            all);
+
     const auto ui = SettingsSchema::parseValue(resource("SettingsSchema")).toMap();
     section(registry,
             ui,
