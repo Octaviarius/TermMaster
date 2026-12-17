@@ -1,3 +1,4 @@
+#include "ApplicationElevation.h"
 #include "Gui/Help/HelpController.h"
 #include "Gui/Help/ThirdPartyDialog.h"
 #include "Gui/Main/EditActions.h"
@@ -341,6 +342,57 @@ App::App(int& argc, char** argv, const Options& options) : QApplication(argc, ar
         },
         [this] { _showSettings(SettingsContext::Terminal); },
         this);
+    _data->terminals->setAdministratorLaunch([this](const QString& id, QString* error) {
+        auto* session   = _data->session.get();
+        auto* workspace = _data->workspace.get();
+        if (!session || !workspace)
+        {
+            return false;
+        }
+        const auto ready = [&] {
+            if (_data->session.get() != session || _data->workspace.get() != workspace
+                || !_data->settingsWindows.isEmpty() || _data->lineflowWindow || !_data->sourceWindows.isEmpty()
+                || _data->closePending || !_data->terminals->terminalIds().contains(id))
+            {
+                if (error)
+                {
+                    *error = tr("Close editors and settings and keep the selected session open before restarting.");
+                }
+                return false;
+            }
+            return _data->terminals->canRelaunch(error);
+        };
+        if (!ready())
+        {
+            return false;
+        }
+        if (QMessageBox::question(
+                _data->window.get(),
+                tr("Restart as administrator"),
+                tr("Termaster will reopen this workspace. Plugins and scripts will also run as administrator until exit. "
+                   "Screen history is not saved. Continue only if you trust this workspace and installed plugins."),
+                QMessageBox::Yes | QMessageBox::No,
+                QMessageBox::No)
+            != QMessageBox::Yes)
+        {
+            if (error)
+            {
+                *error = tr("Administrator launch cancelled.");
+            }
+            return false;
+        }
+        if (!ready())
+        {
+            return false;
+        }
+        _data->saves.flush();
+        if (!saveWorkspace(error) || !ApplicationElevation::relaunch({workspace->filePath().toString(), id}, error))
+        {
+            return false;
+        }
+        exit(0);
+        return true;
+    });
     _data->terminals->setSaveQueue(_data->saves);
     _data->terminals->setProcessorRegistry(_data->plugins.processors());
     connect(_data->terminals.get(),
@@ -449,7 +501,14 @@ int App::run()
     {
         _data->window->showMessage(error);
     }
-    if (!restoreLastWorkspace(&error))
+    const auto resume = ApplicationElevation::resume(arguments(), ApplicationElevation::level());
+    const bool opened = resume.workspace.isEmpty() ? restoreLastWorkspace(&error) :
+                                                     openWorkspace(Path(resume.workspace), &error);
+    if (opened && !resume.terminal.isEmpty() && !_data->terminals->resumeConsole(resume.terminal, &error))
+    {
+        _data->window->showMessage(error);
+    }
+    if (!opened)
     {
         _data->window->showWorkspaceChoice(error);
         _data->window->showMessage(error);

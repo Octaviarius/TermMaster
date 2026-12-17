@@ -7,6 +7,8 @@ find_package(Qt6 REQUIRED COMPONENTS
 qt_add_library(App STATIC
     inc/Termaster/App/App.h
     src/App.cpp
+    src/ApplicationElevation.h
+    src/ApplicationElevation.cpp
     src/Processing/WorkspaceProcessingEdit.h
     src/Processing/WorkspaceProcessingEdit.cpp
     src/Processing/TerminalProcessing.h
@@ -76,6 +78,12 @@ qt_add_library(App STATIC
 )
 
 target_compile_features(App PUBLIC cxx_std_20)
+if(WIN32)
+    target_link_libraries(App PRIVATE
+        advapi32
+        shell32
+    )
+endif()
 
 include("${CMAKE_SOURCE_DIR}/cmake/ThirdParty.cmake")
 termaster_add_third_party_resources(App)

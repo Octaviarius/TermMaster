@@ -1,3 +1,4 @@
+#include "ApplicationElevation.h"
 #include "Gui/Processing/ProcessorFavorites.h"
 #include "Gui/Settings/ActionLayoutEditor.h"
 #include "Gui/Settings/FavoritesEditor.h"
@@ -73,6 +74,23 @@ private slots:
     void initTestCase()
     {
         Q_INIT_RESOURCE(appSettingsSchema);
+    }
+
+    void elevationHandoff()
+    {
+        using Level      = ApplicationElevation::Level;
+        const auto  id   = QUuid::createUuid().toString(QUuid::WithoutBraces);
+        const auto  path = QDir::temp().absoluteFilePath("Session Ω with spaces.termaster");
+        QStringList args {"Termaster"};
+        args.append(ApplicationElevation::arguments({path, id}));
+        QCOMPARE(args.size(), 4);
+        QCOMPARE(ApplicationElevation::resume(args, Level::Administrator).workspace, path);
+        QCOMPARE(ApplicationElevation::resume(args, Level::Administrator).terminal, id);
+        QVERIFY(ApplicationElevation::resume(args, Level::Standard).terminal.isEmpty());
+        QVERIFY(ApplicationElevation::resume(args, Level::Unknown).terminal.isEmpty());
+        args.last() = "invalid";
+        QVERIFY(ApplicationElevation::resume(args, Level::Administrator).terminal.isEmpty());
+        QVERIFY(ApplicationElevation::arguments({"relative", id}).isEmpty());
     }
 
     void isolatedProcessing()

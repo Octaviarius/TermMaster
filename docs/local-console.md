@@ -284,3 +284,24 @@ Both window and child tests passed on Windows x64 at 100%, 125%, 150%
 and 200% scaling. Ten additional child runs passed at 125%. All 73 Release
 CTest suites passed with 15 skipped cases. The helper ran in test mode
 without elevation. Actual UAC and other architectures were not exercised.
+
+### APP-41 implementation and verification
+
+An explicit administrator request in a standard Windows instance offers to
+restart the complete application through ShellExecuteExW with the runas verb.
+The warning covers plugins, scripts and loss of in-memory screen history.
+Settings and source editors, active connections, pending sends, command drafts
+and pending processing properties block restart. Refusal leaves the original
+process open. Startup restoration alone never requests UAC.
+
+The handoff specifies the workspace path and terminal UUID. It carries no
+credentials or consent. The elevated application opens the workspace, restores
+the session and checks the requested console ID, type and saved checkbox.
+Elevation lasts until exit. Launch success does not confirm workspace recovery.
+An administrator using another account must have access to the workspace and
+uses that account's application settings. A live ConPTY cannot transfer to the
+replacement GUI. Stop existing connections before the first elevated launch.
+
+Release tests checked Unicode paths, invalid IDs and rejection by a standard
+or unverified process. Real approval, cancellation, recovery and repeat launches
+require a separately authorized interactive Windows run.

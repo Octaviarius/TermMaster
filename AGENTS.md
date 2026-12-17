@@ -118,10 +118,13 @@ changing behavior. These rules apply repository-wide.
 - Treat TerminalDisplay as a processing endpoint. Future bidirectional script
   chains belong outside it. Keep Keyboard/Paste/Mouse/Focus/Reply output kinds and
   display-only local echo distinct; never feed replies back into incoming data.
-- Windows local-console elevation uses the explicitly supported one-shot ConsoleHost
-  helper and authenticated local IPC. Keep the main Widgets application unelevated;
-  the helper owns ConPTY/job lifetime and exits when its endpoint closes. Do not
-  turn this helper into a persistent service or move application orchestration into it.
+- On Windows, the first explicit administrator console launch can relaunch
+  the complete Widgets application through UAC for this run. Warn about plugin
+  and script privileges, protect live connections and unsaved work, and retain
+  standard operation on refusal. Never store approval, tokens or credentials.
+  Verify each shell's actual privilege independently. Unchecked consoles must
+  run as the original desktop user or fail closed. Keep any ConsoleHost helper
+  one-shot, authenticated and limited to its own ConPTY/job lifetime.
 - Keep connection backends independent of concrete widgets.
   Move parsing toward screen/model operations when that boundary is changed;
   do not expand direct rendering dependencies inside protocol parsing.

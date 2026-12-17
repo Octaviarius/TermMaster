@@ -50,6 +50,9 @@ public:
     ~TerminalController() override;
     Q_DISABLE_COPY_MOVE(TerminalController)
 
+    void                    setAdministratorLaunch(std::function<bool(const QString&, QString*)> launch);
+    bool                    resumeConsole(const QString& id, QString* error);
+    bool                    canRelaunch(QString* error) const;
     void                    setSaveQueue(SaveQueue& queue);
     void                    setProcessorRegistry(ProcessorRegistry& registry);
     void                    setProcessorFavorites(ProcessorFavorites& favorites);
@@ -140,26 +143,28 @@ private:
         QPointer<QAction> action;
         ActionContainer*  menu = nullptr;
     };
-    QPointer<SaveQueue>                         _saveQueue;
-    MainWindow&                                 _window;
-    CommandRegistry&                            _commands;
-    SettingsWidgetRegistry&                     _editors;
-    std::function<Workspace*()>                 _workspace;
-    std::function<void()>                       _closeSettings;
-    std::function<void()>                       _showSettings;
-    ProcessorRegistry*                          _processors = nullptr;
-    QPointer<ProcessorFavorites>                _processorFavorites;
-    Session*                                    _session = nullptr;
-    std::shared_ptr<SettingsSchema>             _appearance;
-    std::map<QString, Type>                     _types;
-    std::map<QString, std::unique_ptr<Runtime>> _terminals;
-    std::map<QString, RegisteredAction>         _actions;
-    QHash<QObject*, QSet<int>>                  _shortcutReleases;
-    QPointer<TerminalDisplay>                   _shortcutCandidate;
-    int                                         _shortcutCandidateKey = 0;
-    QPointer<SettingsDialog>                    _creation;
-    SettingsRegistry*                           _settingsRegistry = nullptr;
-    QHash<SettingsDialog*, ConnectionDraft>     _connectionDrafts;
+    QPointer<SaveQueue>                           _saveQueue;
+    MainWindow&                                   _window;
+    CommandRegistry&                              _commands;
+    SettingsWidgetRegistry&                       _editors;
+    std::function<Workspace*()>                   _workspace;
+    std::function<bool(const QString&, QString*)> _administratorLaunch;
+    bool                                          _relaunching = false;
+    std::function<void()>                         _closeSettings;
+    std::function<void()>                         _showSettings;
+    ProcessorRegistry*                            _processors = nullptr;
+    QPointer<ProcessorFavorites>                  _processorFavorites;
+    Session*                                      _session = nullptr;
+    std::shared_ptr<SettingsSchema>               _appearance;
+    std::map<QString, Type>                       _types;
+    std::map<QString, std::unique_ptr<Runtime>>   _terminals;
+    std::map<QString, RegisteredAction>           _actions;
+    QHash<QObject*, QSet<int>>                    _shortcutReleases;
+    QPointer<TerminalDisplay>                     _shortcutCandidate;
+    int                                           _shortcutCandidateKey = 0;
+    QPointer<SettingsDialog>                      _creation;
+    SettingsRegistry*                             _settingsRegistry = nullptr;
+    QHash<SettingsDialog*, ConnectionDraft>       _connectionDrafts;
 
     int                                      _batchDepth            = 0;
     bool                                     _batchSelectionChanged = false;
@@ -222,7 +227,7 @@ private:
     int     _connectionTargetCount(bool requested) const;
     QString _bulkLabel(const QString& id) const;
     void    _setAllConnections(bool requested);
-    void    _setConnectionRequested(QString id, bool requested);
+    void    _setConnectionRequested(QString id, bool requested, bool restoring = false);
     void    _changed(const QString& id);
     void    _showTerminalMessage(const QString& id, const QString& message);
     QString _mainParameter(const Runtime& terminal, const QVariantMap& transport) const;
