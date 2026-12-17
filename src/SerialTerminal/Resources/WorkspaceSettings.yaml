@@ -3,12 +3,17 @@ type: termaster.settings-schema
 description: Workspace serial port suggestions
 content:
   $schema: http://json-schema.org/draft-07/schema#
-  title: Serial port
+  title: Serial Port
+  x-page: {target: connections.serial, scopes: [workspace]}
+  x-groups: [{id: speeds, title: Custom baud rates, order: 40}]
   type: object
   additionalProperties: false
   properties:
     baudRates:
       title: Custom baud rates
+      x-group: speeds
+      x-widget: integerTags
+      x-widget-options: {placeholder: Add speed, fullWidth: true}
       description: Additional baud rates shown together with standard speeds. Any positive speed can still be entered manually.
       type: array
       default: []

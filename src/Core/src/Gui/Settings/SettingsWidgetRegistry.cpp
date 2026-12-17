@@ -14,6 +14,7 @@
 #include <QFutureWatcher>
 #include <QGroupBox>
 #include <QHBoxLayout>
+#include <QIntValidator>
 #include <QKeyEvent>
 #include <QLabel>
 #include <QLineEdit>
@@ -22,9 +23,11 @@
 #include <QPlainTextEdit>
 #include <QPointer>
 #include <QPromise>
+#include <QPushButton>
 #include <QRegularExpression>
 #include <QRegularExpressionValidator>
 #include <QScreen>
+#include <QScrollArea>
 #include <QSignalBlocker>
 #include <QSpinBox>
 #include <QStyle>
@@ -1205,7 +1208,146 @@ private:
         emit valueChanged();
     }
 };
-const QStringList builtins {"filePath",
+class IntegerTagsEditor final : public SettingsFieldEditor
+{
+public:
+    IntegerTagsEditor(const SettingsSchema::Field& field, QWidget* parent) :
+        SettingsFieldEditor(parent), _limit(field.definition.value("maxItems", 256).toInt())
+    {
+        auto* layout = new QHBoxLayout(this);
+        layout->setContentsMargins(0, 0, 0, 0);
+        auto* contents = new QWidget(this);
+        _tags          = new QHBoxLayout(contents);
+        _tags->setContentsMargins(0, 0, 0, 0);
+        _tags->setSizeConstraint(QLayout::SetMinAndMaxSize);
+        _scroll = new QScrollArea(this);
+        _scroll->setFrameShape(QFrame::NoFrame);
+        _scroll->setWidgetResizable(true);
+        _scroll->setVerticalScrollBarPolicy(Qt::ScrollBarAlwaysOff);
+        _scroll->setWidget(contents);
+        layout->addWidget(_scroll, 1);
+        _input = new QLineEdit(contents);
+        _input->setObjectName("tagInput");
+        const auto prompt = field.presentation.value("placeholder", tr("Add number")).toString();
+        _input->setPlaceholderText(prompt);
+        _input->setAccessibleName(prompt);
+        _input->setMinimumWidth(_input->fontMetrics().horizontalAdvance("2147483647") + 20);
+        const auto items     = field.definition.value("items").toMap();
+        auto*      validator = new QIntValidator(items.value("minimum", 1).toInt(),
+                                                 items.value("maximum", INT_MAX).toInt(),
+                                                 _input);
+        auto       locale    = QLocale::c();
+        locale.setNumberOptions(QLocale::RejectGroupSeparator);
+        validator->setLocale(locale);
+        _input->setValidator(validator);
+        _tags->addWidget(_input, 1);
+        _scroll->setFixedHeight(_input->sizeHint().height() + style()->pixelMetric(QStyle::PM_ScrollBarExtent) + 6);
+        _add = new QPushButton(tr("Add"), this);
+        _add->setAutoDefault(false);
+        _add->setObjectName("addTag");
+        layout->addWidget(_add, 0, Qt::AlignTop);
+        connect(_input, &QLineEdit::textChanged, this, [this] { _validate(); });
+        connect(_add, &QPushButton::clicked, this, [this] { _append(); });
+        _input->installEventFilter(this);
+        _validate();
+    }
+
+    QVariant value() const override
+    {
+        return _values;
+    }
+
+    void setValue(const QVariant& value) override
+    {
+        if (_values == value.toList() && _input->text().isEmpty())
+        {
+            return;
+        }
+        _values = value.toList();
+        _input->clear();
+        _render();
+    }
+
+protected:
+    bool eventFilter(QObject* object, QEvent* event) override
+    {
+        if (object == _input && event->type() == QEvent::KeyPress)
+        {
+            const auto key = static_cast<QKeyEvent*>(event)->key();
+            if (key == Qt::Key_Return || key == Qt::Key_Enter)
+            {
+                _append();
+                return true;
+            }
+        }
+        return SettingsFieldEditor::eventFilter(object, event);
+    }
+
+private:
+    int          _limit;
+    QVariantList _values;
+    QScrollArea* _scroll;
+    QHBoxLayout* _tags;
+    QLineEdit*   _input;
+    QPushButton* _add;
+
+    void _validate()
+    {
+        const auto    value     = _input->text().toInt();
+        const bool    duplicate = std::any_of(_values.cbegin(), _values.cend(), [value](const QVariant& v) {
+            return v.toInt() == value;
+        });
+        const QString reason    = _values.size() >= _limit ? tr("List is full") :
+                                  duplicate                ? tr("Already in list") :
+                                                             QString {};
+        _add->setEnabled(reason.isEmpty() && _input->hasAcceptableInput());
+        _input->setToolTip(reason);
+        _add->setToolTip(reason);
+    }
+
+    void _append()
+    {
+        if (!_add->isEnabled())
+        {
+            return;
+        }
+        _values.append(_input->text().toInt());
+        _input->clear();
+        _render();
+        _input->setFocus();
+        QTimer::singleShot(0, this, [this] { _scroll->ensureWidgetVisible(_input); });
+        emit valueChanged();
+    }
+
+    void _render()
+    {
+        while (_tags->count() > 1)
+        {
+            auto* item = _tags->takeAt(0);
+            item->widget()->hide();
+            item->widget()->deleteLater();
+            delete item;
+        }
+        for (qsizetype i = 0; i < qMin<qsizetype>(_limit, _values.size()); ++i)
+        {
+            auto* tag = new QToolButton(_scroll->widget());
+            tag->setText(_values.at(i).toString() + "  ×");
+            tag->setAccessibleName(tr("Remove %1").arg(_values.at(i).toString()));
+            tag->setToolTip(tag->accessibleName());
+            _tags->insertWidget(i, tag);
+            connect(tag, &QToolButton::clicked, this, [this, i] {
+                _values.removeAt(i);
+                _render();
+                _input->setFocus();
+                emit valueChanged();
+            });
+        }
+        _validate();
+    }
+};
+
+const QStringList builtins {"integerTags",
+                            "filePath",
                             "directoryPath",
                             "boolCheckBox",
                             "stringLineEdit",
@@ -1410,6 +1552,10 @@ SettingsFieldEditor* SettingsWidgetRegistry::create(const SettingsSchema::Field&
         return editor;
     }
     checkWidget(field.widget);
+    if (field.widget == "integerTags")
+    {
+        return new IntegerTagsEditor(field, parent);
+    }
     if (field.widget == "filePath" || field.widget == "directoryPath")
     {
         return new PathEditor(field, parent);

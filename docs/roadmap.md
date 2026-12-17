@@ -1211,7 +1211,7 @@ page and survive provider changes without losing unrelated drafts or settings.
   page and search results immediately on a draft type change. Keep per-type
   drafts, apply only the chosen type and restore the original on Cancel.
   Test connection intent and ensure editing alone never touches a device.
-- [ ] **TERM-51 Register Serial Port and workspace speed suggestions** (P1)
+- [x] **TERM-51 Register Serial Port and workspace speed suggestions** (P1)
   Place Device, Communication and Control signals under Serial Port. Add
   workspace-only Custom baud rates with removable tags, an inline Add speed
   input and a right-aligned Add button. Test duplicates, limits and terminal-only

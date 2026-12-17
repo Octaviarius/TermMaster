@@ -838,6 +838,20 @@ void TerminalController::registerTerminalType(TerminalType type)
     {
         _settingsRegistry->registerSchema(type.plugin, page, {type.plugin, "connections/" + id});
     }
+    if (_settingsRegistry && workspaceSchema && workspaceSchema->page())
+    {
+        try
+        {
+            _settingsRegistry->registerSchema(type.plugin,
+                                              workspaceSchema,
+                                              {type.plugin, "connections/" + id + "/suggestions"});
+        }
+        catch (...)
+        {
+            _settingsRegistry->removeSchema(page.get());
+            throw;
+        }
+    }
     _types
         .emplace(id,
                  Type {std::move(type), page, std::move(schema), std::move(workspaceSchema), std::move(defaultSchema)});
@@ -874,6 +888,7 @@ bool TerminalController::unregisterTerminalType(const QString& type, QString* er
     if (_settingsRegistry)
     {
         _settingsRegistry->removeSchema(_types.at(type).page.get());
+        _settingsRegistry->removeSchema(_types.at(type).workspaceSchema.get());
     }
     _types.erase(type);
     refreshTerminalActions();
