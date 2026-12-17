@@ -1,6 +1,7 @@
 # Settings registration and window layouts
 
-**Status — proposed design.** The current [settings forms](settings-forms.md)
+**Status — planned.** The [implementation roadmap](roadmap.md#settings-registration-and-window-layouts)
+tracks phases and acceptance. The current [settings forms](settings-forms.md)
 already support Draft 7 fields, groups, custom editors and previews.
 [App](../src/App/src/App.cpp) and
 [TerminalController](../src/App/src/Gui/Terminal/TerminalController.cpp)
