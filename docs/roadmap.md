@@ -1243,7 +1243,7 @@ page and survive provider changes without losing unrelated drafts or settings.
   identity. Request UAC on the first elevated launch. Preserve standard
   operation on refusal. Verify no repeat prompt after approval during the
   same run and no saved consent across restarts.
-- [ ] **TERM-53 Launch each local console with its own privilege level** (P1)
+- [x] **TERM-53 Launch each local console with its own privilege level** (P1)
   After APP-41, exercise all four launch combinations, including approval
   by another administrator. Preserve existing running shells. Refuse a launch
   if the requested identity or privilege cannot be established. Report the

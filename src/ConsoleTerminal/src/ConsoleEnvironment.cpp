@@ -24,13 +24,18 @@ QString keyIdentity(const QString& name)
 
 QProcessEnvironment ConsoleEnvironment::userEnvironment(QString* error)
 {
+    return environmentForToken(error, nullptr);
+}
+
+QProcessEnvironment ConsoleEnvironment::environmentForToken(QString* error, void* userToken)
+{
     if (error)
     {
         error->clear();
     }
 #ifdef Q_OS_WIN
-    HANDLE token = nullptr;
-    if (!OpenProcessToken(GetCurrentProcess(), TOKEN_QUERY | TOKEN_DUPLICATE, &token))
+    HANDLE token = userToken;
+    if (!token && !OpenProcessToken(GetCurrentProcess(), TOKEN_QUERY | TOKEN_DUPLICATE, &token))
     {
         if (error)
         {
@@ -42,7 +47,10 @@ QProcessEnvironment ConsoleEnvironment::userEnvironment(QString* error)
     void*       block   = nullptr;
     const BOOL  created = CreateEnvironmentBlock(&block, token, FALSE);
     const DWORD failure = created ? ERROR_SUCCESS : GetLastError();
-    CloseHandle(token);
+    if (!userToken)
+    {
+        CloseHandle(token);
+    }
     if (!created)
     {
         if (error)
@@ -67,6 +75,7 @@ QProcessEnvironment ConsoleEnvironment::userEnvironment(QString* error)
     DestroyEnvironmentBlock(block);
     return result;
 #else
+    Q_UNUSED(userToken)
     return QProcessEnvironment::systemEnvironment();
 #endif
 }

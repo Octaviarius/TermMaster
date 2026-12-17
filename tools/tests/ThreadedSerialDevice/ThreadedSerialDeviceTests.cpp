@@ -80,6 +80,11 @@ public:
         _check();
         return _state;
     }
+    Privilege shellPrivilege() const override
+    {
+        _check();
+        return Privilege::Administrator;
+    }
     void setCallbacks(Callbacks callbacks) override
     {
         _check();
@@ -255,9 +260,11 @@ private slots:
                 }
             };
             device.setCallbacks(callbacks);
+            QCOMPARE(device.shellPrivilege(), SerialDevice::Privilege::Unknown);
             device.resize(123, 45);
             QVERIFY(device.open({}));
             QTRY_COMPARE(device.state(), SerialDevice::State::Open);
+            QCOMPARE(device.shellPrivilege(), SerialDevice::Privilege::Administrator);
             const QByteArray bytes("ab\0cdef", 7);
             QCOMPARE(device.write(bytes), bytes.size());
             QTRY_COMPARE(written, bytes.size());
@@ -266,6 +273,7 @@ private slots:
                 invokeMethod(probe.device, [&] { probe.device->receive(bytes); }, Qt::BlockingQueuedConnection);
             QTRY_COMPARE(received, bytes);
             device.close();
+            QCOMPARE(device.shellPrivilege(), SerialDevice::Privilege::Unknown);
         }
         QCOMPARE(probe.stream, QByteArray("ab\0cdef", 7));
         QCOMPARE(probe.columns, 123);

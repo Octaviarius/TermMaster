@@ -4835,7 +4835,8 @@ bool TerminalController::resumeConsole(const QString& id, QString* error)
 {
     const auto it = _terminals.find(id);
     if (ApplicationElevation::level() != ApplicationElevation::Level::Administrator || it == _terminals.end()
-        || it->second->type != "console" || !it->second->settings.value("transport/runAsAdministrator").toBool())
+        || it->second->type != "console" || !it->second->settings.containsOverride("transport/runAsAdministrator")
+        || !it->second->settings.value("transport/runAsAdministrator").toBool())
     {
         return fail(error, tr("The requested administrator console is no longer available."));
     }
@@ -4859,7 +4860,8 @@ void TerminalController::_setConnectionRequested(QString id, bool requested, boo
             return;
         }
 #ifdef Q_OS_WIN
-        if (terminal.type == "console" && terminal.settings.value("transport/runAsAdministrator").toBool()
+        if (terminal.type == "console" && terminal.settings.containsOverride("transport/runAsAdministrator")
+            && terminal.settings.value("transport/runAsAdministrator").toBool()
             && ApplicationElevation::level() != ApplicationElevation::Level::Administrator)
         {
             if (_relaunching)
@@ -4934,10 +4936,14 @@ void TerminalController::_attemptConnection(const QString& id)
     {
         return;
     }
-    const auto target = terminal.settings.configuration()
-                            .snapshot(type->second.schema, {"transport"})
-                            .value("transport")
-                            .toMap();
+    auto target = terminal.settings.configuration()
+                      .snapshot(type->second.schema, {"transport"})
+                      .value("transport")
+                      .toMap();
+    if (terminal.type == "console" && !terminal.settings.containsOverride("transport/runAsAdministrator"))
+    {
+        target.insert("runAsAdministrator", false);
+    }
     if (target != terminal.targetConfiguration)
     {
         const bool pending = terminal.advanced->active();

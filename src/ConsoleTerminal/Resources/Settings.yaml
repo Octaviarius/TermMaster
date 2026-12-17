@@ -81,7 +81,7 @@ content:
     runAsAdministrator:
       x-scopes: [terminal]
       title: Run as administrator
-      description: Windows only. Launch this shell through a separate UAC-approved helper; Termaster keeps its current privileges.
+      description: Windows only. The first elevated launch restarts Termaster through UAC. Applies to this console on its next start.
       type: boolean
       default: false
       x-settings-path: transport/runAsAdministrator

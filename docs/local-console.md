@@ -305,3 +305,17 @@ replacement GUI. Stop existing connections before the first elevated launch.
 Release tests checked Unicode paths, invalid IDs and rejection by a standard
 or unverified process. Real approval, cancellation, recovery and repeat launches
 require a separately authorized interactive Windows run.
+
+### TERM-53 shell identity
+
+The saved administrator choice must be local to the console. For an unchecked
+launch from an elevated process, use the standard account of the current
+Windows desktop shell in the same session and build that account's environment.
+Verify the suspended child account, session and elevation before resuming.
+Fail closed if the standard desktop identity cannot be established.
+The one-shot host remains available for standalone SDK callers. A verified
+shell status is propagated across the transport worker in hosted ABI 15.0.
+
+Release coverage includes standard ConPTY, environment validation, worker
+state transitions, simulated helper traffic and hidden parent overrides.
+UAC and cross-account launches remain outside automated acceptance.

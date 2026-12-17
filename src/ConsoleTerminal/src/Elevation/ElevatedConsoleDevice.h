@@ -19,15 +19,16 @@ public:
     using Launcher = std::function<quint32(const QString&, const QStringList&, QString*)>;
     explicit ElevatedConsoleDevice(Launcher launcher = {});
     ~ElevatedConsoleDevice() override;
-    QObject* object() override;
-    State    state() const override;
-    void     setCallbacks(Callbacks callbacks) override;
-    bool     open(const QVariantMap& configuration, QString* error = nullptr) override;
-    void     close() override;
-    qint64   write(const QByteArray& data, QString* error = nullptr) override;
-    qint64   pendingBytes() const override;
-    void     resize(int columns, int rows) override;
-    bool     autoReconnect() const override;
+    QObject*  object() override;
+    State     state() const override;
+    Privilege shellPrivilege() const override;
+    void      setCallbacks(Callbacks callbacks) override;
+    bool      open(const QVariantMap& configuration, QString* error = nullptr) override;
+    void      close() override;
+    qint64    write(const QByteArray& data, QString* error = nullptr) override;
+    qint64    pendingBytes() const override;
+    void      resize(int columns, int rows) override;
+    bool      autoReconnect() const override;
 
 private:
     Launcher      _launcher;
@@ -38,6 +39,7 @@ private:
     QByteArray    _buffer;
     QByteArray    _nonce;
     QVariantMap   _configuration;
+    Privilege     _privilege     = Privilege::Unknown;
     State         _state         = State::Closed;
     void*         _process       = nullptr;
     quint32       _pid           = 0;

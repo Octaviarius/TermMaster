@@ -23,23 +23,25 @@ public:
     ~ThreadedSerialDevice() override;
     Q_DISABLE_COPY_MOVE(ThreadedSerialDevice)
 
-    QObject* object() override;
-    State    state() const override;
-    void     setCallbacks(Callbacks callbacks) override;
-    bool     open(const QVariantMap& configuration, QString* error = nullptr) override;
-    void     close() override;
-    qint64   write(const QByteArray& data, QString* error = nullptr) override;
-    qint64   pendingBytes() const override;
-    void     discardPendingOutput() override;
-    bool     atomicWrites() const override;
-    bool     autoReconnect() const override;
-    void     resize(int columns, int rows) override;
+    QObject*  object() override;
+    State     state() const override;
+    Privilege shellPrivilege() const override;
+    void      setCallbacks(Callbacks callbacks) override;
+    bool      open(const QVariantMap& configuration, QString* error = nullptr) override;
+    void      close() override;
+    qint64    write(const QByteArray& data, QString* error = nullptr) override;
+    qint64    pendingBytes() const override;
+    void      discardPendingOutput() override;
+    bool      atomicWrites() const override;
+    bool      autoReconnect() const override;
+    void      resize(int columns, int rows) override;
 
 private:
     struct Private;
     std::unique_ptr<Private> _private;
     Callbacks                _callbacks;
     State                    _state         = State::Closed;
+    Privilege                _privilege     = Privilege::Unknown;
     bool                     _atomicWrites  = false;
     bool                     _autoReconnect = true;
 

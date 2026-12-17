@@ -144,6 +144,7 @@ private slots:
             ++exits;
         };
         device.setCallbacks(callbacks);
+        QCOMPARE(device.shellPrivilege(), SerialDevice::Privilege::Unknown);
         device.resize(101, 33);
         auto configuration = _configuration({"argument with spaces", "a\"b", "trailing\\"});
         configuration.insert("environment",
@@ -152,6 +153,9 @@ private slots:
         });
         QString error;
         QVERIFY2(device.open(configuration, &error), qPrintable(error));
+#ifdef Q_OS_WIN
+        QCOMPARE(device.shellPrivilege(), SerialDevice::Privilege::Standard);
+#endif
         QTRY_VERIFY2_WITH_TIMEOUT(_plain(received).contains("READY TERMINAL=1"),
                                   received.left(2048).toHex().constData(),
                                   10000);

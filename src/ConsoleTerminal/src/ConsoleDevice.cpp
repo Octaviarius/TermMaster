@@ -56,6 +56,158 @@ bool reject(QString* error, const QString& message)
     return false;
 }
 
+using Privilege = SerialDevice::Privilege;
+#ifdef Q_OS_WIN
+/** A launch borrows only a verified standard desktop identity when lowering rights. */
+class ShellIdentity final
+{
+public:
+    ShellIdentity() = default;
+    Q_DISABLE_COPY_MOVE(ShellIdentity)
+    ~ShellIdentity()
+    {
+        if (_token)
+        {
+            CloseHandle(_token);
+        }
+    }
+
+    bool prepare(bool administrator, QString* error)
+    {
+        if (!OpenProcessToken(GetCurrentProcess(), TOKEN_QUERY | TOKEN_DUPLICATE, &_token))
+        {
+            return reject(error, "Cannot inspect the current Windows user.");
+        }
+        const auto current = level(_token);
+        if (current == Privilege::Unknown)
+        {
+            return reject(error, "Cannot verify application privilege.");
+        }
+#ifdef TERMASTER_CONSOLE_HOST
+        // The authenticated one-shot host checks its own elevation before accepting a request.
+        administrator = current == Privilege::Administrator;
+#endif
+        _requested = administrator ? Privilege::Administrator : Privilege::Standard;
+        if (current == _requested)
+        {
+            return true;
+        }
+        if (administrator)
+        {
+            return reject(error, "Restart Termaster as administrator before opening this console.");
+        }
+
+        DWORD      pid     = 0;
+        const HWND desktop = GetShellWindow();
+        if (!desktop || !GetWindowThreadProcessId(desktop, &pid) || !pid)
+        {
+            return reject(error, "Cannot identify the Windows desktop user.");
+        }
+        HANDLE shell = OpenProcess(PROCESS_QUERY_LIMITED_INFORMATION, FALSE, pid);
+        if (!shell)
+        {
+            return reject(error, "Cannot inspect the Windows desktop process.");
+        }
+        HANDLE     standard = nullptr;
+        const bool opened   = OpenProcessToken(shell, TOKEN_QUERY | TOKEN_DUPLICATE, &standard);
+        CloseHandle(shell);
+        if (!opened)
+        {
+            return reject(error, "Cannot verify the Windows desktop user.");
+        }
+        DWORD      other    = 0;
+        const bool verified = level(standard) == Privilege::Standard && sameSession(standard, _token)
+                           && GetShellWindow() == desktop && GetWindowThreadProcessId(desktop, &other) && other == pid;
+        HANDLE     primary  = nullptr;
+        if (verified)
+        {
+            DuplicateTokenEx(standard,
+                             TOKEN_QUERY | TOKEN_DUPLICATE | TOKEN_ASSIGN_PRIMARY,
+                             nullptr,
+                             SecurityIdentification,
+                             TokenPrimary,
+                             &primary);
+        }
+        CloseHandle(standard);
+        if (!primary)
+        {
+            return reject(error, "A standard user in this Windows desktop session is required.");
+        }
+        CloseHandle(_token);
+        _token = primary;
+        _lower = true;
+        return true;
+    }
+
+    HANDLE token() const
+    {
+        return _token;
+    }
+    bool lower() const
+    {
+        return _lower;
+    }
+
+    Privilege verify(HANDLE process) const
+    {
+        HANDLE child = nullptr;
+        if (!OpenProcessToken(process, TOKEN_QUERY, &child))
+        {
+            return Privilege::Unknown;
+        }
+        const auto actual   = level(child);
+        const auto owner    = user(_token);
+        const auto launched = user(child);
+        const bool same     = !owner.isEmpty() && !launched.isEmpty() && sameSession(_token, child)
+                           && EqualSid(reinterpret_cast<const TOKEN_USER*>(owner.constData())->User.Sid,
+                                       reinterpret_cast<const TOKEN_USER*>(launched.constData())->User.Sid);
+        CloseHandle(child);
+        return same && actual == _requested ? actual : Privilege::Unknown;
+    }
+
+    static Privilege level(HANDLE token)
+    {
+        TOKEN_ELEVATION info {};
+        DWORD           size = 0;
+        if (!GetTokenInformation(token, TokenElevation, &info, sizeof(info), &size))
+        {
+            return Privilege::Unknown;
+        }
+        return info.TokenIsElevated ? Privilege::Administrator : Privilege::Standard;
+    }
+
+private:
+    HANDLE    _token     = nullptr;
+    bool      _lower     = false;
+    Privilege _requested = Privilege::Unknown;
+
+    static bool sameSession(HANDLE a, HANDLE b)
+    {
+        DWORD left  = 0;
+        DWORD right = 0;
+        DWORD size  = 0;
+        return GetTokenInformation(a, TokenSessionId, &left, sizeof(left), &size)
+            && GetTokenInformation(b, TokenSessionId, &right, sizeof(right), &size) && left == right;
+    }
+
+    static QByteArray user(HANDLE token)
+    {
+        DWORD size = 0;
+        GetTokenInformation(token, TokenUser, nullptr, 0, &size);
+        if (!size || size > 4096)
+        {
+            return {};
+        }
+        QByteArray result(size, Qt::Uninitialized);
+        if (!GetTokenInformation(token, TokenUser, result.data(), size, &size))
+        {
+            return {};
+        }
+        return result;
+    }
+};
+#endif
+
 QString resolveProgram(const QString& program, const QProcessEnvironment& environment)
 {
     if (program.contains('/') || program.contains('\\'))
@@ -168,13 +320,14 @@ struct ConsoleDevice::Native
     std::thread             writer;
     std::thread             waiter;
 #ifdef Q_OS_WIN
-    HPCON  console         = nullptr;
-    HANDLE inputPipe       = INVALID_HANDLE_VALUE;
-    HANDLE outputPipe      = INVALID_HANDLE_VALUE;
-    HANDLE process         = nullptr;
-    HANDLE resizeRequested = nullptr;
-    HANDLE primaryThread   = nullptr;
-    HANDLE job             = nullptr;
+    Privilege privilege       = Privilege::Unknown;
+    HPCON     console         = nullptr;
+    HANDLE    inputPipe       = INVALID_HANDLE_VALUE;
+    HANDLE    outputPipe      = INVALID_HANDLE_VALUE;
+    HANDLE    process         = nullptr;
+    HANDLE    resizeRequested = nullptr;
+    HANDLE    primaryThread   = nullptr;
+    HANDLE    job             = nullptr;
 #else
     int   master = -1;
     pid_t pid    = -1;
@@ -312,13 +465,17 @@ struct ConsoleDevice::Native
 #endif
     }
 
-    bool start(QString                    program,
-               QStringList                arguments,
-               const QString&             directory,
-               const QProcessEnvironment& environment,
-               int                        columns,
-               int                        rows,
-               QString*                   error)
+    bool start(
+#ifdef Q_OS_WIN
+        const ShellIdentity& identity,
+#endif
+        QString                    program,
+        QStringList                arguments,
+        const QString&             directory,
+        const QProcessEnvironment& environment,
+        int                        columns,
+        int                        rows,
+        QString*                   error)
     {
 #ifdef Q_OS_WIN
         QString    batchCommand;
@@ -457,17 +614,28 @@ struct ConsoleDevice::Native
             DeleteProcThreadAttributeList(attributes);
             return reject(error, message);
         }
-        const bool created       = CreateProcessW(reinterpret_cast<LPCWSTR>(program.utf16()),
-                                                  commandBuffer.data(),
-                                                  nullptr,
-                                                  nullptr,
-                                                  FALSE,
-                                                  EXTENDED_STARTUPINFO_PRESENT | CREATE_UNICODE_ENVIRONMENT
-                                                      | CREATE_SUSPENDED,
-                                                  environmentBlock.data(),
-                                                  directory.isEmpty() ? nullptr : workingDirectory.c_str(),
-                                                  &startup.StartupInfo,
-                                                  &information);
+        const bool created       = identity.lower() ?
+                                       CreateProcessWithTokenW(identity.token(),
+                                                               0,
+                                                               reinterpret_cast<LPCWSTR>(program.utf16()),
+                                                               commandBuffer.data(),
+                                                               EXTENDED_STARTUPINFO_PRESENT | CREATE_UNICODE_ENVIRONMENT
+                                                                   | CREATE_SUSPENDED,
+                                                               environmentBlock.data(),
+                                                               directory.isEmpty() ? nullptr : workingDirectory.c_str(),
+                                                               &startup.StartupInfo,
+                                                               &information) :
+                                       CreateProcessW(reinterpret_cast<LPCWSTR>(program.utf16()),
+                                                      commandBuffer.data(),
+                                                      nullptr,
+                                                      nullptr,
+                                                      FALSE,
+                                                      EXTENDED_STARTUPINFO_PRESENT | CREATE_UNICODE_ENVIRONMENT
+                                                          | CREATE_SUSPENDED,
+                                                      environmentBlock.data(),
+                                                      directory.isEmpty() ? nullptr : workingDirectory.c_str(),
+                                                      &startup.StartupInfo,
+                                                      &information);
         const auto creationError = GetLastError();
         DeleteProcThreadAttributeList(attributes);
         if (!created)
@@ -482,6 +650,13 @@ struct ConsoleDevice::Native
             TerminateProcess(process, 1);
             CloseHandle(std::exchange(primaryThread, nullptr));
             return reject(error, message);
+        }
+        privilege = identity.verify(process);
+        if (privilege == Privilege::Unknown)
+        {
+            TerminateJobObject(job, 1);
+            CloseHandle(std::exchange(primaryThread, nullptr));
+            return reject(error, "Shell identity or privilege did not match the request.");
         }
         // The reader starts before the child and remains independent while ConPTY closes.
         reader             = std::thread([this] {
@@ -798,6 +973,20 @@ SerialDevice::State ConsoleDevice::state() const
 {
     return _elevated ? _elevated->state() : _state;
 }
+SerialDevice::Privilege ConsoleDevice::shellPrivilege() const
+{
+#ifdef Q_OS_WIN
+    if (_elevated)
+    {
+        return _elevated->shellPrivilege();
+    }
+    if (_state == State::Open && _native)
+    {
+        return _native->privilege;
+    }
+#endif
+    return Privilege::Unknown;
+}
 void ConsoleDevice::setCallbacks(Callbacks callbacks)
 {
     _callbacks = std::move(callbacks);
@@ -882,20 +1071,44 @@ bool ConsoleDevice::open(const QVariantMap& configuration, QString* error)
     {
         return reject(error, message);
     }
-    _readPaused = false;
-    if (configuration.value("runAsAdministrator", false).toBool())
+    _readPaused              = false;
+    const bool administrator = configuration.value("runAsAdministrator", false).toBool();
+#ifdef Q_OS_WIN
+    ShellIdentity identity;
+#if !defined(TERMASTER_CONSOLE_HOST)
+    // Standalone SDK consumers can still use the one-shot helper. The application
+    // relaunches before calling the backend on an administrator request.
+    if (administrator)
     {
-#if defined(Q_OS_WIN) && !defined(TERMASTER_CONSOLE_HOST)
-        auto elevated = std::make_shared<ElevatedConsoleDevice>();
-        elevated->setCallbacks(_callbacks);
-        elevated->resize(_columns, _rows);
-        _elevated = std::move(elevated);
-        return _elevated->open(configuration, error);
-#else
-        return reject(error, "Administrator consoles are supported only by the Windows application");
+        HANDLE current = nullptr;
+        if (!OpenProcessToken(GetCurrentProcess(), TOKEN_QUERY, &current))
+        {
+            return reject(error, "Cannot verify host privilege.");
+        }
+        const auto level = ShellIdentity::level(current);
+        CloseHandle(current);
+        if (level == Privilege::Standard)
+        {
+            auto elevated = std::make_shared<ElevatedConsoleDevice>();
+            elevated->setCallbacks(_callbacks);
+            elevated->resize(_columns, _rows);
+            _elevated = std::move(elevated);
+            return _elevated->open(configuration, error);
+        }
+    }
 #endif
+    if (!identity.prepare(administrator, error))
+    {
+        return false;
+    }
+    auto environment = ConsoleEnvironment::environmentForToken(&message, identity.token());
+#else
+    if (administrator)
+    {
+        return reject(error, "Administrator consoles are supported only by the Windows application");
     }
     auto environment = ConsoleEnvironment::userEnvironment(&message);
+#endif
     if (!message.isEmpty())
     {
         return reject(error, message);
@@ -932,13 +1145,17 @@ bool ConsoleDevice::open(const QVariantMap& configuration, QString* error)
     bool started = false;
     try
     {
-        started = native->start(program,
-                                configuration.value("arguments").toStringList(),
-                                directory,
-                                environment,
-                                _columns,
-                                _rows,
-                                &message);
+        started = native->start(
+#ifdef Q_OS_WIN
+            identity,
+#endif
+            program,
+            configuration.value("arguments").toStringList(),
+            directory,
+            environment,
+            _columns,
+            _rows,
+            &message);
     }
     catch (const std::exception&)
     {
