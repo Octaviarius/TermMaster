@@ -4521,14 +4521,14 @@ content:
         QVERIFY2(_app.createTerminal("console",
                                      {
                                          {"transport",
-                                          QVariantMap {{"program", "sh"},
+                                          QVariantMap {{"program", R"(C:\Tools Suite/shell/cmd.exe)"},
                                                        {"arguments", QStringList {"private-argument"}},
                                                        {"environment", QVariantMap {{"TOKEN", "private-token"}}}}}
         },
                                      "Saved console",
                                      &error),
                  qPrintable(error));
-        QCOMPARE(_tabCaption(tabs, 2), "Fixture console\nsh");
+        QCOMPARE(_tabCaption(tabs, 2), "Fixture console\ncmd.exe");
         const auto serialGlyph  = _tabType(tabs, 1)->icon().pixmap(16, 16).toImage();
         const auto consoleGlyph = _tabType(tabs, 2)->icon().pixmap(16, 16).toImage();
         QVERIFY(!serialGlyph.isNull());
@@ -4536,10 +4536,14 @@ content:
         QVERIFY(serialGlyph != socketGlyph);
         QVERIFY(consoleGlyph != socketGlyph);
         QVERIFY(consoleGlyph != serialGlyph);
+        QVERIFY(QTextDocumentFragment::fromHtml(tabs->tabToolTip(2))
+                    .toPlainText()
+                    .contains(R"(C:\Tools Suite/shell/cmd.exe)"));
+        QVERIFY(tabs->tabBar()->accessibleTabName(2).contains(R"(C:\Tools Suite/shell/cmd.exe)"));
         QVERIFY(!tabs->tabToolTip(2).contains("private-"));
         QVERIFY(!tabs->tabBar()->accessibleTabName(2).contains("private-"));
         tabs->tabBar()->moveTab(2, 0);
-        QCOMPARE(_tabCaption(tabs, tabs->currentIndex()), "Fixture console\nsh");
+        QCOMPARE(_tabCaption(tabs, tabs->currentIndex()), "Fixture console\ncmd.exe");
         QCOMPARE(_tabType(tabs, 0)->icon().pixmap(16, 16).toImage(), consoleGlyph);
         QCOMPARE(_tabType(tabs, 1)->icon().pixmap(16, 16).toImage(), socketGlyph);
         _app.mainWindow().activateWindow();

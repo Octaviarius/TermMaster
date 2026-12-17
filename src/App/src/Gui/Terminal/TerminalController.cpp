@@ -3952,7 +3952,9 @@ void TerminalController::_changed(const QString& id)
     const auto         effective = terminal.settings.configuration().snapshot(_types.at(terminal.type).schema);
     const auto         parameter = _mainParameter(terminal, effective.value("transport").toMap());
     const QFontMetrics metrics(tabs.tabBar()->font());
-    const auto  detail   = metrics.elidedText(parameter.simplified(), Qt::ElideMiddle, 32 * metrics.averageCharWidth());
+    const auto         caption = terminal.type == "console" ? QString(parameter).replace('\\', '/').section('/', -1) :
+                                                              parameter;
+    const auto  detail   = metrics.elidedText(caption.simplified(), Qt::ElideMiddle, 32 * metrics.averageCharWidth());
     const auto  typeIcon = terminal.type == "serial" ? "cable" :
                            terminal.type == "socket" ? "network" :
                                                        "square-terminal";

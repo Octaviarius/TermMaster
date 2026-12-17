@@ -1257,7 +1257,7 @@ page and survive provider changes without losing unrelated drafts or settings.
   Verify approval, repeat launch, mixed privileges, session recovery and
   shield transitions on a Windows desktop with explicit opt-in.
 - [ ] Verify refusal and approval by a different Windows administrator.
-- [ ] **UI-56 Shorten local console tab details** (P1)
+- [x] **UI-56 Shorten local console tab details** (P1)
   Keep the configured path in the tooltip and show only the executable filename.
 
 
