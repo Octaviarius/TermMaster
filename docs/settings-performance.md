@@ -488,3 +488,193 @@ scrollbar thumbs (40, 88, 82 and 46 pixels respectively). Field positions,
 text and preview pixels matched. The comparison used software scale factors
 on one Windows desktop. Native form tests also verified keyboard traversal,
 font inventory invalidation and inherited control geometry.
+
+## PERF-52 registered settings
+
+Windows 11 x64, MSVC 2022 Release, Qt 6.12 Windows, scale 1, 1100 × 760.
+Run SettingsProfile with the [SET-42 fixture](settings-baseline.md#navigation-measurements).
+Alternate bundled and extended processes, reversing the order on odd
+offsets. Use offsets 0 through 3 with four cycles and --navigation-only.
+The extended folder also contains MonitoringPlugin.dll. Only those runs
+set TERMASTER_PROFILE_MONITOR=1. The probe checks the Monitoring page in
+Workspace and Terminal and its absence elsewhere. All 1,184 original
+operations per configuration matched by scope, round and action. The prior
+SET-42 sample is historical. The two current configurations are paired.
+
+Display and terminal select Font & Colors, serial and connection select
+Serial Port, appearance selects Toolbars, and logging and shortcuts retain
+their own pages. Split pages change the amount of work. First open means
+round zero per process. Page and repeat are separate passes per window.
+Times are milliseconds through the first paint. Each latency cell gives
+median / nearest-rank p95. Split cells give median synchronous handler +
+median remainder through paint. Those two medians need not sum to the
+median total. Samples within each process are correlated.
+
+| Window | Operation | N each | SET-42 | Bundled | Split | Monitoring | Split |
+| --- | --- | ---: | --- | --- | --- | --- | --- |
+| Application | First | 4 | 36.19 / 48.47 | 31.96 / 43.62 | 22.08 + 10.24 | 30.48 / 40.66 | 21.13 + 9.42 |
+| Application | Reopen | 12 | 32.12 / 38.00 | 28.22 / 32.90 | 21.27 + 7.69 | 28.22 / 31.84 | 21.15 + 7.33 |
+| Application | Page | 80 | 9.04 / 13.26 | 6.37 / 8.63 | 3.09 + 3.42 | 6.50 / 8.10 | 3.14 + 3.39 |
+| Application | Repeat | 80 | 4.56 / 5.85 | 2.98 / 4.47 | 0.29 + 2.64 | 2.98 / 4.34 | 0.29 + 2.67 |
+| Application | Type | 128 | 2.55 / 4.25 | 2.01 / 3.51 | 0.34 + 1.63 | 1.92 / 3.49 | 0.35 + 1.57 |
+| Application | Clear font | 16 | 4.15 / 4.72 | 2.03 / 3.57 | 0.26 + 1.78 | 2.16 / 3.84 | 0.25 + 1.91 |
+| Application | Clear baud | 16 | 1.74 / 2.30 | 3.62 / 5.83 | 0.34 + 3.29 | 3.64 / 7.79 | 0.34 + 3.23 |
+| Application | Paste font | 16 | 3.52 / 4.02 | 2.98 / 4.32 | 0.52 + 2.40 | 3.00 / 4.11 | 0.51 + 2.47 |
+| Application | No matches | 16 | 1.08 / 1.54 | 1.01 / 2.95 | 0.31 + 0.68 | 0.94 / 1.35 | 0.29 + 0.63 |
+| Workspace | First | 4 | 33.00 / 49.90 | 29.53 / 43.98 | 20.92 + 8.61 | 29.48 / 53.58 | 21.63 + 8.20 |
+| Workspace | Reopen | 12 | 30.86 / 39.29 | 28.55 / 36.47 | 21.25 + 7.99 | 29.61 / 44.23 | 21.74 + 7.62 |
+| Workspace | Page | 32 | 7.36 / 10.24 | 6.23 / 8.91 | 2.13 + 3.34 | 5.87 / 10.09 | 2.08 + 3.50 |
+| Workspace | Repeat | 32 | 3.85 / 4.80 | 3.20 / 4.00 | 0.26 + 2.94 | 3.15 / 5.35 | 0.25 + 2.88 |
+| Workspace | Type | 128 | 1.48 / 4.01 | 1.21 / 3.25 | 0.27 + 0.91 | 1.25 / 3.21 | 0.29 + 0.95 |
+| Workspace | Clear font | 16 | 4.32 / 5.04 | 1.70 / 2.23 | 0.23 + 1.46 | 1.88 / 3.18 | 0.24 + 1.65 |
+| Workspace | Clear baud | 16 | 1.69 / 2.63 | 3.69 / 4.52 | 0.38 + 3.34 | 4.00 / 4.39 | 0.37 + 3.63 |
+| Workspace | Paste font | 16 | 3.45 / 4.34 | 2.92 / 5.14 | 0.49 + 2.41 | 3.00 / 4.29 | 0.52 + 2.47 |
+| Workspace | No matches | 16 | 1.00 / 1.58 | 1.01 / 3.57 | 0.27 + 0.69 | 1.04 / 1.55 | 0.30 + 0.72 |
+| Session | First | 4 | 32.44 / 47.34 | 29.74 / 44.53 | 21.72 + 8.18 | 34.91 / 44.62 | 25.66 + 9.00 |
+| Session | Reopen | 12 | 31.51 / 38.55 | 28.78 / 38.06 | 21.64 + 7.46 | 29.32 / 31.09 | 21.95 + 7.30 |
+| Session | Page | 32 | 7.37 / 10.28 | 5.20 / 7.09 | 1.77 + 2.54 | 4.42 / 7.51 | 1.85 + 2.61 |
+| Session | Repeat | 32 | 3.73 / 4.42 | 2.47 / 4.02 | 0.23 + 2.23 | 2.48 / 3.00 | 0.24 + 2.22 |
+| Session | Type | 128 | 1.44 / 3.86 | 1.19 / 2.58 | 0.28 + 0.91 | 1.14 / 2.87 | 0.28 + 0.89 |
+| Session | Clear font | 16 | 4.14 / 4.93 | 1.49 / 3.00 | 0.23 + 1.25 | 1.43 / 1.61 | 0.22 + 1.19 |
+| Session | Clear baud | 16 | 1.55 / 2.07 | 3.13 / 3.60 | 0.34 + 2.79 | 3.15 / 4.12 | 0.33 + 2.80 |
+| Session | Paste font | 16 | 3.23 / 3.85 | 2.88 / 4.27 | 0.48 + 2.39 | 3.05 / 5.00 | 0.50 + 2.54 |
+| Session | No matches | 16 | 0.94 / 1.64 | 0.92 / 3.10 | 0.26 + 0.66 | 1.07 / 1.95 | 0.29 + 0.77 |
+| Terminal | First | 4 | 38.00 / 50.98 | 35.04 / 46.09 | 24.80 + 10.31 | 37.95 / 46.72 | 27.41 + 11.11 |
+| Terminal | Reopen | 12 | 30.12 / 35.98 | 29.35 / 46.94 | 20.80 + 8.44 | 29.64 / 46.04 | 20.64 + 9.10 |
+| Terminal | Page | 32 | 11.34 / 15.06 | 5.58 / 9.55 | 1.64 + 4.05 | 5.71 / 11.82 | 1.56 + 3.97 |
+| Terminal | Repeat | 32 | 3.81 / 4.29 | 2.81 / 3.89 | 0.28 + 2.54 | 2.86 / 3.85 | 0.28 + 2.62 |
+| Terminal | Type | 128 | 2.01 / 4.21 | 1.86 / 3.23 | 0.31 + 1.49 | 1.78 / 3.16 | 0.30 + 1.44 |
+| Terminal | Clear font | 16 | 3.89 / 4.61 | 1.64 / 2.09 | 0.28 + 1.35 | 1.58 / 2.06 | 0.25 + 1.31 |
+| Terminal | Clear baud | 16 | 1.55 / 2.13 | 4.58 / 5.83 | 0.74 + 3.73 | 4.75 / 5.85 | 0.84 + 4.00 |
+| Terminal | Paste font | 16 | 2.95 / 3.54 | 3.04 / 5.06 | 0.53 + 2.53 | 2.97 / 3.51 | 0.54 + 2.43 |
+| Terminal | No matches | 16 | 1.16 / 1.92 | 0.95 / 3.14 | 0.28 + 0.67 | 0.96 / 3.81 | 0.27 + 0.66 |
+
+Across the four offsets, first Application open ranged from 29.84 to
+43.62 ms bundled and 29.26 to 40.66 ms with Monitoring. The slowest
+initial page steps were 13.61 ms for Logging and 15.82 ms for Terminal
+Font & Colors in the bundled runs. With Monitoring they were 9.31 and
+14.60 ms for Application and Terminal Font & Colors. Some page p95 values
+exceed 8 ms. The acceptance target is per-scope median latency.
+
+### Additional operations
+
+After the original navigation sequence the probe clears search and
+visits Screen and Input in every scope, Lineflow in Terminal and
+Monitoring where applicable. These operations are excluded from the
+original page samples. Each cell covers 16 visits.
+
+| Window | Page | Bundled first | Bundled repeat | Monitoring first | Monitoring repeat |
+| --- | --- | --- | --- | --- | --- |
+| Application | terminal.input | 3.26 / 3.65 | 1.78 / 3.08 | 2.98 / 3.79 | 1.71 / 2.63 |
+| Application | terminal.screen | 3.95 / 5.17 | 1.83 / 2.80 | 3.81 / 5.09 | 1.75 / 3.57 |
+| Workspace | acme.monitor.capture | — | — | 1.96 / 2.66 | 1.34 / 2.25 |
+| Workspace | terminal.input | 2.98 / 3.79 | 1.64 / 2.33 | 3.12 / 12.77 | 1.68 / 2.27 |
+| Workspace | terminal.screen | 3.71 / 4.59 | 1.74 / 3.32 | 3.72 / 5.02 | 1.76 / 3.96 |
+| Session | terminal.input | 3.16 / 3.94 | 1.62 / 1.88 | 3.09 / 4.06 | 1.70 / 2.81 |
+| Session | terminal.screen | 3.83 / 8.64 | 1.67 / 2.56 | 3.87 / 4.86 | 1.75 / 2.08 |
+| Terminal | acme.monitor.capture | — | — | 2.00 / 2.77 | 1.29 / 3.14 |
+| Terminal | processing.lineflow | 4.49 / 5.86 | 1.38 / 1.56 | 4.36 / 4.90 | 1.34 / 3.01 |
+| Terminal | terminal.input | 3.03 / 4.30 | 1.74 / 4.52 | 3.11 / 3.86 | 1.71 / 2.42 |
+| Terminal | terminal.screen | 3.55 / 4.21 | 1.73 / 2.41 | 3.53 / 5.03 | 1.83 / 2.95 |
+
+A separate bundled process ran one full cycle at offset zero. The probe
+now waits for a visible popup paint instead of counting an earlier dialog
+paint during the native animation. The SET-42 popup had no usable sample.
+The following single observations are diagnostic only. Settled time also
+includes queued event delivery and completion of asynchronous font filtering.
+
+| Operation | Handler | Total | Settled |
+| --- | ---: | ---: | ---: |
+| unvisited | 2.93 | 6.47 | 6.63 |
+| firstPopup | 15.20 | 174.00 | 179.51 |
+| secondPopup | 5.57 | 162.09 | 168.39 |
+| filter1 | 0.99 | 1.40 | 7.58 |
+| filter2 | 0.47 | 0.86 | 0.88 |
+| filter0 | 0.36 | 0.73 | 0.84 |
+| edit | 1.06 | 4.63 | 5.02 |
+| reset | 0.65 | 3.18 | 3.31 |
+| apply | 2.21 | 4.52 | 5.07 |
+| close | 7.58 | 7.58 | 13.59 |
+| variant/console | 5.94 | 8.65 | 9.35 |
+| variant/socket | 1.02 | 2.70 | 2.76 |
+| variant/serial | 0.88 | 2.49 | 2.55 |
+| cancel | 4.52 | 4.52 | 7.97 |
+| branch/varint | 0.95 | 2.23 | 2.59 |
+| branch/fixed | 0.22 | 1.14 | 2.16 |
+
+### SET-41 target check
+
+Six additional pairs used four complete cycles per process, offset zero,
+with bundled and Monitoring order reversed on odd runs. The first
+Application open is cold within each process. The operating system caches
+remain warm. Compare the 25 [targets](settings-gui-performance.md#8-acceptance-and-reporting)
+by scope, including the return to the initial page on each pass.
+
+| Window | Operation | N each | Goal p50 | Bundled p50 / p95 | Monitoring p50 / p95 |
+| --- | --- | ---: | ---: | --- | --- |
+| Application | First | 6 | < 100 | 44.31 / 44.81 | 46.31 / 50.52 |
+| Application | Reopen | 18 | < 50 | 29.28 / 32.05 | 29.12 / 31.70 |
+| Application | Page | 120 | < 8 | 6.55 / 9.19 | 6.55 / 8.75 |
+| Application | Repeat | 120 | < 8 | 3.00 / 4.86 | 3.08 / 4.50 |
+| Application | Type | 192 | < 3 | 2.05 / 3.79 | 2.14 / 3.37 |
+| Application | Clear font | 24 | < 8 | 1.94 / 2.36 | 1.89 / 2.39 |
+| Application | Clear baud | 24 | < 8 | 3.60 / 4.35 | 3.72 / 4.72 |
+| Workspace | Reopen | 18 | < 70 | 29.88 / 33.52 | 29.69 / 32.57 |
+| Workspace | Page | 48 | < 8 | 5.50 / 8.83 | 5.36 / 8.44 |
+| Workspace | Repeat | 48 | < 8 | 3.12 / 4.33 | 3.26 / 3.95 |
+| Workspace | Type | 192 | < 3 | 1.18 / 3.23 | 1.12 / 3.19 |
+| Workspace | Clear font | 24 | < 8 | 1.71 / 2.87 | 1.89 / 2.34 |
+| Workspace | Clear baud | 24 | < 8 | 3.60 / 4.37 | 3.90 / 4.29 |
+| Session | Reopen | 18 | < 70 | 29.23 / 42.15 | 29.07 / 41.39 |
+| Session | Page | 48 | < 8 | 4.89 / 7.40 | 4.65 / 7.47 |
+| Session | Repeat | 48 | < 8 | 2.54 / 3.59 | 2.66 / 3.46 |
+| Session | Type | 192 | < 3 | 1.12 / 2.88 | 1.17 / 2.53 |
+| Session | Clear font | 24 | < 8 | 1.39 / 1.89 | 1.44 / 2.34 |
+| Session | Clear baud | 24 | < 8 | 3.18 / 3.83 | 3.33 / 4.65 |
+| Terminal | Reopen | 18 | < 70 | 31.80 / 40.24 | 33.74 / 40.71 |
+| Terminal | Page | 48 | < 8 | 6.18 / 10.84 | 6.94 / 12.41 |
+| Terminal | Repeat | 48 | < 8 | 2.89 / 3.71 | 3.01 / 4.10 |
+| Terminal | Type | 192 | < 3 | 1.86 / 3.41 | 1.78 / 3.32 |
+| Terminal | Clear font | 24 | < 8 | 1.58 / 1.95 | 1.58 / 2.25 |
+| Terminal | Clear baud | 24 | < 8 | 4.25 / 5.60 | 4.61 / 5.36 |
+
+| Full probe | Bundled p50 / p95 | Monitoring p50 / p95 | Bundled settled p50 | Monitoring settled p50 |
+| --- | --- | --- | ---: | ---: |
+| unvisited | 6.61 / 7.27 | 6.47 / 7.58 | 6.82 | 6.64 |
+| firstPopup | 173.86 / 175.05 | 172.82 / 175.44 | 179.38 | 177.71 |
+| secondPopup | 162.55 / 164.26 | 164.06 / 165.03 | 167.74 | 168.31 |
+| filter1 | 1.59 / 1.73 | 1.64 / 2.96 | 9.66 | 8.82 |
+| filter2 | 0.91 / 1.05 | 0.94 / 1.41 | 0.97 | 0.97 |
+| filter0 | 0.81 / 0.97 | 0.81 / 0.95 | 0.83 | 0.85 |
+| edit | 3.91 / 4.28 | 3.95 / 4.44 | 4.03 | 4.05 |
+| reset | 2.00 / 2.35 | 2.25 / 2.47 | 2.19 | 2.41 |
+| apply | 5.21 / 5.43 | 4.81 / 4.99 | 5.78 | 5.46 |
+| close | 5.60 / 6.90 | 5.65 / 6.78 | 11.40 | 11.82 |
+| variant/console | 8.69 / 9.77 | 7.83 / 9.15 | 9.01 | 7.95 |
+| variant/socket | 2.50 / 4.03 | 2.78 / 3.19 | 2.56 | 2.87 |
+| variant/serial | 2.77 / 2.95 | 3.28 / 3.83 | 2.85 | 3.36 |
+| cancel | 5.25 / 6.28 | 5.55 / 7.24 | 8.28 | 8.80 |
+| branch/varint | 2.17 / 2.60 | 1.94 / 3.22 | 2.83 | 2.40 |
+| branch/fixed | 0.98 / 1.47 | 1.08 / 1.24 | 2.17 | 2.26 |
+
+The 25 scoped median targets passed in both configurations. First
+Application open ranged from 42.86 to 44.81 ms bundled and 43.26 to
+50.52 ms with Monitoring. The prior 8.64 ms Application page result fell
+to 6.55 ms in both configurations. The table compares corresponding
+actions on the new split pages. It cannot isolate the effect of any
+single optimization. Native combo animation is included in popup timing.
+
+### Regression checks
+
+The configured Release suite passed 75 of 75 targets. Affected Debug
+tests passed 27 of 27, including application integration, registered
+settings, schemas, form controls, transport plugins, console lifecycle,
+processor properties and Lineflow. Debug used the Qt kit platform plugin
+directory. Individual QtTest skips numbered 16 in Release and 13 in Debug.
+These included opt-in screenshots, native drag, desktop launch, large
+catalog timing, an independent SDK consumer and unavailable symlink
+creation. Debug also lacked the optional disabled-plugin help fixture.
+The desktop helper ran separately on Windows. See the [native layout
+checks](settings-layout.md#dialog-integration) and [interactive console
+checks](local-console.md#interactive-windows-verification). No serial
+hardware or external endpoint was used.
