@@ -20,6 +20,22 @@ set_tests_properties(IconTests PROPERTIES
     ENVIRONMENT "QT_QPA_PLATFORM=offscreen;QT_FORCE_STDERR_LOGGING=1"
 )
 
+qt_add_executable(RegisteredSettingsTests
+    RegisteredSettingsTests.cpp
+)
+target_compile_features(RegisteredSettingsTests PRIVATE cxx_std_20)
+target_link_libraries(RegisteredSettingsTests PRIVATE
+    App
+    Qt6::Test
+)
+target_include_directories(RegisteredSettingsTests PRIVATE
+    "${CMAKE_SOURCE_DIR}/src/App/src"
+)
+add_test(NAME RegisteredSettingsTests COMMAND RegisteredSettingsTests)
+set_tests_properties(RegisteredSettingsTests PROPERTIES
+    ENVIRONMENT "QT_QPA_PLATFORM=offscreen;QT_FORCE_STDERR_LOGGING=1"
+)
+
 qt_add_executable(AppTests
     AppTests.cpp
 )

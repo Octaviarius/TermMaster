@@ -5,6 +5,7 @@
 #include <Termaster/Core/Help/HelpSource.h>
 #include <Termaster/Core/Settings.h>
 #include <Termaster/Core/SettingsOverlay.h>
+#include <Termaster/Core/SettingsRegistry.h>
 #include <functional>
 #include <memory>
 #include <variant>
@@ -28,8 +29,11 @@ class SettingsDialog final : public QDialog
 {
     Q_OBJECT
 public:
+    using Target = std::variant<Settings::Node, SettingsOverlay>;
+    using Bind   = std::function<Target(const SettingsRegistry::Binding&)>;
     SettingsDialog(SettingsWidgetRegistry& registry, std::function<bool(QString*)> persist, QWidget* parent = nullptr);
     ~SettingsDialog() override;
+    void setTree(const SettingsRegistry::Tree& tree, const Bind& bind);
     void addPage(const QString&                        id,
                  const QString&                        category,
                  const QString&                        title,
@@ -62,7 +66,6 @@ public:
     Q_SIGNAL void      helpRequested();
 
 private:
-    using Target = std::variant<Settings::Node, SettingsOverlay>;
     struct Variant
     {
         QString                               choice;
@@ -96,7 +99,8 @@ private:
     enum Role
     {
         PageIdRole = Qt::UserRole + 1,
-        SearchRole
+        SearchRole,
+        CategoryIdRole
     };
 
     SettingsWidgetRegistry&       _registry;
@@ -118,11 +122,13 @@ private:
                                   const QString&                               category,
                                   const QString&                               title,
                                   const std::shared_ptr<const SettingsSchema>& schema) const;
-    void               _addPage(const QString& id,
-                                const QString& category,
-                                const QString& title,
-                                const QString& description,
-                                Variant        variant);
+    void               _addPage(const QString&                    id,
+                                const QString&                    category,
+                                const QString&                    title,
+                                const QString&                    description,
+                                Variant                           variant,
+                                const SettingsRegistry::Category* section    = nullptr,
+                                const SettingsRegistry::Page*     navigation = nullptr);
     void               _indexPage(Page& page);
     SettingsFormModel* _ensureModel(Page& page);
     bool               _materialize(Page& page);

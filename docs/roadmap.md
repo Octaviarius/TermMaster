@@ -1170,7 +1170,7 @@ without modifying their descriptors or registering a terminal type.
 
 ### Phase 3. Compose and edit settings in the dialog
 
-- [ ] **UI-53 Build navigation and search from the resolved tree** (P0)
+- [x] **UI-53 Build navigation and search from the resolved tree** (P0)
   Bind SettingsDialog to stable category and page IDs, explicit icons and the
   selected target. Keep selection across refreshes and fall back when a page
   disappears. Search eligible metadata before constructing forms. Test duplicate

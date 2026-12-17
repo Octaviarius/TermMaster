@@ -465,3 +465,12 @@ page and remain stable across translations.
   serial provider, then remove each provider independently. Check icon fallback,
   duplicate IDs, title changes, disabled plugins and retained settings.
   Compare light and dark rendering at normal and fractional scale.
+
+## Dialog integration
+
+UI-53 provides SettingsDialog::setTree with a target resolver. Registration
+indexes the projected terms and creates forms on demand. A native Windows
+fixture verified two same-title categories, keyboard selection, filtering,
+empty results and selection restoration. The offscreen Qt platform on the
+reference host lacks normal font rendering. Use the Windows platform for
+visual comparison.
