@@ -519,3 +519,8 @@ FLOW-51 uses a disconnected processing panel. Use changes transfers edited
 properties to the enclosing draft. Bypass retains the diagram and Inplace data.
 Only dialog persistence calls the terminal processing transaction. Its file
 commit remains independent of a subsequent transport transition.
+
+FLOW-52 exposes the existing Lineflow catalog editor and a workspace favorites
+checklist. The favorites draft preserves unavailable IDs and explicit empty
+lists. Apply rejects concurrent edits and delegates to ProcessorFavorites.
+The catalog action has no draft mutation or delete operation.

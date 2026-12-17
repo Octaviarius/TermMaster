@@ -1,0 +1,16 @@
+version: 1
+type: termaster.settings-schema
+description: Workspace processor catalog
+content:
+  title: Processors
+  type: object
+  x-page: {id: processing.processors, category: processing, icon: blocks, order: 20, scopes: [workspace]}
+  x-groups: [{id: catalog, title: Workspace processor catalog}]
+  required: [catalog]
+  properties:
+    catalog:
+      title: Processor definitions
+      type: boolean
+      default: true
+      x-group: catalog
+      x-widget: processorCatalog

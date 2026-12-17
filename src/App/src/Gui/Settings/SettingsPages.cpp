@@ -168,6 +168,8 @@ void SettingsPages::install(SettingsRegistry& registry)
     add("Shortcuts", "settings");
     add("Logging", "settings/logging");
     add("Plugins", "actions");
+    add("Processors", "actions");
+    add("ProcessorFavorites", "favorites");
     add("Lineflow", "pipeline");
 
     const auto         terminal = SettingsSchema::parseValue(resource("TerminalAppearance")).toMap();
