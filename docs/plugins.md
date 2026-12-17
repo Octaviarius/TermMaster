@@ -472,3 +472,13 @@ SerialPluginTests, SocketPluginTests and ConsolePluginTests derive failure
 positions from live registrations and retry after each injected failure.
 They also cover a failed rollback followed by successful removal. All three
 suites and PluginIntegrationTests passed without opening hardware.
+
+## Settings registration
+
+During startup a hosted plugin can call `registerSettingsLayout(yaml)` and
+`registerSettingsSchema(yaml, binding)`. The host parses an owned copy.
+The optional binding is a relative node within `plugins/<id>` on each
+applicable target. Only App can declare windows. Invalid paths and duplicate
+writes fail registration. A failed startup or complete shutdown withdraws
+the owner's declarations. Metadata snapshots retain no plugin pointers.
+See [settings layouts](settings-layout.md) for descriptor examples.

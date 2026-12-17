@@ -822,6 +822,11 @@ void PluginManager::_validateGraph(QStringList& order, QHash<QString, Record*>& 
     }
 }
 
+SettingsRegistry& PluginManager::settingsRegistry()
+{
+    return _registry;
+}
+
 bool PluginManager::_startRecord(Record& record)
 {
     qCDebug(pluginsLogTrace) << "Plugin startup requested" << record.entry.info.id;
@@ -872,6 +877,34 @@ bool PluginManager::_startRecord(Record& record)
                              {
                                  hosted->setHost(_host);
                              }
+                             const auto clearSettings = qScopeGuard([this] {
+                                 if (_host)
+                                 {
+                                     _host->_settingsLayout = {};
+                                     _host->_settingsSchema = {};
+                                 }
+                             });
+                             if (_host)
+                             {
+                                 const auto owner       = entry.info.id;
+                                 _host->_settingsLayout = [this, owner](const QByteArray& bytes) {
+                                     _registry.registerLayout(owner,
+                                                              SettingsLayout(
+                                                                  QByteArray(bytes.constData(), bytes.size())));
+                                 };
+                                 _host->_settingsSchema = [this, owner](const QByteArray& bytes,
+                                                                        const QString&    binding) {
+                                     QString path = "plugins/" + owner;
+                                     if (!binding.isEmpty())
+                                     {
+                                         path += "/" + binding;
+                                     }
+                                     _registry.registerSchema(owner,
+                                                              std::make_shared<const SettingsSchema>(
+                                                                  QByteArray(bytes.constData(), bytes.size())),
+                                                              {owner, path});
+                                 };
+                             }
                              return record.instance->startup(&cause);
                          }()
                          && record.instance->state() == Plugin::State::Running)
@@ -898,6 +931,7 @@ bool PluginManager::_startRecord(Record& record)
         cause = QStringLiteral("Unknown startup exception");
     }
 
+    _registry.removeOwner(entry.info.id);
     // Error strings may refer to QStringLiteral storage inside the library.
     cause = QString(cause.constData(), cause.size());
     if (record.loader->isLoaded())
@@ -969,6 +1003,10 @@ bool PluginManager::_stopRecord(Record& record)
     if (complete && !_processors.removeOwner(entry.info.id, &cause))
     {
         complete = false;
+    }
+    if (complete)
+    {
+        _registry.removeOwner(entry.info.id);
     }
     if (complete && record.loader->unload())
     {

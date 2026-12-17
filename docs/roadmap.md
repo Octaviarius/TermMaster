@@ -1146,7 +1146,7 @@ descriptors and confirms that unavailable fields cannot enter the search index.
 
 ### Phase 2. Open registration to plugins
 
-- [ ] **PLUGINS-5 Expose settings registration through PluginHost** (P0)
+- [x] **PLUGINS-5 Expose settings registration through PluginHost** (P0)
   Add layout and schema registration with host-assigned ownership, copied
   descriptors, per-target bindings and rollback on startup failure. Allow
   plugins without a terminal backend. Rebuild the SDK, host and bundled plugins

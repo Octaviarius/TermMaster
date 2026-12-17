@@ -139,6 +139,31 @@ private:
         return file.open(QIODevice::ReadOnly) ? file.readAll() : QByteArray();
     }
 
+    Q_SLOT void scopedSettingsRegistration()
+    {
+        QTemporaryDir temporary;
+        const QString directory = temporary.path() + "/plugin";
+        QVERIFY(!copy(FIXTURE_Provider, directory).isEmpty());
+        QVERIFY(!copy(FIXTURE_StartFailure, directory).isEmpty());
+        Settings settings(temporary.path() + "/plugin.yaml");
+        QVERIFY(setPreference(settings, "provider", true));
+        QVERIFY(setPreference(settings, "startFailure", true));
+        ProcessorTestHost host;
+        PluginManager     manager(settings, directory);
+        manager.setHost(&host);
+        QVERIFY(!manager.start());
+        QCOMPARE(entry(manager, "startFailure").status, PluginManager::Status::Failed);
+        const auto snapshot = manager.settingsRegistry().resolve();
+        QCOMPARE(snapshot.categories.size(), 1);
+        QCOMPARE(snapshot.categories.first().owner, "provider");
+        const auto& row = snapshot.categories.first().pages.first().groups.first().rows.first();
+        QCOMPARE(row.binding.node, "plugins/provider/general");
+        QVERIFY_THROWS_EXCEPTION(std::logic_error, host.registerSettingsLayout({}));
+        QVERIFY(manager.stop());
+        QVERIFY(manager.settingsRegistry().resolve().categories.isEmpty());
+        QCOMPARE(row.field().key, "enabled");
+    }
+
     Q_SLOT void processorFactoryLeaseAndAsyncCancellation()
     {
         QTemporaryDir temporary;

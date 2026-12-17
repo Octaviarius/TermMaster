@@ -8,6 +8,7 @@
 #include <QTimer>
 #include <Termaster/Core/Plugin/Plugin.h>
 #include <Termaster/Core/Processing/ProcessorRegistry.h>
+#include <Termaster/Core/SettingsRegistry.h>
 #include <map>
 #include <memory>
 
@@ -72,6 +73,7 @@ public:
     bool               isActive() const;
     void               setHost(PluginHost* host);
     ProcessorRegistry& processors();
+    SettingsRegistry&  settingsRegistry();
     bool               start(QString* error = nullptr);
     bool               stop(QString* error = nullptr);
     bool               rescan(QString* error = nullptr);
@@ -98,6 +100,7 @@ private:
     };
 
     ProcessorRegistry                          _processors;
+    SettingsRegistry                           _registry {"@app"};
     PluginHost*                                _host = nullptr;
     Settings&                                  _settings;
     QString                                    _directory;
