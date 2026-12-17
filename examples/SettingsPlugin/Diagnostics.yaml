@@ -1,0 +1,28 @@
+version: 1
+type: termaster.settings-schema
+description: Monitoring options on the Serial Port page
+content:
+  $schema: http://json-schema.org/draft-07/schema#
+  type: object
+  x-page:
+    target: connections.serial
+    scopes: [terminal]
+  x-groups:
+    - {id: acme.monitor.diagnostics, title: Diagnostics, order: 35}
+  properties:
+    showRate:
+      type: boolean
+      title: Show measured transfer rate
+      default: false
+      x-settings-path: serial/showRate
+      x-group: communication
+      x-widget: boolCheckBox
+      x-order: 60
+    showErrors:
+      type: boolean
+      title: Show error counters
+      default: false
+      x-settings-path: serial/showErrors
+      x-group: acme.monitor.diagnostics
+      x-widget: boolCheckBox
+      x-order: 10

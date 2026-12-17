@@ -139,6 +139,61 @@ private:
         return file.open(QIODevice::ReadOnly) ? file.readAll() : QByteArray();
     }
 
+    Q_SLOT void crossModuleSettings()
+    {
+        using Scope = SettingsLayout::Scope;
+        for (const bool extensionFirst : {true, false})
+        {
+            QTemporaryDir temporary;
+            const QString directory = temporary.filePath("plugins");
+            QVERIFY(!copy(FIXTURE_Monitoring, directory).isEmpty());
+            QVERIFY(!copy(FIXTURE_SerialPage, directory).isEmpty());
+            Settings settings(temporary.filePath("settings.yaml"));
+            QVERIFY(setPreference(settings, "acme.monitor", extensionFirst));
+            QVERIFY(setPreference(settings, "serialPage", !extensionFirst));
+            ProcessorTestHost host;
+            PluginManager     manager(settings, directory);
+            manager.setHost(&host);
+            auto& registry = manager.settingsRegistry();
+            registry.registerLayout("@app", SettingsLayout(R"(version: 1
+type: termaster.settings-layout
+description: Test
+content:
+  categories: [{id: connections, title: Connections}]
+  windows:
+    workspace: {title: Workspace}
+    terminal: {title: Terminal}
+)"));
+            QVERIFY(manager.start());
+            if (extensionFirst)
+            {
+                QCOMPARE(registry.resolve().diagnostics.size(), 1);
+            }
+            QVERIFY(manager.setEnabled(extensionFirst ? "serialPage" : "acme.monitor", true));
+            const auto snapshot = registry.resolve();
+            QVERIFY(snapshot.diagnostics.isEmpty());
+            QCOMPARE(snapshot.project({Scope::Workspace}).categories.size(), 2);
+            const auto tree = snapshot.project({Scope::Terminal, "serial"});
+            QCOMPARE(tree.searchText.size(), 2);
+            const auto& groups = tree.categories.first().pages.first().groups;
+            QCOMPARE(groups.size(), 2);
+            QCOMPARE(groups.first().rows.size(), 2);
+            QCOMPARE(groups.first().rows.last().binding.node, "plugins/acme.monitor");
+            QCOMPARE(groups.last().metadata.id, "acme.monitor.diagnostics");
+            QVERIFY(manager.setEnabled("serialPage", false));
+            QCOMPARE(registry.resolve().project({Scope::Terminal, "serial"}).searchText.size(), 1);
+            QVERIFY(manager.setEnabled("serialPage", true));
+            QCOMPARE(registry.resolve().project({Scope::Terminal, "serial"}).searchText, tree.searchText);
+            QVERIFY(manager.setEnabled("acme.monitor", false));
+            const auto remaining = registry.resolve().project({Scope::Terminal, "serial"});
+            QCOMPARE(remaining.searchText.size(), 1);
+            QVERIFY(!remaining.searchText.first().contains("showRate"));
+            QVERIFY(manager.setEnabled("acme.monitor", true));
+            QCOMPARE(registry.resolve().project({Scope::Terminal, "serial"}).searchText, tree.searchText);
+            QVERIFY(manager.stop());
+        }
+    }
+
     Q_SLOT void scopedSettingsRegistration()
     {
         QTemporaryDir temporary;

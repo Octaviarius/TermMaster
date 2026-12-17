@@ -1,0 +1,24 @@
+version: 1
+type: termaster.settings-schema
+description: Monitoring preferences
+content:
+  $schema: http://json-schema.org/draft-07/schema#
+  type: object
+  title: Monitoring
+  x-page:
+    id: acme.monitor.capture
+    category: connections
+    icon: scan-text
+    order: 50
+    scopes: [workspace, terminal]
+  x-groups:
+    - {id: display, title: Display, order: 10}
+  properties:
+    timestamps:
+      title: Show timestamps
+      type: boolean
+      default: true
+      x-settings-path: timestamps
+      x-group: display
+      x-widget: boolCheckBox
+      x-order: 10

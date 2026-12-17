@@ -58,7 +58,18 @@ target_compile_definitions(PluginFixtureStopFailure PRIVATE FIXTURE_STOP_FAILURE
 add_plugin_fixture(PluginFixtureProcessor processor 1.0.0 "")
 target_compile_definitions(PluginFixtureProcessor PRIVATE FIXTURE_PROCESSOR)
 
+add_plugin_fixture(PluginFixtureSerialPage serialPage 1.0.0 "")
+target_compile_definitions(PluginFixtureSerialPage PRIVATE FIXTURE_SERIAL_PAGE)
+add_subdirectory(
+    "${PROJECT_SOURCE_DIR}/examples/SettingsPlugin"
+    "${CMAKE_CURRENT_BINARY_DIR}/SettingsPlugin"
+)
+
 qt_add_executable(PluginIntegrationTests PluginIntegrationTests.cpp)
+add_dependencies(PluginIntegrationTests MonitoringPlugin)
+target_compile_definitions(PluginIntegrationTests PRIVATE
+    "FIXTURE_Monitoring=\"$<TARGET_FILE:MonitoringPlugin>\""
+)
 target_compile_features(PluginIntegrationTests PRIVATE cxx_std_20)
 target_link_libraries(PluginIntegrationTests PRIVATE Core Qt6::Test yaml-cpp)
 foreach(fixture IN ITEMS
@@ -66,6 +77,7 @@ foreach(fixture IN ITEMS
     Consumer
     Leaf
     ProviderV2
+    SerialPage
     Processor
     Missing
     CycleA

@@ -131,6 +131,14 @@ public:
             return false;
         }
 #endif
+#ifdef FIXTURE_SERIAL_PAGE
+        _host->registerSettingsSchema(QByteArrayLiteral(
+            "version: 1\ntype: termaster.settings-schema\ndescription: Serial test\ncontent:\n"
+            "  type: object\n  title: Serial Port\n"
+            "  x-page: {id: connections.serial, category: connections, terminal-type: serial, scopes: [terminal]}\n"
+            "  x-groups: [{id: communication, title: Communication}]\n"
+            "  properties: {baudRate: {type: integer, x-group: communication}}\n"));
+#endif
 #if defined(FIXTURE_START_FAILURE) || defined(FIXTURE_PROVIDER)
         if (_host)
         {

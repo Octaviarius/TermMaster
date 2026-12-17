@@ -1,0 +1,8 @@
+<RCC>
+    <qresource prefix="/acme/monitor">
+        <file>Layout.yaml</file>
+        <file>Display.yaml</file>
+        <file>Monitoring.yaml</file>
+        <file>Diagnostics.yaml</file>
+    </qresource>
+</RCC>
