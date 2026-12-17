@@ -68,6 +68,61 @@ private slots:
         Q_INIT_RESOURCE(appSettingsSchema);
     }
 
+    void serialTags()
+    {
+        const auto read = [](const QString& name) {
+            QFile f(QFileInfo(__FILE__).dir().filePath("../../../src/SerialTerminal/Resources/" + name + ".yaml"));
+            if (!f.open(QIODevice::ReadOnly))
+            {
+                throw std::runtime_error("Missing serial descriptor");
+            }
+            return std::make_shared<const SettingsSchema>(f.readAll());
+        };
+        auto serial = read("Settings");
+        QVERIFY(!SettingsSchema::forScope(serial, SettingsLayout::Scope::Workspace)->field("portName"));
+        QVERIFY(!serial->validate(serial->withDefaults()).isEmpty());
+        SettingsWidgetRegistry widgets;
+        Settings               base(QString {});
+        Settings               local(QString {});
+        SettingsFormModel      draft(read("WorkspaceSettings"), SettingsOverlay(base.node(""), local.node("")));
+        SettingsFormWidget     form(draft, widgets);
+        form.resize(710, 170);
+        form.show();
+        auto* input = form.findChild<QLineEdit*>("tagInput");
+        auto* add   = form.findChild<QPushButton*>("addTag");
+        QVERIFY(input && add);
+        for (const QString text : {"250000", "500000", "921600"})
+        {
+            input->setText(text);
+            QVERIFY(add->isEnabled());
+            add->click();
+        }
+        QCOMPARE(draft.value("baudRates").toList().size(), 3);
+        QVERIFY(!local.contains("serial/baudRates"));
+        for (const QString text : {"0", "-1", "2147483648", "500000"})
+        {
+            input->setText(text);
+            QVERIFY(!add->isEnabled());
+        }
+        input->clear();
+        QApplication::processEvents();
+        const auto capture = qEnvironmentVariable("TERMASTER_LAYOUT_CAPTURE");
+        if (!capture.isEmpty())
+        {
+            QVERIFY(form.grab().save(capture));
+        }
+        for (auto* tag : form.findChildren<QToolButton*>())
+        {
+            if (tag->isVisible() && tag->text().startsWith("500000"))
+            {
+                tag->click();
+            }
+        }
+        QCOMPARE(draft.value("baudRates").toList().size(), 2);
+        QVERIFY(draft.apply());
+        QCOMPARE(local.value("serial/baudRates").toList().size(), 2);
+    }
+
     void switchTarget()
     {
         Settings               settings(QString {});

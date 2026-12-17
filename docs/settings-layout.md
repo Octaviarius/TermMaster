@@ -505,3 +505,8 @@ and per-type drafts. The selected ID determines projected rows before search.
 Name and type have no reset default. The save path checks the original name,
 module, type and transport before changing the definition. The existing
 connection transition remains responsible for intent and device lifetime.
+
+TERM-51 registers Device, Communication and Control signals on Serial Port.
+Workspace extends that page with integerTags. The editor accepts up to 256
+unique positive signed 32-bit rates. The existing editable selector continues
+to accept arbitrary valid rates outside the suggestion list.

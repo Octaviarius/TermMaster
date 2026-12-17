@@ -3,22 +3,30 @@ type: termaster.settings-schema
 description: Serial terminal transport configuration
 content:
   $schema: http://json-schema.org/draft-07/schema#
-  title: Serial port
+  title: Serial Port
+  x-page:
+    id: connections.serial
+    category: connections
+    terminal-type: serial
+    scopes: [application, workspace, session, terminal]
+    order: 20
+    icon: cable
   type: object
   additionalProperties: false
   required: [portName, baudRate, dataBits, stopBits, parity, flowControl, dtr, rts]
   x-groups:
-    - id: connection
-      title: Connection
-      order: 0
+    - {id: device, title: Device, order: 10}
+    - {id: communication, title: Communication, order: 20}
+    - {id: signals, title: Control signals, order: 30}
   properties:
     portName:
       title: Port
+      x-scopes: [terminal]
       type: string
       default: ''
       x-settings-path: transport/portName
       x-widget: serialPortSelector
-      x-group: connection
+      x-group: device
       x-order: 0
       minLength: 1
     baudRate:
@@ -27,7 +35,7 @@ content:
       default: 115200
       x-settings-path: transport/baudRate
       x-widget: serialBaudRateSelector
-      x-group: connection
+      x-group: communication
       x-order: 1
       minimum: 1
       maximum: 2147483647
@@ -37,7 +45,7 @@ content:
       default: 8
       x-settings-path: transport/dataBits
       x-widget: enumCombo
-      x-group: connection
+      x-group: communication
       x-order: 2
       enum: [5, 6, 7, 8]
     stopBits:
@@ -46,7 +54,7 @@ content:
       default: '1'
       x-settings-path: transport/stopBits
       x-widget: enumCombo
-      x-group: connection
+      x-group: communication
       x-order: 3
       enum: ['1', '1.5', '2']
     parity:
@@ -55,7 +63,7 @@ content:
       default: None
       x-settings-path: transport/parity
       x-widget: enumCombo
-      x-group: connection
+      x-group: communication
       x-order: 4
       enum: [None, Even, Odd, Space, Mark]
     flowControl:
@@ -64,7 +72,7 @@ content:
       default: None
       x-settings-path: transport/flowControl
       x-widget: enumCombo
-      x-group: connection
+      x-group: communication
       x-order: 5
       enum: [None, 'RTS/CTS', 'XON/XOFF']
     dtr:
@@ -73,7 +81,7 @@ content:
       default: false
       x-settings-path: transport/dtr
       x-widget: boolCheckBox
-      x-group: connection
+      x-group: signals
       x-order: 6
     rts:
       title: RTS
@@ -81,5 +89,5 @@ content:
       default: false
       x-settings-path: transport/rts
       x-widget: boolCheckBox
-      x-group: connection
+      x-group: signals
       x-order: 7
