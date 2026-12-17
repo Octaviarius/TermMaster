@@ -239,7 +239,8 @@ SVG resources under `src/App/Res/Status` represent closed, open, transitional an
 failed states. Tabs show two native Qt text lines: the concise terminal type
 (Serial, TCP/UDP or the configured console program), then its effective main connection parameter. Serial
 uses the raw port name, sockets use host:port with IPv6 brackets, and consoles use
-the configured executable or "Automatic shell" when unset. Connection parameters
+the configured executable filename or "Automatic shell" when unset.
+UI-56 keeps the full configured path in the tooltip and accessible name. Connection parameters
 refresh after settings apply and saved-definition reconstruction; they describe
 the next connection configuration. Long parameters are elided using current font
 metrics. Hover and accessible text retain the full parameter, saved object name
