@@ -1,0 +1,24 @@
+version: 1
+type: termaster.settings-layout
+description: Settings categories and window defaults
+content:
+  categories:
+    - {id: environment, title: Environment, icon: app-window, order: 10}
+    - {id: interface, title: Interface, icon: panels-top-left, order: 20}
+    - {id: terminal, title: Terminal, icon: square-terminal, order: 30}
+    - {id: connections, title: Connections, icon: plug, order: 40}
+    - {id: processing, title: Processing, icon: workflow, order: 50}
+  windows:
+    application:
+      title: Application settings
+      initial: interface.toolbars
+    workspace:
+      title: Workspace settings
+      initial: terminal.fontColors
+    session:
+      title: Session settings
+      initial: terminal.fontColors
+    terminal:
+      title: Terminal settings
+      category-order: {connections: 5}
+      initial: {connection-for-current-type: true}

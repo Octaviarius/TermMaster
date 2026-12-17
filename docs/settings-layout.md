@@ -491,3 +491,7 @@ dependent providers before persisting disablement. Open registered dialogs drop
 affected widgets before factory teardown. Reprojection retains surviving models
 by schema identity. Release tests exercised three extension cycles, queued work,
 dirty removal refusal and fallback on target loss.
+
+APP-39 installs the five categories and four window policies from SettingsLayout.yaml.
+The interface pages reuse the group action schema also consumed by help.
+The Plugins action opens the manager that owns enablement and dependencies.

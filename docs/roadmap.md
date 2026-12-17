@@ -1197,7 +1197,7 @@ page and survive provider changes without losing unrelated drafts or settings.
 
 ### Phase 4. Move built-in settings into the four windows
 
-- [ ] **APP-39 Declare the application layout and general pages** (P1)
+- [x] **APP-39 Declare the application layout and general pages** (P1)
   Supply the five categories, window titles, initial pages and order overrides.
   Register Keyboard Shortcuts, Plugins, Logging, Toolbars and Status Bars.
   Keep plugin enablement and dependencies with the existing manager. Test

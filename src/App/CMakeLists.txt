@@ -39,6 +39,8 @@ qt_add_library(App STATIC
     src/Gui/Help/HelpController.cpp
     src/Gui/Help/ThirdPartyDialog.h
     src/Gui/Help/ThirdPartyDialog.cpp
+    src/Gui/Settings/SettingsPages.h
+    src/Gui/Settings/SettingsPages.cpp
     src/Gui/Settings/SettingsDialog.h
     src/Gui/Settings/SettingsDialog.cpp
     src/Gui/Settings/LoggingTagsEditor.h
@@ -95,6 +97,8 @@ qt_add_resources(App "appSettingsSchema"
     BASE "${CMAKE_CURRENT_SOURCE_DIR}/Res"
     FILES
         "${CMAKE_CURRENT_SOURCE_DIR}/Res/SettingsSchema.yaml"
+        "${CMAKE_CURRENT_SOURCE_DIR}/Res/SettingsLayout.yaml"
+        "${CMAKE_CURRENT_SOURCE_DIR}/Res/Plugins.yaml"
         "${CMAKE_CURRENT_SOURCE_DIR}/Res/Shortcuts.yaml"
         "${CMAKE_CURRENT_SOURCE_DIR}/Res/Logging.yaml"
         "${CMAKE_CURRENT_SOURCE_DIR}/Res/TerminalAppearance.yaml"

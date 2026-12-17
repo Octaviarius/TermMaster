@@ -4,6 +4,11 @@ description: Application diagnostic logging settings
 content:
   $schema: http://json-schema.org/draft-07/schema#
   title: Logging
+  x-page: {id: environment.logging, category: environment, icon: scan-text, order: 30, scopes: [application]}
+  x-groups:
+    - {id: output, title: Output, order: 10}
+    - {id: rotation, title: Rotation, order: 20}
+    - {id: tags, title: Tags, order: 30}
   type: object
   definitions:
     tagName:
@@ -16,16 +21,19 @@ content:
       title: Minimum level
       enum: [trace, debug, info, warning, error, critical]
       default: info
+      x-group: output
       x-order: 0
     console:
       type: boolean
       title: Console output
       default: false
+      x-group: output
       x-order: 1
     file:
       type: boolean
       title: File output
       default: true
+      x-group: output
       x-order: 2
     maximumFileBytes:
       type: integer
@@ -33,6 +41,7 @@ content:
       minimum: 4096
       maximum: 16777216
       default: 2097152
+      x-group: rotation
       x-order: 3
     retainedFiles:
       type: integer
@@ -40,6 +49,7 @@ content:
       minimum: 0
       maximum: 10
       default: 3
+      x-group: rotation
       x-order: 4
     tagLevels:
       type: object
@@ -53,4 +63,5 @@ content:
         type: string
         enum: [trace, debug, info, warning, error, critical]
       default: {}
+      x-group: tags
       x-order: 5

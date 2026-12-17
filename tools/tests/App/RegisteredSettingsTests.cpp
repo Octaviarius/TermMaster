@@ -1,4 +1,5 @@
 #include "Gui/Settings/SettingsDialog.h"
+#include "Gui/Settings/SettingsPages.h"
 
 #include <QDialogButtonBox>
 #include <QGroupBox>
@@ -60,6 +61,22 @@ class RegisteredSettingsTests final : public QObject
     Q_OBJECT
 
 private slots:
+    void applicationLayout()
+    {
+        Q_INIT_RESOURCE(appSettingsSchema);
+        SettingsRegistry registry("@app");
+        SettingsPages::install(registry);
+        const auto catalog = registry.resolve();
+        QVERIFY(catalog.diagnostics.isEmpty());
+        QCOMPARE(catalog.windows.size(), 4);
+        const auto tree = catalog.project({SettingsLayout::Scope::Application});
+        QCOMPARE(tree.selectedPage, "interface.toolbars");
+        QCOMPARE(tree.categories.at(0).pages.size(), 3);
+        QCOMPARE(tree.categories.at(1).pages.size(), 2);
+        QCOMPARE(tree.categories.at(1).pages.last().groups.first().rows.first().key, "embeddedStatus");
+        QVERIFY(!catalog.project({SettingsLayout::Scope::Workspace}).searchText.contains("environment.logging"));
+    }
+
     void contributedDrafts()
     {
         auto registry = fixture();
