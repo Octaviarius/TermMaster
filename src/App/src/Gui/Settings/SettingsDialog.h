@@ -37,6 +37,7 @@ public:
     using Project = std::function<SettingsRegistry::Tree(const SettingsRegistry&)>;
     void observe(PluginManager& manager, Project project, Bind bind);
     void refreshTree();
+    void switchTarget();
     void setTree(const SettingsRegistry::Tree& tree, const Bind& bind);
     void addPage(const QString&                        id,
                  const QString&                        category,
@@ -78,6 +79,8 @@ private:
         SettingsFormModel*                    model = nullptr;
         SettingsFormWidget*                   form  = nullptr;
         std::shared_ptr<const SettingsSchema> origin;
+        QString                               owner;
+        QString                               provider;
     };
     struct Page
     {
@@ -115,24 +118,26 @@ private:
         CategoryIdRole
     };
 
-    SettingsWidgetRegistry&       _registry;
-    std::function<bool(QString*)> _persist;
-    Project                       _project;
-    Bind                          _bind;
-    PluginManager*                _manager = nullptr;
-    QList<Page>                   _pages;
-    QHash<QString, qsizetype>     _pageIndex;
-    QLineEdit*                    _search;
-    QTreeView*                    _tree;
-    QStandardItemModel*           _treeModel;
-    QSortFilterProxyModel*        _filter;
-    QStackedWidget*               _stack;
-    QWidget*                      _empty;
-    QLabel*                       _error;
-    QDialogButtonBox*             _buttons;
-    SettingsLayout::Scope         _scope              = SettingsLayout::Scope::Application;
-    bool                          _pendingPersistence = false;
-    bool                          _initialGeometrySet = false;
+    SettingsWidgetRegistry&               _registry;
+    std::function<bool(QString*)>         _persist;
+    Project                               _project;
+    Bind                                  _bind;
+    PluginManager*                        _manager = nullptr;
+    QHash<const SettingsSchema*, Variant> _inactive;
+    bool                                  _switching = false;
+    QList<Page>                           _pages;
+    QHash<QString, qsizetype>             _pageIndex;
+    QLineEdit*                            _search;
+    QTreeView*                            _tree;
+    QStandardItemModel*                   _treeModel;
+    QSortFilterProxyModel*                _filter;
+    QStackedWidget*                       _stack;
+    QWidget*                              _empty;
+    QLabel*                               _error;
+    QDialogButtonBox*                     _buttons;
+    SettingsLayout::Scope                 _scope              = SettingsLayout::Scope::Application;
+    bool                                  _pendingPersistence = false;
+    bool                                  _initialGeometrySet = false;
 
     void               _checkPage(const QString&                               id,
                                   const QString&                               category,

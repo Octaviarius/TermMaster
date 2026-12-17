@@ -92,6 +92,73 @@ void section(SettingsRegistry&   registry,
 }
 } // namespace
 
+std::shared_ptr<const SettingsSchema> SettingsPages::general(const QVariantMap& titles)
+{
+    auto         envelope = SettingsSchema::parseValue(R"(version: 1
+type: termaster.settings-schema
+description: Selected terminal identity
+content:
+  title: General
+  type: object
+  x-page: {id: connections.general, category: connections, icon: sliders-horizontal, order: 10, scopes: [terminal]}
+  x-groups: [{id: terminal, title: Terminal}]
+  required: [name, type]
+  properties:
+    name: {title: Name, type: string, minLength: 1, maxLength: 256, pattern: '.*\S.*', x-group: terminal, x-order: 1}
+    type:
+      title: Connection type
+      type: string
+      description: Applying a different type stops the connection. Connect explicitly after applying.
+      x-widget: enumCombo
+      x-group: terminal
+      x-order: 2
+)")
+                                .toMap();
+    auto         root     = envelope.value("content").toMap();
+    auto         fields   = root.value("properties").toMap();
+    auto         selector = fields.value("type").toMap();
+    QVariantList choices;
+    for (const auto& key : titles.keys())
+    {
+        choices.append(key);
+    }
+    selector.insert("enum", choices);
+    selector.insert("x-widget-options",
+                    QVariantMap {
+                        {"variantTitles", titles}
+    });
+    fields.insert("type", selector);
+    root.insert("properties", fields);
+    envelope.insert("content", root);
+    return std::make_shared<const SettingsSchema>(SettingsSchema::serializeValue(envelope));
+}
+
+std::shared_ptr<const SettingsSchema> SettingsPages::connection(const QString&    type,
+                                                                const QString&    title,
+                                                                const QByteArray& descriptor)
+{
+    auto envelope = SettingsSchema::parseValue(descriptor).toMap();
+    auto root     = envelope.value("content").toMap();
+    if (!root.contains("x-page"))
+    {
+        root.insert("title", title);
+        root.insert("x-page",
+                    QVariantMap {
+                        {           "id",                                            "connections." + type},
+                        {     "category",                                                    "connections"},
+                        {"terminal-type",                                                             type},
+                        {       "scopes", QVariantList {"application", "workspace", "session", "terminal"}}
+        });
+        envelope.insert("content", root);
+    }
+    auto page = std::make_shared<const SettingsSchema>(SettingsSchema::serializeValue(envelope));
+    if (page->page()->terminalType != type)
+    {
+        throw std::invalid_argument("Connection page belongs to a different terminal type");
+    }
+    return page;
+}
+
 void SettingsPages::install(SettingsRegistry& registry)
 {
     registry.registerLayout("@app", SettingsLayout(resource("SettingsLayout")));

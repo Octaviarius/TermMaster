@@ -25,6 +25,8 @@ class SettingsSchema;
 class Session;
 class Workspace;
 class SettingsDialog;
+class PluginManager;
+class SettingsRegistry;
 class CommandEditor;
 class TerminalDisplay;
 class QAction;
@@ -78,6 +80,8 @@ public:
     QString                 selectedTerminal() const;
     QStringList             terminalIds() const;
     SettingsOverlay         selectedSettings();
+    void                    setSettingsRegistry(SettingsRegistry& registry);
+    void                    observeSettings(SettingsDialog& dialog, PluginManager& manager);
     void                    addSettingsPages(SettingsDialog& dialog);
     bool                    saveSettings(SettingsDialog& dialog, QString* error);
     void addDefaultSettingsPages(SettingsDialog& dialog, const QString& scope, SettingsOverlay settings);
@@ -114,10 +118,11 @@ protected:
 private:
     struct Type
     {
-        TerminalType                    registration;
-        std::shared_ptr<SettingsSchema> schema;
-        std::shared_ptr<SettingsSchema> workspaceSchema;
-        std::shared_ptr<SettingsSchema> defaultSchema;
+        TerminalType                          registration;
+        std::shared_ptr<const SettingsSchema> page;
+        std::shared_ptr<SettingsSchema>       schema;
+        std::shared_ptr<SettingsSchema>       workspaceSchema;
+        std::shared_ptr<SettingsSchema>       defaultSchema;
     };
     struct Runtime;
     struct PreparedProcessing
@@ -155,6 +160,7 @@ private:
     QPointer<TerminalDisplay>                   _shortcutCandidate;
     int                                         _shortcutCandidateKey = 0;
     QPointer<SettingsDialog>                    _creation;
+    SettingsRegistry*                           _settingsRegistry = nullptr;
     QHash<SettingsDialog*, ConnectionDraft>     _connectionDrafts;
 
     int                                      _batchDepth            = 0;
