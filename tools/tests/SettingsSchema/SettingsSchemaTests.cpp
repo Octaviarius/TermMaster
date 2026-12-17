@@ -2,6 +2,7 @@
 
 #include <QtTest>
 #include <Termaster/Core/SettingsOverlay.h>
+#include <Termaster/Core/SettingsRegistry.h>
 #include <Termaster/Core/SettingsSchema.h>
 #include <limits>
 #include <stdexcept>
@@ -59,6 +60,29 @@ private slots:
         const SettingsSchema rows(examples[4]);
         QCOMPARE(rows.groups().size(), 1);
         QCOMPARE(rows.field("showRate")->group, "communication");
+
+        SettingsRegistry registry("app");
+        registry.registerLayout("app", layout);
+        const auto add = [&](int example, const QString& owner, const QString& node) {
+            registry.registerSchema(owner, std::make_shared<const SettingsSchema>(examples.at(example)), {owner, node});
+        };
+        add(4, "monitor", "plugins/monitor");
+        add(3, "monitor", "plugins/monitor");
+        add(2, "serial", "workspace");
+        add(1, "serial", "terminal/serial");
+
+        const auto catalog = registry.resolve();
+        QVERIFY(catalog.diagnostics.isEmpty());
+        const auto workspace = catalog.project({Scope::Workspace});
+        const auto serialId  = serial.page()->id;
+        QVERIFY(workspace.searchText.value(serialId).contains("baudRates"));
+        QVERIFY(!workspace.searchText.value(serialId).contains("portName"));
+        const auto terminal = catalog.project({Scope::Terminal, "serial"});
+        QCOMPARE(terminal.selectedPage, serialId);
+        QVERIFY(terminal.searchText.value(serialId).contains("showRate"));
+        QVERIFY(!terminal.searchText.value(serialId).contains("baudRates"));
+        const auto socket = catalog.project({Scope::Terminal, "socket"});
+        QCOMPARE(socket.searchText.keys(), QStringList {monitoring.page()->id});
     }
 
     void navigationAnnotations()

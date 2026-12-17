@@ -1135,7 +1135,7 @@ documentation. Task order accounts for dependencies.
   categories, pages, groups and rows by stable ID. Check duplicate IDs, missing
   targets, restricted bindings and overlapping paths. Suspend unresolved
   contributions and restore them when the target returns.
-- [ ] **SET-45 Build the ordered tree for each target** (P0)
+- [x] **SET-45 Build the ordered tree for each target** (P0)
   Apply window overrides, scope narrowing and terminal-type filters. Resolve
   numeric order and relative constraints deterministically, including ties,
   absent anchors and cycles. Remove empty branches and resolve the initial page.

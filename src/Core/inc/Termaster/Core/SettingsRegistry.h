@@ -1,6 +1,7 @@
 #pragma once
 
 #include <Termaster/Core/SettingsSchema.h>
+#include <functional>
 
 /** Host-owned metadata. Registration and resolution run on the host thread. */
 class SettingsRegistry
@@ -51,11 +52,32 @@ public:
         QString cause;
     };
 
+    struct Target
+    {
+        SettingsLayout::Scope scope;
+        QString               terminalType;
+        QString               selectedPage;
+        /** Optional current discriminator selection, read only for variant rows. */
+        std::function<QString(const Binding&, const SettingsSchema&)> variant;
+    };
+
+    struct Tree
+    {
+        QString                title;
+        QString                selectedPage;
+        QList<Category>        categories;
+        QMap<QString, QString> searchText;
+        QList<Diagnostic>      diagnostics;
+    };
+
     struct Catalog
     {
         QMap<SettingsLayout::Scope, SettingsLayout::Window> windows;
         QList<Category>                                     categories;
         QList<Diagnostic>                                   diagnostics;
+
+        /** Filter before ordering and indexing. No forms or live settings are required. */
+        Tree project(const Target& target) const;
     };
 
     explicit SettingsRegistry(QString applicationOwner);
