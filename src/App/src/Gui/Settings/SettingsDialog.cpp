@@ -45,7 +45,7 @@ SettingsDialog::SettingsDialog(SettingsWidgetRegistry&       registry,
     _tree = new QTreeView(navigation);
     _tree->setObjectName("settingsTree");
     _tree->setHeaderHidden(true);
-    _tree->setIconSize(QSize(20, 20));
+    _tree->setIconSize(QSize(SettingsWidgetRegistry::iconSize, SettingsWidgetRegistry::iconSize));
     _tree->setUniformRowHeights(true);
     _tree->setIndentation(18);
     _tree->setStyleSheet(
@@ -222,6 +222,47 @@ void SettingsDialog::setPageChoice(const QString& id, const QString& choice)
     }
 }
 
+void SettingsDialog::setTree(const SettingsRegistry::Tree& tree, const Bind& bind)
+{
+    const auto selected = currentPage();
+    setWindowTitle(tree.title);
+    {
+        const QSignalBlocker selection(_tree->selectionModel());
+        for (const auto& page : _pages)
+        {
+            delete page.widget;
+            for (const auto& choice : page.variants)
+            {
+                delete choice.model;
+            }
+        }
+        _pages.clear();
+        _pageIndex.clear();
+        _treeModel->clear();
+        for (const auto& category : tree.categories)
+        {
+            for (const auto& page : category.pages)
+            {
+                const auto& row = page.groups.first().rows.first();
+                _addPage(page.metadata.id,
+                         category.metadata.title,
+                         page.metadata.title,
+                         {},
+                         {{}, row.schema, bind(row.binding)},
+                         &category,
+                         &page);
+                _pages.last().item->setData(tree.searchText.value(page.metadata.id), SearchRole);
+            }
+        }
+        _tree->expandAll();
+        if (!selectPage(selected))
+        {
+            selectPage(tree.selectedPage);
+        }
+    }
+    _filterPages();
+}
+
 void SettingsDialog::setVisible(bool visible)
 {
     const bool initialize = visible && !_initialGeometrySet;
@@ -333,11 +374,13 @@ void SettingsDialog::_checkPage(const QString&                               id,
     }
 }
 
-void SettingsDialog::_addPage(const QString& id,
-                              const QString& category,
-                              const QString& title,
-                              const QString& description,
-                              Variant        variant)
+void SettingsDialog::_addPage(const QString&                    id,
+                              const QString&                    category,
+                              const QString&                    title,
+                              const QString&                    description,
+                              Variant                           variant,
+                              const SettingsRegistry::Category* section,
+                              const SettingsRegistry::Page*     navigation)
 {
     _registry.checkWidget(variant.schema->widget());
     for (const auto& field : variant.schema->fields())
@@ -361,10 +404,12 @@ void SettingsDialog::_addPage(const QString& id,
     layout->addWidget(detail);
     _stack->addWidget(widget);
 
-    QStandardItem* parent = nullptr;
+    using IconRole            = SettingsWidgetRegistry::IconRole;
+    const auto     categoryId = section ? section->metadata.id : category;
+    QStandardItem* parent     = nullptr;
     for (int row = 0; row < _treeModel->rowCount(); ++row)
     {
-        if (_treeModel->item(row)->text() == category)
+        if (_treeModel->item(row)->data(CategoryIdRole).toString() == categoryId)
         {
             parent = _treeModel->item(row);
             break;
@@ -372,9 +417,15 @@ void SettingsDialog::_addPage(const QString& id,
     }
     if (!parent)
     {
-        parent = new QStandardItem(Icons::icon(category == "Terminals" || category == "Terminal" ? "square-terminal" :
-                                                                                                   "app-window"),
+        parent = new QStandardItem(section ? _registry.navigationIcon(section->owner,
+                                                                      categoryId,
+                                                                      section->metadata.icon,
+                                                                      IconRole::Category) :
+                                             Icons::icon(category == "Terminals" || category == "Terminal" ?
+                                                             "square-terminal" :
+                                                             "app-window"),
                                    category);
+        parent->setData(categoryId, CategoryIdRole);
         parent->setData(category, SearchRole);
         _treeModel->appendRow(parent);
     }
@@ -387,13 +438,18 @@ void SettingsDialog::_addPage(const QString& id,
                           id.endsWith("console")                            ? "terminal" :
                           id.endsWith("suggestions")                        ? "pencil" :
                                                                               "plug";
-    auto*      item     = new QStandardItem(Icons::icon(pageIcon), title);
+    auto*      item     = new QStandardItem(navigation ? _registry.navigationIcon(navigation->owner,
+                                                                                  id,
+                                                                                  navigation->metadata.icon,
+                                                                                  IconRole::Page) :
+                                                         Icons::icon(pageIcon),
+                                            title);
     item->setData(id, PageIdRole);
     _pageIndex.insert(id, _pages.size());
     _pages.append({id, category, title, description, item, widget, {std::move(variant)}});
     _indexPage(_pages.last());
     parent->appendRow(item);
-    if (isVisible())
+    if (!navigation && isVisible())
     {
         _filterPages();
     }
