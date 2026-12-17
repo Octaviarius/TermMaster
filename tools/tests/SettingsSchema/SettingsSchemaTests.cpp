@@ -23,6 +23,93 @@ class SettingsSchemaTests : public QObject
 {
     Q_OBJECT
 private slots:
+    void publishedLayouts()
+    {
+        using Scope = SettingsLayout::Scope;
+        QFile source(QFINDTESTDATA("../../../docs/settings-layout.md"));
+        QVERIFY(source.open(QIODevice::ReadOnly | QIODevice::Text));
+        QList<QByteArray> examples;
+        const auto        text  = source.readAll();
+        qsizetype         start = 0;
+        while ((start = text.indexOf("```yaml\n", start)) >= 0)
+        {
+            start          += 8;
+            const auto end  = text.indexOf("\n```", start);
+            QVERIFY(end > start);
+            examples.append(text.mid(start, end - start));
+            start = end;
+        }
+        QCOMPARE(examples.size(), 5);
+        const SettingsLayout layout(examples[0]);
+        QCOMPARE(layout.categories().size(), 5);
+        QCOMPARE(layout.windows().size(), 4);
+        QVERIFY(layout.windows().value(Scope::Terminal).connectionForCurrentType);
+        QCOMPARE(layout.windows().value(Scope::Terminal).categoryOrder.value("connections"), 5);
+
+        const SettingsSchema serial(examples[1]);
+        QVERIFY(serial.page());
+        QCOMPARE(serial.page()->terminalType, "serial");
+        QCOMPARE(serial.page()->icon, "cable");
+        QCOMPARE(serial.field("portName")->scopes, SettingsLayout::Scopes(Scope::Terminal));
+        const SettingsSchema speeds(examples[2]);
+        QCOMPARE(speeds.page()->target, serial.page()->id);
+        QCOMPARE(speeds.page()->scopes, SettingsLayout::Scopes(Scope::Workspace));
+        const SettingsSchema monitoring(examples[3]);
+        QCOMPARE(monitoring.page()->category, serial.page()->category);
+        const SettingsSchema rows(examples[4]);
+        QCOMPARE(rows.groups().size(), 1);
+        QCOMPARE(rows.field("showRate")->group, "communication");
+    }
+
+    void navigationAnnotations()
+    {
+        const SettingsSchema form(descriptor("type: object\nproperties: {a: {type: string, x-group: implicit}}"));
+        QVERIFY(!form.page());
+        QCOMPARE(form.groups().first().id, "implicit");
+
+        const SettingsSchema page(
+            descriptor("type: object\ntitle: Test\nx-page: {id: test, category: x, scopes: [session], after: y}\n"
+                       "x-groups: [{id: first, before: second}]\nproperties: {a: {type: string, x-before: b}}"));
+        QCOMPARE(page.page()->anchor.after, "y");
+        QCOMPARE(page.groups().first().anchor.before, "second");
+        QCOMPARE(page.fields().first().anchor.before, "b");
+    }
+
+    void invalidNavigation()
+    {
+        const QByteArray prefix = "version: 1\ntype: termaster.settings-layout\ndescription: Fixture\ncontent: ";
+        for (const auto* value : {"{}",
+                                  "{categories: [{id: x, title: X, order: 0.1}]}",
+                                  "{categories: [{id: x, title: X}, {id: x, title: X}]}",
+                                  "{windows: {session: {title: Test, initial: {connection-for-current-type: true}}}}",
+                                  "{windows: {bad: {title: Test}}}",
+                                  "{categories: &a [*a]}"})
+        {
+            QVERIFY_THROWS_EXCEPTION(std::invalid_argument, SettingsLayout {prefix + value});
+        }
+        QVERIFY_THROWS_EXCEPTION(std::invalid_argument, SettingsLayout {QByteArray(4 * 1024 * 1024 + 1, ' ')});
+        for (const auto* value : {"{}",
+                                  "{id: x, target: x}",
+                                  "{target: x, icon: a}",
+                                  "{target: ''}",
+                                  "{id: x, category: c}",
+                                  "{id: x, category: c, scopes: []}",
+                                  "{target: x, scopes: [session, session]}",
+                                  "{target: x, scopes: [other]}",
+                                  "{id: x, category: c, scopes: [terminal], before: a, after: b}"})
+        {
+            const auto yaml = descriptor(QByteArray("type: object\ntitle: Test\nx-page: ") + value);
+            QVERIFY_THROWS_EXCEPTION(std::invalid_argument, SettingsSchema {yaml});
+        }
+        for (const auto* field : {"x-scopes: [terminal]", "x-after: x, x-before: y", "x-scopes: workspace"})
+        {
+            const auto yaml = descriptor(
+                QByteArray("type: object\nx-page: {target: p, scopes: [session]}\nproperties: {a: {type: string, ")
+                + field + "}}");
+            QVERIFY_THROWS_EXCEPTION(std::invalid_argument, SettingsSchema {yaml});
+        }
+    }
+
     void scopedRuntimeProjections()
     {
         Settings        defaults(QString {});

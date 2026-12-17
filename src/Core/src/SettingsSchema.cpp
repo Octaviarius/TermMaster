@@ -1,3 +1,5 @@
+#include "SettingsMetadata.h"
+
 #include <QFile>
 #include <QJsonDocument>
 #include <QRegularExpression>
@@ -6,6 +8,7 @@
 #include <algorithm>
 #include <cmath>
 #include <limits>
+#include <optional>
 #include <sstream>
 #include <stdexcept>
 #include <valijson/adapters/qvariant_adapter.hpp>
@@ -492,7 +495,8 @@ QVariantMap resolvedField(QVariantMap definition, const QVariantMap& root)
     {
         if (it.key() == "title" || it.key() == "description" || it.key() == "readOnly" || it.key() == "default"
             || it.key() == "x-widget" || it.key() == "x-group" || it.key() == "x-order"
-            || it.key() == "x-widget-options" || it.key() == "x-settings-path")
+            || it.key() == "x-widget-options" || it.key() == "x-settings-path" || it.key() == "x-scopes"
+            || it.key() == "x-before" || it.key() == "x-after")
         {
             result.insert(it.key(), it.value());
         }
@@ -545,10 +549,44 @@ bool introducesFields(const QVariantMap& schema, const QVariantMap& common, cons
     return false;
 }
 
+SettingsSchema::Page pageMetadata(const QVariantMap& root)
+{
+    using namespace SettingsMetadata;
+    const auto           map = mapMember(root, "x-page");
+    SettingsSchema::Page page;
+    if (map.contains("target"))
+    {
+        checkKeys(map, {"target", "scopes"});
+        page.target = label(map, "target");
+        if (map.contains("scopes"))
+        {
+            page.scopes = scopes(map.value("scopes"));
+        }
+        return page;
+    }
+
+    checkKeys(map, {"id", "category", "icon", "terminal-type", "scopes", "order", "before", "after"});
+    page.id       = label(map, "id");
+    page.title    = label(root, "title");
+    page.category = label(map, "category");
+    page.scopes   = scopes(map.value("scopes"));
+    page.order    = orderMember(map);
+    page.anchor   = anchor(map);
+    if (map.contains("icon"))
+    {
+        page.icon = label(map, "icon");
+    }
+    if (map.contains("terminal-type"))
+    {
+        page.terminalType = label(map, "terminal-type");
+    }
+    return page;
+}
 } // namespace
 
 struct SettingsSchema::Data
 {
+    std::optional<Page>       page;
     QList<Field>              fields;
     QHash<QString, qsizetype> indices;
     QList<Group>              groups;
@@ -621,9 +659,13 @@ SettingsSchema::SettingsSchema(const QByteArray& yamlDescriptor) : _data(std::ma
         require(validator.validate(metaSchema, Adapter(QVariant(root)), nullptr), "Invalid Draft 7 schema structure");
         parser.populateSchema(Adapter(QVariant(root)), _data->schema);
 
-        _data->widget        = stringMember(root, "x-widget");
-        _data->presentation  = mapMember(root, "x-widget-options");
-        auto          rootUi = root;
+        _data->widget       = stringMember(root, "x-widget");
+        _data->presentation = mapMember(root, "x-widget-options");
+        auto rootUi         = root;
+        if (root.contains("x-page"))
+        {
+            _data->page = pageMetadata(root);
+        }
         QSet<QString> groupIds;
         if (rootUi.contains("x-groups"))
         {
@@ -635,7 +677,8 @@ SettingsSchema::SettingsSchema(const QByteArray& yamlDescriptor) : _data(std::ma
                 auto id  = stringMember(map, "id");
                 require(!id.isEmpty() && !groupIds.contains(id), "UI group identifiers must be nonempty and unique");
                 groupIds.insert(id);
-                _data->groups.append({id, stringMember(map, "title", id), orderMember(map)});
+                _data->groups.append(
+                    {id, stringMember(map, "title", id), orderMember(map), SettingsMetadata::anchor(map)});
             }
         }
         auto        required = root.value("required").toList();
@@ -730,13 +773,14 @@ SettingsSchema::SettingsSchema(const QByteArray& yamlDescriptor) : _data(std::ma
                             const auto existing = std::find_if(_data->groups.cbegin(),
                                                                _data->groups.cend(),
                                                                [&id](const Group& item) { return item.id == id; });
-                            require(existing->title == title && existing->order == order,
+                            require(existing->title == title && existing->order == order
+                                        && existing->anchor == SettingsMetadata::anchor(group),
                                     "Overlapping variant groups must have identical title and order");
                         }
                         else
                         {
                             groupIds.insert(id);
-                            _data->groups.append({id, title, order});
+                            _data->groups.append({id, title, order, SettingsMetadata::anchor(group)});
                         }
                     }
                 }
@@ -863,7 +907,17 @@ SettingsSchema::SettingsSchema(const QByteArray& yamlDescriptor) : _data(std::ma
                                                                       {"order", definition.value("x-order")}
             }) :
                                                                   0;
-            if (!field.group.isEmpty() && !groupIds.contains(field.group))
+            if (_data->page)
+            {
+                field.anchor = SettingsMetadata::anchor(definition, true);
+                if (definition.contains("x-scopes"))
+                {
+                    field.scopes       = SettingsMetadata::scopes(definition.value("x-scopes"));
+                    const auto allowed = _data->page->scopes;
+                    require(!allowed || allowed.testFlags(field.scopes), "Field scopes exceed page scopes");
+                }
+            }
+            else if (!field.group.isEmpty() && !groupIds.contains(field.group))
             {
                 groupIds.insert(field.group);
                 _data->groups.append({field.group, field.group, 0});
@@ -932,6 +986,11 @@ SettingsSchema::SettingsSchema(const QByteArray& yamlDescriptor) : _data(std::ma
 }
 
 SettingsSchema::~SettingsSchema() = default;
+
+const SettingsSchema::Page* SettingsSchema::page() const
+{
+    return _data->page ? &*_data->page : nullptr;
+}
 
 const QList<SettingsSchema::Field>& SettingsSchema::fields() const
 {

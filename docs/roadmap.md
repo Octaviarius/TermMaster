@@ -1125,7 +1125,7 @@ documentation. Task order accounts for dependencies.
   and proposed [destinations](settings-layout.md#field-placement). Record
   deliberate scope changes. Capture baseline open, navigation and search costs
   with fixed synthetic targets. Verify round trips with unknown keys.
-- [ ] **SET-43 Parse layout and page descriptors** (P0)
+- [x] **SET-43 Parse layout and page descriptors** (P0)
   Parse versioned layouts, windows, category metadata, page declarations and
   extensions, scope restrictions and placement hints. Test the five specification
   examples, invalid ID/target combinations, schema limits and existing standalone

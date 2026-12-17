@@ -5,12 +5,26 @@
 #include <QString>
 #include <QStringList>
 #include <QVariant>
+#include <Termaster/Core/SettingsLayout.h>
 #include <memory>
 
 /** Immutable, validated Draft 7 descriptor for a generated settings form. */
 class SettingsSchema
 {
 public:
+    struct Page
+    {
+        QString                id;
+        QString                target;
+        QString                title;
+        QString                category;
+        QString                icon;
+        QString                terminalType;
+        SettingsLayout::Scopes scopes;
+        int                    order = 0;
+        SettingsLayout::Anchor anchor;
+    };
+
     struct Field
     {
         QString key;
@@ -22,20 +36,23 @@ public:
         QString group;
         QString searchText;
         /** Empty for common fields; otherwise the string discriminator values that own this field. */
-        QStringList variants;
-        int         order      = 0;
-        bool        required   = false;
-        bool        readOnly   = false;
-        bool        hasDefault = false;
-        QVariant    defaultValue;
-        QVariantMap definition;
-        QVariantMap presentation;
+        QStringList            variants;
+        int                    order      = 0;
+        bool                   required   = false;
+        bool                   readOnly   = false;
+        bool                   hasDefault = false;
+        QVariant               defaultValue;
+        QVariantMap            definition;
+        QVariantMap            presentation;
+        SettingsLayout::Scopes scopes;
+        SettingsLayout::Anchor anchor;
     };
     struct Group
     {
-        QString id;
-        QString title;
-        int     order = 0;
+        QString                id;
+        QString                title;
+        int                    order = 0;
+        SettingsLayout::Anchor anchor;
     };
     struct Error
     {
@@ -47,6 +64,8 @@ public:
     ~SettingsSchema();
     Q_DISABLE_COPY_MOVE(SettingsSchema)
 
+    /** Null for standalone forms. Empty extension scopes inherit from the target. */
+    const Page*         page() const;
     const QList<Field>& fields() const;
     const Field*        field(const QString& key) const;
     const QList<Group>& groups() const;

@@ -1,14 +1,18 @@
 # Settings registration and window layouts
 
-**Status — planned.** The [implementation roadmap](roadmap.md#settings-registration-and-window-layouts)
+**Status — Core implementation in progress.** The [implementation roadmap](roadmap.md#settings-registration-and-window-layouts)
 tracks phases and acceptance. The current [settings forms](settings-forms.md)
 already support Draft 7 fields, groups, custom editors and previews.
 [App](../src/App/src/App.cpp) and
 [TerminalController](../src/App/src/Gui/Terminal/TerminalController.cpp)
 currently add pages in C++. [SettingsDialog](../src/App/src/Gui/Settings/SettingsDialog.cpp)
-matches category titles and selects icons in code. The layout document,
-page annotations and plugin registration operations below are proposed additions.
-No runtime behavior or saved configuration changes with this specification.
+matches category titles and selects icons in code. SET-43 adds
+[SettingsLayout](../src/Core/inc/Termaster/Core/SettingsLayout.h) and page
+annotations to SettingsSchema. The bounded reader validates the five examples
+below in SettingsSchemaTests. Forms without a page keep their implicit groups.
+Explicit group references in page descriptors are resolved across contributions.
+Plugin registration and the switch to these layouts in the GUI are pending.
+Stored settings remain unchanged.
 
 ## Authoring model
 
