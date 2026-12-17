@@ -1,5 +1,6 @@
 #include "DetachedTerminalWindow.h"
 
+#include "../../ApplicationElevation.h"
 #include "../Main/EditActions.h"
 #include "TerminalTabGroup.h"
 #include "TerminalWorkspace.h"
@@ -186,6 +187,17 @@ void DetachedTerminalWindow::_refreshTitle()
         parts.append(QCoreApplication::applicationName());
     }
     parts.append(QString::number(_number));
+#ifdef Q_OS_WIN
+    const auto privilege = ApplicationElevation::level();
+    if (privilege == ApplicationElevation::Level::Administrator)
+    {
+        parts.append(tr("[Administrator]"));
+    }
+    else if (privilege == ApplicationElevation::Level::Unknown)
+    {
+        parts.append(tr("[Privilege unknown]"));
+    }
+#endif
     setWindowTitle(parts.join(" / "));
 }
 

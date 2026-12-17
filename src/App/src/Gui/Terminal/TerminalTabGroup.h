@@ -33,7 +33,8 @@ public:
                                    const QString& title,
                                    const QString& detail,
                                    const QIcon&   typeIcon,
-                                   const QIcon&   statusIcon);
+                                   const QIcon&   statusIcon,
+                                   bool           administrator = false);
     /** Borrows the selected display on the GUI thread; null clears the indicator. */
     void     bindDisplay(TerminalDisplay* display);
     void     clearControls();

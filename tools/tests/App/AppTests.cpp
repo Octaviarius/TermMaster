@@ -85,6 +85,7 @@
 #include <Termaster/Core/Gui/Action/MenubarActionContainer.h>
 #include <Termaster/Core/Gui/Action/ToolbarActionContainer.h>
 #include <Termaster/Core/Gui/Help/HelpBrowser.h>
+#include <Termaster/Core/Gui/Icons.h>
 #include <Termaster/Core/Gui/Path/PathInput.h>
 #include <Termaster/Core/Gui/Settings/SettingsFormModel.h>
 #include <Termaster/Core/Gui/Settings/SettingsFormWidget.h>
@@ -4189,6 +4190,42 @@ content:
             QVERIFY(canvas.save(QDir(capture).filePath("SessionPicker.png")));
         }
         picker.reject();
+    }
+
+    Q_SLOT void privilegeIndicators()
+    {
+        TerminalWorkspace workspace;
+        workspace.resize(730, 185);
+        auto* group = workspace.initialGroup();
+        auto& tabs  = group->tabs();
+        for (int i = 0; i < 2; ++i)
+        {
+            tabs.addTab(new QWidget, QString());
+            group->setTabPresentation(i,
+                                      "Console",
+                                      i ? "cmd.exe" : "pwsh.exe",
+                                      Icons::icon("square-terminal"),
+                                      {},
+                                      i == 1);
+        }
+        workspace.show();
+        auto shield = [&](int i) {
+            return tabs.tabBar()->tabButton(i, QTabBar::LeftSide)->findChild<QLabel*>("terminalAdministrator");
+        };
+        QTRY_VERIFY(shield(1) && shield(1)->isVisible());
+        QVERIFY(!shield(0));
+        QVERIFY(!shield(1)->pixmap().isNull());
+        QCOMPARE(shield(1)->toolTip(), "Running as administrator");
+        const auto capture = qEnvironmentVariable("TERMASTER_LAYOUT_CAPTURE");
+        if (!capture.isEmpty())
+        {
+            QApplication::processEvents();
+            QVERIFY(workspace.grab().save(capture));
+        }
+        group->setTabPresentation(1, "Console", "cmd.exe", {}, {}, false);
+        QVERIFY(!shield(1));
+        group->setTabPresentation(0, "Console", "pwsh.exe", {}, {}, true);
+        QVERIFY(shield(0) && shield(0)->isVisible());
     }
 
     Q_SLOT void terminalTabTypeAndEndpoint()

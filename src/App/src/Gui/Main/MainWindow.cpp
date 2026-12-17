@@ -1,5 +1,6 @@
 #include "MainWindow.h"
 
+#include "../../ApplicationElevation.h"
 #include "../Terminal/TerminalTabGroup.h"
 #include "../Terminal/TerminalWorkspace.h"
 #include "../Workspace/WorkspacePage.h"
@@ -210,5 +211,16 @@ void MainWindow::_refreshTitle()
     {
         parts.append(QCoreApplication::applicationName());
     }
+#ifdef Q_OS_WIN
+    const auto privilege = ApplicationElevation::level();
+    if (privilege == ApplicationElevation::Level::Administrator)
+    {
+        parts.append(tr("[Administrator]"));
+    }
+    else if (privilege == ApplicationElevation::Level::Unknown)
+    {
+        parts.append(tr("[Privilege unknown]"));
+    }
+#endif
     setWindowTitle(parts.join(" / "));
 }
