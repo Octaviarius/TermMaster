@@ -479,3 +479,9 @@ SET-46 groups registered fields by visual group across independent models. Each
 model binds its own scope-filtered schema and target. Apply checks dirty models
 for conflicts and validation errors before writing. File durability remains with
 the owning application component. Release dialog, registry and form tests passed.
+
+SET-47 displays the inherited source or local override beside registered overlay
+fields. Restore defaults operates on active draft models on the selected page,
+including filtered rows. Node fields require a schema default. Cancel leaves
+the owners unchanged. Release form and dialog tests and a Windows capture
+verified the control and equal-valued local overrides.

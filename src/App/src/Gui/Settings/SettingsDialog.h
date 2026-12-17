@@ -122,6 +122,7 @@ private:
     QWidget*                      _empty;
     QLabel*                       _error;
     QDialogButtonBox*             _buttons;
+    SettingsLayout::Scope         _scope              = SettingsLayout::Scope::Application;
     bool                          _pendingPersistence = false;
     bool                          _initialGeometrySet = false;
 

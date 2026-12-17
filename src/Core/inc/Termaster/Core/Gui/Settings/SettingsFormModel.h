@@ -20,6 +20,8 @@ public:
     QVariantMap                  values() const;
     bool                         supportsInheritance() const;
     bool                         hasOverride(const QString& key) const;
+    int                          inheritedDistance(const QString& key) const;
+    void                         restoreDefaults();
     bool                         canReset(const QString& key) const;
     QVariant                     inheritedValue(const QString& key) const;
     void                         setValue(const QString& key, const QVariant& value);
@@ -46,6 +48,7 @@ private:
     std::function<bool(const QString&)>                                   _hasInherited;
     std::function<bool(const QString&)>                                   _hasLocal;
     std::function<QVariant(const QString&)>                               _readInherited;
+    std::function<int(const QString&)>                                    _distance;
     QSet<QString>                                                         _removed;
     QSet<QString>                                                         _local;
     QSet<QString>                                                         _originalLocal;

@@ -102,9 +102,10 @@ SettingsFormWidget::SettingsFormWidget(SettingsFormModel&            model,
                                        QWidget*                      parent,
                                        const SettingsRegistry::Page* page,
                                        const QString&                owner,
-                                       SettingsFormWidget*           shared) :
+                                       SettingsFormWidget*           shared,
+                                       SettingsLayout::Scope         scope) :
     QWidget(parent), _registry(registry), _composed(page != nullptr),
-    _customBody(registry.isPageBody(model.schema().widget())), _model(&model)
+    _customBody(registry.isPageBody(model.schema().widget())), _scope(scope), _model(&model)
 {
     if (shared)
     {
@@ -284,12 +285,24 @@ void SettingsFormWidget::_addField(const SettingsSchema::Field& field, int row)
     }
     const bool compact = editorWidget->sizePolicy().horizontalPolicy() == QSizePolicy::Maximum;
     controlRow->addWidget(editorWidget, compact ? 0 : 1);
+    if (compact && _composed)
+    {
+        controlRow->addStretch();
+    }
     if (_model->supportsInheritance())
     {
+        if (_composed)
+        {
+            auto* source = new QLabel(container);
+            source->setObjectName("source_" + field.key);
+            source->setMinimumWidth(source->fontMetrics().horizontalAdvance(tr("Application")) + 4);
+            _sources.insert(field.key, source);
+            controlRow->addWidget(source);
+        }
         // Reserve the override action without polishing a hidden tool button.
         controlRow->addSpacing(_resetWidth + controlRow->spacing());
     }
-    if (compact)
+    if (compact && !_composed)
     {
         controlRow->addStretch();
     }
@@ -495,7 +508,7 @@ QToolButton* SettingsFormWidget::_createReset(const Row& row, SettingsFieldEdito
     reset->setObjectName(QStringLiteral("reset_") + field.key);
     if (_resetIcon.isNull())
     {
-        _resetIcon = Icons::icon("undo-2", QColor("#33200c"));
+        _resetIcon = Icons::icon("undo-2", _composed ? palette().color(QPalette::Link) : QColor("#33200c"));
     }
     reset->setIcon(_resetIcon);
     reset->setFocusPolicy(Qt::TabFocus);
@@ -506,17 +519,25 @@ QToolButton* SettingsFormWidget::_createReset(const Row& row, SettingsFieldEdito
     sizeReset(reset, control, height);
     _resetControls.insert(control, reset);
     control->installEventFilter(this);
-    reset->setStyleSheet("QToolButton { background: #f0a13b; border: 1px solid #b87522; border-radius: 4px; }"
-                         "QToolButton:hover { background: #ffbd66; }"
-                         "QToolButton:pressed { background: #d98a24; }"
-                         "QToolButton:disabled { background: #d8c6ad; border-color: #b8aa98; }");
+    if (_composed)
+    {
+        reset->setAutoRaise(true);
+    }
+    else
+    {
+        reset->setStyleSheet("QToolButton { background: #f0a13b; border: 1px solid #b87522; border-radius: 4px; }"
+                             "QToolButton:hover { background: #ffbd66; }"
+                             "QToolButton:pressed { background: #d98a24; }"
+                             "QToolButton:disabled { background: #d8c6ad; border-color: #b8aa98; }");
+    }
     auto resetPolicy = reset->sizePolicy();
     resetPolicy.setRetainSizeWhenHidden(true);
     reset->setSizePolicy(resetPolicy);
     _resets.insert(field.key, reset);
-    auto* controls = row.controls;
-    delete controls->takeAt(1);
-    controls->insertWidget(1, reset, 0, Qt::AlignVCenter);
+    auto*     controls = row.controls;
+    const int slot     = _composed ? controls->count() - 1 : 1;
+    delete controls->takeAt(slot);
+    controls->insertWidget(slot, reset, 0, Qt::AlignVCenter);
     // A late action belongs after all controls of the editor, including compound editors.
     QWidget* last = nullptr;
     for (auto* child = editorWidget->nextInFocusChain(); child != editorWidget && editorWidget->isAncestorOf(child);
@@ -552,6 +573,30 @@ void SettingsFormWidget::_refreshState(const QString& key)
         return;
     }
     const bool inherited = !_model->hasOverride(key);
+    if (auto* source = _sources.value(key))
+    {
+        const auto hops  = inherited ? _model->inheritedDistance(key) : 0;
+        const auto level = hops < 0 || hops > 3 ? 0 : static_cast<int>(_scope) >> hops;
+        switch (static_cast<SettingsLayout::Scope>(level))
+        {
+            case SettingsLayout::Scope::Application:
+                source->setText(tr("Application"));
+                break;
+            case SettingsLayout::Scope::Workspace:
+                source->setText(tr("Workspace"));
+                break;
+            case SettingsLayout::Scope::Session:
+                source->setText(tr("Session"));
+                break;
+            case SettingsLayout::Scope::Terminal:
+                source->setText(tr("Terminal"));
+                break;
+            default:
+                source->setText(tr("Default"));
+                break;
+        }
+        source->setForegroundRole(inherited ? QPalette::PlaceholderText : QPalette::Link);
+    }
     editor->setProperty("settingsInherited", inherited);
     const auto fallback = _model->inheritedValue(key);
     QString    shown    = fallback.isValid() ? fallback.toString() : tr("No value");

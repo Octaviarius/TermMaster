@@ -2,8 +2,10 @@
 
 #include <QDialogButtonBox>
 #include <QGroupBox>
+#include <QLabel>
 #include <QLineEdit>
 #include <QPushButton>
+#include <QToolButton>
 #include <QTreeView>
 #include <QtTest>
 #include <Termaster/Core/Gui/Settings/SettingsFormWidget.h>
@@ -104,6 +106,42 @@ content:
         {
             QApplication::processEvents();
             QVERIFY(dialog.grab().save(capture));
+        }
+    }
+
+    void resetCurrentPage()
+    {
+        SettingsWidgetRegistry widgets;
+        Settings               parent(QString {});
+        Settings               local(QString {});
+        QVERIFY(parent.setValue("serial/speed", 9600));
+        QVERIFY(local.setValue("serial/speed", 9600));
+        const auto tree = fixture().resolve().project({SettingsLayout::Scope::Workspace});
+        const auto bind = [&](const auto& b) { return SettingsOverlay(parent.node(b.node), local.node(b.node)); };
+        for (bool cancel : {true, false})
+        {
+            SettingsDialog dialog(widgets, {});
+            dialog.setTree(tree, bind);
+            dialog.show();
+            auto* buttons = dialog.findChild<QDialogButtonBox*>();
+            auto* source  = dialog.findChild<QLabel*>("source_speed");
+            QVERIFY(source);
+            QCOMPARE(source->text(), "Workspace");
+            QVERIFY(dialog.findChild<QToolButton*>("reset_speed")->isVisible());
+            const auto capture = qEnvironmentVariable("TERMASTER_LAYOUT_CAPTURE");
+            if (!capture.isEmpty())
+            {
+                QApplication::processEvents();
+                QVERIFY(dialog.grab().save(capture));
+            }
+            dialog.pageModel("appearance")->setValue("cursor", "Bar");
+            buttons->button(QDialogButtonBox::RestoreDefaults)->click();
+            QCOMPARE(source->text(), "Application");
+            QVERIFY(local.contains("serial/speed"));
+            QCOMPARE(dialog.pageModel("appearance")->value("cursor"), "Bar");
+            buttons->button(cancel ? QDialogButtonBox::Cancel : QDialogButtonBox::Ok)->click();
+            QCOMPARE(local.contains("serial/speed"), cancel);
+            QCOMPARE(local.contains("appearance/cursor"), !cancel);
         }
     }
 

@@ -225,6 +225,28 @@ void SettingsDialog::setPageChoice(const QString& id, const QString& choice)
 void SettingsDialog::setTree(const SettingsRegistry::Tree& tree, const Bind& bind)
 {
     const auto selected = currentPage();
+    _scope              = tree.scope;
+    if (!_buttons->button(QDialogButtonBox::RestoreDefaults))
+    {
+        auto* restore = _buttons->addButton(QDialogButtonBox::RestoreDefaults);
+        restore->setText(tr("Restore defaults"));
+        restore->setToolTip(tr("Restore defaults for the current page, including filtered settings."));
+        connect(restore, &QPushButton::clicked, this, [this] {
+            auto index = _pageIndex.value(currentPage(), -1);
+            if (index < 0)
+            {
+                return;
+            }
+            for (const auto& part : _pages.at(index).variants)
+            {
+                if (part.model)
+                {
+                    part.model->restoreDefaults();
+                }
+            }
+            _updateButtons();
+        });
+    }
     setWindowTitle(tree.title);
     {
         const QSignalBlocker selection(_tree->selectionModel());
@@ -598,7 +620,8 @@ bool SettingsDialog::_materialize(Page& page)
                                                variant.form ? static_cast<QWidget*>(variant.form) : page.widget,
                                                page.composed() ? &page.layout : nullptr,
                                                owner,
-                                               variant.form);
+                                               variant.form,
+                                               _scope);
         }
     }
     catch (const std::exception& error)
@@ -796,6 +819,10 @@ void SettingsDialog::_updateButtons()
     for (const auto& page : _pages)
     {
         dirty = dirty || page.dirty();
+    }
+    if (auto* restore = _buttons->button(QDialogButtonBox::RestoreDefaults))
+    {
+        restore->setEnabled(!currentPage().isEmpty());
     }
     _buttons->button(QDialogButtonBox::Ok)->setEnabled(true);
     _buttons->button(QDialogButtonBox::Apply)->setEnabled(dirty || _pendingPersistence);
