@@ -1225,7 +1225,7 @@ page and survive provider changes without losing unrelated drafts or settings.
   Connect the terminal-only page to the existing Bypass, 2×2 Lineflow and
   Inplace controls. Preserve local definitions and inactive selections.
   Verify cancellation, validation failures and preview isolation.
-- [ ] **FLOW-52 Integrate workspace processors and favorites** (P1)
+- [x] **FLOW-52 Integrate workspace processors and favorites** (P1)
   Bind Processors and Favorites to their existing workspace owners. Preserve
   catalog transactions, shared favorites, explicit empty lists and unavailable
   IDs. Check that page reset cannot delete a processor definition.

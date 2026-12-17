@@ -1,6 +1,8 @@
+#include "Gui/Processing/ProcessorFavorites.h"
 #include "Gui/Settings/ActionLayoutEditor.h"
 #include "Gui/Settings/FavoritesEditor.h"
 #include "Gui/Settings/LineflowSettingsEditor.h"
+#include "Gui/Settings/ProcessorFavoritesEditor.h"
 #include "Gui/Settings/SettingsDialog.h"
 #include "Gui/Settings/SettingsPages.h"
 
@@ -9,6 +11,7 @@
 #include <QGroupBox>
 #include <QLabel>
 #include <QLineEdit>
+#include <QListWidget>
 #include <QPushButton>
 #include <QToolButton>
 #include <QTreeView>
@@ -95,6 +98,31 @@ private slots:
             {"mode", "invalid"}
         });
         QVERIFY(!editor.inputError().isEmpty());
+    }
+
+    void workspaceProcessing()
+    {
+        Settings           stored(QString {});
+        ProcessorFavorites owner(stored.node("processing"));
+        QVERIFY(owner.setIds({"unavailable"}));
+        ProcessorFavoritesDraft draft(owner);
+        ProcessorRegistry       registry;
+        registerNativeProcessors(registry, "native");
+        ProcessorFavoritesEditor editor(registry, nullptr);
+        editor.setValue(draft.node().value("favorites"));
+        auto* list = editor.findChild<QListWidget*>();
+        QVERIFY(list && list->count());
+        QVERIFY(list->item(0)->text().contains("unavailable"));
+        list->item(0)->setCheckState(Qt::Unchecked);
+        QVERIFY(draft.node().setValue("favorites", editor.value()));
+        QCOMPARE(owner.ids(), QStringList {"unavailable"});
+        QVERIFY(draft.apply(owner, nullptr));
+        QVERIFY(owner.ids().isEmpty());
+        QVERIFY(stored.contains("processing/favorites"));
+        QVERIFY(draft.node().setValue("favorites", QStringList {"native.bypass"}));
+        QVERIFY(owner.setIds({"external"}));
+        QVERIFY(!draft.apply(owner, nullptr));
+        QCOMPARE(owner.ids(), QStringList {"external"});
     }
 
     void endpoints()

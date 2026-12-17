@@ -9,6 +9,7 @@
 #include "Gui/Settings/ActionLayoutEditor.h"
 #include "Gui/Settings/FavoritesEditor.h"
 #include "Gui/Settings/LoggingTagsEditor.h"
+#include "Gui/Settings/ProcessorFavoritesEditor.h"
 #include "Gui/Settings/SettingsDialog.h"
 #include "Gui/Settings/SettingsPages.h"
 #include "Gui/Settings/ShortcutEditor.h"
@@ -284,6 +285,12 @@ App::App(int& argc, char** argv, const Options& options) : QApplication(argc, ar
     });
     registerNativeProcessors(_data->plugins.processors(), "core.processing");
     SettingsPages::install(_data->plugins.settingsRegistry());
+    _data->settingsWidgets.registerWidget("processorCatalog", [this](const SettingsSchema::Field&, QWidget* parent) {
+        return new SettingsActionEditor(tr("Open Lineflow editor…"), [this] { _showLineflowEditor(); }, parent);
+    });
+    _data->settingsWidgets.registerWidget("processorFavorites", [this](const SettingsSchema::Field&, QWidget* parent) {
+        return new ProcessorFavoritesEditor(_data->plugins.processors(), parent);
+    });
     _data->settingsWidgets.registerWidget("pluginManager", [this](const SettingsSchema::Field&, QWidget* parent) {
         return new SettingsActionEditor(tr("Manage plugins…"), [this] { _showPluginManager(); }, parent);
     });
