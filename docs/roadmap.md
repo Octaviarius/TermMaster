@@ -1107,6 +1107,8 @@ run the independent evaluations in phase 4.
 
 Follow the [settings layout specification](settings-layout.md). Deliver tasks in
 the order below. Each phase builds on the previous phase's verified result.
+Use the [interaction notes](settings-layout.md#interaction-and-acceptance)
+as acceptance criteria for the corresponding tasks.
 Keep the existing dialogs usable until the complete replacement is ready in
 APP-40. Exercise the new components through tests and native dialog fixtures
 during the transition. Preserve saved paths, owner boundaries and SET-41 lazy
@@ -1175,9 +1177,10 @@ without modifying their descriptors or registering a terminal type.
   writes, reveal errors hidden by search and preserve conflicts and retry state.
   Verify that a plugin row never enters a terminal transport configuration.
 - [ ] **SET-47 Show inheritance and reset the current page**
-  Display the source and accessible reset arrow, including equal-valued local
-  overrides. Restore factory or inherited values in the draft. Include eligible
-  plugin rows hidden by search. Skip inactive, read-only and non-resettable
+  Show muted inherited sources and blue local sources with a reset arrow to
+  the right of each editor, including equal-valued overrides. Restore factory
+  or inherited values in the draft. Include eligible plugin rows hidden by
+  search. Skip inactive, read-only and non-resettable
   controls. Test Apply, OK and Cancel with two dirty pages and changing parents.
 - [ ] **PLUGINS-8 Refresh open dialogs safely on plugin changes**
   Preserve unaffected selection and edits. Resolve affected dirty drafts or
@@ -1206,9 +1209,10 @@ page and survive provider changes without losing unrelated drafts or settings.
   Test connection intent and ensure editing alone never touches a device.
 - [ ] **TERM-51 Register Serial Port and workspace speed suggestions**
   Place Device, Communication and Control signals under Serial Port. Add
-  workspace-only Custom baud rates from its own binding with a removable tag
-  editor. Test duplicates, limits, arbitrary valid speeds and terminal-only
+  workspace-only Custom baud rates with removable tags, an inline Add speed
+  input and a right-aligned Add button. Test duplicates, limits and terminal-only
   port validation. Workspace defaults must work without a selected port.
+  Keep arbitrary valid speeds editable.
 - [ ] **TERM-52 Register Socket and Local Console**
   Apply the per-field scope matrix to endpoints, local binding, TCP options,
   launch and environment. Preserve hidden saved values. Keep Run as administrator
@@ -1222,16 +1226,34 @@ page and survive provider changes without losing unrelated drafts or settings.
   catalog transactions, shared favorites, explicit empty lists and unavailable
   IDs. Check that page reset cannot delete a processor definition.
 - [ ] **APP-40 Switch all settings entry points to registered layouts**
-  Route the four existing menu actions to target-specific windows. Revalidate
-  the target on open and Apply. Close before target release. Confirm all 48
+  Use the four existing menu actions and show the scope in each window title.
+  Omit the Settings for selector. Revalidate the target on open and Apply.
+  Close before target release. Confirm all 48
   original fields are accounted for. After checking callers, remove superseded
   page assembly, title matching, icon suffix rules and redundant schema copies
   and tests. Retain active validation and non-dialog consumers.
+- [ ] **APP-41 Retain Windows elevation for the current application run**
+  Reconcile the current unelevated GUI rule with the
+  [requested privilege model](local-console.md#planned-windows-console-privileges).
+  Cover session continuity, plugin and script privileges and original user
+  identity. Request UAC on the first elevated launch. Preserve standard
+  operation on refusal. Verify no repeat prompt after approval during the
+  same run and no saved consent across restarts.
+- [ ] **TERM-53 Launch each local console with its own privilege level**
+  After APP-41, exercise all four launch combinations, including approval
+  by another administrator. Preserve existing running shells. Refuse a launch
+  if the requested identity or privilege cannot be established. Report the
+  actual running shell privilege separately from the saved checkbox.
+- [ ] **UI-55 Indicate application and console privileges independently**
+  Show application privilege and a shield beside the tab name only for a
+  verified elevated shell. Use the tooltip **Running as administrator**.
+  Test mixed tabs, checkbox edits, launch failure, exit and restart.
 
 **Phase result.** With the built-in providers alone, verify the
 [window matrix](settings-layout.md#proposed-window-layouts) of 13 Application,
 10 Workspace, 8 Session and 8 Terminal pages for each supported terminal type.
-Only the current type appears in Terminal. No scope switcher is required.
+Only the current type appears in Terminal. Verify mixed console privileges
+independently of the settings window.
 
 ### Phase 5. Verify the integrated settings workflow
 
@@ -1243,7 +1265,9 @@ Only the current type appears in Terminal. No scope switcher is required.
 - [ ] **UI-54 Verify settings layout and accessibility**
   Compare native captures in both palettes at 100%, 125%, 150% and 200%.
   Check labels, source indicators, icons, keyboard focus, previews, tag editing,
-  resizing, Unicode and reset placement against the approved references.
+  resizing, Unicode, reset placement and mixed-privilege tab indicators.
+  Use simulated privilege states for default tests. Record real Windows UAC
+  acceptance separately when explicitly authorized.
 - [ ] **PERF-52 Measure registered settings and run regression suites**
   Repeat SET-42 workloads with and without extensions. Map split pages to
   equivalent actions and report new operations separately. Compare against

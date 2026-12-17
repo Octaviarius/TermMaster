@@ -109,6 +109,39 @@ Qt/MSVC PATH inherited through UAC. No elevated acceptance is part of default te
 The Windows consent dialog and a real elevated token require separate manual
 acceptance; automated IPC tests launch the helper without requesting elevation.
 
+## Planned Windows console privileges
+
+The [settings roadmap](roadmap.md#settings-registration-and-window-layouts)
+tracks this requested change separately from the
+[current one-shot helper](#administrator-shells-on-windows). The current
+architecture keeps the main Widgets process unelevated. APP-41 must reconcile
+that boundary with application-wide elevation and account for open sessions,
+unsaved work, plugins and scripts before changing the launch path.
+
+Each local console owns its **Run as administrator** checkbox. Editing or
+saving the checkbox alone never prompts for UAC or changes a running shell.
+Evaluate the saved choice at launch.
+
+| Termaster at launch | Checkbox | Expected result |
+| --- | --- | --- |
+| Standard | Off | Launch as the original desktop user with standard rights. |
+| Standard | On | Request UAC. On approval, elevate Termaster for the remainder of this run and launch an elevated shell. |
+| Elevated | Off | Launch as the original desktop user with standard rights, even if a different administrator approved UAC. |
+| Elevated | On | Launch an elevated shell without another UAC prompt. |
+
+If consent is declined, keep Termaster running with standard rights and
+leave the requested console stopped. Never silently substitute a different
+privilege level. Other running consoles retain their own rights. Closing
+the application ends the elevation lifetime. Persist the per-console choice
+only. Never persist consent or credentials.
+
+Show the application's current privilege level separately from console
+status. Place a shield beside the terminal name on each tab whose running
+shell is confirmed elevated. The tooltip reads **Running as administrator**.
+Show no shield on a standard, stopped, failed or unverified console. Update
+on start, exit and restart. Changing the checkbox alone leaves the indicator
+unchanged. Verify mixed standard and elevated tabs in the same window.
+
 ## SDK and verification
 
 HostedPlugin ABI version 4 adds host messages, optional device geometry,

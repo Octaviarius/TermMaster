@@ -374,23 +374,43 @@ page and remain stable across translations.
 
 ### Interaction and acceptance
 
-- Resolve the window scope, target, type and eligible fields before indexing
-  search. Hide empty groups, pages and categories. Search within the resulting
+- **Window entry and title (APP-40).** Use the same window design for all
+  four menu entry points. Identify the scope in the title bar. Omit the
+  entire **Settings for** selector row. Changing scope means opening the
+  appropriate settings window from its menu.
+- **Selected terminal (TERM-50).** Resolve the scope, target, type and eligible
+  fields before building the search index. Hide empty groups, pages and
+  categories. Search within the resulting
   layout. Switching the draft type in General replaces the type page and its
   search results immediately. Retain per-type drafts during editing. Apply
   only the selected type. Cancel restores the original type and values.
-- Show the source scope to the right of each inheritable value. Use muted
-  text for inherited values and an accent label with an accessible reset
-  arrow for a local override. Determine ownership by presence, even for equal
-  values. Reset removes the local override in the draft and reveals the
+  For a serial terminal, Socket and Local Console are absent from both the
+  tree and search results. General still offers the connection type selector.
+- **Value source (SET-47).** Align the source label immediately to the right
+  of each inheritable editor. Use muted text for inherited values and blue
+  accent text with an adjacent undo arrow for a local override. Give the
+  arrow an accessible name and a tooltip explaining the return to inheritance.
+  An explicit override still counts when it equals the inherited value.
+  Reset removes the local override in the draft and reveals the
   inherited value. Application reset restores factory defaults.
-- **Restore defaults** affects only the current page, including applicable
+- **Custom baud rates (TERM-51).** Show each value as a compact tag with
+  its own × button. Place the **Add speed** input after the tags and **Add**
+  at the right edge of the same editor. Keep the editor reusable for similar
+  lists. Editing the list changes only the workspace draft.
+- **Restore defaults (SET-47).** Reset only the current page, including applicable
   plugin rows hidden by a text search. Skip read-only fields, inactive
   variants and actions without defaults. Never delete catalog entries,
   change terminal identity or disconnect a device as part of a draft reset.
+  Application restores factory defaults. Workspace, Session and Terminal
+  remove local overrides to reveal inherited values where available.
   Apply or OK validates drafts and delegates writes to the appropriate owners.
   Cancel discards unapplied drafts. Preserve conflict checks, unknown values
   and [existing persistence boundaries](configuration-service.md).
+- **Local Console (TERM-52, APP-41, TERM-53, UI-55).** Keep **Run as
+  administrator** in Launch for each local console. Follow the
+  [planned Windows launch matrix and privilege indicators](local-console.md#planned-windows-console-privileges).
+  The checkbox describes the requested privilege for the next launch.
+  The tab shield reflects the running shell's verified privilege.
 - Verify all four layouts, type changes, search and page reset with multiple
   dirty pages. Repeat with the monitoring plugin loaded before and after the
   serial provider, then remove each provider independently. Check icon fallback,
