@@ -131,6 +131,19 @@ public:
             return false;
         }
 #endif
+#if defined(FIXTURE_START_FAILURE) || defined(FIXTURE_PROVIDER)
+        if (_host)
+        {
+            _host->registerSettingsLayout(QByteArrayLiteral(
+                "version: 1\ntype: termaster.settings-layout\ndescription: Fixture\n"
+                "content: {categories: [{id: @fixture_id@, title: Fixture}]}\n"));
+            _host->registerSettingsSchema(QByteArrayLiteral(
+                "version: 1\ntype: termaster.settings-schema\ndescription: Fixture\ncontent:\n"
+                "  type: object\n  title: Fixture\n"
+                "  x-page: {id: @fixture_id@.page, category: @fixture_id@, scopes: [workspace]}\n"
+                "  properties: {enabled: {type: boolean}}\n"), QStringLiteral("general"));
+        }
+#endif
 #ifdef FIXTURE_START_FAILURE
         _state = State::Failed;
         if (error)

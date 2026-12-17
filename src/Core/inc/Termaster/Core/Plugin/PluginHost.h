@@ -133,6 +133,25 @@ public:
         return _processorCatalog->unregisterType(_processorOwner, id, error);
     }
 
+    /** Startup-only. Binding is a relative node below this plugin in each eligible scope. */
+    void registerSettingsSchema(const QByteArray& descriptor, const QString& binding = {})
+    {
+        if (!_settingsSchema)
+        {
+            throw std::logic_error("Settings registration requires plugin startup");
+        }
+        _settingsSchema(descriptor, binding);
+    }
+
+    void registerSettingsLayout(const QByteArray& descriptor)
+    {
+        if (!_settingsLayout)
+        {
+            throw std::logic_error("Layout registration requires plugin startup");
+        }
+        _settingsLayout(descriptor);
+    }
+
     virtual ~PluginHost()                                                                       = default;
     /** Snapshot of effective workspace settings; no borrowed storage crosses the plugin ABI. */
     virtual QVariantMap workspaceSettings() const                                               = 0;
@@ -161,4 +180,7 @@ public:
 private:
     ProcessorCatalog* _processorCatalog = nullptr;
     QString           _processorOwner;
+    friend class PluginManager;
+    std::function<void(const QByteArray&)>                 _settingsLayout;
+    std::function<void(const QByteArray&, const QString&)> _settingsSchema;
 };
