@@ -1,14 +1,17 @@
 # Settings registration and window layouts
 
-**Status — Phase 1 implemented in Core.** The [implementation roadmap](roadmap.md#settings-registration-and-window-layouts)
-tracks phases and acceptance. The current [settings forms](settings-forms.md)
-already support Draft 7 fields, groups, custom editors and previews.
+**Status — registered settings are active in all four windows.** The
+[roadmap](roadmap.md#settings-registration-and-window-layouts) tracks the
+remaining checks. The [window matrix](#window-layouts) gives the bundled
+pages. The [plugin guide](plugins.md#settings-registration) covers startup
+registration and the runnable SDK example.
+
 [App](../src/App/src/App.cpp) and
 [TerminalController](../src/App/src/Gui/Terminal/TerminalController.cpp)
-currently add pages in C++. [SettingsDialog](../src/App/src/Gui/Settings/SettingsDialog.cpp)
-matches category titles and selects icons in code. SET-43 adds
-[SettingsLayout](../src/Core/inc/Termaster/Core/SettingsLayout.h) and page
-annotations to SettingsSchema. The bounded reader validates the five examples
+supply live settings owners. [SettingsDialog](../src/App/src/Gui/Settings/SettingsDialog.cpp)
+uses stable category and page IDs and creates [forms](settings-forms.md) on demand.
+Core parses [SettingsLayout](../src/Core/inc/Termaster/Core/SettingsLayout.h) and page
+annotations in SettingsSchema. The bounded reader validates the five examples
 below in SettingsSchemaTests. Forms without a page keep their implicit groups.
 Explicit group references in page descriptors are resolved across contributions.
 SET-44 adds [SettingsRegistry](../src/Core/inc/Termaster/Core/SettingsRegistry.h).
@@ -21,8 +24,7 @@ missing group is suspended as a unit, including its own insertion points.
 Removing a provider leaves unrelated registrations intact. Resolving again
 after re-registration restores eligible contributions. Catalog snapshots
 retain the original schemas so duplicate field names across owners stay
-independent. PluginHost integration and the GUI switch are pending.
-Stored settings remain unchanged.
+independent. Existing storage paths are retained.
 
 ### Projecting a window
 
@@ -42,12 +44,11 @@ by ascending order, owner ID and local ID. Preserve a visible selected page
 before consulting the initial page policy.
 
 [Registry tests](../tools/tests/SettingsSchema/SettingsRegistryTests.cpp)
-exercise the 17 planned page identities with synthetic fields for all four
+exercise the 17 page identities with synthetic fields for all four
 scopes and three terminal types in both registration orders.
 [Schema tests](../tools/tests/SettingsSchema/SettingsSchemaTests.cpp)
 also combine the five YAML examples below and check visibility in the
-workspace, serial and socket views. These checks cover the model. The live
-dialogs still use their original composition until APP-40.
+workspace, serial and socket views. AppTests verifies the same projections in the live dialogs.
 
 ### Phase 1 verification
 
@@ -146,7 +147,7 @@ first visible page. Preserve a valid selection when refreshing the tree.
 
 ## Declaring a page and fields
 
-This abbreviated Serial Port descriptor illustrates the proposed additions.
+This abbreviated Serial Port descriptor illustrates the annotations.
 The root title labels the page. The schema description documents the resource.
 The host supplies the binding for the serial transport in each scope.
 
@@ -200,8 +201,7 @@ editing baud rate alone must never have to supply a port.
 ### Extending a page
 
 A second descriptor can add fields from a different settings node to the
-same page. This example replaces a separate suggestions page in the proposed
-layout. It retains the workspace binding `serial/baudRates`.
+same page. This example adds suggestions to Serial Port and retains the workspace binding `serial/baudRates`.
 
 ```yaml
 version: 1
@@ -226,8 +226,8 @@ content:
       x-settings-path: serial/baudRates
       x-group: speeds
       x-order: 10
-      x-widget: tagList
-      x-widget-options: {placeholder: Add speed, showLabel: false}
+      x-widget: integerTags
+      x-widget-options: {placeholder: Add speed, fullWidth: true}
 ```
 
 Use exactly one of `x-page.id` and `x-page.target`. An extension inherits
@@ -237,7 +237,7 @@ reference its ID in `x-group` without redeclaring it. To add a group, declare
 a new page-local ID. Reject unresolved explicit references during composition.
 Keep the existing unnamed Settings group for fields without `x-group`.
 
-The proposed `tagList` editor shows removable values with an inline input and
+The `integerTags` editor shows removable values with an inline input and
 an Add button. Preserve the accessible label when suppressing a duplicate
 visual label. Validate entries against the array schema before accepting them.
 
@@ -329,10 +329,10 @@ fields as transport options. A page reset includes eligible contributed rows.
 
 - Expose owner-scoped layout and schema registration through
   [PluginHost](../src/Core/inc/Termaster/Core/Plugin/PluginHost.h).
-  Proposed operations are `registerSettingsLayout(yaml)` and
+  Call `registerSettingsLayout(yaml)` and
   `registerSettingsSchema(yaml, binding)`. The host copies descriptor bytes,
   resolves the binding per target and tracks registrations for removal.
-  Provide corresponding icon, editor, preview and custom page factory hooks.
+  Register icons with registerSettingsIcon and factories with registerSettingsWidget.
   A custom page factory supplies the page body. The host still composes
   standard extension groups alongside it. Publish stable group IDs for any
   insertion points inside that body.
@@ -357,7 +357,7 @@ fields as transport options. A page reset includes eligible contributed rows.
   Remove only that owner's registrations. A missing target must never cause
   a dependent extension to create a placeholder page or erase saved data.
 
-## Proposed window layouts
+## Window layouts
 
 The following matrix defines the initial layout with the three built-in
 terminal providers installed. A, W, S and T denote Application, Workspace,
@@ -397,9 +397,9 @@ The `star` glyph is bundled for both favorites pages. The existing `scan-text` g
 ### Field placement
 
 The following lists use existing property keys where available. Rows inherit
-the page windows unless a scope suffix narrows them. This is a proposed
-editing surface. Retain existing values outside the editable scopes. Group IDs are explicit extension targets within the
-page and remain stable across translations.
+the page windows unless a scope suffix narrows them.
+Retain existing values outside the editable scopes. Group IDs are explicit
+extension targets within the page and remain stable across translations.
 
 | Page | Public group IDs in order | Sections and fields in display order |
 | --- | --- | --- |
@@ -529,7 +529,8 @@ APP-40 activates the four menu entry points. Tests with all three bundled
 providers found 13 Application, 10 Workspace, 8 Session and 8 selected Terminal
 pages and 48 original fields. The creation wizard retains its standalone
 schemas. Removing the duplicate default transport templates changes the hosted
-plugin interface to 14.0. Rebuild all hosted modules together.
+plugin interface to 14.0. TERM-53 subsequently raised it to 15.0. Rebuild
+all hosted modules together.
 
 PLUGINS-9 ran acme.monitor in all four real menu windows with a disconnected
 serial fixture. Tests covered target suspension before serial registration,
@@ -551,3 +552,21 @@ Unicode names, a selected menu row, tag alignment and simulated shell state.
 Only bundled navigation glyphs follow selected text. Command and processor
 icons preserve their normal pixels. The palettes do not simulate OS high
 contrast or assistive technology.
+
+### HELP-6 verification
+
+SettingsSchemaTests loads the five layout examples above and both
+[standalone form examples](settings-forms.md#descriptor-contract).
+PluginIntegrationTests loads the activation example from the plugin guide.
+Both suites passed in Release and Debug. Clean external builds against the
+generated SDK produced MonitoringPlugin and the independent fixture
+consumer. A native probe using the independently built MonitoringPlugin
+found its page in Workspace and Terminal only. The independent consumer
+also loaded and stopped successfully.
+
+The final Release run passed 75 of 75 CTest targets with the desktop and
+external consumer fixtures enabled. Fourteen individual checks skipped
+optional visuals, a native drag gesture, catalog timing and unavailable
+symlink creation. Offline help source and browser tests passed.
+See [PERF-52](settings-performance.md#perf-52-registered-settings) for the
+initial regression runs and latency measurements.

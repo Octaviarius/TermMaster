@@ -290,9 +290,9 @@ does not indicate that a serial terminal backend is implemented.
 
 ## Preferences navigation
 
-The proposed [settings registration and window layouts](settings-layout.md)
-describe how modules can contribute to this tree. The following section
-documents the current implementation.
+The [settings registration and window layouts](settings-layout.md) define
+the built-in pages, eligibility rules and extension points. The registry
+projects a separate tree for each live target.
 
 The primary layout remains a two-level category/page tree, generated forms on
 its right and shared search. Each settings window is scoped to one target:
@@ -383,12 +383,11 @@ No serial hardware was enumerated or opened. Release was not rebuilt.
 
 Overlay-backed fields are immediately editable, including inherited required values.
 Editing establishes a local override. A small reset button to the right removes
-only that override and displays the inherited value or descriptor default; its
-tooltip shows the fallback. The reset button uses a palette-aware return arrow
-on a compact orange button with a dark arrow, matching the actual adjacent control height.
-The height follows layout and font changes. It is visible only for a local override; its space remains reserved to keep fields
-aligned when editing or resetting. Inherited and local values use the same text
-color. Required values without any fallback cannot be reset.
+only that override and displays the inherited value or descriptor default.
+The adjacent source label distinguishes a local override from an inherited
+value. The reset arrow is available for a local override with a fallback.
+Restore defaults acts on the selected page, including rows hidden by search.
+Both reset operations edit the draft until Apply or OK.
 An explicit equal value remains an override. Validation checks the effective
 projection, and concurrent changes to ownership conflict even when effective
 values are equal. Defaults remain virtual until explicitly overridden.

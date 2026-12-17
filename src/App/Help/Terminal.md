@@ -13,7 +13,7 @@ File and periodic sending share the bounded pipeline. Acceptance into a queue is
 
 ## Cursor, selection and screen state
 
-Text and screen settings include **Cursor shape**: Automatic (terminal), Block
+**Terminal → Screen** offers four cursor shapes. Choose Automatic (terminal), Block
 outline, Underline and Vertical bar. Automatic follows terminal cursor-style
 sequences; fixed shapes affect only rendering and preserve requested blinking.
 Changing only the cursor shape keeps selection, screen contents and geometry.
