@@ -9,6 +9,7 @@
 #include <functional>
 #include <memory>
 #include <variant>
+class PluginManager;
 class QStandardItem;
 
 class SettingsSchema;
@@ -33,6 +34,9 @@ public:
     using Bind   = std::function<Target(const SettingsRegistry::Binding&)>;
     SettingsDialog(SettingsWidgetRegistry& registry, std::function<bool(QString*)> persist, QWidget* parent = nullptr);
     ~SettingsDialog() override;
+    using Project = std::function<SettingsRegistry::Tree(const SettingsRegistry&)>;
+    void observe(PluginManager& manager, Project project, Bind bind);
+    void refreshTree();
     void setTree(const SettingsRegistry::Tree& tree, const Bind& bind);
     void addPage(const QString&                        id,
                  const QString&                        category,
@@ -73,6 +77,7 @@ private:
         Target                                target;
         SettingsFormModel*                    model = nullptr;
         SettingsFormWidget*                   form  = nullptr;
+        std::shared_ptr<const SettingsSchema> origin;
     };
     struct Page
     {
@@ -112,6 +117,9 @@ private:
 
     SettingsWidgetRegistry&       _registry;
     std::function<bool(QString*)> _persist;
+    Project                       _project;
+    Bind                          _bind;
+    PluginManager*                _manager = nullptr;
     QList<Page>                   _pages;
     QHash<QString, qsizetype>     _pageIndex;
     QLineEdit*                    _search;

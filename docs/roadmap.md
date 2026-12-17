@@ -1186,7 +1186,7 @@ without modifying their descriptors or registering a terminal type.
   or inherited values in the draft. Include eligible plugin rows hidden by
   search. Skip inactive, read-only and non-resettable
   controls. Test Apply, OK and Cancel with two dirty pages and changing parents.
-- [ ] **PLUGINS-8 Refresh open dialogs safely on plugin changes** (P0)
+- [x] **PLUGINS-8 Refresh open dialogs safely on plugin changes** (P0)
   Preserve unaffected selection and edits. Resolve affected dirty drafts or
   defer unload. Release dependent editors, icons, previews and callbacks before
   unloading code. Test removal of both the extension and the target provider

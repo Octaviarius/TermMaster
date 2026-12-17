@@ -9,6 +9,7 @@
 #include <QTreeView>
 #include <QtTest>
 #include <Termaster/Core/Gui/Settings/SettingsFormWidget.h>
+#include <Termaster/Core/Plugin/PluginManager.h>
 
 namespace
 {
@@ -25,7 +26,7 @@ content:
   windows:
     workspace: {title: Workspace settings, initial: port}
 )"));
-    registry.registerSchema("app",
+    registry.registerSchema("serial",
                             std::make_shared<const SettingsSchema>(R"(version: 1
 type: termaster.settings-schema
 description: Serial
@@ -37,7 +38,7 @@ content:
   properties:
     speed: {title: Baud rate, type: integer, minimum: 1, default: 115200, x-group: communication}
 )"),
-                            {"app", "serial"});
+                            {"serial", "serial"});
     registry.registerSchema("app",
                             std::make_shared<const SettingsSchema>(R"(version: 1
 type: termaster.settings-schema
@@ -107,6 +108,62 @@ content:
             QApplication::processEvents();
             QVERIFY(dialog.grab().save(capture));
         }
+    }
+
+    void liveProviders()
+    {
+        SettingsWidgetRegistry widgets;
+        Settings               settings(QString {});
+        PluginManager          manager(settings, {});
+        auto&                  registry = manager.settingsRegistry();
+        registry                        = fixture();
+        SettingsDialog dialog(widgets, {});
+        dialog.observe(
+            manager,
+            [](const auto& r) { return r.resolve().project({SettingsLayout::Scope::Workspace}); },
+            [&](const auto& b) { return settings.node(b.node); });
+        dialog.show();
+        auto* base = dialog.pageModel("port");
+        base->setValue("speed", 42);
+        for (int i = 0; i < 3; ++i)
+        {
+            registry.registerSchema("extra",
+                                    std::make_shared<const SettingsSchema>(R"(version: 1
+type: termaster.settings-schema
+description: Extension
+content:
+  type: object
+  x-page: {target: port}
+  properties:
+    show: {title: Show speed, type: boolean, default: true, x-group: communication}
+)"),
+                                    {"extra", "extra"});
+            manager.pluginStarted("extra");
+            QPointer<SettingsFormModel> extra = dialog.pageModel("port", "extra");
+            QVERIFY(extra);
+            extra->setValue("show", false);
+            QString cause;
+            manager.settingsRemovalRequested("extra", cause);
+            QVERIFY(!cause.isEmpty());
+            cause.clear();
+            manager.settingsRemovalRequested("serial", cause);
+            QVERIFY(!cause.isEmpty());
+            extra->reload();
+            cause.clear();
+            manager.settingsRemovalRequested("extra", cause);
+            QVERIFY(cause.isEmpty());
+            QTimer::singleShot(0, extra, [extra] { extra->setValue("show", true); });
+            manager.settingsRemoving("extra");
+            registry.removeOwner("extra");
+            QVERIFY(!extra);
+            QApplication::processEvents();
+            QCOMPARE(dialog.currentPage(), "port");
+            QCOMPARE(dialog.pageModel("port"), base);
+            QCOMPARE(base->value("speed"), 42);
+        }
+        base->reload();
+        manager.settingsRemoving("serial");
+        QCOMPARE(dialog.currentPage(), "appearance");
     }
 
     void resetCurrentPage()

@@ -21,6 +21,7 @@
 #include <Termaster/Core/Gui/Settings/SettingsFormModel.h>
 #include <Termaster/Core/Gui/Settings/SettingsFormWidget.h>
 #include <Termaster/Core/Gui/Settings/SettingsWidgetRegistry.h>
+#include <Termaster/Core/Plugin/PluginManager.h>
 #include <stdexcept>
 
 SettingsDialog::SettingsDialog(SettingsWidgetRegistry&       registry,
@@ -222,6 +223,70 @@ void SettingsDialog::setPageChoice(const QString& id, const QString& choice)
     }
 }
 
+void SettingsDialog::observe(PluginManager& manager, Project project, Bind bind)
+{
+    Q_ASSERT(!_manager);
+    _manager             = &manager;
+    _project             = std::move(project);
+    _bind                = std::move(bind);
+    const auto remaining = [this](const QString& owner) {
+        auto registry = _manager->settingsRegistry();
+        registry.removeOwner(owner);
+        return _project(registry);
+    };
+    connect(
+        &manager,
+        &PluginManager::settingsRemovalRequested,
+        this,
+        [this, remaining](const QString& owner, QString& cause) {
+            const auto                  candidate = remaining(owner);
+            QSet<const SettingsSchema*> retained;
+            for (const auto& category : candidate.categories)
+            {
+                for (const auto& page : category.pages)
+                {
+                    for (const auto& group : page.groups)
+                    {
+                        for (const auto& row : group.rows)
+                        {
+                            retained.insert(row.schema.get());
+                        }
+                    }
+                }
+            }
+            for (const auto& page : _pages)
+            {
+                for (const auto& part : page.variants)
+                {
+                    if (!retained.contains(part.origin.get())
+                        && (_pendingPersistence || (part.model && part.model->isDirty())))
+                    {
+                        cause = tr("Apply or discard changes on %1 before disabling %2.").arg(page.title, owner);
+                        return;
+                    }
+                }
+            }
+        },
+        Qt::DirectConnection);
+    connect(
+        &manager,
+        &PluginManager::settingsRemoving,
+        this,
+        [this, remaining](const QString& owner) { setTree(remaining(owner), _bind); },
+        Qt::DirectConnection);
+    connect(&manager, &PluginManager::settingsRemovalAborted, this, &SettingsDialog::refreshTree);
+    connect(&manager, &PluginManager::pluginStarted, this, &SettingsDialog::refreshTree);
+    refreshTree();
+}
+
+void SettingsDialog::refreshTree()
+{
+    if (_manager)
+    {
+        setTree(_project(_manager->settingsRegistry()), _bind);
+    }
+}
+
 void SettingsDialog::setTree(const SettingsRegistry::Tree& tree, const Bind& bind)
 {
     const auto selected = currentPage();
@@ -249,13 +314,21 @@ void SettingsDialog::setTree(const SettingsRegistry::Tree& tree, const Bind& bin
     }
     setWindowTitle(tree.title);
     {
-        const QSignalBlocker selection(_tree->selectionModel());
+        const QSignalBlocker                             selection(_tree->selectionModel());
+        QHash<const SettingsSchema*, SettingsFormModel*> drafts;
         for (const auto& page : _pages)
         {
             delete page.widget;
             for (const auto& choice : page.variants)
             {
-                delete choice.model;
+                if (choice.origin && choice.model)
+                {
+                    drafts.insert(choice.origin.get(), choice.model);
+                }
+                else
+                {
+                    delete choice.model;
+                }
             }
         }
         _pages.clear();
@@ -279,6 +352,8 @@ void SettingsDialog::setTree(const SettingsRegistry::Tree& tree, const Bind& bin
                         Variant part {row.binding.node,
                                       SettingsSchema::forScope(row.schema, tree.scope),
                                       bind(row.binding)};
+                        part.origin = row.schema;
+                        part.model  = drafts.take(row.schema.get());
                         if (!row.schema->page()->id.isEmpty())
                         {
                             parts.prepend(std::move(part));
@@ -301,6 +376,7 @@ void SettingsDialog::setTree(const SettingsRegistry::Tree& tree, const Bind& bin
                 _pages.last().item->setData(tree.searchText.value(page.metadata.id), SearchRole);
             }
         }
+        qDeleteAll(drafts);
         _tree->expandAll();
         if (!selectPage(selected))
         {

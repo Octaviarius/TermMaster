@@ -85,6 +85,10 @@ public:
     bool setEnabled(const QHash<QString, bool>& states, QString* error = nullptr);
     bool reload(const QString& id, QString* error = nullptr);
 
+    /** Synchronous host-thread preflight. A dialog can defer unload by setting cause. */
+    Q_SIGNAL void settingsRemovalRequested(const QString& owner, QString& cause);
+    Q_SIGNAL void settingsRemoving(const QString& owner);
+    Q_SIGNAL void settingsRemovalAborted();
     Q_SIGNAL void pluginStarted(const QString& id);
     Q_SIGNAL void pluginStopped(const QString& id);
     Q_SIGNAL void errorOccurred(const QString& error);
