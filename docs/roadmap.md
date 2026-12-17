@@ -1217,7 +1217,7 @@ page and survive provider changes without losing unrelated drafts or settings.
   input and a right-aligned Add button. Test duplicates, limits and terminal-only
   port validation. Workspace defaults must work without a selected port.
   Keep arbitrary valid speeds editable.
-- [ ] **TERM-52 Register Socket and Local Console** (P1)
+- [x] **TERM-52 Register Socket and Local Console** (P1)
   Apply the per-field scope matrix to endpoints, local binding, TCP options,
   launch and environment. Preserve hidden saved values. Keep Run as administrator
   specific to each console. Verify type isolation using disconnected fixtures.
