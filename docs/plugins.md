@@ -492,3 +492,12 @@ paths and returns edits via value and the changed callback. Declare public
 groups on the page schema for generated extension rows. The host validates
 and persists drafts. It defers teardown while editors remain live.
 Rebuild all hosted plugins against IID 13.
+
+### Monitoring example
+
+The [settings example](../examples/SettingsPlugin/CMakeLists.txt) consumes the
+public SDK alone. It adds a workspace category and an independent Monitoring
+page under Connections. Serial diagnostics target the existing Serial Port
+page and Communication group. The integration suite loads a separate test
+provider and verifies both startup orders, removal and restoration. The
+example contributes settings only and performs no monitoring or I/O.

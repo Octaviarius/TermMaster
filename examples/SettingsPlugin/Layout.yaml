@@ -1,0 +1,6 @@
+version: 1
+type: termaster.settings-layout
+description: Monitoring example
+content:
+  categories:
+    - {id: acme.monitor.tools, title: Monitoring, icon: scan-text, order: 60}

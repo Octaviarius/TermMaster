@@ -1159,7 +1159,7 @@ descriptors and confirms that unavailable fields cannot enter the search index.
   Support bundled glyphs and owner-qualified plugin icons. Add the approved
   star through the pinned icon resource process. Verify missing-key fallbacks,
   diagnostics, ownership and palette-aware 20 logical pixel tree icons.
-- [ ] **PLUGINS-7 Exercise registration across module boundaries** (P1)
+- [x] **PLUGINS-7 Exercise registration across module boundaries** (P1)
   Build a test plugin from the [monitoring example](settings-layout.md#plugin-contributions-to-existing-categories-and-pages).
   Add a page to Connections, a group to Serial Port and a field to Communication.
   Also exercise a plugin-owned category. Load providers in both orders, disable
