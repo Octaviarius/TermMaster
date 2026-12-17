@@ -243,14 +243,39 @@ void SettingsDialog::setTree(const SettingsRegistry::Tree& tree, const Bind& bin
         {
             for (const auto& page : category.pages)
             {
-                const auto& row = page.groups.first().rows.first();
+                QList<Variant>              parts;
+                QSet<const SettingsSchema*> seen;
+                for (const auto& group : page.groups)
+                {
+                    for (const auto& row : group.rows)
+                    {
+                        if (seen.contains(row.schema.get()))
+                        {
+                            continue;
+                        }
+                        seen.insert(row.schema.get());
+                        Variant part {row.binding.node,
+                                      SettingsSchema::forScope(row.schema, tree.scope),
+                                      bind(row.binding)};
+                        if (!row.schema->page()->id.isEmpty())
+                        {
+                            parts.prepend(std::move(part));
+                        }
+                        else
+                        {
+                            parts.append(std::move(part));
+                        }
+                    }
+                }
                 _addPage(page.metadata.id,
                          category.metadata.title,
                          page.metadata.title,
                          {},
-                         {{}, row.schema, bind(row.binding)},
+                         parts.first(),
                          &category,
                          &page);
+                _pages.last().variants = std::move(parts);
+                _pages.last().layout   = page;
                 _pages.last().item->setData(tree.searchText.value(page.metadata.id), SearchRole);
             }
         }
@@ -356,10 +381,26 @@ HelpSource::Topic SettingsDialog::helpContext() const
     return topic;
 }
 
-SettingsFormModel* SettingsDialog::pageModel(const QString& id)
+SettingsFormModel* SettingsDialog::pageModel(const QString& id, const QString& node)
 {
     const auto offset = _pageIndex.value(id, -1);
-    return offset < 0 ? nullptr : _ensureModel(_pages[offset]);
+    if (offset < 0)
+    {
+        return nullptr;
+    }
+    auto& page = _pages[offset];
+    if (node.isEmpty())
+    {
+        return _ensureModel(page, page.active());
+    }
+    for (auto& part : page.variants)
+    {
+        if (part.choice == node)
+        {
+            return _ensureModel(page, part);
+        }
+    }
+    return nullptr;
 }
 
 void SettingsDialog::_checkPage(const QString&                               id,
@@ -484,9 +525,8 @@ void SettingsDialog::_indexPage(Page& page)
     page.item->setData(search.join('\n'), SearchRole);
 }
 
-SettingsFormModel* SettingsDialog::_ensureModel(Page& page)
+SettingsFormModel* SettingsDialog::_ensureModel(Page& page, Variant& variant)
 {
-    auto& variant = page.active();
     if (variant.model)
     {
         return variant.model;
@@ -528,17 +568,49 @@ bool SettingsDialog::_materialize(Page& page)
     {
         return true;
     }
-    auto* model = _ensureModel(page);
-    if (!model)
-    {
-        return false;
-    }
     try
     {
-        variant.form = new SettingsFormWidget(*model, _registry, page.widget);
+        for (auto& part : page.variants)
+        {
+            if (!page.composed() && &part != &variant)
+            {
+                continue;
+            }
+            auto* model = _ensureModel(page, part);
+            if (!model)
+            {
+                throw std::runtime_error("Settings scope has expired");
+            }
+            QString owner;
+            for (const auto& group : page.layout.groups)
+            {
+                for (const auto& row : group.rows)
+                {
+                    if (row.binding.node == part.choice)
+                    {
+                        owner = row.binding.owner;
+                        break;
+                    }
+                }
+            }
+            part.form = new SettingsFormWidget(*model,
+                                               _registry,
+                                               variant.form ? static_cast<QWidget*>(variant.form) : page.widget,
+                                               page.composed() ? &page.layout : nullptr,
+                                               owner,
+                                               variant.form);
+        }
     }
     catch (const std::exception& error)
     {
+        delete variant.form;
+        for (auto& part : page.variants)
+        {
+            if (page.composed() || &part == &variant)
+            {
+                part.form = nullptr;
+            }
+        }
         _error->setText(QString::fromUtf8(error.what()));
         return false;
     }
@@ -604,7 +676,13 @@ void SettingsDialog::_showSelection()
             _updateButtons();
             return;
         }
-        page.active().form->setFilter(wholePage ? QString {} : query);
+        for (auto& part : page.variants)
+        {
+            if (part.form && (page.composed() || &part == &page.active()))
+            {
+                part.form->setFilter(wholePage ? QString {} : query);
+            }
+        }
         page.active().form->show();
         _stack->setCurrentWidget(page.widget);
     }
@@ -615,58 +693,75 @@ void SettingsDialog::_showSelection()
     _updateButtons();
 }
 
+bool SettingsDialog::Page::dirty() const
+{
+    if (choices && choices->currentData().toString() != originalChoice)
+    {
+        return true;
+    }
+    for (const auto& part : variants)
+    {
+        if ((composed() || &part == &active()) && part.model && part.model->isDirty())
+        {
+            return true;
+        }
+    }
+    return false;
+}
+
 bool SettingsDialog::_apply()
 {
     QList<Page*> targets;
-    // Pages are registered from base to derived scopes. Apply derived drafts first
-    // so this dialog's base edits do not appear as concurrent inherited changes.
-    for (auto page = _pages.rbegin(); page != _pages.rend(); ++page)
+    for (auto it = _pages.rbegin(); it != _pages.rend(); ++it)
     {
-        if ((page->active().model && page->active().model->isDirty())
-            || (page->choices && page->choices->currentData().toString() != page->originalChoice))
+        if (it->dirty())
         {
-            targets.append(&*page);
+            targets.append(&*it);
         }
     }
-    if (targets.isEmpty() && !_pendingPersistence)
+    if (targets.isEmpty() && !_pendingPersistence && _pageIndex.contains(currentPage()))
     {
-        for (auto& page : _pages)
-        {
-            if (page.id == currentPage())
-            {
-                targets.append(&page);
-                break;
-            }
-        }
+        targets.append(&_pages[_pageIndex.value(currentPage())]);
     }
+
+    QString         error;
+    QList<Variant*> writes;
     for (auto* page : targets)
     {
-        // Programmatic drafts need custom input checks before any target is written.
         if (!_materialize(*page))
         {
             return false;
         }
-        if (!page->active().model->isValid())
+        for (auto& part : page->variants)
         {
-            _search->clear();
-            selectPage(page->id);
-            page->active().form->focusFirstError();
-            const auto errors = page->active().model->errors();
-            _error->setText(errors.isEmpty() ? tr("Correct invalid settings before applying.") :
-                                               errors.first().message);
-            _updateButtons();
-            return false;
+            if (!page->composed() && &part != &page->active())
+            {
+                continue;
+            }
+            if (page->composed() && !part.model->isDirty())
+            {
+                continue;
+            }
+            if (!part.model->isValid() || !part.model->canApply(&error))
+            {
+                _search->clear();
+                selectPage(page->id);
+                part.form->focusFirstError();
+                const auto errors = part.model->errors();
+                _error->setText(!errors.isEmpty() ? errors.first().message :
+                                error.isEmpty()   ? tr("Correct invalid settings before applying.") :
+                                                    error);
+                _updateButtons();
+                return false;
+            }
+            writes.append(&part);
         }
     }
 
-    QString error;
-    for (const auto* page : targets)
+    for (auto* part : writes)
     {
-        if (!page->active().model->apply(&error))
+        if (!part->model->apply(&error))
         {
-            _search->clear();
-            selectPage(page->id);
-            page->active().form->focusFirstError();
             _error->setText(error);
             _updateButtons();
             return false;
@@ -700,8 +795,7 @@ void SettingsDialog::_updateButtons()
     bool dirty = false;
     for (const auto& page : _pages)
     {
-        dirty = dirty || (page.active().model && page.active().model->isDirty())
-             || (page.choices && page.choices->currentData().toString() != page.originalChoice);
+        dirty = dirty || page.dirty();
     }
     _buttons->button(QDialogButtonBox::Ok)->setEnabled(true);
     _buttons->button(QDialogButtonBox::Apply)->setEnabled(dirty || _pendingPersistence);

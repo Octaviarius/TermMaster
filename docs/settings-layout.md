@@ -474,3 +474,8 @@ fixture verified two same-title categories, keyboard selection, filtering,
 empty results and selection restoration. The offscreen Qt platform on the
 reference host lacks normal font rendering. Use the Windows platform for
 visual comparison.
+
+SET-46 groups registered fields by visual group across independent models. Each
+model binds its own scope-filtered schema and target. Apply checks dirty models
+for conflicts and validation errors before writing. File durability remains with
+the owning application component. Release dialog, registry and form tests passed.

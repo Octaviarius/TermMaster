@@ -197,6 +197,7 @@ SettingsRegistry::Tree SettingsRegistry::Catalog::project(const Target& target) 
     }
 
     Tree tree;
+    tree.scope       = target.scope;
     tree.title       = window->title;
     tree.diagnostics = diagnostics;
     for (auto category : categories)

@@ -63,6 +63,7 @@ public:
 
     struct Tree
     {
+        SettingsLayout::Scope  scope = SettingsLayout::Scope::Application;
         QString                title;
         QString                selectedPage;
         QList<Category>        categories;
