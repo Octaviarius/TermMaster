@@ -1238,7 +1238,7 @@ page and survive provider changes without losing unrelated drafts or settings.
   and tests. Retain active validation and non-dialog consumers.
 - [x] **APP-41 Retain Windows elevation for the current application run** (P1)
   Reconcile the current unelevated GUI rule with the
-  [requested privilege model](local-console.md#planned-windows-console-privileges).
+  [requested privilege model](local-console.md#windows-console-privileges).
   Cover session continuity, plugin and script privileges and original user
   identity. Request UAC on the first elevated launch. Preserve standard
   operation on refusal. Verify no repeat prompt after approval during the
@@ -1253,10 +1253,13 @@ page and survive provider changes without losing unrelated drafts or settings.
   verified elevated shell. Use the tooltip **Running as administrator**.
   Test mixed tabs, checkbox edits, launch failure, exit and restart.
 
-- [ ] **TERM-53.1 Interactive Windows acceptance for APP-41, TERM-53 and UI-55**
-  Verify UAC refusal, approval, repeat launch, another administrator, session
-  recovery and shield transitions on a Windows desktop with explicit opt-in.
-  Live connections prevent the first relaunch. Screen history is not transferred.
+- [x] **TERM-53.1 Interactive Windows acceptance for APP-41, TERM-53 and UI-55**
+  Verify approval, repeat launch, mixed privileges, session recovery and
+  shield transitions on a Windows desktop with explicit opt-in.
+- [ ] Verify refusal and approval by a different Windows administrator.
+- [ ] **UI-56 Shorten local console tab details** (P1)
+  Keep the configured path in the tooltip and show only the executable filename.
+
 
 **Phase result.** With the built-in providers alone, verify the
 [window matrix](settings-layout.md#proposed-window-layouts) of 13 Application,

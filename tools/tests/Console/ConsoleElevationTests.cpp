@@ -142,6 +142,22 @@ private slots:
         QVERIFY(helper.waitForFinished(5000) || helper.state() == QProcess::NotRunning);
     }
 
+    void desktopShell()
+    {
+        if (!qEnvironmentVariableIsSet("TERMASTER_TEST_DESKTOP_SHELL"))
+        {
+            QSKIP("Interactive Windows desktop required");
+        }
+        ElevatedConsoleDevice device([](void* process) { return process != nullptr; });
+        _watch(device);
+        QString error;
+        QVERIFY2(device.open(_configuration({"--blocked"}), &error), qPrintable(error));
+        QVERIFY2(_waitOpen(device), qPrintable(_failure));
+        QCOMPARE(device.shellPrivilege(), SerialDevice::Privilege::Standard);
+        device.close();
+        QCOMPARE(device.shellPrivilege(), SerialDevice::Privilege::Unknown);
+    }
+
     void boundedInputAndCancellation()
     {
         QProcess              helper;

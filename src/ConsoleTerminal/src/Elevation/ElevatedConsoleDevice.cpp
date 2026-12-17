@@ -16,9 +16,15 @@
 #ifndef NOMINMAX
 #define NOMINMAX
 #endif
+#include <QScopeGuard>
+#include <exdisp.h>
 #include <objbase.h>
 #include <shellapi.h>
+#include <shldisp.h>
+#include <shlguid.h>
+#include <shlobj.h>
 #include <windows.h>
+#include <wrl/client.h>
 #endif
 
 namespace
@@ -53,6 +59,92 @@ QString windowsError(const QString& operation, DWORD code = GetLastError())
     return operation + ": " + detail;
 }
 
+QString helperPath()
+{
+    return QDir(QCoreApplication::applicationDirPath()).filePath("Helpers/ConsoleHost.exe");
+}
+
+// Ask the interactive desktop to open only our standard helper. The shell
+// executable and its environment cross the authenticated channel later.
+bool launchOnDesktop(const QString& executable, const QStringList& arguments, QString* error)
+{
+    using Microsoft::WRL::ComPtr;
+    const auto hr = CoInitializeEx(nullptr, COINIT_APARTMENTTHREADED | COINIT_DISABLE_OLE1DDE);
+    if (FAILED(hr) && hr != RPC_E_CHANGED_MODE)
+    {
+        *error = windowsError("Initializing desktop automation", hr);
+        return false;
+    }
+    const auto                   cleanup = qScopeGuard([hr] {
+        if (SUCCEEDED(hr))
+        {
+            CoUninitialize();
+        }
+    });
+    ComPtr<IShellWindows>        windows;
+    ComPtr<IDispatch>            desktop;
+    ComPtr<IServiceProvider>     provider;
+    ComPtr<IShellBrowser>        browser;
+    ComPtr<IShellView>           view;
+    ComPtr<IDispatch>            dispatch;
+    ComPtr<IShellFolderViewDual> background;
+    ComPtr<IDispatch>            application;
+    ComPtr<IShellDispatch2>      shell;
+    VARIANT                      location {};
+    location.vt   = VT_I4;
+    location.lVal = CSIDL_DESKTOP;
+    VARIANT empty {};
+    long    window = 0;
+    HRESULT status = S_OK;
+    if (FAILED(status = CoCreateInstance(CLSID_ShellWindows, nullptr, CLSCTX_LOCAL_SERVER, IID_PPV_ARGS(&windows)))
+        || (status = windows->FindWindowSW(&location, &empty, SWC_DESKTOP, &window, SWFO_NEEDDISPATCH, &desktop))
+               != S_OK
+        || !desktop || FAILED(status = desktop.As(&provider))
+        || FAILED(status = provider->QueryService(SID_STopLevelBrowser, IID_PPV_ARGS(&browser)))
+        || FAILED(status = browser->QueryActiveShellView(&view))
+        || FAILED(status = view->GetItemObject(SVGIO_BACKGROUND, IID_PPV_ARGS(&dispatch))) || !dispatch
+        || FAILED(status = dispatch.As(&background)) || FAILED(status = background->get_Application(&application))
+        || !application || FAILED(status = application.As(&shell)))
+    {
+        *error = windowsError("Contacting Windows desktop", status);
+        return false;
+    }
+
+    auto    path = SysAllocString(QDir::toNativeSeparators(executable).toStdWString().c_str());
+    VARIANT parameters {};
+    parameters.vt      = VT_BSTR;
+    parameters.bstrVal = SysAllocString(("--standard " + arguments.join(' ')).toStdWString().c_str());
+    const auto result  = path && parameters.bstrVal ? shell->ShellExecute(path, parameters, empty, empty, empty) :
+                                                      E_OUTOFMEMORY;
+    SysFreeString(path);
+    VariantClear(&parameters);
+    if (FAILED(result))
+    {
+        *error = windowsError("Opening the standard console helper", result);
+        return false;
+    }
+    return true;
+}
+
+HANDLE checkDesktopClient(ULONG pid, ElevatedConsoleDevice::StandardCheck check)
+{
+    auto process = OpenProcess(SYNCHRONIZE | PROCESS_QUERY_LIMITED_INFORMATION, FALSE, pid);
+    if (!process)
+    {
+        return nullptr;
+    }
+    std::wstring path(32768, L'\0');
+    DWORD        length = static_cast<DWORD>(path.size());
+    if (!QueryFullProcessImageNameW(process, 0, path.data(), &length)
+        || QFileInfo(QString::fromWCharArray(path.data(), length)) != QFileInfo(helperPath()) || !check(process)
+        || WaitForSingleObject(process, 0) != WAIT_TIMEOUT)
+    {
+        CloseHandle(process);
+        return nullptr;
+    }
+    return process;
+}
+
 quint32 launchElevated(const QString& executable, const QStringList& arguments, void** process, QString* error)
 {
     // Only generated pipe/nonce/PID tokens enter this command line, never shell configuration.
@@ -75,14 +167,14 @@ quint32 launchElevated(const QString& executable, const QStringList& arguments, 
     if (!started)
     {
         *error = code == ERROR_CANCELLED ? QStringLiteral("Administrator consent was cancelled") :
-                                           windowsError("Starting administrator console helper", code);
+                                           windowsError("Starting console helper", code);
         return 0;
     }
     const auto pid = GetProcessId(information.hProcess);
     *process       = information.hProcess;
     if (!pid)
     {
-        *error = windowsError("Identifying administrator console helper");
+        *error = windowsError("Identifying console helper");
     }
     return pid;
 }
@@ -92,10 +184,15 @@ quint32 launchElevated(const QString& executable, const QStringList& arguments, 
 ElevatedConsoleDevice::ElevatedConsoleDevice(Launcher launcher) : _launcher(std::move(launcher))
 {
     _startup.setSingleShot(true);
-    connect(&_startup, &QTimer::timeout, this, [this] { _fail("Administrator console helper startup timed out"); });
+    connect(&_startup, &QTimer::timeout, this, [this] { _fail("Console helper startup timed out"); });
     // Accept and protocol callbacks may release the final device owner. Deliver them
     // after the native server/socket notification stack has unwound.
     connect(&_server, &QLocalServer::newConnection, this, [this] { _accept(); }, Qt::QueuedConnection);
+}
+
+ElevatedConsoleDevice::ElevatedConsoleDevice(StandardCheck standard) : ElevatedConsoleDevice()
+{
+    _standard = standard;
 }
 
 ElevatedConsoleDevice::~ElevatedConsoleDevice()
@@ -136,7 +233,7 @@ bool ElevatedConsoleDevice::open(const QVariantMap& configuration, QString* erro
     {
         if (error)
         {
-            *error = "Administrator console was reopened during closure";
+            *error = "Console was reopened during closure";
         }
         return false;
     }
@@ -144,16 +241,16 @@ bool ElevatedConsoleDevice::open(const QVariantMap& configuration, QString* erro
 #ifndef Q_OS_WIN
     if (error)
     {
-        *error = "Administrator consoles are supported only on Windows";
+        *error = "Consoles are supported only on Windows";
     }
     return false;
 #else
-    const auto executable = QDir(QCoreApplication::applicationDirPath()).filePath("Helpers/ConsoleHost.exe");
+    const auto executable = helperPath();
     if (!QFileInfo::exists(executable))
     {
         if (error)
         {
-            *error = "Administrator console helper does not exist: " + executable;
+            *error = "Console helper does not exist: " + executable;
         }
         return false;
     }
@@ -167,7 +264,7 @@ bool ElevatedConsoleDevice::open(const QVariantMap& configuration, QString* erro
     {
         if (error)
         {
-            *error = "Creating administrator console channel: " + _server.errorString();
+            *error = "Creating console channel: " + _server.errorString();
         }
         _cleanup();
         return false;
@@ -177,7 +274,7 @@ bool ElevatedConsoleDevice::open(const QVariantMap& configuration, QString* erro
     {
         if (error)
         {
-            *error = "Administrator console opening was cancelled";
+            *error = "Console opening was cancelled";
         }
         return false;
     }
@@ -189,8 +286,21 @@ bool ElevatedConsoleDevice::open(const QVariantMap& configuration, QString* erro
                                  QString::number(QCoreApplication::applicationPid())};
     QString           message;
     void*             process = nullptr;
-    const auto        pid     = _launcher ? _launcher(executable, arguments, &message) :
-                                            launchElevated(executable, arguments, &process, &message);
+    quint32           pid     = 0;
+    if (_standard)
+    {
+        if (launchOnDesktop(executable, arguments, &message) && generation == _generation && _state == State::Opening)
+        {
+            _startup.start(10000);
+            _accept();
+            return true;
+        }
+    }
+    else
+    {
+        pid = _launcher ? _launcher(executable, arguments, &message) :
+                          launchElevated(executable, arguments, &process, &message);
+    }
     if (generation != _generation)
     {
         if (process)
@@ -200,7 +310,7 @@ bool ElevatedConsoleDevice::open(const QVariantMap& configuration, QString* erro
         }
         if (error)
         {
-            *error = "Administrator console opening was cancelled";
+            *error = "Console opening was cancelled";
         }
         return false;
     }
@@ -212,7 +322,7 @@ bool ElevatedConsoleDevice::open(const QVariantMap& configuration, QString* erro
         _setState(State::Failed);
         if (error)
         {
-            *error = message.isEmpty() ? "Starting administrator console helper failed" : message;
+            *error = message.isEmpty() ? "Starting console helper failed" : message;
         }
         return false;
     }
@@ -221,7 +331,7 @@ bool ElevatedConsoleDevice::open(const QVariantMap& configuration, QString* erro
         _cleanup();
         if (error)
         {
-            *error = "Administrator console opening was cancelled";
+            *error = "Console opening was cancelled";
         }
         return false;
     }
@@ -231,7 +341,7 @@ bool ElevatedConsoleDevice::open(const QVariantMap& configuration, QString* erro
     }
     if (!_process)
     {
-        message = windowsError("Owning administrator console helper");
+        message = windowsError("Owning console helper");
         _cleanup();
         _setState(State::Failed);
         if (error)
@@ -250,7 +360,7 @@ bool ElevatedConsoleDevice::open(const QVariantMap& configuration, QString* erro
 void ElevatedConsoleDevice::_accept()
 {
     const auto lifetime = weak_from_this().lock();
-    if (!_pid)
+    if (!_pid && !(_standard && _startup.isActive()))
     {
         return;
     }
@@ -260,8 +370,20 @@ void ElevatedConsoleDevice::_accept()
         bool  valid     = false;
 #ifdef Q_OS_WIN
         ULONG client = 0;
-        valid = _pid && GetNamedPipeClientProcessId(reinterpret_cast<HANDLE>(candidate->socketDescriptor()), &client)
-             && client == _pid;
+        if (GetNamedPipeClientProcessId(reinterpret_cast<HANDLE>(candidate->socketDescriptor()), &client))
+        {
+            // Shell automation does not return a handle. Bind to the actual pipe
+            // client only after checking the image, desktop SID, session and token.
+            if (!_pid && _standard && client)
+            {
+                _process = checkDesktopClient(client, _standard);
+                if (_process)
+                {
+                    _pid = client;
+                }
+            }
+            valid = _pid && client == _pid;
+        }
 #endif
         if (_socket || !valid)
         {
@@ -269,7 +391,7 @@ void ElevatedConsoleDevice::_accept()
             candidate->deleteLater();
             if (++_attempts > 8)
             {
-                _fail("Too many unauthenticated administrator console connections");
+                _fail("Too many unauthenticated console connections");
                 return;
             }
             continue;
@@ -301,7 +423,7 @@ void ElevatedConsoleDevice::_accept()
                     _read();
                     if (generation == _generation && (_state == State::Open || _state == State::Opening))
                     {
-                        _fail("Administrator console channel disconnected unexpectedly");
+                        _fail("Console channel disconnected unexpectedly");
                     }
                 }
             },
@@ -330,7 +452,7 @@ void ElevatedConsoleDevice::_read()
         {
             if (type != Type::Hello || payload != _nonce)
             {
-                error = "Administrator console authentication failed";
+                error = "Console authentication failed";
                 break;
             }
             _authenticated = true;
@@ -345,7 +467,8 @@ void ElevatedConsoleDevice::_read()
             continue;
         }
         if (type == Type::Ready && _state == State::Opening
-            && (payload == "administrator" || (_launcher && payload == "standard")))
+            && (_standard ? payload == "standard" :
+                            (payload == "administrator" || (_launcher && payload == "standard"))))
         {
             _privilege = payload == "administrator" ? Privilege::Administrator : Privilege::Standard;
             _startup.stop();
@@ -366,7 +489,7 @@ void ElevatedConsoleDevice::_read()
             const auto count = payload.toLongLong(&ok);
             if (!ok || count <= 0 || count > _pending)
             {
-                error = "Invalid administrator console write acknowledgement";
+                error = "Invalid console write acknowledgement";
                 break;
             }
             _pending           -= count;
@@ -382,7 +505,7 @@ void ElevatedConsoleDevice::_read()
             const auto code = payload.toInt(&ok);
             if (!ok)
             {
-                error = "Invalid administrator console exit status";
+                error = "Invalid console exit status";
                 break;
             }
             const auto exited = _callbacks.exited;
@@ -399,13 +522,13 @@ void ElevatedConsoleDevice::_read()
             error = QString::fromUtf8(payload);
             if (error.isEmpty())
             {
-                error = "Administrator console helper failed";
+                error = "Console helper failed";
             }
             break;
         }
         else
         {
-            error = "Unexpected administrator console protocol message";
+            error = "Unexpected console protocol message";
             break;
         }
     }
@@ -481,7 +604,7 @@ qint64 ElevatedConsoleDevice::write(const QByteArray& data, QString* error)
     {
         if (error)
         {
-            *error = "Administrator console is not open";
+            *error = "Console is not open";
         }
         return -1;
     }
@@ -491,7 +614,7 @@ qint64 ElevatedConsoleDevice::write(const QByteArray& data, QString* error)
         const auto chunk = data.mid(offset, std::min<qint64>(65536, accepted - offset));
         if (_socket->write(ConsoleHostProtocol::frame(Type::Input, chunk)) < 0)
         {
-            _fail("Writing administrator console channel failed");
+            _fail("Writing console channel failed");
             return -1;
         }
         _pending += chunk.size();
@@ -508,7 +631,7 @@ void ElevatedConsoleDevice::resize(int columns, int rows)
     {
         if (_socket->bytesToWrite() > 2 * QueueLimit)
         {
-            _fail("Administrator console control queue limit exceeded");
+            _fail("Console control queue limit exceeded");
             return;
         }
         const QJsonObject size {

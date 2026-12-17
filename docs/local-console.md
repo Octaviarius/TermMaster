@@ -71,14 +71,19 @@ terminal. Environment editing does not write the user's OS environment settings.
 
 ## Administrator shells on Windows
 
-Select an executable in the editable shell combo and enable **Run as administrator**
-for an elevated instance of that shell. The `transport/runAsAdministrator` boolean
-inherits like other launch settings and defaults to false. Start requests Windows
-UAC approval for a separate `Helpers/ConsoleHost.exe`; changing the checkbox does
-not itself request elevation. Termaster retains its current token and the terminal
-stays embedded in its existing tab. Cancellation is reported as a failed launch
-without an automatic UAC retry. This mode is Windows-only; Unix can still select
-`sudo` explicitly with suitable arguments.
+The terminal-local `transport/runAsAdministrator` checkbox defaults to false.
+An explicit administrator launch from a standard application offers a full
+restart via UAC. The new process retains elevation until exit. Plugins and
+scripts in that process share those rights. See the [launch matrix](#windows-console-privileges)
+and [restart constraints](#app-41-implementation-and-verification).
+
+When the application is elevated, an unchecked console runs through a
+standard one-shot `Helpers/ConsoleHost.exe` started by Windows Explorer.
+The desktop shell receives only the helper path and generated handshake
+arguments. Before sending the configuration, Termaster verifies the pipe
+client PID, executable path, Windows session, desktop account SID, standard
+token and nonce. The helper also rejects elevation in standard mode.
+If desktop automation or verification fails, launch fails closed.
 
 ConsoleHost is a one-shot QCoreApplication endpoint, not a service. It owns the
 existing native ConPTY implementation and job/process tree. The main application
@@ -86,8 +91,8 @@ uses a bounded local named-pipe protocol for configuration, bytes, geometry,
 completed writes and exit status. Both endpoints check the peer process ID; a
 fresh random nonce authenticates the helper before configuration is transmitted.
 The command line contains pipe/nonce/PID tokens, not shell arguments or environment
-values. Default launch uses the Windows `runas` verb and retains the process handle
-returned by ShellExecuteEx, including when UAC uses another administrator account.
+values. Standalone SDK consumers requesting elevation from a standard process
+can launch the helper via runas and retain the ShellExecuteEx process handle.
 
 The helper verifies token elevation before accepting production work. It exits on
 channel closure or parent death, terminates its owned shell tree and drains native
@@ -97,7 +102,7 @@ pipe buffering. Frames, receive buffers and pending queues have explicit limits.
 A separate `--test-mode` runs the same host at the caller's existing privilege level
 for deterministic tests; the production launcher never passes that option.
 
-Each elevated launch reads the helper account's environment and applies the saved
+Each launch reads its shell account's environment and applies the saved
 explicit overrides. If UAC selects another account, its environment and executable
 search paths may differ from the initiating user's environment editor preview.
 Environment refresh without restart still leaves running shells unchanged.
@@ -109,14 +114,7 @@ Qt/MSVC PATH inherited through UAC. No elevated acceptance is part of default te
 The Windows consent dialog and a real elevated token require separate manual
 acceptance; automated IPC tests launch the helper without requesting elevation.
 
-## Planned Windows console privileges
-
-The [settings roadmap](roadmap.md#settings-registration-and-window-layouts)
-tracks this requested change separately from the
-[current one-shot helper](#administrator-shells-on-windows). The current
-architecture keeps the main Widgets process unelevated. APP-41 must reconcile
-that boundary with application-wide elevation and account for open sessions,
-unsaved work, plugins and scripts before changing the launch path.
+## Windows console privileges
 
 Each local console owns its **Run as administrator** checkbox. Editing or
 saving the checkbox alone never prompts for UAC or changes a running shell.
@@ -324,3 +322,22 @@ UI-55 marks elevated application windows in their titles. A separate shield
 and accessible tooltip appear on verified running administrator shells only.
 Windows tests checked simulated mixed tabs, exit and restart, ordinary console
 lifecycle and caption geometry. These checks did not request elevation.
+
+### Interactive Windows verification
+
+Build ConsoleUacProbe explicitly. Stage the executable with its matching Qt
+runtime, Helpers directory, ConPTY files and only ConsoleTerminal.dll inside
+fixture. Run ConsoleUacProbe.exe --interactive-uac from a standard desktop
+in a trusted directory. Each invocation creates a separate UacTest directory
+beside the executable. The probe confirms its own application dialog for
+this isolated fixture. Windows controls the actual UAC decision. Inspect
+result.txt after the replacement process exits. No CTest requests elevation.
+
+Windows 11 x64 Release testing reproduced a failed direct lower-rights
+ConPTY launch and a workspace log collision. The final desktop-host run
+opened a standard shell, stopped it, relaunched after UAC, restored the
+session and displayed a shield. A standard shell then ran alongside the
+elevated shell. A second administrator shell opened without another UAC
+and its shield disappeared on stop. No log collision remained. The separate
+desktopShell test passed with TERMASTER_TEST_DESKTOP_SHELL=1. Testing with
+another administrator account remains open.

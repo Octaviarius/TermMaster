@@ -8,7 +8,7 @@
 
 class QLocalSocket;
 
-/** GUI-thread authenticated IPC endpoint. The helper owns the elevated process tree. */
+/** GUI-thread authenticated IPC endpoint. The one-shot helper owns the shell tree. */
 class ElevatedConsoleDevice final :
     public QObject,
     public SerialDevice,
@@ -16,8 +16,11 @@ class ElevatedConsoleDevice final :
 {
 public:
     /** Test launchers start the same helper without UAC and return its actual process ID. */
-    using Launcher = std::function<quint32(const QString&, const QStringList&, QString*)>;
+    using Launcher      = std::function<quint32(const QString&, const QStringList&, QString*)>;
+    /** Verifies the authenticated pipe peer against the desktop user and session. */
+    using StandardCheck = bool (*)(void*);
     explicit ElevatedConsoleDevice(Launcher launcher = {});
+    explicit ElevatedConsoleDevice(StandardCheck standard);
     ~ElevatedConsoleDevice() override;
     QObject*  object() override;
     State     state() const override;
@@ -32,6 +35,7 @@ public:
 
 private:
     Launcher      _launcher;
+    StandardCheck _standard = nullptr;
     Callbacks     _callbacks;
     QLocalServer  _server;
     QLocalSocket* _socket = nullptr;

@@ -109,7 +109,7 @@ public:
             return reject(error, "Cannot inspect the Windows desktop process.");
         }
         HANDLE     standard = nullptr;
-        const bool opened   = OpenProcessToken(shell, TOKEN_QUERY | TOKEN_DUPLICATE, &standard);
+        const bool opened   = OpenProcessToken(shell, TOKEN_QUERY, &standard);
         CloseHandle(shell);
         if (!opened)
         {
@@ -118,23 +118,13 @@ public:
         DWORD      other    = 0;
         const bool verified = level(standard) == Privilege::Standard && sameSession(standard, _token)
                            && GetShellWindow() == desktop && GetWindowThreadProcessId(desktop, &other) && other == pid;
-        HANDLE     primary  = nullptr;
-        if (verified)
+        if (!verified)
         {
-            DuplicateTokenEx(standard,
-                             TOKEN_QUERY | TOKEN_DUPLICATE | TOKEN_ASSIGN_PRIMARY,
-                             nullptr,
-                             SecurityIdentification,
-                             TokenPrimary,
-                             &primary);
-        }
-        CloseHandle(standard);
-        if (!primary)
-        {
+            CloseHandle(standard);
             return reject(error, "A standard user in this Windows desktop session is required.");
         }
         CloseHandle(_token);
-        _token = primary;
+        _token = standard;
         _lower = true;
         return true;
     }
@@ -299,6 +289,14 @@ QString quoteArgument(const QString& argument)
     result += QString(slashes * 2, '\\');
     return result + '"';
 }
+
+#ifndef TERMASTER_CONSOLE_HOST
+bool isDesktopHelper(void* process)
+{
+    ShellIdentity identity;
+    return identity.prepare(false, nullptr) && identity.lower() && identity.verify(process) == Privilege::Standard;
+}
+#endif
 #endif
 } // namespace
 
@@ -614,28 +612,17 @@ struct ConsoleDevice::Native
             DeleteProcThreadAttributeList(attributes);
             return reject(error, message);
         }
-        const bool created       = identity.lower() ?
-                                       CreateProcessWithTokenW(identity.token(),
-                                                               0,
-                                                               reinterpret_cast<LPCWSTR>(program.utf16()),
-                                                               commandBuffer.data(),
-                                                               EXTENDED_STARTUPINFO_PRESENT | CREATE_UNICODE_ENVIRONMENT
-                                                                   | CREATE_SUSPENDED,
-                                                               environmentBlock.data(),
-                                                               directory.isEmpty() ? nullptr : workingDirectory.c_str(),
-                                                               &startup.StartupInfo,
-                                                               &information) :
-                                       CreateProcessW(reinterpret_cast<LPCWSTR>(program.utf16()),
-                                                      commandBuffer.data(),
-                                                      nullptr,
-                                                      nullptr,
-                                                      FALSE,
-                                                      EXTENDED_STARTUPINFO_PRESENT | CREATE_UNICODE_ENVIRONMENT
-                                                          | CREATE_SUSPENDED,
-                                                      environmentBlock.data(),
-                                                      directory.isEmpty() ? nullptr : workingDirectory.c_str(),
-                                                      &startup.StartupInfo,
-                                                      &information);
+        const bool created       = CreateProcessW(reinterpret_cast<LPCWSTR>(program.utf16()),
+                                                  commandBuffer.data(),
+                                                  nullptr,
+                                                  nullptr,
+                                                  FALSE,
+                                                  EXTENDED_STARTUPINFO_PRESENT | CREATE_UNICODE_ENVIRONMENT
+                                                      | CREATE_SUSPENDED,
+                                                  environmentBlock.data(),
+                                                  directory.isEmpty() ? nullptr : workingDirectory.c_str(),
+                                                  &startup.StartupInfo,
+                                                  &information);
         const auto creationError = GetLastError();
         DeleteProcThreadAttributeList(attributes);
         if (!created)
@@ -1076,25 +1063,26 @@ bool ConsoleDevice::open(const QVariantMap& configuration, QString* error)
 #ifdef Q_OS_WIN
     ShellIdentity identity;
 #if !defined(TERMASTER_CONSOLE_HOST)
-    // Standalone SDK consumers can still use the one-shot helper. The application
-    // relaunches before calling the backend on an administrator request.
-    if (administrator)
+    HANDLE current = nullptr;
+    if (!OpenProcessToken(GetCurrentProcess(), TOKEN_QUERY, &current))
     {
-        HANDLE current = nullptr;
-        if (!OpenProcessToken(GetCurrentProcess(), TOKEN_QUERY, &current))
-        {
-            return reject(error, "Cannot verify host privilege.");
-        }
-        const auto level = ShellIdentity::level(current);
-        CloseHandle(current);
-        if (level == Privilege::Standard)
-        {
-            auto elevated = std::make_shared<ElevatedConsoleDevice>();
-            elevated->setCallbacks(_callbacks);
-            elevated->resize(_columns, _rows);
-            _elevated = std::move(elevated);
-            return _elevated->open(configuration, error);
-        }
+        return reject(error, "Cannot verify host privilege.");
+    }
+    const auto level = ShellIdentity::level(current);
+    CloseHandle(current);
+    if (level == Privilege::Unknown)
+    {
+        return reject(error, "Cannot verify host privilege.");
+    }
+    if (administrator != (level == Privilege::Administrator))
+    {
+        // Only standalone SDK consumers need a one-shot elevated helper.
+        auto helper = administrator ? std::make_shared<ElevatedConsoleDevice>() :
+                                      std::make_shared<ElevatedConsoleDevice>(isDesktopHelper);
+        helper->setCallbacks(_callbacks);
+        helper->resize(_columns, _rows);
+        _elevated = std::move(helper);
+        return _elevated->open(configuration, error);
     }
 #endif
     if (!identity.prepare(administrator, error))

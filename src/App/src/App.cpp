@@ -386,8 +386,23 @@ App::App(int& argc, char** argv, const Options& options) : QApplication(argc, ar
             return false;
         }
         _data->saves.flush();
-        if (!saveWorkspace(error) || !ApplicationElevation::relaunch({workspace->filePath().toString(), id}, error))
+        if (!saveWorkspace(error))
         {
+            return false;
+        }
+
+        // Release the exclusive workspace log before the new process opens it.
+        Logger::Settings paused;
+        paused.console = false;
+        paused.file    = false;
+        paused.gui     = false;
+        if (!_data->logging.configure(paused, _data->logging.directory(), error))
+        {
+            return false;
+        }
+        if (!ApplicationElevation::relaunch({workspace->filePath().toString(), id}, error))
+        {
+            _configureLogging();
             return false;
         }
         exit(0);
