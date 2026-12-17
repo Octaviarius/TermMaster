@@ -1,6 +1,6 @@
 # Settings registration and window layouts
 
-**Status — Core implementation in progress.** The [implementation roadmap](roadmap.md#settings-registration-and-window-layouts)
+**Status — Phase 1 implemented in Core.** The [implementation roadmap](roadmap.md#settings-registration-and-window-layouts)
 tracks phases and acceptance. The current [settings forms](settings-forms.md)
 already support Draft 7 fields, groups, custom editors and previews.
 [App](../src/App/src/App.cpp) and
@@ -23,6 +23,42 @@ after re-registration restores eligible contributions. Catalog snapshots
 retain the original schemas so duplicate field names across owners stay
 independent. PluginHost integration and the GUI switch are pending.
 Stored settings remain unchanged.
+
+### Projecting a window
+
+SET-45 adds `SettingsRegistry::Catalog::project`. Resolve the catalog after
+collecting declarations. Project it for a scope, terminal type and optional
+selected page ID. A variant selector callback can read the current draft.
+The descriptor default applies when the callback is absent. Project again
+when the target or selection changes. The resulting tree contains the window
+title, selected page, ordered categories and pages, eligible groups and rows,
+search text by page ID and diagnostics. Projection never constructs widgets,
+opens devices or reads settings files.
+
+Within a group, name a sibling with its property key or `owner/key`. Ambiguous
+anchors follow the same numeric fallback as absent anchors. Ignore only the
+constraints in a cycle. Keep the remaining constraints and order ready items
+by ascending order, owner ID and local ID. Preserve a visible selected page
+before consulting the initial page policy.
+
+[Registry tests](../tools/tests/SettingsSchema/SettingsRegistryTests.cpp)
+exercise the 17 planned page identities with synthetic fields for all four
+scopes and three terminal types in both registration orders.
+[Schema tests](../tools/tests/SettingsSchema/SettingsSchemaTests.cpp)
+also combine the five YAML examples below and check visibility in the
+workspace, serial and socket views. These checks cover the model. The live
+dialogs still use their original composition until APP-40.
+
+### Phase 1 verification
+
+The [SET-42 baseline](settings-baseline.md) records navigation costs and
+measurement limits. On Windows with Qt 6.12 and MSVC x64, all 74 configured
+Release CTest suites passed. Fifteen individual checks were skipped by their
+fixtures (opt-in captures, timings, drag gesture, external SDK consumer and
+unavailable symlink creation). After adding combined example assertions,
+the four settings suites passed in Release and Debug. Debug used the Qt kit's
+platform plugin directory for offscreen forms. No physical device or external
+network acceptance was performed.
 
 ## Authoring model
 

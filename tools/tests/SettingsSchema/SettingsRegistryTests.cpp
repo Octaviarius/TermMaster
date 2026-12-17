@@ -1,3 +1,5 @@
+#include "../SettingsVariantFixture.h"
+
 #include <QtTest>
 #include <Termaster/Core/SettingsRegistry.h>
 #include <stdexcept>
@@ -35,6 +37,102 @@ void serial(SettingsRegistry& registry)
                "[{id: line, title: Line}]"),
         {"serial", "serial"});
 }
+using Scope = SettingsLayout::Scope;
+QStringList pageIds(const SettingsRegistry::Tree& tree)
+{
+    QStringList ids;
+    for (const auto& category : tree.categories)
+    {
+        for (const auto& page : category.pages)
+        {
+            ids.append(page.metadata.id);
+        }
+    }
+    return ids;
+}
+
+/** All proposed page identities, with synthetic fields for the unmigrated pages. */
+SettingsRegistry::Catalog builtIns(bool reverse)
+{
+    SettingsRegistry registry("app");
+    registry.registerLayout("app", SettingsLayout(R"(version: 1
+type: termaster.settings-layout
+description: Test matrix
+content:
+  categories:
+    - {id: environment, title: Environment, order: 10}
+    - {id: interface, title: Interface, order: 20}
+    - {id: terminal, title: Terminal, order: 30}
+    - {id: connections, title: Connections, order: 40}
+    - {id: processing, title: Processing, order: 50}
+  windows:
+    application: {title: Application, initial: interface.toolbars}
+    workspace: {title: Workspace, initial: terminal.fontColors}
+    session: {title: Session, initial: terminal.fontColors}
+    terminal: {title: Terminal, category-order: {connections: 5}, initial: {connection-for-current-type: true}}
+)"));
+
+    QList<QByteArray> pages {"environment.shortcuts",
+                             "environment.plugins",
+                             "environment.logging",
+                             "interface.toolbars",
+                             "interface.statusBars",
+                             "terminal.fontColors",
+                             "terminal.screen",
+                             "terminal.input",
+                             "terminal.sending",
+                             "terminal.commands",
+                             "connections.general",
+                             "connections.serial",
+                             "connections.socket",
+                             "connections.console",
+                             "processing.lineflow",
+                             "processing.processors",
+                             "processing.favorites"};
+    const auto        all = QByteArray("[application, workspace, session, terminal]");
+    for (qsizetype i = 0; i < pages.size(); ++i)
+    {
+        const auto position = reverse ? pages.size() - 1 - i : i;
+        const auto id       = pages[position];
+        const auto category = id.first(id.indexOf('.'));
+        const auto name     = id.sliced(category.size() + 1);
+        auto       scopes   = all;
+        QByteArray extra;
+        QByteArray fields = name + ": {type: string}";
+        if (category == "environment" || category == "interface")
+        {
+            scopes = "[application]";
+        }
+        else if (name == "general" || name == "lineflow")
+        {
+            scopes = "[terminal]";
+        }
+        else if (category == "processing")
+        {
+            scopes = "[workspace]";
+        }
+        else if (category == "connections")
+        {
+            extra = ", terminal-type: " + name;
+            if (name == "serial")
+            {
+                fields += ", portName: {type: string, x-scopes: [terminal]}";
+            }
+        }
+        const auto bytes = QByteArray("version: 1\ntype: termaster.settings-schema\ndescription: Matrix\ncontent:\n"
+                                      "  type: object\n  title: ")
+                         + (reverse ? "Translated" : "Test") + "\n  x-page: {id: " + id + ", category: " + category
+                         + ", scopes: " + scopes + ", order: " + QByteArray::number(position) + extra
+                         + "}\n  properties: {" + fields + "}\n";
+        registry.registerSchema("app", std::make_shared<const SettingsSchema>(bytes), {"app", QString::fromUtf8(id)});
+    }
+    registry.registerSchema("speeds",
+                            schema("target: connections.serial, scopes: [workspace]",
+                                   "baudRates: {type: array, x-group: speeds}",
+                                   "[{id: speeds}]"),
+                            {"speeds", "serial"});
+    return registry.resolve();
+}
 } // namespace
 
 class SettingsRegistryTests final : public QObject
@@ -42,6 +140,98 @@ class SettingsRegistryTests final : public QObject
     Q_OBJECT
 
 private slots:
+    void windowMatrix()
+    {
+        const auto catalog  = builtIns(false);
+        const auto reversed = builtIns(true);
+        QVERIFY(catalog.diagnostics.isEmpty());
+        for (const auto scope : {Scope::Application, Scope::Workspace, Scope::Session, Scope::Terminal})
+        {
+            for (const QString type : QStringList {"serial", "socket", "console"})
+            {
+                const SettingsRegistry::Target target {scope, type};
+                const auto                     tree = catalog.project(target);
+                const auto                     ids  = pageIds(tree);
+                QCOMPARE(ids, pageIds(reversed.project(target)));
+                QCOMPARE(tree.categories.size(), scope == Scope::Application ? 4 : scope == Scope::Session ? 2 : 3);
+                QCOMPARE(ids.size(), scope == Scope::Application ? 13 : scope == Scope::Workspace ? 10 : 8);
+                QCOMPARE(tree.searchText.size(), ids.size());
+                const auto expected = scope == Scope::Terminal    ? "connections." + type :
+                                      scope == Scope::Application ? QString("interface.toolbars") :
+                                                                    QString("terminal.fontColors");
+                QCOMPARE(tree.selectedPage, expected);
+                QCOMPARE(tree.categories.first().metadata.id,
+                         scope == Scope::Terminal    ? "connections" :
+                         scope == Scope::Application ? "environment" :
+                                                       "terminal");
+                const auto text = tree.searchText.values().join(' ');
+                QCOMPARE(text.contains("portName"), scope == Scope::Terminal && type == "serial");
+                QCOMPARE(text.contains("baudRates"), scope == Scope::Workspace);
+                for (const QString provider : QStringList {"serial", "socket", "console"})
+                {
+                    const bool eligible = scope != Scope::Terminal || type == provider;
+                    QCOMPARE(ids.contains("connections." + provider), eligible);
+                    QCOMPARE(text.contains(provider), eligible);
+                }
+            }
+        }
+        QCOMPARE(catalog.project({Scope::Terminal, "socket", "connections.serial"}).selectedPage, "connections.socket");
+        QCOMPARE(catalog.project({Scope::Terminal, "socket", "terminal.input"}).selectedPage, "terminal.input");
+        QCOMPARE(catalog.project({Scope::Terminal, "unknown"}).selectedPage, "connections.general");
+    }
+
+    void orderAndCycles()
+    {
+        SettingsRegistry registry("app");
+        registry.registerLayout("app", layout());
+        const auto add = [&](const QByteArray& id, const QByteArray& placement) {
+            registry.registerSchema("app",
+                                    schema("id: " + id + ", category: connections, scopes: [terminal], " + placement,
+                                           "x: {type: integer}"),
+                                    {"app", QString::fromUtf8(id)});
+        };
+        add("b", "order: 0, after: a");
+        add("a", "order: 0, after: b");
+        add("d", "order: 10, before: a");
+        add("c", "order: 1, before: absent");
+        add("e", "order: 0, after: c");
+        add("f", "order: 0, after: c");
+        const auto tree = registry.resolve().project({Scope::Terminal});
+        QCOMPARE(tree.diagnostics.size(), 2);
+        QCOMPARE(pageIds(tree), QStringList({"b", "c", "e", "f", "d", "a"}));
+        QCOMPARE(tree.selectedPage, "b");
+    }
+
+    void activeRowsAndGroups()
+    {
+        SettingsRegistry registry("app");
+        registry.registerLayout("app", layout());
+        serial(registry);
+        registry.registerSchema(
+            "extra",
+            schema("target: serial, scopes: [terminal]",
+                   "value: {x-group: line, x-order: 5, x-before: serial/rate}, other: {x-group: extras}",
+                   "[{id: extras, before: line, order: 100}]"),
+            {"extra", "extra"});
+        auto bytes = settingsVariantFixture();
+        bytes.replace("content:\n",
+                      "content:\n  title: Variables\n  x-page: {id: v, category: connections, scopes: [terminal]}\n");
+        registry.registerSchema("app", std::make_shared<const SettingsSchema>(bytes), {"app", "variants"});
+        const auto catalog = registry.resolve();
+        const auto tree    = catalog.project({Scope::Terminal, "serial"});
+        QCOMPARE(tree.selectedPage, "serial");
+        const auto& groups = tree.categories.first().pages.last().groups;
+        QCOMPARE(groups.first().metadata.id, "extras");
+        QCOMPARE(groups.last().rows.first().key, "value");
+        QVERIFY(!tree.searchText.value("v").contains("maxBytes"));
+        const auto changed = catalog.project(
+            {Scope::Terminal, "serial", {}, [](const auto&, const auto&) { return QString("varint"); }});
+        QVERIFY(changed.searchText.value("v").contains("maxBytes"));
+        QVERIFY(!changed.searchText.value("v").contains("options"));
+        registry.removeOwner("app");
+        QVERIFY_THROWS_EXCEPTION(std::invalid_argument, registry.resolve().project({Scope::Terminal}));
+    }
+
     void providersAndExtensions()
     {
         SettingsRegistry registry("app");
