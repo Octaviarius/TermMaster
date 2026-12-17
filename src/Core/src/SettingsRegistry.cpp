@@ -389,6 +389,11 @@ void SettingsRegistry::registerSchema(const QString&                        owne
     _contributions.append(std::move(incoming));
 }
 
+void SettingsRegistry::removeSchema(const SettingsSchema* schema)
+{
+    _contributions.removeIf([schema](const Contribution& entry) { return entry.schema.get() == schema; });
+}
+
 void SettingsRegistry::removeOwner(const QString& owner)
 {
     if (owner == _applicationOwner)

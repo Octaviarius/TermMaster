@@ -84,6 +84,7 @@ public:
     explicit SettingsRegistry(QString applicationOwner);
     void registerLayout(const QString& owner, const SettingsLayout& layout);
     void registerSchema(const QString& owner, std::shared_ptr<const SettingsSchema> schema, const Binding& grant);
+    void removeSchema(const SettingsSchema* schema);
     void removeOwner(const QString& owner);
 
     /** Re-resolve against the current providers. Snapshots retain their immutable schemas. */

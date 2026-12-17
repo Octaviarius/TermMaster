@@ -8,6 +8,7 @@
 #include <QLabel>
 #include <QLineEdit>
 #include <QPushButton>
+#include <QScopedValueRollback>
 #include <QScreen>
 #include <QSignalBlocker>
 #include <QSortFilterProxyModel>
@@ -239,6 +240,14 @@ void SettingsDialog::observe(PluginManager& manager, Project project, Bind bind)
         &PluginManager::settingsRemovalRequested,
         this,
         [this, remaining](const QString& owner, QString& cause) {
+            for (const auto& hidden : std::as_const(_inactive))
+            {
+                if (hidden.model && hidden.model->isDirty() && (hidden.owner == owner || hidden.provider == owner))
+                {
+                    cause = tr("Apply or discard the inactive connection draft before disabling %1.").arg(owner);
+                    return;
+                }
+            }
             const auto                  candidate = remaining(owner);
             QSet<const SettingsSchema*> retained;
             for (const auto& category : candidate.categories)
@@ -272,10 +281,27 @@ void SettingsDialog::observe(PluginManager& manager, Project project, Bind bind)
         &manager,
         &PluginManager::settingsRemoving,
         this,
-        [this, remaining](const QString& owner) { setTree(remaining(owner), _bind); },
+        [this, remaining](const QString& owner) {
+            _inactive.removeIf([&](auto it) {
+                const auto& hidden = it.value();
+                if (hidden.owner != owner && hidden.provider != owner)
+                {
+                    return false;
+                }
+                delete hidden.model;
+                return true;
+            });
+            setTree(remaining(owner), _bind);
+        },
         Qt::DirectConnection);
     connect(&manager, &PluginManager::settingsRemovalAborted, this, &SettingsDialog::refreshTree);
     connect(&manager, &PluginManager::pluginStarted, this, &SettingsDialog::refreshTree);
+    refreshTree();
+}
+
+void SettingsDialog::switchTarget()
+{
+    const QScopedValueRollback guard(_switching, true);
     refreshTree();
 }
 
@@ -314,24 +340,20 @@ void SettingsDialog::setTree(const SettingsRegistry::Tree& tree, const Bind& bin
     }
     setWindowTitle(tree.title);
     {
-        const QSignalBlocker                             selection(_tree->selectionModel());
-        QHash<const SettingsSchema*, SettingsFormModel*> drafts;
-        for (const auto& page : _pages)
+        const QSignalBlocker                  selection(_tree->selectionModel());
+        auto                                  previous = std::exchange(_pages, {});
+        QHash<const SettingsSchema*, Variant> drafts;
+        for (const auto& page : previous)
         {
-            delete page.widget;
-            for (const auto& choice : page.variants)
+            for (const auto& part : page.variants)
             {
-                if (choice.origin && choice.model)
+                if (part.origin && part.model)
                 {
-                    drafts.insert(choice.origin.get(), choice.model);
-                }
-                else
-                {
-                    delete choice.model;
+                    drafts.insert(part.origin.get(), part);
                 }
             }
         }
-        _pages.clear();
+
         _pageIndex.clear();
         _treeModel->clear();
         for (const auto& category : tree.categories)
@@ -352,8 +374,15 @@ void SettingsDialog::setTree(const SettingsRegistry::Tree& tree, const Bind& bin
                         Variant part {row.binding.node,
                                       SettingsSchema::forScope(row.schema, tree.scope),
                                       bind(row.binding)};
-                        part.origin = row.schema;
-                        part.model  = drafts.take(row.schema.get());
+                        part.origin   = row.schema;
+                        part.owner    = row.binding.owner;
+                        part.provider = page.owner;
+                        auto& cache   = drafts.contains(row.schema.get()) ? drafts : _inactive;
+                        if (auto it = cache.find(row.schema.get()); it != cache.end())
+                        {
+                            part.model = it->model;
+                            cache.erase(it);
+                        }
                         if (!row.schema->page()->id.isEmpty())
                         {
                             parts.prepend(std::move(part));
@@ -371,12 +400,46 @@ void SettingsDialog::setTree(const SettingsRegistry::Tree& tree, const Bind& bin
                          parts.first(),
                          &category,
                          &page);
+                for (auto& old : previous)
+                {
+                    if (old.id != page.metadata.id
+                        || !std::equal(old.variants.cbegin(),
+                                       old.variants.cend(),
+                                       parts.cbegin(),
+                                       parts.cend(),
+                                       [](const auto& a, const auto& b) { return a.origin == b.origin; }))
+                    {
+                        continue;
+                    }
+                    // Do not destroy the live selector while handling its valueChanged signal.
+                    std::swap(old.widget, _pages.last().widget);
+                    for (qsizetype i = 0; i < parts.size(); ++i)
+                    {
+                        parts[i].form = old.variants.at(i).form;
+                    }
+                    break;
+                }
                 _pages.last().variants = std::move(parts);
                 _pages.last().layout   = page;
                 _pages.last().item->setData(tree.searchText.value(page.metadata.id), SearchRole);
             }
         }
-        qDeleteAll(drafts);
+        for (const auto& page : previous)
+        {
+            delete page.widget;
+        }
+        for (auto it = drafts.begin(); it != drafts.end(); ++it)
+        {
+            it->form = nullptr;
+            if (_switching)
+            {
+                _inactive.insert(it.key(), it.value());
+            }
+            else
+            {
+                delete it->model;
+            }
+        }
         _tree->expandAll();
         if (!selectPage(selected))
         {

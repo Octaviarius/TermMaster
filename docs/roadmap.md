@@ -1206,7 +1206,7 @@ page and survive provider changes without losing unrelated drafts or settings.
   Register Font & Colors, Screen, Input, Sending and Favorite Commands across
   all four scopes. Preserve live preview, shortcut and command behavior and
   all 15 shared field bindings. Verify edits and inherited resets per scope.
-- [ ] **TERM-50 Select the active connection type in General** (P1)
+- [x] **TERM-50 Select the active connection type in General** (P1)
   Bind name and type to the selected terminal. Replace the eligible connection
   page and search results immediately on a draft type change. Keep per-type
   drafts, apply only the chosen type and restore the original on Cancel.

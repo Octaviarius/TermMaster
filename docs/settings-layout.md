@@ -499,3 +499,9 @@ The Plugins action opens the manager that owns enablement and dependencies.
 SET-48 splits the existing terminal appearance descriptor for navigation. The
 creation dialog still consumes the complete descriptor. The registered pages
 retain its 15 storage paths, command editors and the font and color preview.
+
+TERM-50 adds the General model, a connection page per registered terminal type
+and per-type drafts. The selected ID determines projected rows before search.
+Name and type have no reset default. The save path checks the original name,
+module, type and transport before changing the definition. The existing
+connection transition remains responsible for intent and device lifetime.

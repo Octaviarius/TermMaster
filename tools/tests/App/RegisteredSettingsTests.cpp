@@ -68,6 +68,60 @@ private slots:
         Q_INIT_RESOURCE(appSettingsSchema);
     }
 
+    void switchTarget()
+    {
+        Settings               settings(QString {});
+        SettingsWidgetRegistry widgets;
+        PluginManager          manager(settings, {});
+        auto&                  registry = manager.settingsRegistry();
+        registry.registerLayout("@app", SettingsLayout(R"(version: 1
+type: termaster.settings-layout
+description: Transport fixture
+content:
+  categories: [{id: connections, title: Connections}]
+  windows:
+    terminal: {title: Terminal settings, initial: {connection-for-current-type: true}}
+)"));
+        registry.registerSchema("@app",
+                                SettingsPages::general({
+                                    {"one",  "First"},
+                                    {"two", "Second"}
+        }),
+                                {"@app", "identity"});
+        for (const QString type : {"one", "two"})
+        {
+            registry.registerSchema(type,
+                                    SettingsPages::connection(type, type, R"(version: 1
+type: termaster.settings-schema
+description: Transport
+content:
+  type: object
+  properties:
+    address: {type: string, default: local}
+)"),
+                                    {type, "connections/" + type});
+        }
+        QString        selected = "one";
+        SettingsDialog dialog(widgets, {});
+        dialog.observe(
+            manager,
+            [&](const auto& r) { return r.resolve().project({SettingsLayout::Scope::Terminal, selected}); },
+            [&](const auto& b) { return settings.node(b.node); });
+        QCOMPARE(dialog.currentPage(), "connections.one");
+        dialog.pageModel("connections.one")->setValue("address", "retained");
+        selected = "two";
+        dialog.switchTarget();
+        QVERIFY(!dialog.pageModel("connections.one"));
+        QCOMPARE(dialog.currentPage(), "connections.two");
+        dialog.pageModel("connections.two")->setValue("address", "inactive");
+        selected = "one";
+        dialog.switchTarget();
+        QCOMPARE(dialog.pageModel("connections.one")->value("address"), "retained");
+        dialog.findChild<QDialogButtonBox*>()->button(QDialogButtonBox::Apply)->click();
+        QCOMPARE(settings.value("connections/one/address"), "retained");
+        QVERIFY(!settings.contains("connections/two/address"));
+    }
+
     void sharedPreferences()
     {
         SettingsRegistry registry("@app");

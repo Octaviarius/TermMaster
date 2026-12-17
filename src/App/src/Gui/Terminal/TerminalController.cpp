@@ -7,6 +7,7 @@
 #include "../Main/MainWindow.h"
 #include "../Processing/ProcessorFavorites.h"
 #include "../Settings/SettingsDialog.h"
+#include "../Settings/SettingsPages.h"
 #include "CommandEditor.h"
 #include "DetachedTerminalWindow.h"
 #include "TerminalProcessingPanel.h"
@@ -47,9 +48,11 @@
 #include <Termaster/Core/Gui/Action/ToolbarActionContainer.h>
 #include <Termaster/Core/Gui/Icons.h>
 #include <Termaster/Core/Gui/Settings/SettingsFieldEditor.h>
+#include <Termaster/Core/Gui/Settings/SettingsFormModel.h>
 #include <Termaster/Core/Gui/Settings/SettingsWidgetRegistry.h>
 #include <Termaster/Core/Gui/Terminal/TerminalDisplay.h>
 #include <Termaster/Core/NumberedName.h>
+#include <Termaster/Core/Plugin/PluginManager.h>
 #include <Termaster/Core/Processing/LineflowEndpoint.h>
 #include <Termaster/Core/Processing/ProcessorRegistry.h>
 #include <Termaster/Core/Processing/ThreadedProcessor.h>
@@ -830,7 +833,14 @@ void TerminalController::registerTerminalType(TerminalType type)
                                        schema :
                                        std::make_shared<SettingsSchema>(type.defaultSettingsSchema);
     type.defaultSettingsSchema = QByteArray(type.defaultSettingsSchema.constData(), type.defaultSettingsSchema.size());
-    _types.emplace(id, Type {std::move(type), std::move(schema), std::move(workspaceSchema), std::move(defaultSchema)});
+    const auto page            = SettingsPages::connection(id, type.title, type.settingsSchema);
+    if (_settingsRegistry)
+    {
+        _settingsRegistry->registerSchema(type.plugin, page, {type.plugin, "connections/" + id});
+    }
+    _types
+        .emplace(id,
+                 Type {std::move(type), page, std::move(schema), std::move(workspaceSchema), std::move(defaultSchema)});
     _restore();
 }
 bool TerminalController::unregisterTerminalType(const QString& type, QString* error)
@@ -860,6 +870,10 @@ bool TerminalController::unregisterTerminalType(const QString& type, QString* er
     for (const auto& id : remove)
     {
         _close(id, true);
+    }
+    if (_settingsRegistry)
+    {
+        _settingsRegistry->removeSchema(_types.at(type).page.get());
     }
     _types.erase(type);
     refreshTerminalActions();
@@ -4436,6 +4450,66 @@ void TerminalController::addDefaultSettingsPages(SettingsDialog& dialog, const Q
         }
     }
 }
+void TerminalController::setSettingsRegistry(SettingsRegistry& registry)
+{
+    _settingsRegistry = &registry;
+}
+
+void TerminalController::observeSettings(SettingsDialog& dialog, PluginManager& manager)
+{
+    auto* terminal = _current();
+    if (!terminal || !_session)
+    {
+        return;
+    }
+    const auto id         = terminal->id;
+    const auto definition = _session->objects().value(id).toMap();
+    auto       values     = std::make_shared<Settings>(QString {});
+    values->setValue(terminal->type, definition.value("settings").toMap());
+    values->setValue("identity",
+                     QVariantMap {
+                         {"name", terminal->name},
+                         {"type", terminal->type}
+    });
+    _connectionDrafts.insert(&dialog, {values, definition});
+    connect(&dialog, &QObject::destroyed, this, [this, key = &dialog] { _connectionDrafts.remove(key); });
+
+    QVariantMap titles;
+    for (const auto& [key, registered] : _types)
+    {
+        titles.insert(key, registered.registration.title);
+    }
+    const auto general  = SettingsPages::general(titles);
+    const auto selected = std::make_shared<QString>(terminal->type);
+    dialog.observe(
+        manager,
+        [general, selected](SettingsRegistry registry) {
+            registry.registerSchema("@app", general, {"@app", "identity"});
+            return registry.resolve().project({SettingsLayout::Scope::Terminal, *selected});
+        },
+        [this, values, id](const auto& binding) -> SettingsDialog::Target {
+            if (binding.node == "identity")
+            {
+                return values->node("identity");
+            }
+            if (binding.node.startsWith("connections/"))
+            {
+                return SettingsOverlay(_session->settings(), values->node(binding.node.section('/', 1)));
+            }
+            auto settings = SettingsOverlay(_session->settings(), _session->objects().node(id + "/settings"));
+            return binding.node == "settings" ? settings : settings.node(binding.node);
+        });
+    auto* identity = dialog.pageModel("connections.general");
+    connect(identity, &SettingsFormModel::fieldChanged, &dialog, [selected, identity, &dialog](const QString& key) {
+        if (key != "type" || *selected == identity->value(key).toString())
+        {
+            return;
+        }
+        *selected = identity->value(key).toString();
+        dialog.switchTarget();
+    });
+}
+
 void TerminalController::addSettingsPages(SettingsDialog& dialog)
 {
     if (auto* terminal = _current())
@@ -4481,9 +4555,10 @@ void TerminalController::addSettingsPages(SettingsDialog& dialog)
 
 bool TerminalController::saveSettings(SettingsDialog& dialog, QString* error)
 {
-    const auto draft = _connectionDrafts.find(&dialog);
-    const auto id    = dialog.property("terminalId").toString();
-    const auto type  = dialog.pageChoice("terminal.connection");
+    const auto draft    = _connectionDrafts.find(&dialog);
+    const auto id       = dialog.property("terminalId").toString();
+    auto*      identity = dialog.pageModel("connections.general");
+    const auto type     = identity ? identity->value("type").toString() : dialog.pageChoice("terminal.connection");
     if (!_session || draft == _connectionDrafts.end() || !_terminals.contains(id) || !_types.contains(type))
     {
         return fail(error, tr("The terminal or selected type is no longer available."));
@@ -4493,7 +4568,8 @@ bool TerminalController::saveSettings(SettingsDialog& dialog, QString* error)
     const auto oldType    = _terminals.at(id)->type;
     const bool changed    = type != oldType;
     const auto baseline   = draft->baseline;
-    if (definition.value("type") != baseline.value("type") || definition.value("module") != baseline.value("module")
+    if (definition.value("name") != baseline.value("name") || definition.value("type") != baseline.value("type")
+        || definition.value("module") != baseline.value("module")
         || definition.value("settings").toMap().value("transport")
                != baseline.value("settings").toMap().value("transport"))
     {
@@ -4532,6 +4608,10 @@ bool TerminalController::saveSettings(SettingsDialog& dialog, QString* error)
         }
     }
     definition.insert("settings", settings);
+    if (identity)
+    {
+        definition.insert("name", identity->value("name").toString().trimmed());
+    }
     definition.insert("type", type);
     definition.insert("module", _types.at(type).registration.plugin);
     if (!capturePresentation(error))
