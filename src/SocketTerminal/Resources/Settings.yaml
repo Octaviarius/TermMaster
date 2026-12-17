@@ -4,6 +4,13 @@ description: Socket terminal transport configuration
 content:
   $schema: http://json-schema.org/draft-07/schema#
   title: Socket
+  x-page:
+    id: connections.socket
+    category: connections
+    terminal-type: socket
+    scopes: [application, workspace, session, terminal]
+    order: 30
+    icon: network
   type: object
   additionalProperties: false
   required: [protocol, host, port, bindAddress, bindPort, connectTimeoutMs, keepAlive, noDelay]
@@ -29,6 +36,7 @@ content:
       x-group: remote
       x-order: 0
     host:
+      x-scopes: [session, terminal]
       title: Remote host
       description: DNS name or numeric IP address of the remote endpoint.
       type: string
@@ -40,6 +48,7 @@ content:
       x-group: remote
       x-order: 1
     port:
+      x-scopes: [workspace, session, terminal]
       title: Remote port
       description: Raw endpoint port; no Telnet negotiation or TLS is performed.
       type: integer
@@ -51,6 +60,7 @@ content:
       x-group: remote
       x-order: 2
     bindAddress:
+      x-scopes: [workspace, session, terminal]
       title: Local address
       description: Optional numeric IP address. Leave empty for automatic local address selection.
       type: string
@@ -61,6 +71,7 @@ content:
       x-group: binding
       x-order: 0
     bindPort:
+      x-scopes: [terminal]
       title: Local port
       description: Zero selects an ephemeral local port.
       type: integer

@@ -3,7 +3,14 @@ type: termaster.settings-schema
 description: Local console launch configuration
 content:
   $schema: http://json-schema.org/draft-07/schema#
-  title: Local console
+  title: Local Console
+  x-page:
+    id: connections.console
+    category: connections
+    terminal-type: console
+    scopes: [application, workspace, session, terminal]
+    order: 40
+    icon: square-terminal
   type: object
   additionalProperties: false
   x-groups:
@@ -45,6 +52,7 @@ content:
       x-group: launch
       x-order: 1
     workingDirectory:
+      x-scopes: [workspace, session, terminal]
       title: Working directory
       description: Leave empty to use the application's current working directory.
       type: string
@@ -71,6 +79,7 @@ content:
       x-group: environment
       x-order: 0
     runAsAdministrator:
+      x-scopes: [terminal]
       title: Run as administrator
       description: Windows only. Launch this shell through a separate UAC-approved helper; Termaster keeps its current privileges.
       type: boolean

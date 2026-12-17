@@ -68,6 +68,50 @@ private slots:
         Q_INIT_RESOURCE(appSettingsSchema);
     }
 
+    void endpoints()
+    {
+        SettingsRegistry registry("@app");
+        SettingsPages::install(registry);
+        using Scope = SettingsLayout::Scope;
+        for (const QString module : {"Socket", "Console"})
+        {
+            QFile f(QFileInfo(__FILE__).dir().filePath("../../../src/" + module + "Terminal/Resources/Settings.yaml"));
+            QVERIFY(f.open(QIODevice::ReadOnly));
+            auto schema = SettingsPages::connection(module.toLower(), module, f.readAll());
+            registry.registerSchema(module, schema, {module, "connections/" + module.toLower()});
+            for (auto scope : {Scope::Application, Scope::Workspace, Scope::Session, Scope::Terminal})
+            {
+                const auto projected = SettingsSchema::forScope(schema, scope);
+                Settings   stored(QString {});
+                Settings   base(QString {});
+                QVERIFY(stored.setValue("transport/host", "example.invalid"));
+                QVERIFY(stored.setValue("transport/runAsAdministrator", true));
+                SettingsFormModel draft(projected, SettingsOverlay(base.node(""), stored.node("")));
+                if (module == "Console")
+                {
+                    QCOMPARE(bool(projected->field("runAsAdministrator")), scope == Scope::Terminal);
+                    QCOMPARE(bool(projected->field("workingDirectory")), scope != Scope::Application);
+                    draft.setValue("program", "cmd.exe");
+                }
+                else
+                {
+                    QCOMPARE(bool(projected->field("host")), scope == Scope::Session || scope == Scope::Terminal);
+                    QCOMPARE(bool(projected->field("bindPort")), scope == Scope::Terminal);
+                    QCOMPARE(bool(projected->field("port")), scope != Scope::Application);
+                    QCOMPARE(bool(projected->field("bindAddress")), scope != Scope::Application);
+                    draft.setValue("connectTimeoutMs", 4000);
+                }
+                QString error;
+                QVERIFY2(draft.apply(&error), qPrintable(error));
+                QCOMPARE(stored.value("transport/host"), "example.invalid");
+                QCOMPARE(stored.value("transport/runAsAdministrator"), true);
+            }
+        }
+        const auto terminal = registry.resolve().project({Scope::Terminal, "console"});
+        QCOMPARE(terminal.selectedPage, "connections.console");
+        QVERIFY(!terminal.searchText.contains("connections.socket"));
+    }
+
     void serialTags()
     {
         const auto read = [](const QString& name) {

@@ -510,3 +510,7 @@ TERM-51 registers Device, Communication and Control signals on Serial Port.
 Workspace extends that page with integerTags. The editor accepts up to 256
 unique positive signed 32-bit rates. The existing editable selector continues
 to accept arbitrary valid rates outside the suggestion list.
+
+TERM-52 applies the socket and console scope matrix in the connection descriptors.
+A disconnected Release fixture verified the four projections, hidden saved
+host and privilege values, and the absence of Socket from a console tree.
