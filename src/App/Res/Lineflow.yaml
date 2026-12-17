@@ -1,0 +1,16 @@
+version: 1
+type: termaster.settings-schema
+description: Terminal processing selection
+content:
+  title: Lineflow
+  type: object
+  x-page: {id: processing.lineflow, category: processing, icon: workflow, order: 10, scopes: [terminal]}
+  x-groups: [{id: processing, title: Processing}]
+  required: [processing]
+  properties:
+    processing:
+      title: Bypass, Lineflow and Inplace
+      type: object
+      x-widget: lineflowSettings
+      x-widget-options: {fullWidth: true}
+      x-group: processing

@@ -6,6 +6,7 @@
 #include "../../Terminal/TerminalLineRecorder.h"
 #include "../Main/MainWindow.h"
 #include "../Processing/ProcessorFavorites.h"
+#include "../Settings/LineflowSettingsEditor.h"
 #include "../Settings/SettingsDialog.h"
 #include "../Settings/SettingsPages.h"
 #include "CommandEditor.h"
@@ -4073,6 +4074,19 @@ std::shared_ptr<SettingsSchema> TerminalController::_appearanceSchema()
 void TerminalController::setProcessorRegistry(ProcessorRegistry& registry)
 {
     _processors = &registry;
+    _editors.registerWidget("lineflowSettings", [this](const SettingsSchema::Field&, QWidget* parent) {
+        const auto* workspace = _workspace ? _workspace() : nullptr;
+        auto* editor = new LineflowSettingsEditor(*_processors,
+                                                  _editors,
+                                                  _processorFavorites,
+                                                  workspace ? workspace->filePath().parent().toString() : QString {},
+                                                  parent);
+        connect(editor->panel(),
+                &TerminalProcessingPanel::compositionEditorRequested,
+                this,
+                &TerminalController::compositionEditorRequested);
+        return editor;
+    });
 }
 
 std::optional<TerminalController::PreparedProcessing> TerminalController::_prepareProcessing(const QVariantMap& stored,
@@ -4486,7 +4500,9 @@ void TerminalController::observeSettings(SettingsDialog& dialog, PluginManager& 
                          {"name", terminal->name},
                          {"type", terminal->type}
     });
-    _connectionDrafts.insert(&dialog, {values, definition});
+    const auto processing = terminal->settings.value("processing").toMap();
+    values->setValue("pipeline/processing", processing);
+    _connectionDrafts.insert(&dialog, {values, definition, processing});
     connect(&dialog, &QObject::destroyed, this, [this, key = &dialog] { _connectionDrafts.remove(key); });
 
     QVariantMap titles;
@@ -4503,6 +4519,10 @@ void TerminalController::observeSettings(SettingsDialog& dialog, PluginManager& 
             return registry.resolve().project({SettingsLayout::Scope::Terminal, *selected});
         },
         [this, values, id](const auto& binding) -> SettingsDialog::Target {
+            if (binding.node == "pipeline")
+            {
+                return values->node("pipeline");
+            }
             if (binding.node == "identity")
             {
                 return values->node("identity");
@@ -4579,7 +4599,6 @@ bool TerminalController::saveSettings(SettingsDialog& dialog, QString* error)
         return fail(error, tr("The terminal or selected type is no longer available."));
     }
     auto       definition = _session->objects().value(id).toMap();
-    const auto original   = definition;
     const auto oldType    = _terminals.at(id)->type;
     const bool changed    = type != oldType;
     const auto baseline   = draft->baseline;
@@ -4606,7 +4625,22 @@ bool TerminalController::saveSettings(SettingsDialog& dialog, QString* error)
     {
         return false;
     }
-    auto settings = definition.value("settings").toMap();
+    const auto processing = draft->values->value("pipeline/processing").toMap();
+    if (identity && processing != draft->processing)
+    {
+        if (!_applyProcessing(id, draft->processing, processing, error))
+        {
+            return false;
+        }
+        if (!_connectionDrafts.contains(&dialog) || !_session || !_terminals.contains(id))
+        {
+            return false;
+        }
+        _connectionDrafts[&dialog].processing = processing;
+        definition                            = _session->objects().value(id).toMap();
+    }
+    const auto original = definition;
+    auto       settings = definition.value("settings").toMap();
     if (changed)
     {
         settings.remove("transport");

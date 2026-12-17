@@ -1,8 +1,10 @@
 #include "Gui/Settings/ActionLayoutEditor.h"
 #include "Gui/Settings/FavoritesEditor.h"
+#include "Gui/Settings/LineflowSettingsEditor.h"
 #include "Gui/Settings/SettingsDialog.h"
 #include "Gui/Settings/SettingsPages.h"
 
+#include <QComboBox>
 #include <QDialogButtonBox>
 #include <QGroupBox>
 #include <QLabel>
@@ -13,6 +15,8 @@
 #include <QtTest>
 #include <Termaster/Core/Gui/Settings/SettingsFormWidget.h>
 #include <Termaster/Core/Plugin/PluginManager.h>
+#include <Termaster/Core/Processing/NativeProcessors.h>
+#include <Termaster/Core/Processing/ProcessorRegistry.h>
 
 namespace
 {
@@ -66,6 +70,31 @@ private slots:
     void initTestCase()
     {
         Q_INIT_RESOURCE(appSettingsSchema);
+    }
+
+    void isolatedProcessing()
+    {
+        SettingsWidgetRegistry widgets;
+        ProcessorRegistry      registry;
+        registerNativeProcessors(registry, "native");
+        LineflowSettingsEditor editor(registry, widgets, nullptr, {}, nullptr);
+        const QVariantMap      baseline {
+            {    "mode",                        "lineflow"},
+            {"lineflow", QVariantMap {{"type", "missing"}}},
+            { "inplace",      QVariantMap {{"future", 47}}}
+        };
+        editor.setValue(baseline);
+        auto* mode = editor.findChild<QComboBox*>("processingMode");
+        QVERIFY(mode);
+        mode->setCurrentIndex(0);
+        mode->activated(0);
+        QCOMPARE(editor.value().toMap().value("mode"), "bypass");
+        QCOMPARE(editor.value().toMap().value("lineflow"), baseline.value("lineflow"));
+        QCOMPARE(editor.value().toMap().value("inplace"), baseline.value("inplace"));
+        editor.setValue(QVariantMap {
+            {"mode", "invalid"}
+        });
+        QVERIFY(!editor.inputError().isEmpty());
     }
 
     void endpoints()

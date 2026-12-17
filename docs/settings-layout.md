@@ -514,3 +514,8 @@ to accept arbitrary valid rates outside the suggestion list.
 TERM-52 applies the socket and console scope matrix in the connection descriptors.
 A disconnected Release fixture verified the four projections, hidden saved
 host and privilege values, and the absence of Socket from a console tree.
+
+FLOW-51 uses a disconnected processing panel. Use changes transfers edited
+properties to the enclosing draft. Bypass retains the diagram and Inplace data.
+Only dialog persistence calls the terminal processing transaction. Its file
+commit remains independent of a subsequent transport transition.
