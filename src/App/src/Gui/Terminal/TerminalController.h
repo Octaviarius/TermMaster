@@ -135,6 +135,7 @@ private:
     {
         std::shared_ptr<Settings> values;
         QVariantMap               baseline;
+        QVariantMap               processing;
     };
     struct RegisteredAction
     {

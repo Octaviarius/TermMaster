@@ -38,6 +38,9 @@ public:
     ~TerminalProcessingPanel() override;
     Q_SIGNAL void compositionEditorRequested(const QString& id, const QString& kind);
     QWidget*      propertiesWidget() const;
+    void          setDraftMode();
+    bool          hasPendingProperties() const;
+    Q_SIGNAL void pendingPropertiesChanged();
     void          showFault();
     void          setConfiguration(const QVariantMap& configuration);
     void          releaseEditors();
@@ -71,6 +74,7 @@ private:
     QLabel*                                 _status;
     QPushButton*                            _applyButton;
     std::vector<std::unique_ptr<NodeDraft>> _nodes;
+    bool                                    _draftMode         = false;
     bool                                    _propertiesPending = true;
     bool                                    _updating          = false;
     void                                    _catalog();

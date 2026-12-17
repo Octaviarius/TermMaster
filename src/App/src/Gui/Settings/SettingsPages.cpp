@@ -168,6 +168,7 @@ void SettingsPages::install(SettingsRegistry& registry)
     add("Shortcuts", "settings");
     add("Logging", "settings/logging");
     add("Plugins", "actions");
+    add("Lineflow", "pipeline");
 
     const auto         terminal = SettingsSchema::parseValue(resource("TerminalAppearance")).toMap();
     const QVariantList all {"application", "workspace", "session", "terminal"};

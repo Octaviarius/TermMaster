@@ -1221,7 +1221,7 @@ page and survive provider changes without losing unrelated drafts or settings.
   Apply the per-field scope matrix to endpoints, local binding, TCP options,
   launch and environment. Preserve hidden saved values. Keep Run as administrator
   specific to each console. Verify type isolation using disconnected fixtures.
-- [ ] **FLOW-51 Integrate terminal Lineflow settings** (P1)
+- [x] **FLOW-51 Integrate terminal Lineflow settings** (P1)
   Connect the terminal-only page to the existing Bypass, 2×2 Lineflow and
   Inplace controls. Preserve local definitions and inactive selections.
   Verify cancellation, validation failures and preview isolation.

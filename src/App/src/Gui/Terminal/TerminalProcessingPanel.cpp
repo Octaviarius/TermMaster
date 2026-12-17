@@ -215,6 +215,7 @@ TerminalProcessingPanel::TerminalProcessingPanel(ProcessorRegistry&      registr
         _nodes.clear();
         _baseline = _latest;
         _draft    = _baseline;
+        QMetaObject::invokeMethod(this, &TerminalProcessingPanel::pendingPropertiesChanged, Qt::QueuedConnection);
         _mode(TerminalProcessing::mode(_draft));
         _catalog();
         _showProperties();
@@ -279,6 +280,23 @@ TerminalProcessingPanel::~TerminalProcessingPanel()
 QWidget* TerminalProcessingPanel::propertiesWidget() const
 {
     return _properties;
+}
+
+void TerminalProcessingPanel::setDraftMode()
+{
+    _draftMode = true;
+    _status->hide();
+    _applyButton->setText(tr("Use changes"));
+    _modeSelector->setToolTip(tr("Changes take effect when the settings dialog is applied."));
+    _modeSelector->setAccessibleName(tr("Processing mode"));
+    _selector->setToolTip(tr("Select a 2×2 diagram. For receive only, edit Rx and leave Tx empty."));
+    _selector->setAccessibleName(tr("2×2 diagram"));
+    _mode(TerminalProcessing::mode(_draft));
+}
+
+bool TerminalProcessingPanel::hasPendingProperties() const
+{
+    return std::any_of(_nodes.begin(), _nodes.end(), [](const auto& node) { return node->model->isDirty(); });
 }
 
 void TerminalProcessingPanel::setConfiguration(const QVariantMap& configuration)
@@ -392,6 +410,7 @@ bool TerminalProcessingPanel::applyDraft(QString* error)
     }
     _baseline = _draft;
     _latest   = _baseline;
+    QMetaObject::invokeMethod(this, &TerminalProcessingPanel::pendingPropertiesChanged, Qt::QueuedConnection);
     _catalog();
     _showProperties();
     return true;
@@ -440,7 +459,7 @@ void TerminalProcessingPanel::_mode(const QString& mode)
     _updating          = true;
     _modeSelector->setCurrentIndex(_modeSelector->findData(mode));
     _updating = false;
-    _scope->setText(enabled ? tr("Applies now · 2×2") : tr("Applies now"));
+    _scope->setText(_draftMode ? tr("Draft") : enabled ? tr("Applies now · 2×2") : tr("Applies now"));
     _selector->setVisible(enabled);
     _inplaceButton->setVisible(enabled);
 }
@@ -732,6 +751,7 @@ void TerminalProcessingPanel::_showProperties()
                                                               SettingsOverlay(node->inherited->node({}),
                                                                               node->local->node({})));
             auto* model = node->model.get();
+            connect(model, &SettingsFormModel::dirtyChanged, this, &TerminalProcessingPanel::pendingPropertiesChanged);
             _nodes.push_back(std::move(node));
             if (!registry->sourceKind(property.type).isEmpty()
                 && registry->type(property.type)->editor.value("inlineCode").toBool())
