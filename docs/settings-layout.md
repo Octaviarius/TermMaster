@@ -1,0 +1,397 @@
+# Settings registration and window layouts
+
+**Status — proposed design.** The current [settings forms](settings-forms.md)
+already support Draft 7 fields, groups, custom editors and previews.
+[App](../src/App/src/App.cpp) and
+[TerminalController](../src/App/src/Gui/Terminal/TerminalController.cpp)
+currently add pages in C++. [SettingsDialog](../src/App/src/Gui/Settings/SettingsDialog.cpp)
+matches category titles and selects icons in code. The layout document,
+page annotations and plugin registration operations below are proposed additions.
+No runtime behavior or saved configuration changes with this specification.
+
+## Authoring model
+
+1. Choose an existing category ID or declare a category in a layout document.
+2. Declare a page in a settings schema, or extend an existing page by ID.
+3. Declare groups and fields. Bind each field to the owner's data independently
+   of its position in the window. Select the editor through `x-widget`.
+4. Register the descriptors and any factories with the host during startup.
+   The host resolves references after registration, then builds each window
+   for its actual target.
+
+The left tree has exactly two levels, **category → page**. Groups are sections
+of the page on the right. Fields are rows within those sections. Scope selects
+the window and editable owner. It never adds a tree level or a scope switcher.
+
+| Object | Identity | Presentation | Owner |
+| --- | --- | --- | --- |
+| Window | Scope and live target identity | Title, initial page, category order | App |
+| Category | Global category ID | Title, icon, order | Declaring module |
+| Page | Global page ID | Parent category ID, title, icon, order, scopes, optional terminal type | Declaring module |
+| Group | Page ID and group ID | Title, order | Declaring contributor |
+| Field | Page ID, contributor ID and property key | Group, label, editor, order, optional narrower scopes | Binding owner |
+
+IDs are stable, nonempty, case-sensitive strings. Use qualified IDs for plugin
+contributions, for example `acme.monitor.capture`. Titles are translatable.
+Renaming a label, changing an icon or moving a field cannot change its stored
+path. An ID such as `connections.serial` is opaque. Its prefix does not assign
+a parent. The host supplies the owner from the plugin lifecycle context.
+
+## Categories and windows
+
+The application contributes the following layout. Plugins may contribute
+additional `categories` using the same envelope. Only App defines `windows`.
+
+```yaml
+version: 1
+type: termaster.settings-layout
+description: Settings categories and window defaults
+content:
+  categories:
+    - {id: environment, title: Environment, icon: app-window, order: 10}
+    - {id: interface, title: Interface, icon: panels-top-left, order: 20}
+    - {id: terminal, title: Terminal, icon: square-terminal, order: 30}
+    - {id: connections, title: Connections, icon: plug, order: 40}
+    - {id: processing, title: Processing, icon: workflow, order: 50}
+  windows:
+    application:
+      title: Application settings
+      initial: interface.toolbars
+    workspace:
+      title: Workspace settings
+      initial: terminal.fontColors
+    session:
+      title: Session settings
+      initial: terminal.fontColors
+    terminal:
+      title: Terminal settings
+      category-order: {connections: 5}
+      initial: {connection-for-current-type: true}
+```
+
+Open Application from Tools, Workspace from File, Session from Session and
+Terminal from the selected terminal's Settings action. Each opens its own
+window and draft. A target must exist before its action is enabled. Recheck
+identity on invocation and Apply. Close the window before releasing its target.
+
+`category-order` overrides only the named positions for that window. All
+other categories retain their declared order. No window needs a list of
+installed plugins. Select the first eligible connection page for the current
+terminal type when requested. If the preferred page is unavailable, select the
+first visible page. Preserve a valid selection when refreshing the tree.
+
+### Icons
+
+- Categories and pages declare `icon` independently. Resolve a bundled name
+  through [Icons](iconography.md), or a qualified key supplied by the owning
+  plugin, for example `acme.monitor.captureIcon`. Register the latter with a
+  QIcon before resolving the layout. Keep the provider loaded for its lifetime.
+- Use the existing palette-aware rendering and 20 logical pixel tree icon size.
+  Omitted icons use `app-window` for categories and `sliders-horizontal` for pages.
+  An unknown explicit key also produces a diagnostic with the owner and ID.
+- Never derive a glyph from a translated title or ID suffix. An extension
+  cannot replace another owner's icon. Field and group icons are optional
+  editor presentation details outside the navigation tree.
+
+## Declaring a page and fields
+
+This abbreviated Serial Port descriptor illustrates the proposed additions.
+The root title labels the page. The schema description documents the resource.
+The host supplies the binding for the serial transport in each scope.
+
+```yaml
+version: 1
+type: termaster.settings-schema
+description: Serial connection fields
+content:
+  $schema: http://json-schema.org/draft-07/schema#
+  type: object
+  title: Serial Port
+  x-page:
+    id: connections.serial
+    category: connections
+    icon: cable
+    order: 20
+    scopes: [application, workspace, session, terminal]
+    terminal-type: serial
+  x-groups:
+    - {id: device, title: Device, order: 10}
+    - {id: communication, title: Communication, order: 20}
+  properties:
+    portName:
+      title: Port
+      type: string
+      minLength: 1
+      x-settings-path: transport/portName
+      x-widget: serialPortSelector
+      x-group: device
+      x-order: 10
+      x-scopes: [terminal]
+    baudRate:
+      title: Baud rate
+      type: integer
+      default: 115200
+      minimum: 1
+      maximum: 2147483647
+      x-settings-path: transport/baudRate
+      x-widget: serialBaudRateSelector
+      x-group: communication
+      x-order: 10
+```
+
+`x-page.scopes` is an explicit nonempty set. A field without `x-scopes`
+inherits the enclosing contribution's scopes. A field may only narrow that set.
+`terminal-type` matches a registered type ID **only in the Terminal window**.
+Omitting it makes the page independent of terminal type. Keep terminal-specific
+requirements such as a valid port in the terminal validator. A workspace
+editing baud rate alone must never have to supply a port.
+
+### Extending a page
+
+A second descriptor can add fields from a different settings node to the
+same page. This example replaces a separate suggestions page in the proposed
+layout. It retains the workspace binding `serial/baudRates`.
+
+```yaml
+version: 1
+type: termaster.settings-schema
+description: Workspace serial speed suggestions
+content:
+  $schema: http://json-schema.org/draft-07/schema#
+  type: object
+  x-page:
+    target: connections.serial
+    scopes: [workspace]
+  x-groups:
+    - {id: speeds, title: Custom baud rates, order: 40}
+  properties:
+    baudRates:
+      title: Custom baud rates
+      type: array
+      default: []
+      uniqueItems: true
+      maxItems: 256
+      items: {type: integer, minimum: 1, maximum: 2147483647}
+      x-settings-path: serial/baudRates
+      x-group: speeds
+      x-order: 10
+      x-widget: tagList
+      x-widget-options: {placeholder: Add speed, showLabel: false}
+```
+
+Use exactly one of `x-page.id` and `x-page.target`. An extension inherits
+the target category, title, icon, position and type filter. Its optional
+`scopes` may only narrow the page scopes. To add a row to an existing group,
+reference its ID in `x-group` without redeclaring it. To add a group, declare
+a new page-local ID. Reject unresolved explicit references during composition.
+Keep the existing unnamed Settings group for fields without `x-group`.
+
+The proposed `tagList` editor shows removable values with an inline input and
+an Add button. Preserve the accessible label when suppressing a duplicate
+visual label. Validate entries against the array schema before accepting them.
+
+## Plugin contributions to existing categories and pages
+
+The same operations are available to App, terminal plugins and plugins with
+no terminal backend. A plugin can contribute to a host or another plugin's
+category, page or group without editing its descriptor or obtaining its
+settings node. Each registration carries its own host-approved binding.
+
+| Intent | Descriptor | Result |
+| --- | --- | --- |
+| Add a category | Declare a unique entry under `content.categories` | A new root when it has visible pages |
+| Add a page to an existing category | New `x-page.id` and existing `x-page.category` | A sibling of the existing pages |
+| Add a group to an existing page | Existing `x-page.target` and new `x-groups[].id` | A section alongside existing groups |
+| Add a field to an existing group | Existing `x-page.target` and existing `x-group` | A new row in that section |
+
+For example, a monitoring plugin registers these two independent schemas.
+The first places its own page in the built-in Connections category.
+
+```yaml
+version: 1
+type: termaster.settings-schema
+description: Monitoring preferences
+content:
+  $schema: http://json-schema.org/draft-07/schema#
+  type: object
+  title: Monitoring
+  x-page:
+    id: acme.monitor.capture
+    category: connections
+    icon: scan-text
+    order: 50
+    scopes: [workspace, terminal]
+  x-groups:
+    - {id: display, title: Display, order: 10}
+  properties:
+    timestamps:
+      title: Show timestamps
+      type: boolean
+      default: true
+      x-settings-path: timestamps
+      x-group: display
+      x-widget: boolCheckBox
+      x-order: 10
+```
+
+The second contributes both a row in the existing Communication group and
+a new Diagnostics group on the serial plugin's page. This plugin does not
+register a terminal type or duplicate any serial schema.
+
+```yaml
+version: 1
+type: termaster.settings-schema
+description: Monitoring options on the Serial Port page
+content:
+  $schema: http://json-schema.org/draft-07/schema#
+  type: object
+  x-page:
+    target: connections.serial
+    scopes: [terminal]
+  x-groups:
+    - {id: acme.monitor.diagnostics, title: Diagnostics, order: 35}
+  properties:
+    showRate:
+      type: boolean
+      title: Show measured transfer rate
+      default: false
+      x-settings-path: serial/showRate
+      x-group: communication
+      x-widget: boolCheckBox
+      x-order: 60
+    showErrors:
+      type: boolean
+      title: Show error counters
+      default: false
+      x-settings-path: serial/showErrors
+      x-group: acme.monitor.diagnostics
+      x-widget: boolCheckBox
+      x-order: 10
+```
+
+With a serial terminal selected, both additions appear. For a socket terminal
+only Monitoring appears from this plugin. The two serial rows resolve relative
+to the monitoring plugin's binding. The serial plugin never receives these
+fields as transport options. A page reset includes eligible contributed rows.
+
+### Registration contract
+
+- Expose owner-scoped layout and schema registration through
+  [PluginHost](../src/Core/inc/Termaster/Core/Plugin/PluginHost.h).
+  Proposed operations are `registerSettingsLayout(yaml)` and
+  `registerSettingsSchema(yaml, binding)`. The host copies descriptor bytes,
+  resolves the binding per target and tracks registrations for removal.
+  Provide corresponding icon, editor, preview and custom page factory hooks.
+  A custom page factory supplies the page body. The host still composes
+  standard extension groups alongside it. Publish stable group IDs for any
+  insertion points inside that body.
+- Collect declarations first, resolve references second. Registration order
+  must not change visibility. Reject duplicate declarations, overlapping
+  writes to the same owner path and references outside the granted binding.
+  Report the contributing module, affected ID and cause. Missing dependencies
+  suspend only the affected contribution. Re-resolve when providers return.
+- Sort siblings by ascending integer order, then stable ID qualified by owner.
+  Allow one optional `before` or `after` sibling reference as a constraint
+  on categories, pages and groups, or `x-before` / `x-after` on fields.
+  Use a stable topological ordering with the numeric order as the tie-breaker.
+  For missing or filtered anchors use numeric order. Diagnose cycles and
+  discard cyclic constraints. Keep all eligible siblings.
+- Keep schema validation local to each contribution. Combining rows into one
+  page must preserve each schema's required fields, variant selection, paths,
+  defaults and editor options. Never concatenate independent Draft 7 property
+  maps. Keep the existing [descriptor limits](settings-forms.md).
+- Rebuild an open view using stable IDs and retain unrelated drafts. Before
+  unload, resolve affected unsaved edits or defer unload. Destroy dependent
+  editors, previews, icons and callbacks before releasing plugin code.
+  Remove only that owner's registrations. A missing target must never cause
+  a dependent extension to create a placeholder page or erase saved data.
+
+## Proposed window layouts
+
+The following matrix defines the initial layout with the three built-in
+terminal providers installed. A, W, S and T denote Application, Workspace,
+Session and Terminal. An asterisk on T restricts the connection page to its
+registered type. The page order applies within its category. Category IDs
+and window-specific positions come from the layout above.
+
+| Category ID | Page ID | Title | Icon | Order | Windows |
+| --- | --- | --- | --- | ---: | --- |
+| environment | environment.shortcuts | Keyboard Shortcuts | keyboard | 10 | A |
+| environment | environment.plugins | Plugins | puzzle | 20 | A |
+| environment | environment.logging | Logging | scan-text | 30 | A |
+| interface | interface.toolbars | Toolbars | panel-top | 10 | A |
+| interface | interface.statusBars | Status Bars | panel-bottom | 20 | A |
+| terminal | terminal.fontColors | Font & Colors | text-cursor | 10 | AWST |
+| terminal | terminal.screen | Screen | app-window | 20 | AWST |
+| terminal | terminal.input | Input | keyboard | 30 | AWST |
+| terminal | terminal.sending | Sending | arrow-right | 40 | AWST |
+| terminal | terminal.commands | Favorite Commands | star | 50 | AWST |
+| connections | connections.general | General | sliders-horizontal | 10 | T |
+| connections | connections.serial | Serial Port | cable | 20 | AWST* |
+| connections | connections.socket | Socket | network | 30 | AWST* |
+| connections | connections.console | Local Console | square-terminal | 40 | AWST* |
+| processing | processing.lineflow | Lineflow | workflow | 10 | T |
+| processing | processing.processors | Processors | blocks | 20 | W |
+| processing | processing.favorites | Favorites | star | 30 | W |
+
+The `star` glyph shown in the mockup needs to be added to the bundled icon
+set before implementation. The existing `scan-text` glyph identifies Logging.
+
+| Window | Visible categories in order | Initial page | Page count |
+| --- | --- | --- | ---: |
+| Application | Environment, Interface, Terminal, Connections | Toolbars | 13 |
+| Workspace | Terminal, Connections, Processing | Font & Colors | 10 |
+| Session | Terminal, Connections | Font & Colors | 8 |
+| Terminal | Connections, Terminal, Processing | Current connection type | 8 |
+
+### Field placement
+
+The following lists use existing property keys where available. Rows inherit
+the page windows unless a scope suffix narrows them. This is a proposed
+editing surface. Retain existing values outside the editable scopes. Group IDs are explicit extension targets within the
+page and remain stable across translations.
+
+| Page | Public group IDs in order | Sections and fields in display order |
+| --- | --- | --- |
+| Keyboard Shortcuts | `commands` | Commands — `assignments` |
+| Plugins | `installed` | Installed plugins — enabled state and dependency information |
+| Logging | `output`, `rotation`, `tags` | Output — `minimumLevel`, `console`, `file`. Rotation — `maximumFileBytes`, `retainedFiles`. Tags — `tagLevels` |
+| Toolbars | `groups` | Terminal groups — `embeddedToolbar`, `secondaryToolbar` |
+| Status Bars | `groups` | Terminal groups — `embeddedStatus`, `secondaryStatus` |
+| Font & Colors | `text`, `colors` | Font — `fontFamily`, `fontSize`. Colors — `foreground`, `background`. Live terminal preview |
+| Screen | `cursor`, `screen` | Cursor — `cursorShape`. Display — `wrapLines`, `scrollback` |
+| Input | `input`, `clipboard` | Keyboard — `inputMode`, `localEcho`. Clipboard — `pastePolicy` |
+| Sending | `commands`, `periodic` | Commands — `terminator`, `customTerminator`, `disconnectedPolicy`. Periodic sending — `periodMs` |
+| Favorite Commands | `commands` | Commands — `favorites` |
+| General | `terminal` | Terminal — name and connection type |
+| Serial Port | `device`, `communication`, `signals`, `speeds` | Device — `portName` (T). Communication — `baudRate`, `dataBits`, `stopBits`, `parity`, `flowControl`. Control signals — `dtr`, `rts`. Custom baud rates — `baudRates` (W) |
+| Socket | `remote`, `binding`, `tcp` | Remote endpoint — `protocol`, `host` (ST), `port` (WST), `connectTimeoutMs`. Local binding — `bindAddress` (WST), `bindPort` (T). TCP options — `keepAlive`, `noDelay` |
+| Local Console | `launch`, `environment` | Launch — `program`, `arguments`, `workingDirectory` (WST), `runAsAdministrator` (T). Environment — `environment` |
+| Lineflow | `processing` | Processing — mode, selected 2×2 Lineflow and terminal-local Inplace editor |
+| Processors | `catalog` | Workspace processor catalog and definition editor |
+| Favorites | `favorites` | Workspace processor favorites shared by selectors |
+
+### Interaction and acceptance
+
+- Resolve the window scope, target, type and eligible fields before indexing
+  search. Hide empty groups, pages and categories. Search within the resulting
+  layout. Switching the draft type in General replaces the type page and its
+  search results immediately. Retain per-type drafts during editing. Apply
+  only the selected type. Cancel restores the original type and values.
+- Show the source scope to the right of each inheritable value. Use muted
+  text for inherited values and an accent label with an accessible reset
+  arrow for a local override. Determine ownership by presence, even for equal
+  values. Reset removes the local override in the draft and reveals the
+  inherited value. Application reset restores factory defaults.
+- **Restore defaults** affects only the current page, including applicable
+  plugin rows hidden by a text search. Skip read-only fields, inactive
+  variants and actions without defaults. Never delete catalog entries,
+  change terminal identity or disconnect a device as part of a draft reset.
+  Apply or OK validates drafts and delegates writes to the appropriate owners.
+  Cancel discards unapplied drafts. Preserve conflict checks, unknown values
+  and [existing persistence boundaries](configuration-service.md).
+- Verify all four layouts, type changes, search and page reset with multiple
+  dirty pages. Repeat with the monitoring plugin loaded before and after the
+  serial provider, then remove each provider independently. Check icon fallback,
+  duplicate IDs, title changes, disabled plugins and retained settings.
+  Compare light and dark rendering at normal and fractional scale.

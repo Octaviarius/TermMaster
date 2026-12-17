@@ -290,6 +290,10 @@ does not indicate that a serial terminal backend is implemented.
 
 ## Preferences navigation
 
+The proposed [settings registration and window layouts](settings-layout.md)
+describe how modules can contribute to this tree. The following section
+documents the current implementation.
+
 The primary layout remains a two-level category/page tree, generated forms on
 its right and shared search. Each settings window is scoped to one target:
 Tools / Settings for application configuration and global component defaults,
