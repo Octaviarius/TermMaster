@@ -12,6 +12,7 @@
 #include <QScopeGuard>
 #include <QScopedValueRollback>
 #include <QThread>
+#include <Termaster/Core/Gui/Settings/SettingsWidgetRegistry.h>
 #include <Termaster/Core/Plugin/HostedPlugin.h>
 #include <Termaster/Core/Plugin/PluginHost.h>
 #include <Termaster/Core/Plugin/PluginManager.h>
@@ -822,6 +823,15 @@ void PluginManager::_validateGraph(QStringList& order, QHash<QString, Record*>& 
     }
 }
 
+void PluginManager::setSettingsWidgets(SettingsWidgetRegistry* widgets)
+{
+    if (_active || _busy || !_widgetNames.isEmpty())
+    {
+        throw std::logic_error("Cannot replace an active settings widget registry");
+    }
+    _widgets = widgets;
+}
+
 SettingsRegistry& PluginManager::settingsRegistry()
 {
     return _registry;
@@ -880,6 +890,7 @@ bool PluginManager::_startRecord(Record& record)
                              const auto clearSettings = qScopeGuard([this] {
                                  if (_host)
                                  {
+                                     _host->_settingsWidget = {};
                                      _host->_settingsLayout = {};
                                      _host->_settingsSchema = {};
                                  }
@@ -887,6 +898,18 @@ bool PluginManager::_startRecord(Record& record)
                              if (_host)
                              {
                                  const auto owner       = entry.info.id;
+                                 _host->_settingsWidget = [this, owner](const QString&             name,
+                                                                        PluginHost::SettingsWidget kind,
+                                                                        PluginHost::EditorFactory  factory) {
+                                     if (!_widgets || !name.startsWith(owner + ".") || name.size() == owner.size() + 1)
+                                     {
+                                         throw std::invalid_argument(
+                                             "Missing GUI registry or invalid plugin widget namespace");
+                                     }
+                                     const QString key(name.constData(), name.size());
+                                     _widgets->registerPluginWidget(key, std::move(factory), kind);
+                                     _widgetNames[owner].append(key);
+                                 };
                                  _host->_settingsLayout = [this, owner](const QByteArray& bytes) {
                                      _registry.registerLayout(owner,
                                                               SettingsLayout(
@@ -961,6 +984,16 @@ bool PluginManager::_stopRecord(Record& record)
     auto& entry  = record.entry;
     entry.status = Status::Stopping;
     QString cause;
+    for (const auto& key : _widgetNames.value(entry.info.id))
+    {
+        if (_widgets->inUse(key))
+        {
+            entry.status = Status::Running;
+            entry.error  = QStringLiteral("Settings widget is still in use: %1").arg(key);
+            _report(entry.error);
+            return false;
+        }
+    }
     // Do not let plugin shutdown invalidate processors or worker state still in use.
     if (!_processors.canRemoveOwner(entry.info.id, &cause))
     {
@@ -1006,6 +1039,10 @@ bool PluginManager::_stopRecord(Record& record)
     }
     if (complete)
     {
+        for (const auto& key : _widgetNames.take(entry.info.id))
+        {
+            _widgets->unregisterWidget(key);
+        }
         _registry.removeOwner(entry.info.id);
     }
     if (complete && record.loader->unload())

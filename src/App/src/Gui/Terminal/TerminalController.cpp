@@ -98,52 +98,6 @@ std::optional<QVariant> lookup(const QVariantMap& values, const QString& path)
     }
     return current;
 }
-class EditorAdapter final : public SettingsFieldEditor
-{
-public:
-    EditorAdapter(std::unique_ptr<PluginHost::FieldEditor> editor, QWidget* parent) :
-        SettingsFieldEditor(parent), _editor(std::move(editor))
-    {
-        if (!_editor || !_editor->widget())
-        {
-            throw std::invalid_argument("Plugin editor returned no widget");
-        }
-        auto* layout = new QVBoxLayout(this);
-        layout->setContentsMargins(0, 0, 0, 0);
-        layout->addWidget(_editor->widget());
-        const QPointer<EditorAdapter> self(this);
-        _editor->setChangedCallback([self] {
-            if (self)
-            {
-                emit self->valueChanged();
-            }
-        });
-    }
-    ~EditorAdapter() override
-    {
-        _editor->setChangedCallback({});
-        _editor.reset();
-    }
-    QVariant value() const override
-    {
-        return _editor->value();
-    }
-    void setValue(const QVariant& value) override
-    {
-        _editor->setValue(value);
-    }
-    bool hasAcceptableInput() const override
-    {
-        return _editor->inputError().isEmpty();
-    }
-    QString inputError() const override
-    {
-        return owned(_editor->inputError());
-    }
-
-private:
-    std::unique_ptr<PluginHost::FieldEditor> _editor;
-};
 } // namespace
 
 struct TerminalController::Runtime
@@ -1033,9 +987,7 @@ void TerminalController::unregisterAction(const QString& id)
 }
 void TerminalController::registerEditor(const QString& id, EditorFactory factory)
 {
-    _editors.registerWidget(id, [factory = std::move(factory)](const SettingsSchema::Field& field, QWidget* parent) {
-        return new EditorAdapter(factory(field.presentation, parent), parent);
-    });
+    _editors.registerPluginWidget(id, std::move(factory));
 }
 void TerminalController::unregisterEditor(const QString& id)
 {

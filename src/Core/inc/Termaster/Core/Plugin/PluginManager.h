@@ -14,6 +14,7 @@
 
 class Settings;
 class PluginHost;
+class SettingsWidgetRegistry;
 
 /** Owns loaders and exposes the live plugin catalog. Use only on its QObject thread.
  * Settings is borrowed and must outlive the manager. Plugin pointers are
@@ -67,11 +68,13 @@ public:
     QVariant               data(const QModelIndex& index, int role = Qt::DisplayRole) const override;
     QHash<int, QByteArray> roleNames() const override;
 
-    QList<Entry>       plugins() const;
-    QString            directory() const;
-    QStringList        reverseDependencies(const QString& id) const;
-    bool               isActive() const;
-    void               setHost(PluginHost* host);
+    QList<Entry> plugins() const;
+    QString      directory() const;
+    QStringList  reverseDependencies(const QString& id) const;
+    bool         isActive() const;
+    void         setHost(PluginHost* host);
+    /** Borrowed GUI registry must outlive plugin shutdown. */
+    void               setSettingsWidgets(SettingsWidgetRegistry* widgets);
     ProcessorRegistry& processors();
     SettingsRegistry&  settingsRegistry();
     bool               start(QString* error = nullptr);
@@ -101,6 +104,8 @@ private:
 
     ProcessorRegistry                          _processors;
     SettingsRegistry                           _registry {"@app"};
+    SettingsWidgetRegistry*                    _widgets = nullptr;
+    QHash<QString, QStringList>                _widgetNames;
     PluginHost*                                _host = nullptr;
     Settings&                                  _settings;
     QString                                    _directory;

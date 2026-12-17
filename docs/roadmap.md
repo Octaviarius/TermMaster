@@ -1151,7 +1151,7 @@ descriptors and confirms that unavailable fields cannot enter the search index.
   descriptors, per-target bindings and rollback on startup failure. Allow
   plugins without a terminal backend. Rebuild the SDK, host and bundled plugins
   together. Reject plugin attempts to redefine windows or write outside grants.
-- [ ] **PLUGINS-6 Register editors, previews and custom page bodies** (P0)
+- [x] **PLUGINS-6 Register editors, previews and custom page bodies** (P0)
   Reuse the editor registry. Add preview and page factories with explicit
   insertion points for third-party groups and rows. Keep validation, draft
   state and Apply under host control. Test failed creation and teardown.

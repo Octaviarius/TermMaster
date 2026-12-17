@@ -34,6 +34,7 @@
 #include <QToolButton>
 #include <QVBoxLayout>
 #include <QWheelEvent>
+#include <Termaster/Core/Gui/Settings/SettingsFormModel.h>
 #include <Termaster/Core/Gui/Settings/SettingsWidgetRegistry.h>
 #include <Termaster/Core/Gui/Terminal/TerminalDisplay.h>
 #include <algorithm>
@@ -51,6 +52,58 @@
 
 namespace
 {
+class EditorAdapter final : public SettingsFieldEditor
+{
+public:
+    EditorAdapter(std::unique_ptr<PluginHost::FieldEditor> editor, QWidget* parent) :
+        SettingsFieldEditor(parent), _editor(std::move(editor))
+    {
+        if (!_editor || !_editor->widget())
+        {
+            throw std::invalid_argument("Plugin editor returned no widget");
+        }
+        auto* layout = new QVBoxLayout(this);
+        layout->setContentsMargins(0, 0, 0, 0);
+        layout->addWidget(_editor->widget());
+        const QPointer<EditorAdapter> self(this);
+        _editor->setChangedCallback([self] {
+            if (self)
+            {
+                emit self->valueChanged();
+            }
+        });
+    }
+    ~EditorAdapter() override
+    {
+        _editor->setChangedCallback({});
+        _editor.reset();
+    }
+    QVariant value() const override
+    {
+        return _editor->value();
+    }
+    void setValue(const QVariant& value) override
+    {
+        _editor->setValue(value);
+    }
+    void setContext(const QVariantMap& context) override
+    {
+        _editor->setValue(context);
+    }
+    bool hasAcceptableInput() const override
+    {
+        return _editor->inputError().isEmpty();
+    }
+    QString inputError() const override
+    {
+        const auto error = _editor->inputError();
+        return QString(error.constData(), error.size());
+    }
+
+private:
+    std::unique_ptr<PluginHost::FieldEditor> _editor;
+};
+
 class TerminalPreviewEditor final : public SettingsFieldEditor
 {
 public:
@@ -1193,6 +1246,75 @@ void SettingsWidgetRegistry::registerWidget(const QString& name, Factory factory
     _factories.insert(name, std::move(factory));
 }
 
+void SettingsWidgetRegistry::registerPluginWidget(const QString&             name,
+                                                  PluginHost::EditorFactory  factory,
+                                                  PluginHost::SettingsWidget kind)
+{
+    if (!factory)
+    {
+        throw std::invalid_argument("Missing plugin settings factory");
+    }
+    registerWidget(name, [factory = std::move(factory)](const SettingsSchema::Field& field, QWidget* parent) {
+        return new EditorAdapter(factory(field.presentation, parent), parent);
+    });
+    if (kind == PluginHost::SettingsWidget::Page)
+    {
+        _bodies.insert(name);
+    }
+}
+
+SettingsFieldEditor* SettingsWidgetRegistry::createBody(SettingsFormModel& model,
+                                                        const QStringList& keys,
+                                                        QWidget*           parent)
+{
+    SettingsSchema::Field field;
+    field.widget       = model.schema().widget();
+    field.presentation = model.schema().presentation();
+    if (!isPageBody(field.widget))
+    {
+        throw std::invalid_argument("Expected a page factory");
+    }
+    std::unique_ptr<SettingsFieldEditor> body(create(field, parent));
+    const auto                           refresh = [editor = body.get(), &model, keys] {
+        QVariantMap values;
+        for (const auto& key : keys)
+        {
+            if (const auto* item = model.schema().field(key); item && model.isActive(key))
+            {
+                values.insert(item->settingsPath, model.value(key));
+            }
+        }
+        const QSignalBlocker block(editor);
+        editor->setValue(values);
+    };
+    refresh();
+    connect(&model, &SettingsFormModel::fieldChanged, body.get(), refresh);
+    connect(body.get(), &SettingsFieldEditor::valueChanged, &model, [editor = body.get(), &model, keys] {
+        const auto values = editor->value().toMap();
+        for (const auto& key : keys)
+        {
+            const auto* item = model.schema().field(key);
+            if (item && !item->readOnly && model.isActive(key) && values.contains(item->settingsPath)
+                && model.value(key) != values.value(item->settingsPath))
+            {
+                model.setValue(key, values.value(item->settingsPath));
+            }
+        }
+    });
+    return body.release();
+}
+
+bool SettingsWidgetRegistry::isPageBody(const QString& name) const
+{
+    return _bodies.contains(name);
+}
+
+bool SettingsWidgetRegistry::inUse(const QString& name) const
+{
+    const auto widgets = _live.value(name);
+    return std::any_of(widgets.cbegin(), widgets.cend(), [](const auto& widget) { return !widget.isNull(); });
+}
+
 bool SettingsWidgetRegistry::unregisterWidget(const QString& name)
 {
     if (builtins.contains(name))
@@ -1206,6 +1328,7 @@ bool SettingsWidgetRegistry::unregisterWidget(const QString& name)
             throw std::logic_error("Close settings forms before unregistering their widget factory");
         }
     }
+    _bodies.remove(name);
     _live.remove(name);
     return _factories.remove(name) != 0;
 }

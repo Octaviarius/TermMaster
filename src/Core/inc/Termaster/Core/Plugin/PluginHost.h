@@ -20,6 +20,13 @@ class QWidget;
 class PluginHost
 {
 public:
+    enum class SettingsWidget
+    {
+        Editor,
+        Preview,
+        Page
+    };
+
     class FieldEditor
     {
     public:
@@ -133,6 +140,16 @@ public:
         return _processorCatalog->unregisterType(_processorOwner, id, error);
     }
 
+    /** Field editors use a scalar value. Root previews and page bodies receive a path-to-value map. */
+    void registerSettingsWidget(const QString& id, SettingsWidget kind, EditorFactory factory)
+    {
+        if (!_settingsWidget)
+        {
+            throw std::logic_error("Settings widgets require plugin startup");
+        }
+        _settingsWidget(id, kind, std::move(factory));
+    }
+
     /** Startup-only. Binding is a relative node below this plugin in each eligible scope. */
     void registerSettingsSchema(const QByteArray& descriptor, const QString& binding = {})
     {
@@ -181,6 +198,7 @@ private:
     ProcessorCatalog* _processorCatalog = nullptr;
     QString           _processorOwner;
     friend class PluginManager;
-    std::function<void(const QByteArray&)>                 _settingsLayout;
-    std::function<void(const QByteArray&, const QString&)> _settingsSchema;
+    std::function<void(const QString&, SettingsWidget, EditorFactory)> _settingsWidget;
+    std::function<void(const QByteArray&)>                             _settingsLayout;
+    std::function<void(const QByteArray&, const QString&)>             _settingsSchema;
 };
