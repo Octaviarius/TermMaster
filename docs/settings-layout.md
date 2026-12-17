@@ -11,7 +11,17 @@ matches category titles and selects icons in code. SET-43 adds
 annotations to SettingsSchema. The bounded reader validates the five examples
 below in SettingsSchemaTests. Forms without a page keep their implicit groups.
 Explicit group references in page descriptors are resolved across contributions.
-Plugin registration and the switch to these layouts in the GUI are pending.
+SET-44 adds [SettingsRegistry](../src/Core/inc/Termaster/Core/SettingsRegistry.h).
+The host supplies an application owner ID and grants each schema a binding
+with its owner and canonical logical node. Binding paths include the storage
+namespace. The schema contributes only relative keys. Duplicate declarations,
+overlapping paths and invalid grants fail before insertion. Resolution reports
+missing targets and invalid scope widening by owner. An extension with a
+missing group is suspended as a unit, including its own insertion points.
+Removing a provider leaves unrelated registrations intact. Resolving again
+after re-registration restores eligible contributions. Catalog snapshots
+retain the original schemas so duplicate field names across owners stay
+independent. PluginHost integration and the GUI switch are pending.
 Stored settings remain unchanged.
 
 ## Authoring model
