@@ -1,5 +1,8 @@
 # Python processors and Codeflow
 
+See the proposed [node documentation contract](node-documentation.md) for
+class docstrings, Markdown files and field notes in the next SDK revision.
+
 Status: the declarative SDK, selectable Separate process/Embedded execution,
 workspace publication, common source editor, isolated packet tests and declared
 child RPC (Separate process) are implemented. Embedded is experimental.

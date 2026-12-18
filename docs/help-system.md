@@ -1,5 +1,8 @@
 # Contextual help and third-party notices
 
+The [node documentation specification](node-documentation.md) defines the
+planned authoring API and delivery rules for the next SDK revision.
+
 Status: HELP-1 supplies compiled offline module help; HELP-3 adds the grouped reference, Codeflow manual and interactive widget catalogue.
 
 ## Sources, compilation and presentation

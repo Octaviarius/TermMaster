@@ -1526,3 +1526,128 @@ behavior as each node moves to the SDK. No saved graph conversion is required.
   diagnostics, admission guarantees and measured limitations.
   Publish reproducible parity and performance evidence with
   the working examples. Leave unresolved release gates open.
+
+## Node documentation
+
+Implement the [C++ and Python contract](node-documentation.md) on top of
+[HELP-9](help-system.md#help-9-graphical-node-reference). Work in phase order.
+P0 marks contract, safety and release gates. P1 covers required features and
+content. Each migration includes descriptor edits, a rendered Help check and
+replay of the documented examples. Preserve the existing runtime behavior.
+
+### Phase 1 — Contract and baseline
+
+- [ ] **NDOC-1 Inventory all authoring surfaces** (P0)
+  Capture the 28 Core and two Python catalog entries, property keys,
+  defaults, topic IDs and packet fixtures. Inventory external examples,
+  inline templates, benchmarks, generated snippets and test-only nodes
+  separately. Detect omissions and duplicates by ID, including future additions.
+- [ ] **NDOC-2 Define the shared record and validation fixtures** (P0)
+  Specify the exact bounded wire representation, asset ownership, diagnostics
+  and lifecycle. Provide paired C++ and Python golden records for inline text,
+  files, conditions, child instances, missing docs and malformed input.
+- [ ] **NDOC-3 Implement safe Markdown and asset resolution** (P0)
+  Resolve owner-relative resources, validate text and image limits, link
+  targets, directives and field keys. Reject traversal and active content.
+  Verify atomic replacement and the generated-only fallback.
+
+### Phase 2 — SDK and publication
+
+- [ ] **NDOC-4 Extend the C++ builder and schema adapters** (P0)
+  Add node and property documentation, file sources and related IDs.
+  Preserve guide links. Cover builder fields and complete YAML schemas.
+  Check descriptor extraction without constructing an instance.
+- [ ] **NDOC-5 Extend Python metadata and inspection** (P0)
+  Implement decorator fields, cleaned class docstrings, file precedence and
+  property notes. Verify identical Check results across supported execution
+  modes without running a handler. Test missing module roots and stripped docs.
+- [ ] **NDOC-6 Publish immutable documentation snapshots** (P0)
+  Carry checked metadata through registry copies, workspace publication,
+  inline drafts and composite child expansion. Verify replacement, failed
+  Apply, reopen, provider removal and disposal without retaining factories.
+- [ ] **NDOC-7 Complete the coordinated SDK cutover** (P0)
+  Move short hints to `description`, preserve C++ node guide IDs, update
+  project callers and all embedded examples together. Rebuild consumers,
+  verify schema equivalence and publish a source upgrade table. No aliases.
+
+### Phase 3 — Help compilation and reading
+
+- [ ] **NDOC-8 Package articles and resources** (P1)
+  Extend HelpCompiler and CMake for Core and external SDK consumers.
+  Verify offline QCH text search, static fallback, asset paths and rebuilds
+  after editing only a Markdown file or image.
+- [ ] **NDOC-9 Compose authored and generated sections** (P1)
+  Implement the default layout and six optional directives. Verify ordering,
+  fenced code, omitted sections, duplicate markers and parameterless nodes.
+- [ ] **NDOC-10 Render field notes and occurrence details** (P1)
+  Keep the grouped list, selected details, diagram and YAML. Verify notes,
+  repeated child names, flipped duplex lanes, selection across refreshes,
+  keyboard navigation, resizing and zoom.
+- [ ] **NDOC-11 Connect guides, related topics and runtime pages** (P1)
+  Verify F1, Contents, local find, links, history, disabled providers,
+  missing targets and workspace switching. Exercise one native, one
+  published Python and one inline page end to end before batch migration.
+
+### Phase 4 — All production nodes
+
+The following batches partition the complete production catalog. Include
+shared, directional and conditional properties for each applicable shape.
+
+- [ ] **NDOC-12 Document routing and control** (P1)
+  Cover `native.bypass`, `native.duplex-bypass`, `native.stub`,
+  `native.gate` and `native.tap`. Show forwarding, suppression, the private
+  branch and branch failures with concrete packet traces.
+- [ ] **NDOC-13 Document timing and framing** (P1)
+  Cover `native.timestamp`, `native.pacer`, `native.framer`,
+  `native.timed-framer` and `native.pattern-framer`. Show chunk splits,
+  timing, multiple frames, limits and incomplete input.
+- [ ] **NDOC-14 Document text encodings** (P1)
+  Cover `native.hex-encoder`, `native.hex-decoder`, `native.hex-codec`,
+  `native.base64-encoder`, `native.base64-decoder` and `native.base64-codec`.
+  Check alphabets, separators, padding, wrapping and invalid input.
+- [ ] **NDOC-15 Document length and checksum envelopes** (P1)
+  Cover `native.length-wrap`, `native.length-unwrap`, `native.length-codec`,
+  `native.checksum-wrap`, `native.checksum-unwrap` and `native.checksum-codec`.
+  Show byte order, covered bytes, invalid sizes and verification failures.
+- [ ] **NDOC-16 Document stuffing and compression** (P1)
+  Cover `native.stuffing-wrap`, `native.stuffing-unwrap`,
+  `native.stuffing-codec`, `native.compress`, `native.uncompress` and
+  `native.compression-codec`. Check reserved bytes, corrupted data,
+  expansion bounds and independent duplex state.
+- [ ] **NDOC-17 Document Python nodes and both editor templates** (P1)
+  Cover `native.python-code` and `native.duplex-python-code`. Verify template,
+  checked and published metadata, execution modes, isolated drafts and F1
+  after a failed Check. Retain the Codeflow guide.
+
+### Phase 5 — Examples and author guidance
+
+- [ ] **NDOC-18 Migrate plugin and paired SDK recipes** (P1)
+  Update `sample.prefix`, `example.prefix`, `example.producer`, `example.ack`
+  and `example.child` plus the four Python counterparts. Exercise file
+  assets, inline bodies, child notes, asynchronous output and guide links
+  in an independently built SDK consumer.
+- [ ] **NDOC-19 Migrate benchmark pairs and internal fixtures** (P1)
+  Update both languages for Pass, Upper, Replace, Filter, Delimiter, Binary,
+  Checksum, Parameters, Duplex and Diagnostics. Update the test-only
+  `example.heartbeat` probe and remaining SDK fixtures. Keep deliberate
+  missing-documentation controls and test-only nodes outside production Help.
+- [ ] **NDOC-20 Update manuals and executable tutorials** (P1)
+  Refresh C++ and Python guides, widget previews, source snippets and
+  screenshots. Build and run extracted examples. Document third-party
+  upgrades and the difference between package search and live references.
+
+### Phase 6 — Acceptance
+
+- [ ] **NDOC-21 Enforce catalog and content coverage** (P0)
+  Require full ID and field coverage against the live catalog and baseline.
+  Check authored summaries, examples, links, images and conditions. Compare
+  port shapes, settings, packet traces and failures. Detect stale records.
+- [ ] **NDOC-22 Verify UI and lifecycle across providers** (P0)
+  Exercise narrow and wide layouts, light and dark palettes, keyboard-only
+  use and 100% and 200% Windows scaling. Verify offline operation, bounded
+  invalid input, unload, reload and absence of code execution on Help open.
+- [ ] **NDOC-23 Validate release packages** (P0)
+  Build Debug and Release, run affected suites and full configured Release
+  CTest. Verify exported SDK, packaged QCH and both Python modes in a clean
+  installation fixture. Record coverage and any unverified cases in
+  [Help verification](help-system.md) before closing the milestone.

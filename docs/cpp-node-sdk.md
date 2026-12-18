@@ -1,5 +1,8 @@
 # Lineflow C++ node SDK
 
+See the proposed [node documentation contract](node-documentation.md) for
+the next revision of node and property descriptions in both SDKs.
+
 Start with the [runnable C++ and Python recipes](../examples/LineflowNodes/README.md).
 The [roadmap](roadmap.md#lineflow-c-node-sdk) tracks delivery.
 See the [verification record](#implementation-evidence) for supported modes
