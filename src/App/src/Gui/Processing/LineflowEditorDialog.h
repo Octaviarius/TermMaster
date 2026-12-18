@@ -7,6 +7,7 @@
 #include <Termaster/Core/Gui/Settings/SettingsWidgetRegistry.h>
 #include <Termaster/Core/Help/HelpSource.h>
 #include <map>
+#include <vector>
 
 class SourceEditorDialog;
 class QComboBox;
@@ -74,6 +75,9 @@ private:
         QByteArray                            fingerprint;
         QString                               block;
         QString                               node;
+        QString                               propertyPath;
+        QString                               propertyTitle;
+        std::vector<std::unique_ptr<Draft>>   children;
         ~Draft()
         {
             delete form.data();
@@ -118,5 +122,6 @@ private:
     void _addOperation();
     void _renameOperation();
     void _refreshActions();
+    void _refreshChildren(Draft& draft, const QString& target);
     bool _refreshDraft(Draft& draft, const ProcessorCatalog::Type& metadata, QString* error);
 };

@@ -3,6 +3,7 @@ import asyncio
 import hashlib
 import inspect
 import json
+import math
 import os
 from pathlib import Path
 import struct
@@ -34,7 +35,7 @@ _PAYLOAD_LIMIT = 64 * 1024 * 1024
 
 
 def send(header, data=b""):
-    header = dict(header, bytes=len(data), protocol=1)
+    header = dict(header, bytes=len(data), protocol=2)
     encoded = json.dumps(header, ensure_ascii=False, allow_nan=False, separators=(",", ":")).encode("utf-8")
     if len(encoded) > _HEADER_LIMIT:
         raise ValueError("protocol header too large")
@@ -61,6 +62,8 @@ def read_frame():
     if not 0 < size <= _HEADER_LIMIT:
         raise ValueError("invalid protocol header size")
     header = json.loads(read_exact(size).decode("utf-8"))
+    if header.get("protocol") != 2:
+        raise ValueError("unsupported protocol version")
     size = header.get("bytes", 0)
     if type(size) is not int or not 0 <= size <= _PAYLOAD_LIMIT:
         raise ValueError("invalid protocol payload size")
@@ -130,8 +133,11 @@ class Host:
         self.stopping = {}
         self.controls = set()
         self.next_call = 1000000000
+        self.next_send = 0
+        self.sends = {}
         self.queue = asyncio.Queue(maxsize=256)
         self.exit = False
+        self.test_time = None
 
     async def child(self, node_id, child, data, port, limits):
         self.next_call += 1
@@ -161,16 +167,29 @@ class Host:
         limits = dict(maxBytes=1024 * 1024, maxChunks=1024)
         limits.update(header.get("limits", {}))
         outputs = list(descriptors(cls, Output).values())
-        context = Context(lambda output, data, request: send({"op": "output", "node": node_id, "request": request, "port": outputs.index(output)}, data),
+        def publish(output, data, request, final=False):
+            self.next_send += 1
+            send_id = self.next_send
+            future = asyncio.get_running_loop().create_future()
+            self.sends[(node_id, send_id)] = future
+            send({"op": "output", "node": node_id, "request": request, "final": final,
+                  "port": outputs.index(output), "send": send_id}, data)
+            return future
+        context = Context(publish,
                           lambda child, data, port: self.child(node_id, child, data, port, limits),
                           lambda level, message: send({"op": "log", "node": node_id, "request": 0, "level": level, "message": message}), limits)
+        if header.get("inlineResult"):
+            context._publish_result = lambda *args: publish(*args, final=True)
         # Bind infrastructure before the optional start hook.
         instance = cls.__new__(cls)
         Processor.__init__(instance, parameters=header.get("parameters", {}), directory=header.get("directory", "."), context=context)
         state = {"instance": instance, "locks": [asyncio.Lock() for _ in description["inputs"]], "limits": limits, "stopping": False, "ready": False}
         self.nodes[node_id] = state
+        context._bind_loop()
         try:
             await maybe(instance.start())
+            if not state["stopping"]:
+                context._activate_threads()
         except BaseException:
             # Cancellation owns cleanup after it has joined this start task.
             if not state["stopping"]:
@@ -200,7 +219,8 @@ class Host:
             if type(port) is not int or not 0 <= port < len(state["locks"]):
                 raise ValueError("invalid input port")
             async with state["locks"][port]:
-                await state["instance"]._invoke(port, data, request)
+                if await state["instance"]._invoke(port, data, request):
+                    return
         except asyncio.CancelledError:
             return
         except BaseException:
@@ -221,6 +241,8 @@ class Host:
         send({"op": "cancelled", "node": node_id, "request": request})
 
     async def _stop(self, node_id):
+        for key in [key for key in self.sends if key[0] == node_id]:
+            self.sends.pop(key).cancel()
         state = self.nodes.get(node_id)
         if state:
             state["stopping"] = True
@@ -263,12 +285,32 @@ class Host:
 
     async def dispatch(self, header, data):
         op = header.get("op")
-        if op == "describe":
+        if op == "test_advance":
+            delta = header.get("seconds")
+            if self.test_time is None or type(delta) not in (int, float) or not math.isfinite(delta) or delta < 0 or not math.isfinite(self.test_time + delta):
+                raise ValueError("invalid test clock advance")
+            self.test_time += delta
+            send({"op": "advanced", "request": header["request"]})
+        elif op == "admitted":
+            key = (header.get("node"), header.get("send"))
+            if type(key[1]) is not int or key[1] <= 0 or data:
+                raise ValueError("invalid output credit")
+            future = self.sends.pop(key, None)
+            if future is None or future.done():
+                raise ValueError("stale output credit")
+            future.set_result(None)
+        elif op == "describe":
             description = describe(load(header["source"]))
             if len(json.dumps(description).encode("utf-8")) > 1024 * 1024:
                 raise ValueError("description exceeds 1 MiB")
             send({"op": "described", "request": header["request"], "description": description})
         elif op == "create":
+            if header.get("testClock"):
+                if self.nodes or self.starting or self.test_time is not None:
+                    raise ValueError("test clock must be selected on the first node")
+                loop = asyncio.get_running_loop()
+                self.test_time = loop.time()
+                loop.time = lambda: self.test_time
             node_id = header["node"]
             if node_id in self.nodes or node_id in self.starting or node_id in self.stopping:
                 raise ValueError("node already exists or has a pending lifecycle operation")
@@ -334,6 +376,8 @@ class Host:
                 await self.dispatch(header, data)
             except BaseException:
                 send({"op": "error", "request": header.get("request", 0), "node": header.get("node", ""), "error": error_text()})
+                if header.get("op") == "admitted":
+                    self.exit = True
         for node in set(self.nodes) | set(self.starting) | set(self.stopping):
             await self.cancel(node, 0)
         if self.controls:

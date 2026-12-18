@@ -120,10 +120,81 @@ public:
     }
 };
 
+class AdmissionProbe final : public Processor
+{
+public:
+    Callbacks   pending;
+    QVariantMap configuration() const override
+    {
+        return {};
+    }
+    AcceptResult accept(Chunk, Callbacks callbacks) override
+    {
+        pending = std::move(callbacks);
+        return AcceptResult::Accepted;
+    }
+    Admission send(Chunk chunk, std::function<void()> wake = {})
+    {
+        return admitOutput(chunk, std::move(wake));
+    }
+    void cancel(std::function<void()> ready) override
+    {
+        pending = {};
+        if (ready)
+        {
+            ready();
+        }
+    }
+};
+
 class ProcessingRoutingTests final : public QObject
 {
     Q_OBJECT
 private slots:
+    void admissionWaitsForLaneCapacityAndClosesOnReplacement()
+    {
+        using Direction = ProcessingRouter::Direction;
+        ProcessingRouter::Limits limits;
+        limits.maxChunks = 1;
+        limits.maxBytes  = 4;
+        ProcessingRouter router(limits);
+        bool             blocked   = true;
+        int              rxPackets = 0;
+        int              txPackets = 0;
+        router.setOutput(Direction::Rx, [&](const auto&, const auto&, QString*) {
+            if (blocked)
+            {
+                return Processor::AcceptResult::WouldBlock;
+            }
+            ++rxPackets;
+            return Processor::AcceptResult::Accepted;
+        });
+        router.setOutput(Direction::Tx, [&](const auto&, const auto&, QString*) {
+            ++txPackets;
+            return Processor::AcceptResult::Accepted;
+        });
+        auto rx = std::make_shared<AdmissionProbe>();
+        auto tx = std::make_shared<AdmissionProbe>();
+        router.replace(Direction::Rx, rx);
+        router.replace(Direction::Tx, tx);
+        QCOMPARE(rx->send({QByteArray("one"), 0}), Processor::Admission::Accepted);
+        int wakes = 0;
+        QCOMPARE(rx->send({QByteArray("two"), 0}, [&] { ++wakes; }), Processor::Admission::WouldBlock);
+        QCOMPARE(tx->send({QByteArray("tx"), 0}), Processor::Admission::Accepted);
+        QTRY_COMPARE(txPackets, 1);
+        QCOMPARE(wakes, 0);
+        blocked = false;
+        router.wake(Direction::Rx);
+        QTRY_COMPARE(rxPackets, 1);
+        QTRY_COMPARE(wakes, 1);
+        QCOMPARE(rx->send({QByteArray("two"), 0}), Processor::Admission::Accepted);
+        QCOMPARE(rx->send({QByteArray("end"), 0}, [&] { ++wakes; }), Processor::Admission::WouldBlock);
+        router.cancel(Direction::Rx);
+        QTRY_COMPARE(wakes, 2);
+        QCOMPARE(rx->send({QByteArray("old"), 0}), Processor::Admission::Closed);
+        QCOMPARE(router.diagnostics(Direction::Rx).failures, quint64(0));
+    }
+
     void timedFramerPublishesAfterInputHasDrained()
     {
         ProcessorRegistry registry;

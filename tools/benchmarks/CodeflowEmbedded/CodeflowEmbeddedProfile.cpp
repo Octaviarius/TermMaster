@@ -13,8 +13,10 @@
 #include <QTimer>
 #include <QtEndian>
 #include <Termaster/Core/Processing/NativeProcessors.h>
+#include <Termaster/Core/Processing/PacketStorage.h>
 #include <Termaster/Core/Processing/ThreadedProcessor.h>
 #include <Termaster/Core/SettingsSchema.h>
+#include <Termaster/Lineflow.h>
 #include <algorithm>
 #include <cmath>
 #include <stdexcept>
@@ -65,6 +67,99 @@ QString sourceCode(bool paired)
     return code;
 }
 
+class Control final : public Processor
+{
+public:
+    Control(QVariantMap configuration, Limits limits, int ports) :
+        _configuration(std::move(configuration)), _limits(limits), _ports(ports)
+    {
+    }
+    QVariantMap configuration() const override
+    {
+        return _configuration;
+    }
+    int inputCount() const override
+    {
+        return _ports;
+    }
+    int outputCount() const override
+    {
+        return _ports;
+    }
+    AcceptResult accept(Chunk input, Callbacks callbacks) override
+    {
+        if (_stopped || input.port < 0 || input.port >= _ports || input.bytes.size() > _limits.maxBytes)
+        {
+            return AcceptResult::Rejected;
+        }
+        if (_busy[input.port])
+        {
+            return AcceptResult::WouldBlock;
+        }
+        const auto port = input.port;
+        _busy[port]     = true;
+        retainPacketBytes(input.bytes, "control");
+        QPointer<Control> guard(this);
+        if (callbacks.output)
+        {
+            callbacks.output(std::move(input));
+        }
+        if (!guard || _stopped)
+        {
+            return AcceptResult::Accepted;
+        }
+        _busy[port] = false;
+        if (callbacks.completed)
+        {
+            callbacks.completed({});
+        }
+        return AcceptResult::Accepted;
+    }
+    void cancel(std::function<void()> done) override
+    {
+        _stopped = true;
+        if (done)
+        {
+            done();
+        }
+    }
+
+private:
+    QVariantMap _configuration;
+    Limits      _limits;
+    int         _ports;
+    bool        _busy[2] {};
+    bool        _stopped = false;
+};
+template <bool Paired>
+class AsyncPass final : public termaster::lineflow::Processor
+{
+public:
+    static void describe(termaster::lineflow::NodeType<AsyncPass>& node)
+    {
+        namespace lf = termaster::lineflow;
+        node.id(Paired ? "profile.async.paired" : "profile.async.single").name("Async passthrough").group("Control");
+        node.input("rx", &AsyncPass::process)
+            .title(Paired ? "Wire" : "Data")
+            .flow(lf::Flow::Rx)
+            .returns(&AsyncPass::_rx);
+        node.output("rxout", &AsyncPass::_rx).title(Paired ? "Bytes" : "Data").flow(lf::Flow::Rx);
+        if constexpr (Paired)
+        {
+            node.input("tx", &AsyncPass::process).title("Bytes").flow(lf::Flow::Tx).returns(&AsyncPass::_tx);
+            node.output("txout", &AsyncPass::_tx).title("Wire").flow(lf::Flow::Tx);
+        }
+    }
+
+private:
+    termaster::lineflow::Output           _rx;
+    termaster::lineflow::Output           _tx;
+    termaster::lineflow::Task<QByteArray> process(QByteArray data)
+    {
+        co_return data;
+    }
+};
+
 struct PacketResult
 {
     QPointer<QEventLoop>    loop;
@@ -74,6 +169,10 @@ struct PacketResult
     QList<Processor::Chunk> output;
     std::vector<double>     latency;
     double                  finish[2] {};
+    bool                    done[2] {};
+    bool                    charged[2] {};
+    qsizetype               queuedBytes     = 0;
+    qsizetype               peakQueuedBytes = 0;
 };
 
 class Profile
@@ -101,6 +200,23 @@ public:
                 error);
         initializeMs = ms(clock);
         registerNativeProcessors(registry, "profile.native");
+        termaster::lineflow::Registry async;
+        async.add<AsyncPass<false>>();
+        async.add<AsyncPass<true>>();
+        for (auto type : async.types())
+        {
+            registry.registerType("profile.async", std::move(type));
+        }
+        for (const bool paired : {false, true})
+        {
+            auto type   = *registry.type(paired ? "native.duplex-bypass" : "native.bypass");
+            type.id     = paired ? "profile.control.paired" : "profile.control.single";
+            type.title  = "Low-level control";
+            type.create = [paired](const QVariantMap& configuration, const Processor::Limits& limits, QString*) {
+                return std::make_unique<Control>(configuration, limits, paired ? 2 : 1);
+            };
+            registry.registerType("profile.control", std::move(type));
+        }
         Codeflow::registerProvider(registry, "profile.python");
         QString pass;
         if (dispatch)
@@ -148,7 +264,7 @@ public:
             };
             registry.registerType("profile.embedded", std::move(embedded));
         }
-        for (const auto& backend : QStringList {"native", "pipe", "embedded"})
+        for (const auto& backend : QStringList {"control", "native", "async", "pipe", "embedded"})
         {
             for (const bool paired : {false, true})
             {
@@ -257,10 +373,16 @@ public:
                                                      {[result](Processor::Chunk output) {
                                                           result->output.append(std::move(output));
                                                       },
-                                                      [result, port, count](QString error) {
+                                                      [result, port, count, bytes = input.size()](QString error) {
                                                           if (!error.isEmpty())
                                                           {
                                                               result->error = std::move(error);
+                                                          }
+                                                          result->done[port] = true;
+                                                          if (result->charged[port])
+                                                          {
+                                                              result->queuedBytes   -= bytes;
+                                                              result->charged[port]  = false;
                                                           }
                                                           result->finish[port] = ms(result->clock);
                                                           result->latency.push_back(result->finish[port]);
@@ -276,6 +398,12 @@ public:
                     return;
                 }
                 accepted[port] = status == Processor::AcceptResult::Accepted;
+                if (accepted[port] && !result->done[port])
+                {
+                    result->charged[port]    = true;
+                    result->queuedBytes     += input.size();
+                    result->peakQueuedBytes  = std::max(result->peakQueuedBytes, result->queuedBytes);
+                }
             }
             if (accepted[0] && (!paired || accepted[1]))
             {
@@ -350,7 +478,8 @@ public:
         std::vector<double> latencies;
         std::vector<double> rx;
         std::vector<double> tx;
-        double              maxSkew = 0;
+        double              maxSkew         = 0;
+        qsizetype           peakQueuedBytes = 0;
         QElapsedTimer       clock;
         clock.start();
         for (int i = 0; i < iterations; ++i)
@@ -360,6 +489,7 @@ public:
                 qToBigEndian(quint32(i), input.data() + 2);
             }
             const auto result = packet(processor, input, paired);
+            peakQueuedBytes   = std::max(peakQueuedBytes, result->peakQueuedBytes);
             latencies.insert(latencies.end(), result->latency.begin(), result->latency.end());
             if (paired)
             {
@@ -371,6 +501,7 @@ public:
         const double elapsed = ms(clock);
         const int    packets = iterations * (paired ? 2 : 1);
         QVariantMap  result {
+            {"peakQueuedBytes", peakQueuedBytes},
             {"packetBytes", bytes},
             {"iterations", iterations},
             {"packets", packets},
@@ -445,13 +576,15 @@ int main(int argc, char** argv)
             else
             {
                 throw std::runtime_error(
-                    "Usage: CodeflowEmbeddedProfile [--iterations 1000] [--order native,pipe,embedded]");
+                    "Usage: CodeflowEmbeddedProfile [--iterations 1000] [--order control,native,async,pipe,embedded]");
             }
         }
         require(iterations >= 10 && iterations <= 10000, "Iterations must be between 10 and 10000");
         auto sorted = order;
         sorted.sort();
-        require(sorted == QStringList {"embedded", "native", "pipe"}, "Order must contain each backend exactly once");
+        require(sorted == QStringList {"embedded", "native", "pipe"}
+                    || sorted == QStringList {"async", "control", "embedded", "native", "pipe"},
+                "Order must contain each of the original three or all five backends exactly once");
         report.insert("backendOrder", order);
         Profile profile(dispatchPath);
         report.insert("dispatch", profile.dispatch);
@@ -491,16 +624,22 @@ int main(int argc, char** argv)
                     });
                     profile.processors.clear();
                 }
+                QElapsedTimer pairedStartup;
+                pairedStartup.start();
                 auto paired = profile.create(backend, facade, 1, true);
                 profile.packet(*paired, {}, true);
-                const auto sample = profile.sample(*paired, 1024, std::max(10, iterations / 4), true);
-                require(profile.stop(paired) >= 0, "Paired cancellation did not acknowledge");
+                const double pairedStartupMs = ms(pairedStartup);
+                const auto   sample          = profile.sample(*paired, 1024, std::max(10, iterations / 4), true);
+                const double pairedStopMs    = profile.stop(paired);
+                require(pairedStopMs >= 0, "Paired cancellation did not acknowledge");
                 cases.append(QVariantMap {
-                    {"backend",               backend},
-                    { "facade",                facade},
-                    {  "nodes",                     1},
-                    { "paired",                  true},
-                    {"samples", QVariantList {sample}}
+                    {  "backend",               backend},
+                    {   "facade",                facade},
+                    {    "nodes",                     1},
+                    {   "paired",                  true},
+                    {"startupMs",       pairedStartupMs},
+                    {   "stopMs",          pairedStopMs},
+                    {  "samples", QVariantList {sample}}
                 });
                 paired.reset();
                 profile.processors.clear();

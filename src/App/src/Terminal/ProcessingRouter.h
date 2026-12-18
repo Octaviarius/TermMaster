@@ -98,6 +98,7 @@ private:
         QQueue<Item>                 inputs;
         QQueue<Item>                 outputs;
         Output                       output;
+        QList<std::function<void()>> admissionWaiters;
         TerminalSendQueue::Options   activeOptions;
         qsizetype                    inputBytes     = 0;
         qsizetype                    outputBytes    = 0;
@@ -133,8 +134,15 @@ private:
                  Processor::Chunk                  chunk,
                  const TerminalSendQueue::Options& options,
                  bool                              requireActive);
-    void _pump(Direction direction);
-    void _schedule();
-    void _clear(Lane& lane);
-    static void _retire(std::shared_ptr<Processor> processor, std::function<void()> ready);
+    Processor::Admission _admit(Direction                         source,
+                                quint64                           generation,
+                                const Processor::Chunk&           chunk,
+                                const TerminalSendQueue::Options& options,
+                                bool                              requireActive,
+                                std::function<void()>             wake);
+    void                 _wakeAdmissions(Lane& lane);
+    void                 _pump(Direction direction);
+    void                 _schedule();
+    void                 _clear(Lane& lane);
+    static void          _retire(std::shared_ptr<Processor> processor, std::function<void()> ready);
 };

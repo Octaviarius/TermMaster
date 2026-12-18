@@ -1,13 +1,13 @@
 #pragma once
 
+#include "PacketTransform.h"
 #include "StuffingSettings.h"
 
 #include <QByteArrayView>
-#include <Termaster/Core/Processing/Processor.h>
 #include <memory>
 
 /** Strict packet decoding with optional bounded delimiter stream framing. */
-class StuffingUnwrap final : public Processor
+class StuffingUnwrap final : public PacketTransform
 {
 public:
     static QByteArray                 schema();
@@ -15,9 +15,10 @@ public:
                                              const Limits&      limits,
                                              QString*           error = nullptr);
 
-    QVariantMap  configuration() const override;
-    AcceptResult accept(Chunk input, Callbacks callbacks) override;
-    void         cancel(std::function<void()> quiescent) override;
+    QList<QByteArray> transform(QByteArray data, QString& error) override;
+    QVariantMap       configuration() const override;
+    AcceptResult      accept(Chunk input, Callbacks callbacks) override;
+    void              cancel(std::function<void()> quiescent) override;
 
 private:
     QVariantMap      _configuration;
@@ -32,9 +33,9 @@ private:
     StuffingUnwrap(QVariantMap configuration, Limits limits);
     static bool _fail(QString* error, const QString& message);
     static bool _charge(qsizetype count, qsizetype& remaining, QString& error);
-    bool        _decode(QByteArrayView body,
-                        QList<Chunk>&  outputs,
-                        qsizetype&     outputBytes,
-                        qsizetype&     remaining,
-                        QString&       error) const;
+    bool        _decode(QByteArrayView     body,
+                        QList<QByteArray>& outputs,
+                        qsizetype&         outputBytes,
+                        qsizetype&         remaining,
+                        QString&           error) const;
 };

@@ -3,6 +3,9 @@ import asyncio
 import contextvars
 import inspect
 import math
+import threading
+import weakref
+from collections import deque
 from dataclasses import dataclass
 from enum import Enum
 from pathlib import Path
@@ -171,15 +174,64 @@ class Output(_Port):
     pass
 
 
+class SendStatus(Enum):
+    Accepted = "accepted"
+    WouldBlock = "would-block"
+    Closed = "closed"
+
+
+class SendResult:
+    def __init__(self, status, context=None, pending=None):
+        self.status = status
+        self._context = context
+        self._pending = pending
+        self._origin = pending[3] if pending else None
+        self._awaited = False
+
+    def __await__(self):
+        async def wait():
+            if self._awaited:
+                raise RuntimeError("send result can only be awaited once")
+            self._awaited = True
+            if self._context is not None and (self._context.cancelled or asyncio.get_running_loop() is not self._context._loop):
+                raise RuntimeError("send outside its live context")
+            if self._origin is not None and (_current.get() is not self._origin or self._origin["closed"]):
+                raise RuntimeError("packet invocation completed")
+            if self.status == SendStatus.Closed:
+                raise RuntimeError("output route closed")
+            if self.status == SendStatus.Accepted:
+                return SendStatus.Accepted
+            context = self._context
+            if threading.get_ident() != context._owner_thread:
+                raise RuntimeError("send waits require the owner loop")
+            with context._send_lock:
+                context._waiters.append(self)
+            try:
+                while True:
+                    context._capacity.clear()
+                    if context._stopping:
+                        raise RuntimeError("output route closed")
+                    if context._retry(self):
+                        return SendStatus.Accepted
+                    await context._capacity.wait()
+            finally:
+                with context._send_lock:
+                    context._waiters.remove(self)
+                    self._pending = None
+                context._capacity.set()
+        return wait().__await__()
+
+
 class BoundPort:
     def __init__(self, instance, descriptor):
         self._instance = instance
         self._descriptor = descriptor
 
-    def emit(self, data):
+    def __call__(self, data):
         if not isinstance(self._descriptor, Output):
-            raise TypeError("only output ports emit")
-        self._instance.ctx._emit(self._descriptor, data)
+            raise TypeError("only output ports send")
+        return self._instance.ctx._send(self._descriptor, data)
+
 
 
 def handles(input, *, output=None):
@@ -316,6 +368,7 @@ def packet(value):
 class Context:
     def __init__(self, emit, call, log, limits):
         self._publish = emit
+        self._publish_result = None
         self._rpc = call
         self._logger = log
         self._max_bytes = limits.get("maxBytes", 16 * 1024 * 1024)
@@ -324,6 +377,217 @@ class Context:
             raise ValueError("invalid output limits")
         self._tasks = set()
         self._stopping = False
+        self._loop = None
+        self._owner_thread = threading.get_ident()
+        self._send_lock = threading.Lock()
+        self._send_queue = deque()
+        self._send_bytes = 0
+        self._inflight = []
+        self._deliveries = set()
+        self._retained = weakref.WeakSet()
+        self._waiters = deque()
+        self._capacity = asyncio.Event()
+        self._max_steps = limits.get("maxSteps", 1024 * 1024)
+        if type(self._max_steps) is not int or self._max_steps < 1:
+            raise ValueError("invalid output step limit")
+        self._wake_pending = False
+        self._workers = []
+        self._notify = None
+        self._activated = False
+        self._event_budget = limits.get("eventBudget", 64)
+        if type(self._event_budget) is not int or self._event_budget < 1:
+            raise ValueError("invalid event budget")
+
+    def _bind_loop(self):
+        self._loop = asyncio.get_running_loop()
+        self._owner_thread = threading.get_ident()
+
+    def _activate_threads(self):
+        self._activated = True
+        for thread, stop in self._workers:
+            thread.start()
+
+    def create_thread(self, function):
+        if self._stopping:
+            raise RuntimeError("processor is stopping")
+        if not callable(function):
+            raise TypeError("producer must be callable")
+        if threading.get_ident() != self._owner_thread:
+            raise RuntimeError("create_thread requires the owner thread")
+        if len(self._workers) >= min(32, self._max_chunks):
+            raise ValueError("producer thread limit exceeded")
+        stop = threading.Event()
+        def run():
+            try:
+                function(stop)
+            except BaseException as error:
+                message = str(error)[:8192]
+                try:
+                    self._loop.call_soon_threadsafe(self._worker_failed, message)
+                    if self._notify:
+                        self._notify()
+                except RuntimeError:
+                    pass
+        thread = threading.Thread(target=run, daemon=True)
+        self._workers.append((thread, stop))
+        if self._activated:
+            thread.start()
+
+    def _worker_failed(self, message):
+        if not self._stopping:
+            self.log(message, level="error")
+
+    def _fits(self, size):
+        return (len(self._send_queue) + len(self._inflight) < self._max_chunks
+                and size <= self._max_bytes - self._send_bytes)
+
+    def _insert(self, entry):
+        current = entry[3]
+        if current is not None:
+            if current["closed"]:
+                raise RuntimeError("packet invocation completed")
+            if current["bytes"] + len(entry[1]) > self._max_bytes or current["packets"] >= self._max_steps:
+                raise ValueError("packet output quota exceeded")
+            current["bytes"] += len(entry[1])
+            current["packets"] += 1
+            current["explicit"] = True
+        self._send_queue.append(entry)
+        self._send_bytes += len(entry[1])
+
+    def _send(self, output, data):
+        if not isinstance(data, (bytes, bytearray, memoryview)):
+            raise TypeError("packet must be bytes, bytearray or memoryview")
+        size = data.nbytes if isinstance(data, memoryview) else len(data)
+        owner = threading.get_ident() == self._owner_thread
+        current = _current.get() if owner else None
+        request = current["request"] if current is not None else 0
+        with self._send_lock:
+            if self._stopping or self._loop is None or self._loop.is_closed():
+                return SendResult(SendStatus.Closed)
+            if size > self._max_bytes:
+                raise ValueError("packet exceeds output byte limit")
+            if self._waiters or not self._fits(size):
+                held = [result for result in self._retained if result._pending is not None]
+                if len(held) >= self._max_chunks or sum(len(result._pending[1]) for result in held) + size > self._max_bytes:
+                    raise ValueError("retained send limit exceeded")
+                entry = (output, bytes(data), request, current)
+                result = SendResult(SendStatus.WouldBlock, self, entry)
+                self._retained.add(result)
+                return result
+            entry = (output, bytes(data), request, current)
+            self._insert(entry)
+            wake = not self._wake_pending
+            self._wake_pending = True
+        self._wake_send(owner, wake)
+        result = SendResult(SendStatus.Accepted, self)
+        result._origin = current
+        return result
+
+    def _retry(self, result):
+        with self._send_lock:
+            if self._waiters[0] is not result or not self._fits(len(result._pending[1])):
+                return False
+            self._insert(result._pending)
+            result._pending = None
+        self._drain_sends()
+        return True
+
+    def _wake_send(self, owner, wake):
+        if owner:
+            self._drain_sends()
+        elif wake:
+            self._loop.call_soon_threadsafe(self._drain_sends)
+            if self._notify:
+                self._notify()
+
+    def _released(self, entry, future=None):
+        with self._send_lock:
+            if entry in self._inflight:
+                self._inflight.remove(entry)
+            self._send_bytes -= len(entry[1])
+        if entry[3] is not None and future in entry[3]["pending"]:
+            entry[3]["pending"].remove(future)
+        if future is not None and not future.cancelled():
+            error = future.exception()
+            if error is not None:
+                if entry[3] is not None and not entry[3]["errors"]:
+                    entry[3]["errors"].append(error)
+                self.log(str(error), level="error")
+        self._capacity.set()
+        self._drain_sends()
+
+    def _drain_sends(self):
+        blocked_ports = {entry[0] for entry in self._inflight}
+        for _ in range(self._event_budget):
+            with self._send_lock:
+                if self._stopping:
+                    self._wake_pending = False
+                    return
+                entry = next((item for item in self._send_queue if item[0] not in blocked_ports), None)
+                if entry is None:
+                    self._wake_pending = False
+                    return
+                self._send_queue.remove(entry)
+                self._inflight.append(entry)
+            output, data, request, current = entry
+            try:
+                final = current is not None and current.get("single_result", False)
+                publisher = self._publish_result if final else self._publish
+                future = publisher(output, data, request)
+                if final:
+                    current["delegated"] = True
+                if future is not None:
+                    if not asyncio.isfuture(future):
+                        raise TypeError("output publisher must return None or a Future")
+                    self._deliveries.add(future)
+                    future.add_done_callback(self._deliveries.discard)
+                    if current is not None:
+                        current["pending"].append(future)
+                    future.add_done_callback(lambda done, item=entry: self._released(item, done))
+                    blocked_ports.add(output)
+                else:
+                    with self._send_lock:
+                        self._inflight.remove(entry)
+                        self._send_bytes -= len(data)
+                    self._capacity.set()
+            except BaseException as error:
+                with self._send_lock:
+                    self._inflight.remove(entry)
+                    self._send_bytes -= len(data)
+                if current is not None:
+                    current["errors"].append(error)
+                self.log(str(error), level="error")
+                self._capacity.set()
+        with self._send_lock:
+            pending = any(item[0] not in blocked_ports for item in self._send_queue)
+            if not pending:
+                self._wake_pending = False
+        if pending:
+            self._loop.call_soon(self._drain_sends)
+
+    async def _flush(self, current):
+        while True:
+            with self._send_lock:
+                if not any(entry[3] is current for entry in self._send_queue) and not current["pending"]:
+                    break
+            pending, current["pending"] = current["pending"], []
+            if len(pending) == 1:
+                # The release callback was registered before this waiter. It
+                # records any error and returns credit before the task resumes.
+                # Avoid an extra event-loop turn for a single acknowledgement.
+                try:
+                    await pending[0]
+                except Exception as error:
+                    if not current["errors"]:
+                        current["errors"].append(error)
+            elif pending:
+                results = await asyncio.gather(*pending, return_exceptions=True)
+                current["errors"].extend(item for item in results if isinstance(item, BaseException))
+            else:
+                self._capacity.clear()
+                await self._capacity.wait()
+        if current["errors"]:
+            raise current["errors"][0]
 
     @property
     def currentpacket(self):
@@ -370,26 +634,6 @@ class Context:
                     return
         return self.create_task(run())
 
-    def _emit(self, output, data):
-        current = _current.get()
-        if self._stopping:
-            raise RuntimeError("processor is stopping")
-        if current is None:
-            if asyncio.current_task() not in self._tasks:
-                raise RuntimeError("output requires an active packet or owned task context")
-            data = packet(data)
-            if len(data) > self._max_bytes:
-                raise ValueError("packet output quota exceeded")
-            self._publish(output, data, 0)
-            return
-        if current.get("closed"):
-            raise RuntimeError("packet invocation has completed")
-        data = packet(data)
-        if current["bytes"] + len(data) > self._max_bytes or len(current["outputs"]) >= self._max_chunks:
-            raise ValueError("packet output quota exceeded")
-        current["bytes"] += len(data)
-        current["outputs"].append((output, data))
-
     async def _call(self, node, data, port):
         if self._stopping:
             raise RuntimeError("processor is stopping")
@@ -400,7 +644,25 @@ class Context:
         return await self._rpc(node, data, port)
 
     async def close(self):
-        self._stopping = True
+        with self._send_lock:
+            self._stopping = True
+            for result in self._retained:
+                result._pending = None
+            self._send_queue.clear()
+            self._send_bytes = sum(len(item[1]) for item in self._inflight)
+        self._capacity.set()
+        for future in list(self._deliveries):
+            future.cancel()
+        for entry in self._inflight:
+            current = entry[3]
+            if current is not None:
+                for future in current["pending"]:
+                    future.cancel()
+        for thread, stop in self._workers:
+            stop.set()
+        for thread, stop in self._workers:
+            if thread.ident is not None:
+                await asyncio.to_thread(thread.join)
         tasks = list(self._tasks)
         for task in tasks:
             task.cancel()
@@ -410,6 +672,8 @@ class Context:
 class Processor:
     def __init__(self, *, parameters=None, directory=".", context=None):
         describe(type(self))
+        handlers = handler_map(type(self))
+        self._input_handlers = tuple(handlers[port] for port in descriptors(type(self), Input).values())
         parameters = parameters or {}
         props = descriptors(type(self), Property)
         unknown = set(parameters) - set(props)
@@ -425,26 +689,38 @@ class Processor:
         pass
 
     async def _invoke(self, port, data, request):
-        inputs = list(descriptors(type(self), Input).values())
-        if type(port) is not int or port < 0 or port >= len(inputs):
+        if type(port) is not int or port < 0 or port >= len(self._input_handlers):
             raise ValueError("invalid input port")
-        method, output = handler_map(type(self))[inputs[port]]
-        current = {"request": request, "port": port, "data": packet(data), "outputs": [], "bytes": 0, "closed": False}
+        method, output = self._input_handlers[port]
+        current = {"request": request, "port": port, "data": packet(data), "explicit": False, "packets": 0, "pending": [], "errors": [], "bytes": 0, "closed": False}
         token = _current.set(current)
         try:
             result = getattr(self, method)(current["data"])
+            if isinstance(result, SendResult):
+                raise TypeError("send result cannot be returned by a handler")
             if inspect.isawaitable(result):
                 result = await result
             if result is not None:
-                if current["outputs"]:
-                    raise ValueError("handler cannot mix explicit emit and returned packets")
+                if current["explicit"]:
+                    raise ValueError("handler cannot mix explicit output and returned packets")
                 if output is None:
                     raise ValueError("returned packets require a declared handler output")
                 values = result if isinstance(result, (list, tuple)) else [result]
+                if len(values) > self.ctx._max_chunks:
+                    raise ValueError("packet output quota exceeded")
+                values = [packet(value) for value in values]
+                if sum(map(len, values)) > self.ctx._max_bytes - current["bytes"] or len(values) > self.ctx._max_steps - current["packets"]:
+                    raise ValueError("packet output quota exceeded")
+                # The native receiver can finish a single returned packet on
+                # admission. It still owes credit before reusing the capacity.
+                current["single_result"] = len(values) == 1 and self.ctx._publish_result is not None
                 for value in values:
-                    self.ctx._emit(output, value)
-            for target, value in current["outputs"]:
-                self.ctx._publish(target, value, request)
+                    await self.ctx._send(output, value)
         finally:
-            current["closed"] = True
-            _current.reset(token)
+            try:
+                if not current.get("delegated") and not self.ctx._stopping and not asyncio.current_task().cancelling():
+                    await self.ctx._flush(current)
+            finally:
+                current["closed"] = True
+                _current.reset(token)
+        return current.get("delegated", False)

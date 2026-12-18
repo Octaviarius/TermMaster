@@ -166,7 +166,7 @@ Embedded metadata uses this schema, under interface IID
 
 ```json
 {
-    "api": 3,
+    "api": 4,
     "id": "example.consumer",
     "name": "Example consumer",
     "version": "1.0.0",
@@ -374,7 +374,7 @@ capability permits partial writes; UDP reports atomic writes so the shared outpu
 queue preserves datagram boundaries. Byte/line timing belongs to native Pacer
 processing, which reports an error when byte spacing would split a packet.
 Rebuild every hosted plugin against this SDK. Interface IID
-`org.octaviarius.Termaster.HostedPlugin/15.0` rejects older hosted binary interfaces.
+`org.octaviarius.Termaster.HostedPlugin/17.0` rejects older hosted binary interfaces.
 
 ## Native processor registrations
 
@@ -412,10 +412,10 @@ type or shell label; empty, oversized or invalid labels fall back to the registe
 type title. The callback must not perform I/O or process events. Arguments and
 environment values must not be exposed in labels. The host owns copied label text.
 Rebuild hosted plugins against the current SDK; its IID is
-`org.octaviarius.Termaster.HostedPlugin/15.0`.
+`org.octaviarius.Termaster.HostedPlugin/17.0`.
 
-The current processor SDK uses metadata API 3. Plugins must be rebuilt against
-this SDK; older API-1/API-2 binaries are rejected before loading. Source-language
+The current processor SDK uses metadata API 4 for explicit processor activation.
+Rebuild plugins with the matching SDK. The loader rejects earlier metadata versions. Source-language
 services and execution contexts are part of this revision. The plugin root
 lifecycle IID remains unchanged because its root interface is unchanged.
 
@@ -447,7 +447,7 @@ bounds returned data and drains cancellation/partial factory retirements before 
 worker exits. Diagnostic text is optional via `Processor::diagnostics()`.
 
 
-SourceTools metadata API 3 adds optional `executionModes` and
+SourceTools metadata API 4 supports optional `executionModes` and
 `defaultExecutionMode`. Each mode supplies an ID, title, explanation and
 `supportsDeadlines`; the common editor persists `source.executionMode` and disables
 deadline controls for cooperative modes. Backend selection remains provider-owned.
@@ -491,7 +491,7 @@ a path-to-value map via setValue. Page receives the permitted active draft
 paths and returns edits via value and the changed callback. Declare public
 groups on the page schema for generated extension rows. The host validates
 and persists drafts. It defers teardown while editors remain live.
-Rebuild all hosted plugins against HostedPlugin IID 15.0. The stable
+Rebuild all hosted plugins against HostedPlugin IID 17.0. The stable
 plugin discovery IID remains 1.0. Removing duplicate transport templates
 and adding shell privilege reporting changed the hosted binary interface.
 

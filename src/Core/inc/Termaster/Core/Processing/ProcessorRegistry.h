@@ -71,6 +71,7 @@ public:
 
     private:
         friend class ProcessorRegistry;
+        std::function<bool(const QVariantMap&, QString*)>                                              _validate;
         std::shared_ptr<const std::function<std::shared_ptr<Processor>(const QVariantMap&, QString*)>> _instantiate;
         QVariantMap                                                                                    _configuration;
         QStringList                                                                                    _paths;

@@ -1,18 +1,65 @@
 #pragma once
+#include "PacketTransform.h"
+
 #include <QPointer>
-#include <Termaster/Core/Processing/Processor.h>
 
 /** Synchronous processing-node lifecycle. An invocation prepares bounded output
  * before any callback, so an error suppresses its complete output. Derived nodes
  * reset packet state after each invocation unless buffering is explicitly enabled.
  */
-class SyncProcessorNode : public Processor
+class SyncProcessorNode : public PacketTransform
 {
 public:
     QVariantMap configuration() const final
     {
         return _configuration;
     }
+    /** Executes one whole packet without callbacks. Errors stop this algorithm instance. */
+    QList<QByteArray> transform(QByteArray data, QString& error) final
+    {
+        error.clear();
+        if (_stopped)
+        {
+            error = QStringLiteral("Processing node is stopped");
+            return {};
+        }
+        if (_busy)
+        {
+            error = QStringLiteral("Processing node is busy");
+            return {};
+        }
+        if (data.size() > _limits.maxBytes)
+        {
+            error    = QStringLiteral("Processing node input exceeds byte limit");
+            _stopped = true;
+            _reset();
+            return {};
+        }
+        _busy = true;
+        QByteArray output;
+        _process({std::move(data), 0}, output, error);
+        if (error.isEmpty() && output.size() > _limits.maxBytes)
+        {
+            error = QStringLiteral("Processing node output exceeds byte limit");
+        }
+        if (!error.isEmpty())
+        {
+            _stopped = true;
+        }
+        if (_stopped || !_retainPacketState())
+        {
+            _reset();
+        }
+        _busy = false;
+        if (!error.isEmpty() || (output.isEmpty() && !_emitEmptyPacket()))
+        {
+            return {};
+        }
+        QList<QByteArray> result;
+        result.append(std::move(output));
+        return result;
+    }
+
     AcceptResult accept(Chunk input, Callbacks callbacks) final
     {
         if (_stopped || input.port != 0 || input.bytes.size() > _limits.maxBytes)
@@ -23,25 +70,19 @@ public:
         {
             return AcceptResult::WouldBlock;
         }
-        _busy = true;
-        QByteArray output;
-        QString    error;
-        _process(input, output, error);
-        if (!error.isEmpty())
-        {
-            _stopped = true;
-        }
-        if (_stopped || !_retainPacketState())
-        {
-            _reset();
-        }
+        QString error;
+        auto    output = transform(std::move(input.bytes), error);
+        _busy          = true;
         QPointer<SyncProcessorNode> guard(this);
-        if (error.isEmpty() && (!output.isEmpty() || _emitEmptyPacket()) && callbacks.output)
+        if (error.isEmpty() && callbacks.output)
         {
-            callbacks.output({std::move(output), input.port});
-            if (!guard || guard->_stopped)
+            for (auto& bytes : output)
             {
-                return AcceptResult::Accepted;
+                callbacks.output({std::move(bytes), input.port});
+                if (!guard || guard->_stopped)
+                {
+                    return AcceptResult::Accepted;
+                }
             }
         }
         _busy = false;

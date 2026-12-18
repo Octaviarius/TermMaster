@@ -1,18 +1,21 @@
 #pragma once
 
-#include "SyncProcessorNode.h"
-
 #include <Termaster/Core/Formatting/CompiledFormat.h>
+#include <Termaster/Lineflow.h>
+#include <chrono>
+#include <functional>
 #include <optional>
 
 /** Per-packet clocks and index supplied lazily to a prepared byte format. */
-class Timestamp final : public SyncProcessorNode
+class Timestamp final : public termaster::lineflow::Processor
 {
 public:
-    static QByteArray                 schema();
-    static std::unique_ptr<Processor> create(const QVariantMap& configuration,
-                                             const Limits&      limits,
-                                             QString*           error = nullptr);
+    static QByteArray                   schema();
+    static void                         describe(termaster::lineflow::NodeType<Timestamp>&              node,
+                                                 std::function<std::chrono::system_clock::time_point()> clock = {});
+    static std::unique_ptr<::Processor> create(const QVariantMap&         configuration,
+                                               const ::Processor::Limits& limits,
+                                               QString*                   error = nullptr);
 
 private:
     FormatSchema                          _schema;
@@ -33,8 +36,10 @@ private:
     bool                                  _utc         = false;
     quint64                               _packetIndex = 0;
 
-    Timestamp(QVariantMap configuration, Limits limits);
+    termaster::lineflow::Output                            _output;
+    std::function<std::chrono::system_clock::time_point()> _clock;
+    qsizetype                                              _maximumBytes = 0;
+
     static qint64 _bootNanoseconds(QString& error);
-    void          _process(const Chunk& input, QByteArray& output, QString& error) override;
-    void          _reset() override;
+    QByteArray    _process(QByteArray input);
 };

@@ -1,12 +1,6 @@
 #include "Gate.h"
 
-#include <QPointer>
-
-Gate::Gate(QVariantMap configuration, Limits limits, bool enabled) :
-    _configuration(std::move(configuration)), _limits(limits), _enabled(enabled)
-{
-    _configuration.insert("enabled", enabled);
-}
+namespace lf = termaster::lineflow;
 
 QByteArray Gate::schema()
 {
@@ -28,66 +22,36 @@ content:
 )";
 }
 
-std::unique_ptr<Processor> Gate::create(const QVariantMap& configuration, const Limits& limits, QString* error)
+void Gate::describe(lf::NodeType<Gate>& node)
 {
-    if (error)
-    {
-        error->clear();
-    }
-    if (limits.maxBytes <= 0 || limits.maxChunks <= 0 || limits.maxDepth <= 0 || limits.maxInstances <= 0
-        || limits.eventBudget <= 0
-        || (configuration.contains("enabled") && configuration.value("enabled").typeId() != QMetaType::Bool))
-    {
-        if (error)
+    node.id("native.gate").name("Gate").group("Control");
+    node.input("input", &Gate::_process).title("Data").returns(&Gate::_output);
+    node.output("output", &Gate::_output).title("Data");
+    node.settingsSchema(schema(), [](Gate& object, QVariantMap& configuration, const ::Processor::Limits&) {
+        const auto enabled = configuration.value("enabled", true);
+        if (enabled.typeId() != QMetaType::Bool)
         {
-            *error = QString::fromLatin1("Gate requires valid limits and a boolean enabled setting");
+            throw std::invalid_argument("Gate requires a boolean enabled setting");
         }
-        return {};
-    }
-    return std::unique_ptr<Processor>(new Gate(configuration, limits, configuration.value("enabled", true).toBool()));
+        object._enabled = enabled.toBool();
+        configuration.insert("enabled", object._enabled);
+    });
 }
 
-QVariantMap Gate::configuration() const
+std::unique_ptr<::Processor> Gate::create(const QVariantMap&         configuration,
+                                          const ::Processor::Limits& limits,
+                                          QString*                   error)
 {
-    return _configuration;
+    lf::Registry registry;
+    registry.add<Gate>();
+    return registry.types().first().create(configuration, limits, error);
 }
 
-Processor::AcceptResult Gate::accept(Chunk input, Callbacks callbacks)
+std::optional<QByteArray> Gate::_process(QByteArray input)
 {
-    if (_stopped || input.port != 0 || input.bytes.size() > _limits.maxBytes)
+    if (!_enabled)
     {
-        return AcceptResult::Rejected;
+        return std::nullopt;
     }
-    if (_busy)
-    {
-        return AcceptResult::WouldBlock;
-    }
-    _busy = true;
-
-    QPointer<Gate> guard(this);
-    if (_enabled && callbacks.output)
-    {
-        input.bytes = QByteArray(input.bytes.constData(), input.bytes.size());
-        callbacks.output(std::move(input));
-        if (!guard || _stopped)
-        {
-            return AcceptResult::Accepted;
-        }
-    }
-    _busy = false;
-    if (callbacks.completed)
-    {
-        callbacks.completed({});
-    }
-    return AcceptResult::Accepted;
-}
-
-void Gate::cancel(std::function<void()> quiescent)
-{
-    _stopped = true;
-    _busy    = false;
-    if (quiescent)
-    {
-        quiescent();
-    }
+    return input;
 }

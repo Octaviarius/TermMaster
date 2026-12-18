@@ -195,3 +195,12 @@ content:
             "wrap",
             "unwrap"};
 }
+
+void Checksum::addNodes(termaster::lineflow::Registry& registry)
+{
+    descriptor().addNodes(registry,
+                          "Integrity",
+                          {"checksum-wrap", "Checksum Wrap"},
+                          {"checksum-unwrap", "Checksum Unwrap"},
+                          {"checksum-codec", "Checksum Codec"});
+}

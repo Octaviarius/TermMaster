@@ -2,7 +2,6 @@
 
 #include "PrefixProcessor.h"
 
-#include <QFile>
 #include <QThread>
 #include <Termaster/Core/Plugin/PluginHost.h>
 #include <exception>
@@ -21,58 +20,21 @@ bool PrefixPlugin::startup(QString* error)
     }
     _state = State::Starting;
 
-    QFile schema(":/ProcessorTutorial/Prefix.yaml");
-    if (!_host || !schema.open(QIODevice::ReadOnly))
+    if (!_host)
     {
         if (error)
         {
-            *error = QString::fromUtf8("Prefix example needs a host and its embedded settings schema");
+            *error = "Prefix example needs a host";
         }
         _state = State::Failed;
         return false;
     }
 
-    ProcessorCatalog::Type type;
-    type.id    = "sample.prefix";
-    type.title = "Prefix packet (example)";
-    type.group = "Examples";
-    type.editor.insert("helpTopic", "example.prefix");
-    type.settingsSchema = schema.readAll();
-    type.inputCount     = 1;
-    type.outputCount    = 1;
-    type.inputNames     = {"Packet"};
-    type.outputNames    = {"Prefixed packet"};
-    type.create         = [](const QVariantMap&       configuration,
-                             const Processor::Limits& limits,
-                             QString*                 cause) -> std::unique_ptr<Processor> {
-        QVariantMap effective = configuration;
-        if (!effective.contains("prefix"))
-        {
-            effective.insert("prefix", "[sample] ");
-        }
-        if (effective.value("prefix").typeId() != QMetaType::QString
-            || effective.value("prefix").toString().size() > 256)
-        {
-            if (cause)
-            {
-                *cause = QString::fromUtf8("Prefix must be a string of at most 256 UTF-16 code units");
-            }
-            return {};
-        }
-        if (limits.maxChunks < 1 || limits.maxBytes < effective.value("prefix").toString().toUtf8().size())
-        {
-            if (cause)
-            {
-                *cause = QString::fromUtf8("Processor limits cannot hold one prefix packet");
-            }
-            return {};
-        }
-        return std::make_unique<PrefixProcessor>(std::move(effective), limits);
-    };
-
     try
     {
-        _host->registerProcessorType(std::move(type));
+        termaster::lineflow::Registry registry;
+        registry.add<PrefixProcessor>();
+        _host->registerProcessorType(registry.types().first());
         _registered = true;
         _state      = State::Running;
         return true;

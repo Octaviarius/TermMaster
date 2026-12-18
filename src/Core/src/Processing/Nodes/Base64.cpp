@@ -29,3 +29,12 @@ requirePadding: {type: boolean, title: Require padding, default: true}
         "Base64",
         "Bytes"};
 }
+
+void Base64::addNodes(termaster::lineflow::Registry& registry)
+{
+    descriptor().addNodes(registry,
+                          "Codecs",
+                          {"base64-encoder", "Base64 Encoder"},
+                          {"base64-decoder", "Base64 Decoder"},
+                          {"base64-codec", "Base64 Codec"});
+}

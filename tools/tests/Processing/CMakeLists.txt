@@ -15,10 +15,81 @@ if(TARGET PythonProcessorBackend)
     )
     add_test(NAME CodeflowTests COMMAND CodeflowTests -o -,txt)
     set_tests_properties(CodeflowTests PROPERTIES
-        TIMEOUT 90
+        # Debug also starts both Python execution modes for each shared fixture.
+        TIMEOUT 180
     )
 
 endif()
+
+qt_add_executable(LineflowSdkTests
+    LineflowSdkTests.cpp
+)
+target_link_libraries(LineflowSdkTests PRIVATE
+    Termaster::PluginApi
+    Qt6::Test
+)
+add_test(NAME LineflowSdkTests COMMAND LineflowSdkTests -o -,txt)
+
+qt_add_executable(LineflowRunnerTests LineflowRunnerTests.cpp)
+target_link_libraries(LineflowRunnerTests PRIVATE Termaster::PluginApi Qt6::Test)
+add_test(NAME LineflowRunnerTests COMMAND LineflowRunnerTests -o -,txt)
+
+foreach(target IN ITEMS
+    LineflowRuntimeTests
+    LineflowFixtureTests
+    LineflowLifecycleTests
+    LineflowCoroutineTests
+    LineflowBackgroundTests
+    LineflowProducerTests
+    LineflowAdmissionTests
+    LineflowAckTests
+    LineflowChildTests
+)
+    qt_add_executable(${target}
+        ${target}.cpp
+    )
+    target_link_libraries(${target} PRIVATE
+        Core
+        Termaster::PluginApi
+        Qt6::Test
+    )
+    add_test(NAME ${target} COMMAND ${target} -o -,txt)
+endforeach()
+
+set(LINEFLOW_TEST_PROBE ON)
+add_subdirectory("${PROJECT_SOURCE_DIR}/examples/LineflowNodes" LineflowNodes)
+unset(LINEFLOW_TEST_PROBE)
+set_target_properties(LineflowNodes PROPERTIES
+    RUNTIME_OUTPUT_DIRECTORY "${CMAKE_CURRENT_BINARY_DIR}/probes/$<CONFIG>"
+    LIBRARY_OUTPUT_DIRECTORY "${CMAKE_CURRENT_BINARY_DIR}/probes/$<CONFIG>"
+)
+qt_add_executable(LineflowPluginTests
+    LineflowPluginTests.cpp
+)
+target_link_libraries(LineflowPluginTests PRIVATE
+    Core
+    Qt6::Test
+    Qt6::Widgets
+)
+target_compile_definitions(LineflowPluginTests PRIVATE
+    "NODE_PLUGIN=\"$<TARGET_FILE:LineflowNodes>\""
+)
+add_dependencies(LineflowPluginTests LineflowNodes)
+add_test(NAME LineflowPluginTests COMMAND LineflowPluginTests -o -,txt)
+set_tests_properties(LineflowPluginTests PROPERTIES
+    ENVIRONMENT "QT_QPA_PLATFORM=offscreen;QT_FORCE_STDERR_LOGGING=1"
+)
+
+qt_add_executable(LineflowPropertyTests
+    LineflowPropertyTests.cpp
+)
+target_link_libraries(LineflowPropertyTests PRIVATE
+    Core
+    Termaster::PluginApi
+    Qt6::Test
+    Qt6::Widgets
+)
+add_test(NAME LineflowPropertyTests COMMAND LineflowPropertyTests -o -,txt)
 
 qt_add_executable(ThreadedProcessorTests
     ThreadedProcessorTests.cpp
@@ -65,6 +136,14 @@ target_link_libraries(ProcessorCatalogTests PRIVATE
     Core
     Qt6::Test
 )
+if(TARGET PythonProcessorBackend)
+    target_link_libraries(ProcessorCatalogTests PRIVATE
+        PythonProcessorBackend
+    )
+    target_compile_definitions(ProcessorCatalogTests PRIVATE
+        TERMASTER_CATALOG_PYTHON
+    )
+endif()
 add_test(NAME ProcessorCatalogTests COMMAND ProcessorCatalogTests)
 
 qt_add_executable(ProcessorRefactoringTests
@@ -273,10 +352,25 @@ if(TARGET PythonProcessorBackend)
             COMMAND "${TERMASTER_PYTHON_EXECUTABLE}" -B "${CMAKE_SOURCE_DIR}/tools/tests/Python/SdkTests.py"
         )
         set_tests_properties(PythonSdkTests PROPERTIES TIMEOUT 90)
+        add_test(NAME PythonProducerTests
+            COMMAND "${TERMASTER_PYTHON_EXECUTABLE}" -B "${CMAKE_SOURCE_DIR}/tools/tests/Python/ProducerTests.py"
+        )
+        set_tests_properties(PythonProducerTests PROPERTIES TIMEOUT 30)
+        add_test(NAME PythonSdkConformanceTests
+            COMMAND "${TERMASTER_PYTHON_EXECUTABLE}" -B "${CMAKE_SOURCE_DIR}/tools/tests/Python/SdkConformanceTests.py"
+        )
+        set_tests_properties(PythonSdkConformanceTests PROPERTIES TIMEOUT 90)
         add_test(NAME PythonHelpExamplesTests
             COMMAND "${TERMASTER_PYTHON_EXECUTABLE}" -B "${CMAKE_SOURCE_DIR}/tools/tests/Python/HelpExamplesTests.py"
         )
         set_tests_properties(PythonHelpExamplesTests PROPERTIES TIMEOUT 120)
+        add_test(NAME PythonNodeRecipes
+            COMMAND "${TERMASTER_PYTHON_EXECUTABLE}" -B -P "${PROJECT_SOURCE_DIR}/examples/LineflowNodes/Python/Verify.py"
+        )
+        set_tests_properties(PythonNodeRecipes PROPERTIES
+            TIMEOUT 45
+            ENVIRONMENT "PYTHONPATH=$<TARGET_FILE_DIR:PythonProcessor>/Python"
+        )
     endif()
     add_dependencies(CodeflowTests PythonRuntime)
 endif()

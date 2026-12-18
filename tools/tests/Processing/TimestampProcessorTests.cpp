@@ -6,6 +6,7 @@
 #include <Termaster/Core/Processing/NativeProcessors.h>
 #include <Termaster/Core/Processing/ProcessorRegistry.h>
 #include <Termaster/Core/SettingsSchema.h>
+#include <Termaster/Lineflow.h>
 #include <chrono>
 
 namespace
@@ -44,6 +45,32 @@ class TimestampProcessorTests final : public QObject
 {
     Q_OBJECT
 private slots:
+    void fixedUtcClock()
+    {
+        int                           samples = 0;
+        termaster::lineflow::Registry nodes;
+        nodes.add<Timestamp>([&] {
+            ++samples;
+            return std::chrono::system_clock::time_point(std::chrono::milliseconds(1234));
+        });
+        const auto type = nodes.types().first();
+        QString    error;
+        auto       instance = type.create(
+            {
+                {"timeZone",                                   "utc"},
+                {"template", "{datetime}|{unix_ms}|{index}|{packet}"}
+        },
+            {},
+            &error);
+        QVERIFY2(instance, qPrintable(error));
+        QCOMPARE(samples, 0);
+        const auto result = invoke(*instance, QByteArray("x\0y", 3));
+        QVERIFY2(result.error.isEmpty(), qPrintable(result.error));
+        QCOMPARE(result.output.size(), 1);
+        QCOMPARE(result.output.first().bytes, QByteArray("1970-01-01 00:00:01.234|1234|1|") + QByteArray("x\0y", 3));
+        QCOMPARE(samples, 1);
+    }
+
     void defaultsAndCatalog()
     {
         ProcessorRegistry registry;

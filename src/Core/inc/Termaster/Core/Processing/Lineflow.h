@@ -61,6 +61,7 @@ public:
     int          outputCount() const override;
     QString      inputName(int port) const override;
     QString      outputName(int port) const override;
+    void         activate(std::function<void(QString)> ready) override;
     AcceptResult accept(Chunk input, Callbacks callbacks) override;
     void         cancel(std::function<void()> quiescent) override;
 
@@ -86,6 +87,7 @@ private:
         Chunk                   chunk;
         int                     root = -1;
         std::shared_ptr<Budget> budget;
+        std::shared_ptr<bool>   waiting;
     };
     struct Invocation
     {
@@ -132,12 +134,29 @@ private:
     bool                                    _stopped     = false;
     bool                                    _quiescent   = false;
     QString                                 _failure;
+    std::function<void(QString)>            _activationReady;
+    size_t                                  _activating        = 0;
+    bool                                    _activationStarted = false;
+    bool                                    _activated         = false;
 
     explicit Lineflow(const Prepared& prepared);
-    void    _schedule();
-    void    _pump();
-    void    _finish(int root);
-    size_t  _nextStage(int from, int direction) const;
+    struct Wake
+    {
+        std::function<void()> callback;
+        qsizetype             bytes = 0;
+    };
+    std::vector<std::array<Wake, 6>> _admissionWakes;
+    Admission                        _admitStage(size_t                  index,
+                                                 const Chunk&            chunk,
+                                                 int                     origin,
+                                                 int                     inputPort,
+                                                 std::shared_ptr<Budget> budget,
+                                                 std::function<void()>   wake);
+    void                             _wakeAdmissions();
+    void                             _schedule();
+    void                             _pump();
+    void                             _finish(int root);
+    size_t                           _nextStage(int from, int direction) const;
     void    _enqueueOutput(size_t stage, Chunk chunk, int root, int inputPort, std::shared_ptr<Budget> budget);
     void    _connectOutputs();
     void    _fail(QString error);

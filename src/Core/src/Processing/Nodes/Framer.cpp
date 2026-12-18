@@ -1,9 +1,9 @@
 #include "Framer.h"
 
 #include <QList>
-#include <QPointer>
 #include <cmath>
 #include <optional>
+#include <stdexcept>
 
 namespace
 {
@@ -108,53 +108,13 @@ std::optional<QByteArray> decodeEnding(const QString& text, QString* error)
 
 } // namespace
 
-Framer::Framer(QVariantMap configuration, Limits limits, QByteArray ending, qsizetype frameSize) :
-    _configuration(std::move(configuration)), _limits(limits), _ending(std::move(ending)), _frameSize(frameSize),
-    _includeEnding(_configuration.value("includeEnding").toBool()),
-    _emitEmpty(_configuration.value("emitEmpty").toBool())
+QList<QByteArray> Framer::_process(QByteArray input)
 {
-    _prefix.resize(size_t(_ending.size()));
-    qsizetype matched = 0;
-    for (qsizetype index = 1; index < _ending.size(); ++index)
-    {
-        while (matched > 0 && _ending[index] != _ending[matched])
-        {
-            matched = _prefix[size_t(matched - 1)];
-        }
-        if (_ending[index] == _ending[matched])
-        {
-            ++matched;
-        }
-        _prefix[size_t(index)] = matched;
-    }
-}
-
-QVariantMap Framer::configuration() const
-{
-    return _configuration;
-}
-
-Processor::AcceptResult Framer::accept(Chunk input, Callbacks callbacks)
-{
-    if (_stopped || input.port != 0)
-    {
-        return AcceptResult::Rejected;
-    }
-    if (_busy)
-    {
-        return AcceptResult::WouldBlock;
-    }
-    if (input.bytes.size() > _limits.maxBytes)
-    {
-        return AcceptResult::Rejected;
-    }
-    _busy = true;
-
-    QList<Chunk> outputs;
-    qsizetype    outputBytes = 0;
-    QString      error;
-    const auto   fail  = [&](const char* message) { error = QString::fromLatin1(message); };
-    const auto   frame = [&](bool delimiter) {
+    QList<QByteArray> outputs;
+    qsizetype         outputBytes = 0;
+    QString           error;
+    const auto        fail  = [&](const char* message) { error = QString::fromLatin1(message); };
+    const auto        frame = [&](bool delimiter) {
         auto bytes = std::move(_buffer);
         _buffer.clear();
         _matched = 0;
@@ -172,9 +132,9 @@ Processor::AcceptResult Framer::accept(Chunk input, Callbacks callbacks)
             return;
         }
         outputBytes += bytes.size();
-        outputs.append({std::move(bytes), input.port});
+        outputs.append(std::move(bytes));
     };
-    for (const char byte : input.bytes)
+    for (const char byte : input)
     {
         // Count buffered raw bytes, including an incomplete delimiter, before allocation.
         if (_buffer.size() >= _limits.maxBytes - outputBytes)
@@ -205,42 +165,17 @@ Processor::AcceptResult Framer::accept(Chunk input, Callbacks callbacks)
     }
     if (!error.isEmpty())
     {
-        _stopped = true;
         _buffer.clear();
         _matched = 0;
+        throw std::runtime_error(error.toStdString());
     }
-
-    // Commit all state before arbitrary callbacks; one invocation either emits all or none.
-    QPointer<Framer> guard(this);
-    if (error.isEmpty() && callbacks.output)
-    {
-        for (auto& output : outputs)
-        {
-            callbacks.output(std::move(output));
-            if (!guard || guard->_stopped)
-            {
-                return AcceptResult::Accepted;
-            }
-        }
-    }
-    _busy = false;
-    if (callbacks.completed)
-    {
-        callbacks.completed(std::move(error));
-    }
-    return AcceptResult::Accepted;
+    return outputs;
 }
 
-void Framer::cancel(std::function<void()> quiescent)
+void Framer::stop()
 {
-    _stopped = true;
-    _busy    = false;
     _buffer.clear();
     _matched = 0;
-    if (quiescent)
-    {
-        quiescent();
-    }
 }
 
 QByteArray Framer::schema()
@@ -285,26 +220,21 @@ content:
 )";
 }
 
-std::unique_ptr<Processor> Framer::create(const QVariantMap&       configuration,
-                                          const Processor::Limits& limits,
-                                          QString*                 error)
+void Framer::describe(termaster::lineflow::NodeType<Framer>& node)
 {
-    if (error)
+    node.id("native.framer").name("Delimiter Framer").group("Framing").failStop();
+    node.input("input", &Framer::_process).title("Stream").returns(&Framer::_output);
+    node.output("output", &Framer::_output).title("Frames");
+    node.settingsSchema(schema(), &Framer::_configure);
+}
+
+void Framer::_configure(QVariantMap& resolved, const ::Processor::Limits& limits)
+{
+    if (limits.maxSteps <= 0)
     {
-        error->clear();
+        throw std::invalid_argument("Framer runtime step limit must be positive");
     }
-    const auto reject = [&](const char* message) -> std::unique_ptr<Processor> {
-        if (error)
-        {
-            *error = QString::fromLatin1(message);
-        }
-        return {};
-    };
-    if (limits.maxBytes <= 0 || limits.maxChunks <= 0)
-    {
-        return reject("Framer runtime limits must be positive");
-    }
-    QVariantMap       resolved = configuration;
+
     const QVariantMap defaults {
         {    "frameSize",     0},
         {       "ending", "\\r"},
@@ -322,7 +252,7 @@ std::unique_ptr<Processor> Framer::create(const QVariantMap&       configuration
     {
         if (resolved.value(key).typeId() != QMetaType::Bool)
         {
-            return reject("Framer flags must be boolean values");
+            throw std::invalid_argument("Framer flags must be boolean values");
         }
     }
     const auto integer = [&](const char* key) -> std::optional<qsizetype> {
@@ -343,16 +273,44 @@ std::unique_ptr<Processor> Framer::create(const QVariantMap&       configuration
     const auto size = integer("frameSize");
     if (!size)
     {
-        return reject("Framer frame size must be an integer from 0 to 2147483647");
+        throw std::invalid_argument("Framer frame size must be an integer from 0 to 2147483647");
     }
     if (resolved.value("ending").typeId() != QMetaType::QString)
     {
-        return reject("Framer ending must be text");
+        throw std::invalid_argument("Framer ending must be text");
     }
-    const auto ending = decodeEnding(resolved.value("ending").toString(), error);
+    QString    error;
+    const auto ending = decodeEnding(resolved.value("ending").toString(), &error);
     if (!ending)
     {
-        return {};
+        throw std::invalid_argument(error.toStdString());
     }
-    return std::unique_ptr<Processor>(new Framer(std::move(resolved), limits, *ending, *size));
+    _limits        = limits;
+    _ending        = *ending;
+    _frameSize     = *size;
+    _includeEnding = resolved.value("includeEnding").toBool();
+    _emitEmpty     = resolved.value("emitEmpty").toBool();
+    _prefix.resize(size_t(_ending.size()));
+    qsizetype matched = 0;
+    for (qsizetype index = 1; index < _ending.size(); ++index)
+    {
+        while (matched > 0 && _ending[index] != _ending[matched])
+        {
+            matched = _prefix[size_t(matched - 1)];
+        }
+        if (_ending[index] == _ending[matched])
+        {
+            ++matched;
+        }
+        _prefix[size_t(index)] = matched;
+    }
+}
+
+std::unique_ptr<::Processor> Framer::create(const QVariantMap&         configuration,
+                                            const ::Processor::Limits& limits,
+                                            QString*                   error)
+{
+    termaster::lineflow::Registry registry;
+    registry.add<Framer>();
+    return registry.types().first().create(configuration, limits, error);
 }

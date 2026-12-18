@@ -1293,3 +1293,236 @@ independently of the settings window.
 **Phase result.** Publish reproducible functional, visual and performance
 evidence. Keep unmet checks open. Hardware and external network tests remain
 opt-in.
+
+## Lineflow C++ node SDK
+
+Follow the [shared authoring contract](cpp-node-sdk.md). Each C++ class owns a
+static fluent `describe(NodeType<Self>&)` builder. Plugins list types through
+`registry.add<T>()`. Python remains the reference for validation, packet
+handling and lifecycle. Deliver the [unified output call](cpp-node-sdk.md#unified-output-call)
+in both languages together. Build the internal pieces in the listed order
+and expose the complete public output contract at SDK-9. Each task includes
+tests and an update to its topical documentation. P0 marks prerequisites and
+safety gates, P1 core behavior, P2 tooling and P3 publication.
+
+Run these 33 tasks in order. Keep the existing low-level Processor contract
+available during the transition. Use synthetic packets and controlled peers.
+Preserve existing catalog IDs, configuration keys, algorithms and packet
+behavior as each node moves to the SDK. No saved graph conversion is required.
+
+- [x] **SDK-1 Capture Python behavior in shared fixtures** (P0)
+  Start with [Python SDK tests](../tools/tests/Python/SdkTests.py) and the
+  [native catalog tests](../tools/tests/Processing/ProcessorCatalogTests.cpp).
+  Store common inputs and expected results once. Use fixed packet bytes, port
+  indices, completion order and error categories so language-specific error
+  text cannot mask a behavior difference. Capture the pre-change baseline
+  for PERF-53 and snapshot the Core and Python catalog entries for NODE-1
+  before modifying either runtime.
+  Record normalized descriptions, validation errors and exact packet sequences
+  from the current Python SDK. Cover 1×1, reversed declarations in 2×2,
+  missing handlers, duplicate flows, empty packets, NUL and mixed results.
+  Record current staged Python output separately from target immediate
+  calls. Add paired fixtures for status checks and awaited admission.
+- [x] **SDK-2 Build static node descriptions and typed port bindings** (P0)
+  Export the [C++20 builder](cpp-node-sdk.md#declaration-and-binding) through
+  Termaster::PluginApi. Collect class metadata, `input`, `output` and
+  `returns` bindings. Test private and inherited methods, lambdas, forward
+  references, labels and flows. Reject wrong signatures at compile time and
+  duplicate IDs, invalid shapes or unresolved outputs before publication.
+- [x] **SDK-3 Infer settings from bound members** (P1)
+  Implement [property chains](cpp-node-sdk.md#properties-and-children) for
+  ordinary fields and read-only Property bindings. Compare defaults, member
+  ranges, Draft 7 forms, conditions, groups, paths and widget options against
+  SDK-1. Check invalid configurations before construction, editor rendering,
+  isolated settings per occurrence and preservation of unknown owner fields.
+- [x] **SDK-4 Adapt ordinary handlers to Processor** (P0)
+  Bind the frozen description to each live instance before activation. Map
+  validated return batches and immediate `output(data)` calls to bounded
+  queues. Implement SendResult with Accepted, WouldBlock and Closed. Test
+  mixed results, exceptions after admission, FIFO, cross-port routing and
+  flipped occurrences. Ordinary handlers require no coroutine frame.
+- [x] **SDK-5 Package native nodes as a hosted plugin** (P1)
+  Export the public header via [PluginApi.cmake](../cmake/PluginApi.cmake).
+  Add termaster_add_nodes to the [plugin helper](../cmake/TermasterPlugin.cmake)
+  and link the SDK adapter. Call registerNodes once on
+  startup. Build Prefix externally without declaration macros or node source
+  generation. Verify class-owned metadata, registration order, atomic rejection
+  of duplicate IDs and unload after retirement.
+  A standalone Prefix plugin runs in Lineflow with the same
+  effective settings and byte output as its Python counterpart. Count zero node
+  constructions during registration, catalog browsing and form generation,
+  then exactly two for two active occurrences.
+- [x] **SDK-6 Bind activation and lifecycle to the processing worker** (P0)
+  Keep instance ownership on the [processing worker](terminal-worker-execution.md).
+  Exercise activation, cancellation and retirement through ThreadedProcessor
+  before adding independent producers. Record the generation and callback
+  order in tests so a delayed callback from a retired node fails the check.
+  Gate input until start succeeds. Use a controllable startup completion to
+  verify readiness, failed activation and cancellation. Check that settings,
+  handlers and output members are bound before the first lifecycle callback.
+- [x] **SDK-7 Schedule coroutine handlers per input** (P0)
+  Add Task, async start/stop, packet-local context, sleep, Event and bounded
+  waits. Repeat SDK-6 with suspended hooks. Test FIFO,
+  concurrent Rx and Tx, timeout, preserved context and exception propagation
+  across suspension with a controllable clock.
+- [x] **SDK-8 Own background tasks, timers and shutdown** (P0)
+  Bound tracked work, clear inherited packet context and route independent
+  traffic. Race stop, reconnect and plugin unload against timers and suspended
+  handlers. Test repeated cancellation, late wakeups and pinned leases.
+- [x] **SDK-8.1 Publish from producer threads in C++ and Python** (P0)
+  Make each [bound output](cpp-node-sdk.md#output-from-a-producer-thread)
+  callable from a worker without a separate registration or mode flag.
+  Use the same nonblocking SendResult as synchronous handlers. Verify
+  independent traffic and worker ownership in native, Separate process and
+  Embedded nodes. Discarding a blocked result must never schedule a retry.
+  Exercise real producer threads without active input, external callbacks,
+  concurrent producers, flipped ports, buffer mutation, queue saturation and
+  wakeup races. Check owner-thread delivery, failure reporting, stop during
+  a blocked read, joining and reload without stale output. Use bounded
+  low-level publication until FLOW-54 connects downstream capacity feedback.
+  A producer thread calls `this->output(data)` or
+  `self.output(data)` while handlers run on the processing worker. The opposite
+  lane progresses and retirement leaves no runnable stale work.
+- [x] **FLOW-53 Define bounded output admission** (P0)
+  First test a single bounded output queue in Core.
+  Specify and implement capacity accounting, cancellation, failure and wakeups
+  for invocation and independent traffic. Bound retained blocked results and
+  registered waiters by count and bytes. Separate local queue admission from
+  downstream capacity feedback and device delivery.
+  Version changed hosted interfaces, rebuild plugins and reject mismatched
+  binaries. Check ordinary callback behavior and zero-length floods.
+- [x] **FLOW-54 Carry admission through the full graph** (P0)
+  Connect registry wrappers, nested and flipped Lineflow, threaded execution
+  and the App ProcessingRouter. Resume blocked producer queues without polling or
+  duplicating packets. Saturate one lane while the other drains. Exercise
+  reentrancy, fair resumption, root completion, replacement and teardown.
+- [x] **SDK-9 Unify callable and awaitable outputs in C++ and Python** (P1)
+  Connect the [Python SDK](../src/PythonProcessor/Runtime/termaster/Sdk.py),
+  [separate process host](../src/PythonProcessor/Runtime/CodeflowHost.py)
+  and [embedded adapter](../src/PythonProcessor/src/Embedded/EmbeddedRuntime.cpp).
+  Expose `output(data)` and `self.output(data)` in native, Separate process
+  and Embedded runtimes. Make the same result awaitable with `co_await` or
+  `await`. Verify immediate success without suspension or duplicate insertion,
+  capacity races, repeated awaits, closure, stale replies and cancellation
+  before and after admission. Run Channel with a worker and coroutine sharing
+  one output. Update the host, Python protocol, runner, SDK tests, help and examples
+  together. Replace staged explicit calls with returned packets where needed.
+- [x] **SDK-10 Verify duplex request and acknowledgement** (P0)
+  Run the [ACK scenario](cpp-node-sdk.md#paired-request-and-ack) across all
+  three runtimes with synthetic frames. Inject early, missing, late, duplicate
+  and unrelated replies. Verify output before completion, cancellation under
+  pressure, continued ordinary Rx and absence of implicit retries.
+  An admitted request reaches the synthetic peer while its
+  handler is waiting. The peer can answer on the same node without deadlock.
+  In a one-slot queue, an immediately accepted call inserts exactly once.
+  Discarding a blocked result inserts nothing. Awaiting a blocked result
+  inserts once when capacity returns, or zero times if cancelled first.
+- [x] **SDK-11 Resolve declared children and await their results** (P1)
+  Use a bounded delimiter framer followed by a declared native hex encoder.
+  Run identical split and joined input sequences in C++ and published Separate
+  process Python nodes. Verify explicit rejection of declared children in
+  Embedded and inline Python while those modes lack child support.
+  Resolve `node.child(...)` bindings and both result forms. Compare with
+  published Separate process Python nodes. Verify configuration, cycles,
+  scope, leases, depth, deadlines, port mapping, independent traffic policy
+  and cancellation of pending calls.
+  Show [all child properties grouped by instance name](cpp-node-sdk.md#child-properties-on-the-panel)
+  in the Properties panel for C++, Python and visual Lineflow compositions.
+  Verify two instances of the same type in a nested composition. Check that
+  each section has all its fields and editing or resetting one instance
+  leaves the other unchanged.
+- [x] **SDK-12 Match explicit framing and packet test tools** (P2)
+  Provide BoundedFrameBuffer and PacketRunner. Extend both runners for
+  deterministic duplex injection, synthetic capacity changes and clock control.
+  Compare split delimiters, coalesced frames, overflow reset and empty results.
+  The same child and framing fixtures run from a clean SDK
+  consumer and the Python test harness without hardware.
+- [x] **NODE-1 Prepare built-in registration and comparison fixtures** (P0)
+  Use the SDK-1 snapshots of the [Core catalog](../src/Core/src/Processing/NativeProcessors.cpp)
+  and [Python plugin entries](../src/PythonProcessor/src/Codeflow.cpp).
+  Use the same builder in Core and plugins. Replace each registration under
+  its original ID and owner. Keep mixed graphs working and roll back partial
+  registration. Compare each replacement against SDK-1 before proceeding.
+- [x] **NODE-2 Port Bypass, Duplex Bypass, Stub and Gate** (P1)
+  Convert `native.bypass`, `native.duplex-bypass`, `native.stub` and
+  `native.gate`. Verify pass-through, discard, explicit empty packets, Gate
+  settings and independent traffic on both lanes.
+- [x] **NODE-3 Port Timestamp** (P1)
+  Convert `native.timestamp`. Preserve format validation, preview metadata
+  and field grouping. Compare exact formatted packets with a fixed clock.
+- [x] **NODE-4 Port HEX and establish the paired codec pattern** (P0)
+  Convert `native.hex-encoder`, `native.hex-decoder` and `native.hex-codec`.
+  Reuse [shared and directional settings](processing-core.md#paired-native-families).
+  Test case, separators, split hex pairs and invalid input. Check inverse Rx,
+  direct Tx, flipping and independent state for every duplex codec below.
+- [x] **NODE-5 Port Base64** (P1)
+  Convert `native.base64-encoder`, `native.base64-decoder` and
+  `native.base64-codec`. Verify alphabet, padding, wrapping, whitespace,
+  malformed input and the Format and Settings sections in Properties.
+- [x] **NODE-6 Port Pacer** (P1)
+  Convert `native.pacer`. Observe individual output times with a controlled
+  clock. Verify packet boundaries, cancellation during a delay, backpressure
+  and no duplicate output on resumption.
+- [x] **NODE-7 Port the three framers** (P1)
+  Convert `native.framer`, `native.timed-framer` and `native.pattern-framer`.
+  Cover split delimiters, partial matches, multiple frames per packet, size
+  limits and timer output without an active input. Stop with a partial frame
+  and verify no stale output after restart.
+- [x] **NODE-8 Port Length framing** (P1)
+  Convert `native.length-wrap`, `native.length-unwrap` and `native.length-codec`.
+  Check fixed and variable lengths, split headers, incomplete payloads and
+  rejection of oversized frames before allocation.
+- [x] **NODE-9 Port Checksum** (P1)
+  Convert `native.checksum-wrap`, `native.checksum-unwrap` and
+  `native.checksum-codec`. Replay known vectors, corrupted packets and
+  configuration-dependent property forms.
+- [x] **NODE-10 Port byte stuffing** (P1)
+  Convert `native.stuffing-wrap`, `native.stuffing-unwrap` and
+  `native.stuffing-codec`. Compare encoded bytes and decoded packets for
+  reserved bytes, empty data, malformed input and configured size limits.
+- [x] **NODE-11 Port compression** (P1)
+  Convert `native.compress`, `native.uncompress` and `native.compression-codec`.
+  Retain the compression implementation. Check all supported wrappers,
+  corrupt streams, bounded expansion and cancellation.
+- [x] **NODE-12 Port Tap and its private branch** (P0)
+  Convert `native.tap` while preserving the [composition template](lineflow-boundaries.md#tap).
+  Verify unmodified forwarding, discarded branch output, private branch
+  editing, per-instance properties, error propagation and cancellation
+  acknowledgement after branch quiescence.
+- [x] **NODE-13 Port both inline Python nodes** (P0)
+  Convert `native.python-code` and `native.duplex-python-code` through the
+  Python plugin. Keep Codeflow as the execution provider. Preserve editor
+  metadata, Check/Apply, source isolation, execution mode restrictions and
+  unload safety. Run both shapes in Separate process and Embedded modes.
+- [x] **NODE-14 Update bundled examples and benchmark nodes** (P1)
+  Port [sample.prefix](../examples/ProcessorPlugin/src/PrefixPlugin.cpp) and
+  all ten [packet examples](../tools/benchmarks/AuditLineflow/Vectors.h).
+  Update their paired Python sources and shipped templates. Build the
+  external plugin with the exported SDK and replay the original vectors.
+  Retain independent low-level controls for performance comparisons.
+- [x] **NODE-15 Verify catalog coverage and retire superseded code** (P0)
+  Compare all 28 Core and two Python plugin entries with the baseline.
+  Verify IDs, shape, labels, defaults, property paths, validation, exact
+  packet traces and errors. Open saved graphs with repeated and flipped
+  nodes, private overrides and nested children. Check edit, reset, reload
+  and reconnect. Remove unused factories, duplicate schemas and obsolete
+  tests after checking callers. Retain active algorithms and regression tests.
+- [x] **SDK-13 Gate release on cross-runtime conformance** (P0)
+  Run the shared positive and negative matrix in Debug and Release. Include
+  shutdown, reload, failed starts and queue saturation. Run affected suites
+  and full configured Release CTest. Record unavailable modes separately.
+- [x] **PERF-53 Measure native node overhead and throughput** (P1)
+  Replay the SDK-1 fixtures and the [Lineflow benchmark vectors](../tools/benchmarks/AuditLineflow/README.md)
+  on the same toolchain and machine as the baseline. Include the
+  [embedded comparison](../tools/benchmarks/CodeflowEmbedded/RunComparison.py)
+  when configured. Keep unavailable modes visible in the report.
+  Compare equivalent low-level native, SDK sync, SDK async and Python paths
+  with fixed packet sizes, graph depths and queue limits. Set budgets from
+  the SDK-1 baseline before comparison. Report p50/p95 latency, throughput,
+  peak queued bytes and cancellation time, separating startup from steady state.
+- [x] **HELP-7 Publish paired node recipes and build instructions** (P3)
+  Build and run the published Prefix, threaded producer, ACK and child examples from a clean
+  external project. Document supported execution modes, trust boundaries,
+  diagnostics, admission guarantees and measured limitations.
+  Publish reproducible parity and performance evidence with
+  the working examples. Leave unresolved release gates open.

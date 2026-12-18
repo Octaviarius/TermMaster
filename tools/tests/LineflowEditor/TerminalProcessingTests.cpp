@@ -36,9 +36,39 @@
 #include <Termaster/Core/Processing/LineflowEndpoint.h>
 #include <Termaster/Core/Processing/NativeProcessors.h>
 #include <Termaster/Core/Processing/ProcessorRegistry.h>
+#include <Termaster/Lineflow.h>
 
 namespace
 {
+class TerminalChildFixture final : public termaster::lineflow::Processor
+{
+public:
+    static void describe(termaster::lineflow::NodeType<TerminalChildFixture>& node)
+    {
+        node.id("test.terminal-children").name("Terminal children");
+        node.input("input", &TerminalChildFixture::_process).returns(&TerminalChildFixture::_output);
+        node.output("output", &TerminalChildFixture::_output);
+        node.child("first", &TerminalChildFixture::_first, "native.hex-encoder")
+            .configuration({
+                { "separator",      ""},
+                {"letterCase", "lower"}
+        });
+        node.child("second", &TerminalChildFixture::_second, "native.hex-encoder")
+            .configuration({
+                { "separator",     ":"},
+                {"letterCase", "upper"}
+        });
+    }
+
+private:
+    termaster::lineflow::Output _output;
+    termaster::lineflow::Node   _first;
+    termaster::lineflow::Node   _second;
+    QByteArray                  _process(QByteArray data)
+    {
+        return data;
+    }
+};
 int sectionRow(QTableWidget* table, const QString& caption)
 {
     for (int row = 0; row < table->rowCount(); ++row)
@@ -457,6 +487,80 @@ private:
         QCOMPARE(applied.value("lineflow").toMap().value("custom").toString(), QString("retained"));
         panel.releaseEditors();
         QVERIFY(properties->findChildren<SettingsFieldEditor*>().isEmpty());
+    }
+
+    Q_SLOT void nestedDeclaredChildEditsAndResetRemainIsolated()
+    {
+        ProcessorRegistry registry;
+        registerNativeProcessors(registry, "native");
+        termaster::lineflow::Registry sdk;
+        sdk.add<TerminalChildFixture>();
+        for (auto type : sdk.types())
+        {
+            registry.registerType("test.children", std::move(type));
+        }
+        auto definition = block(2);
+        auto source     = definition.value("source").toMap();
+        source.insert("nodes",
+                      QVariantList {
+                          QVariantMap {{"name", "Nested"}, {"type", "test.terminal-children"}, {"lane", "rx"}}
+        });
+        definition.insert("source", source);
+        QString    error;
+        const auto definitions = ProcessorRegistry::parseDefinitions(
+            {
+                {"test.protocol", definition}
+        },
+            &error);
+        QVERIFY2(definitions, qPrintable(error));
+        QVERIFY2(registry.publishDefinitions("workspace", *definitions, &error), qPrintable(error));
+        SettingsWidgetRegistry editors;
+        ProcessingRouter       router;
+        QVariantMap            applied;
+        const QVariantMap      initial {
+            {    "mode",                                                    "lineflow"},
+            {"lineflow",
+             QVariantMap {{"type", "test.protocol"},
+             {"overrides",
+             QVariantMap {
+             {"Nested",
+             QVariantMap {{"opaque", 17},
+             {"children",
+             QVariantMap {{"first",
+             QVariantMap {{"letterCase", "upper"}, {"future", 23}}},
+             {"second", QVariantMap {{"separator", "-"}}}}}}}}}}                      }
+        };
+        TerminalProcessingPanel panel(registry,
+                                      editors,
+                                      router,
+                                      initial,
+                                      [&](const QVariantMap&, const QVariantMap& candidate, QString*) {
+                                          applied = candidate;
+                                          return true;
+                                      });
+        panel.propertiesWidget()->show();
+        auto* properties = panel.propertiesWidget();
+        auto* first      = properties->findChild<SettingsFieldEditor*>("Nested/children/first/letterCase");
+        auto* second     = properties->findChild<SettingsFieldEditor*>("Nested/children/second/separator");
+        QVERIFY(first);
+        QVERIFY(second);
+        QCOMPARE(first->value().toString(), QString("upper"));
+        QCOMPARE(second->value().toString(), QString("-"));
+        second->setValue(QString("|"));
+        emit  second->valueChanged();
+        auto* reset = properties->findChild<QToolButton*>("reset_Nested/children/first/letterCase");
+        QVERIFY(reset);
+        reset->click();
+        QCOMPARE(first->value().toString(), QString("lower"));
+        QCOMPARE(second->value().toString(), QString("|"));
+        QVERIFY2(panel.applyDraft(&error), qPrintable(error));
+        const auto nested = applied.value("lineflow").toMap().value("overrides").toMap().value("Nested").toMap();
+        QCOMPARE(nested.value("opaque").toInt(), 17);
+        const auto children = nested.value("children").toMap();
+        QVERIFY(!children.value("first").toMap().contains("letterCase"));
+        QCOMPARE(children.value("first").toMap().value("future").toInt(), 23);
+        QCOMPARE(children.value("second").toMap().value("separator").toString(), QString("|"));
+        QVERIFY(!children.value("second").toMap().contains("letterCase"));
     }
 
     Q_SLOT void resetRemovesOnlyFieldOverrideAndReselectKeepsSelectionMetadata()

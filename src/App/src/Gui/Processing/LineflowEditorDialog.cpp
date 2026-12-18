@@ -14,6 +14,7 @@
 #include <QDrag>
 #include <QEvent>
 #include <QFormLayout>
+#include <QGroupBox>
 #include <QGuiApplication>
 #include <QInputDialog>
 #include <QItemSelectionModel>
@@ -25,6 +26,7 @@
 #include <QMimeData>
 #include <QPushButton>
 #include <QScreen>
+#include <QScrollArea>
 #include <QSignalBlocker>
 #include <QTimer>
 #include <QToolBar>
@@ -36,6 +38,7 @@
 #include <Termaster/Core/Processing/LineflowEndpoint.h>
 #include <algorithm>
 #include <exception>
+#include <stdexcept>
 
 namespace
 {
@@ -930,6 +933,24 @@ bool LineflowEditorDialog::_flush(Draft& draft, QString* error)
     {
         return false;
     }
+    for (auto& child : draft.children)
+    {
+        if (!child->form || !child->form->apply(error))
+        {
+            return false;
+        }
+        if (child->settings->value("configuration").toMap()
+            == draft.settings->value("configuration/" + child->propertyPath).toMap())
+        {
+            continue;
+        }
+        if (!draft.settings->setValue("configuration/" + child->propertyPath,
+                                      child->settings->value("configuration"),
+                                      error))
+        {
+            return false;
+        }
+    }
     const bool previous = _updating;
     _updating           = true;
     const bool result   = _model->setNodeConfiguration(draft.block,
@@ -1067,9 +1088,42 @@ void LineflowEditorDialog::_showProperties(const QModelIndex& index)
     _active = key;
     try
     {
-        _formWidget = new SettingsFormWidget(*it->second->form, _widgets, _properties);
+        if (!it->second->children.empty() || metadata->definition.contains("children")
+            || metadata->definition.value("description").toMap().contains("nodes"))
+        {
+            _refreshChildren(*it->second, target);
+        }
+        auto* container = new QWidget(_properties);
+        auto* sections  = new QVBoxLayout(container);
+        sections->setContentsMargins(0, 0, 0, 0);
+        _formWidget = new SettingsFormWidget(*it->second->form, _widgets, container);
         _formWidget->setObjectName("nodeSettingsForm");
-        _propertyLayout->addWidget(_formWidget);
+        sections->addWidget(_formWidget);
+        if (!it->second->children.empty() && it->second->schema->fields().isEmpty())
+        {
+            _formWidget->hide();
+        }
+        for (const auto& child : it->second->children)
+        {
+            auto* group  = new QGroupBox(child->propertyTitle, container);
+            auto* layout = new QVBoxLayout(group);
+            auto* form   = new SettingsFormWidget(*child->form, _widgets, group);
+            form->setObjectName("nodeChildSettingsForm/" + child->propertyPath);
+            layout->addWidget(form);
+            sections->addWidget(group);
+        }
+        sections->addStretch();
+        if (it->second->children.empty())
+        {
+            _propertyLayout->addWidget(container);
+        }
+        else
+        {
+            auto* scroll = new QScrollArea(_properties);
+            scroll->setWidgetResizable(true);
+            scroll->setWidget(container);
+            _propertyLayout->addWidget(scroll);
+        }
     }
     catch (const std::exception& exception)
     {
@@ -1260,6 +1314,70 @@ void LineflowEditorDialog::releaseEditors()
     label->setWordWrap(true);
     _propertyLayout->addWidget(label);
     _propertyLayout->addStretch();
+}
+
+void LineflowEditorDialog::_refreshChildren(Draft& draft, const QString& target)
+{
+    QString    error;
+    const auto properties = _registry.properties(target, {}, draft.settings->value("configuration").toMap(), &error);
+    if (!properties)
+    {
+        throw std::runtime_error(error.toStdString());
+    }
+    QSet<QString> visible;
+    for (const auto& property : *properties)
+    {
+        if (property.path.isEmpty() || property.settingsSchema.isEmpty())
+        {
+            continue;
+        }
+        auto schema = std::make_shared<SettingsSchema>(property.settingsSchema);
+        if (schema->fields().isEmpty())
+        {
+            continue;
+        }
+        visible.insert(property.path);
+        const auto existing = std::find_if(draft.children.begin(), draft.children.end(), [&](const auto& child) {
+            return child->propertyPath == property.path;
+        });
+        if (existing != draft.children.end())
+        {
+            ProcessorCatalog::Type metadata;
+            metadata.settingsSchema = property.settingsSchema;
+            metadata.defaults       = property.inheritedConfiguration;
+            if (!_refreshDraft(**existing, metadata, &error))
+            {
+                throw std::runtime_error(error.toStdString());
+            }
+            continue;
+        }
+        auto child          = std::make_unique<Draft>();
+        child->propertyPath = property.path;
+        auto labels         = property.path.split('/');
+        for (qsizetype i = labels.size() - 2; i >= 0; i -= 2)
+        {
+            if (labels[i] == "children")
+            {
+                labels.removeAt(i);
+            }
+        }
+        child->propertyTitle = labels.join(" / ");
+        child->schema        = std::move(schema);
+        child->defaults      = std::make_unique<Settings>(QString {});
+        child->settings      = std::make_unique<Settings>(QString {});
+        const auto local     = draft.settings->value("configuration/" + property.path).toMap();
+        if (!child->defaults->setValue("configuration", property.inheritedConfiguration, &error)
+            || !child->settings->setValue("configuration", local, &error))
+        {
+            throw std::runtime_error(error.toStdString());
+        }
+        child->form = new SettingsFormModel(child->schema,
+                                            SettingsOverlay(child->defaults->node("configuration"),
+                                                            child->settings->node("configuration")),
+                                            this);
+        draft.children.push_back(std::move(child));
+    }
+    std::erase_if(draft.children, [&](const auto& child) { return !visible.contains(child->propertyPath); });
 }
 
 bool LineflowEditorDialog::_refreshDraft(Draft& draft, const ProcessorCatalog::Type& metadata, QString* error)

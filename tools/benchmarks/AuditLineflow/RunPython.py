@@ -46,7 +46,41 @@ def check_parameters():
             assert reason in str(error), error
 
 
+def check_packet_regressions():
+    root = Path(__file__).parent
+    binary = b"\0\xff\x80aZ"
+    for name in ("Pass", "Upper", "Replace", "Filter", "Diagnostics"):
+        with PacketRunner(root / (name + ".py"), max_chunks=1) as client:
+            assert client.packet(b"") == [(0, b"")], name
+            expected = binary.upper() if name == "Upper" else binary
+            assert client.packet(binary) == [(0, expected)], name
+    with PacketRunner(root / 'Delimiter.py') as client:
+        assert client.packet(b'a') == []
+        assert client.packet(b'\n\nb\n') == [(0, b'a\n'), (0, b'\n'), (0, b'b\n')]
+    with PacketRunner(root / 'Binary.py') as client:
+        assert client.packet(b'\x02a') == []
+        assert client.packet(b'\0\0\x01\xff') == [(0, b'a\0'), (0, b''), (0, b'\xff')]
+    with PacketRunner(root / 'Duplex.py') as client:
+        requests = {client.inject(binary, port): port for port in (0, 1)}
+        packets = {}
+        completed = []
+        while len(completed) < 2:
+            frame, payload = client.receive()
+            request = frame['request']
+            assert request in requests
+            if frame['op'] == 'output':
+                port = requests[request]
+                assert frame['port'] == port
+                packets[port] = payload
+            else:
+                assert frame['op'] == 'done' and not frame.get('error'), frame
+                completed.append(request)
+        assert packets == {0: binary.upper(), 1: binary.lower()}
+
+
+
 check_parameters()
+check_packet_regressions()
 rows = []
 for name in names:
     source = Path(__file__).with_name(name + ".py")

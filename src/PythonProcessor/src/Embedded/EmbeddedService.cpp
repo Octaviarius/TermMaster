@@ -69,6 +69,14 @@ public:
     {
         _processor->setOutputHandler(std::move(handler));
     }
+    void setAdmissionHandler(Admit handler) override
+    {
+        _processor->setAdmissionHandler(std::move(handler));
+    }
+    void activate(std::function<void(QString)> ready) override
+    {
+        _processor->activate(std::move(ready));
+    }
     void setErrorHandler(std::function<void(QString)> handler) override
     {
         _processor->setErrorHandler(std::move(handler));

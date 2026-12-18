@@ -27,3 +27,12 @@ accumulate: {type: boolean, title: Accumulate incomplete HEX byte, default: fals
         "HEX",
         "Bytes"};
 }
+
+void Hex::addNodes(termaster::lineflow::Registry& registry)
+{
+    descriptor().addNodes(registry,
+                          "Codecs",
+                          {"hex-encoder", "HEX Encoder"},
+                          {"hex-decoder", "HEX Decoder"},
+                          {"hex-codec", "HEX Codec"});
+}

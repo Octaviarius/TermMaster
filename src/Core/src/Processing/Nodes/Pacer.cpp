@@ -1,10 +1,10 @@
 #include "Pacer.h"
 
-#include <QPointer>
 #include <algorithm>
 #include <cmath>
 #include <limits>
 #include <optional>
+#include <stdexcept>
 
 namespace
 {
@@ -111,81 +111,6 @@ std::optional<QByteArray> decodeEnding(const QString& text, QString* error)
 }
 } // namespace
 
-Pacer::Pacer(QVariantMap configuration, Limits limits, QByteArray ending) :
-    _configuration(std::move(configuration)), _limits(limits), _ending(std::move(ending)),
-    _byteDelayNs(_configuration.value("byteDelayMs").toLongLong() * 1000000),
-    _lineDelayNs(_configuration.value("lineDelayMs").toLongLong() * 1000000),
-    _rate(_configuration.value("bytesPerSecond").toLongLong()),
-    _burst(std::min(qsizetype(_configuration.value("burstBytes").toInt()), _limits.maxBytes)), _timer(this)
-{
-    _prefix.resize(size_t(_ending.size()));
-    qsizetype matched = 0;
-    for (qsizetype index = 1; index < _ending.size(); ++index)
-    {
-        while (matched > 0 && _ending[index] != _ending[matched])
-        {
-            matched = _prefix[size_t(matched - 1)];
-        }
-        if (_ending[index] == _ending[matched])
-        {
-            ++matched;
-        }
-        _prefix[size_t(index)] = matched;
-    }
-
-    _clock.start();
-    _timer.setSingleShot(true);
-    _timer.setTimerType(Qt::PreciseTimer);
-    connect(&_timer, &QTimer::timeout, this, [this] { _pump(); });
-}
-
-QVariantMap Pacer::configuration() const
-{
-    return _configuration;
-}
-
-Processor::AcceptResult Pacer::accept(Chunk input, Callbacks callbacks)
-{
-    if (_stopped || input.port != 0)
-    {
-        return AcceptResult::Rejected;
-    }
-    if (_busy)
-    {
-        return AcceptResult::WouldBlock;
-    }
-    if (input.bytes.size() > _limits.maxBytes)
-    {
-        return AcceptResult::Rejected;
-    }
-
-    _busy       = true;
-    _callbacks  = std::move(callbacks);
-    // An input may use fromRawData: detach by copying the raw bytes before returning.
-    input.bytes = QByteArray(input.bytes.constData(), input.bytes.size());
-    _input      = std::move(input);
-    _offset     = 0;
-    _planned    = false;
-    _pump();
-    return AcceptResult::Accepted;
-}
-
-void Pacer::cancel(std::function<void()> quiescent)
-{
-    _stopped = true;
-    _timer.stop();
-    _callbacks = {};
-    _input     = {};
-    _busy      = false;
-    _planned   = false;
-    _matched   = 0;
-    _offset    = 0;
-    if (quiescent)
-    {
-        quiescent();
-    }
-}
-
 Pacer::Fragment Pacer::_nextFragment(const QByteArray& bytes, qsizetype offset, qsizetype matched) const
 {
     Fragment fragment;
@@ -222,77 +147,46 @@ Pacer::Fragment Pacer::_nextFragment(const QByteArray& bytes, qsizetype offset, 
     return fragment;
 }
 
-void Pacer::_pump()
+termaster::lineflow::Task<void> Pacer::_process(QByteArray input)
 {
-    for (int event = 0; event < _limits.eventBudget; ++event)
+    qsizetype offset = 0;
+    int       events = 0;
+    do
     {
-        if (_stopped || !_busy)
+        auto       now             = ctx().elapsedNs();
+        const auto fragment        = _nextFragment(input, offset, _matched);
+        auto       readyNs         = _timingReadyNs;
+        auto       plannedFinishNs = _rateFinishNs;
+        if (_rate > 0 && fragment.length > 0)
         {
-            return;
+            const auto duration    = std::ceil(static_cast<long double>(fragment.length) * secondNs / _rate);
+            plannedFinishNs        = boundedNs(std::max(_rateFinishNs, now) + duration);
+            const auto burstWindow = boundedNs(std::ceil(static_cast<long double>(_burst) * secondNs / _rate));
+            readyNs                = std::max(readyNs, plannedFinishNs - burstWindow);
         }
-        const auto now = _clock.nsecsElapsed();
-        if (!_planned)
+        while (readyNs > now)
         {
-            _fragment        = _nextFragment(_input.bytes, _offset, _matched);
-            _readyNs         = _timingReadyNs;
-            _plannedFinishNs = _rateFinishNs;
-            if (_rate > 0 && _fragment.length > 0)
-            {
-                // Virtual finish time implements a bounded token bucket without idle credits.
-                const auto duration    = std::ceil(static_cast<long double>(_fragment.length) * secondNs / _rate);
-                _plannedFinishNs       = boundedNs(std::max(_rateFinishNs, now) + duration);
-                const auto burstWindow = boundedNs(std::ceil(static_cast<long double>(_burst) * secondNs / _rate));
-                _readyNs               = std::max(_readyNs, _plannedFinishNs - burstWindow);
-            }
-            _planned = true;
+            const auto waitMs = std::min(qint64(std::numeric_limits<int>::max()), (readyNs - now + 999999) / 1000000);
+            co_await termaster::lineflow::sleep(std::chrono::milliseconds(waitMs));
+            now = ctx().elapsedNs();
         }
-        if (_readyNs > now)
+        QByteArray output(input.constData() + offset, fragment.length);
+        offset               += fragment.length;
+        _matched              = fragment.matched;
+        _rateFinishNs         = plannedFinishNs;
+        const auto linePause  = boundedNs(static_cast<long double>(_lineDelayNs) * fragment.endings);
+        _timingReadyNs        = boundedNs(static_cast<long double>(now) + std::max(_byteDelayNs, linePause));
+        co_await _output(output);
+        if (offset == input.size())
         {
-            const auto waitMs = std::min(qint64(std::numeric_limits<int>::max()), (_readyNs - now + 999999) / 1000000);
-            _timer.start(int(waitMs));
-            return;
+            co_return;
         }
-
-        Chunk output;
-        output.bytes                    = QByteArray(_input.bytes.constData() + _offset, _fragment.length);
-        output.port                     = _input.port;
-        _offset                        += _fragment.length;
-        _matched                        = _fragment.matched;
-        _rateFinishNs                   = _plannedFinishNs;
-        const auto linePause            = boundedNs(static_cast<long double>(_lineDelayNs) * _fragment.endings);
-        _timingReadyNs                  = boundedNs(static_cast<long double>(now) + std::max(_byteDelayNs, linePause));
-        _planned                        = false;
-        const bool      finished        = _offset == _input.bytes.size();
-        auto            outputCallback  = _callbacks.output;
-        QPointer<Pacer> guard(this);
-        if (outputCallback)
+        if (++events >= _limits.eventBudget)
         {
-            outputCallback(std::move(output));
-            if (!guard || guard->_stopped)
-            {
-                return;
-            }
+            events = 0;
+            co_await termaster::lineflow::sleep(std::chrono::milliseconds(0));
         }
-        if (finished)
-        {
-            _complete();
-            return;
-        }
-    }
-    _timer.start(0);
-}
-
-void Pacer::_complete(QString error)
-{
-    auto completed = std::move(_callbacks.completed);
-    _callbacks     = {};
-    _input         = {};
-    _busy          = false;
-    _planned       = false;
-    if (completed)
-    {
-        completed(std::move(error));
-    }
+    } while (true);
 }
 
 QByteArray Pacer::schema()
@@ -356,64 +250,81 @@ content:
 )";
 }
 
-std::unique_ptr<Processor> Pacer::create(const QVariantMap& configuration, const Limits& limits, QString* error)
+void Pacer::describe(termaster::lineflow::NodeType<Pacer>& node)
 {
-    if (error)
-    {
-        error->clear();
-    }
-    const auto reject = [&](const char* message) -> std::unique_ptr<Processor> {
-        if (error)
+    node.id("native.pacer").name("Pacer").group("Timing");
+    node.input("input", &Pacer::_process).title("Data");
+    node.output("output", &Pacer::_output).title("Data");
+    node.settingsSchema(schema(), [](Pacer& object, QVariantMap& configuration, const ::Processor::Limits& limits) {
+        auto&             resolved = configuration;
+        const QVariantMap defaults {
+            {   "byteDelayMs",     0},
+            {   "lineDelayMs",     0},
+            {        "ending", "\\n"},
+            {"bytesPerSecond",     0},
+            {    "burstBytes",    64}
+        };
+        for (auto it = defaults.cbegin(); it != defaults.cend(); ++it)
         {
-            *error = QString::fromLatin1(message);
+            if (!resolved.contains(it.key()))
+            {
+                resolved.insert(it.key(), it.value());
+            }
         }
-        return {};
-    };
-    if (limits.maxBytes <= 0 || limits.maxChunks <= 0 || limits.maxDepth <= 0 || limits.maxInstances <= 0
-        || limits.eventBudget <= 0)
-    {
-        return reject("Pacer runtime limits must be positive");
-    }
+        const auto integer = [&](const char* key, double minimum, double maximum) {
+            const auto value = resolved.value(key);
+            const auto type  = value.typeId();
+            if (type != QMetaType::Int && type != QMetaType::UInt && type != QMetaType::LongLong
+                && type != QMetaType::ULongLong && type != QMetaType::Double)
+            {
+                return false;
+            }
+            const auto number = value.toDouble();
+            return std::isfinite(number) && number >= minimum && number <= maximum && number == std::floor(number);
+        };
+        if (!integer("byteDelayMs", 0, 60000) || !integer("lineDelayMs", 0, 60000)
+            || !integer("bytesPerSecond", 0, 1000000000) || !integer("burstBytes", 1, 65536))
+        {
+            throw std::invalid_argument("Pacer timing and burst settings must be integers within their allowed bounds");
+        }
+        if (resolved.value("ending").typeId() != QMetaType::QString)
+        {
+            throw std::invalid_argument("Pacer ending must be text");
+        }
+        QString error;
+        auto    ending = decodeEnding(resolved.value("ending").toString(), &error);
+        if (!ending)
+        {
+            throw std::invalid_argument(error.toStdString());
+        }
+        object._limits      = limits;
+        object._ending      = std::move(*ending);
+        object._byteDelayNs = resolved.value("byteDelayMs").toLongLong() * 1000000;
+        object._lineDelayNs = resolved.value("lineDelayMs").toLongLong() * 1000000;
+        object._rate        = resolved.value("bytesPerSecond").toLongLong();
+        object._burst       = std::min(qsizetype(resolved.value("burstBytes").toInt()), limits.maxBytes);
+        object._prefix.resize(size_t(object._ending.size()));
+        qsizetype matched = 0;
+        for (qsizetype index = 1; index < object._ending.size(); ++index)
+        {
+            while (matched > 0 && object._ending[index] != object._ending[matched])
+            {
+                matched = object._prefix[size_t(matched - 1)];
+            }
+            if (object._ending[index] == object._ending[matched])
+            {
+                ++matched;
+            }
+            object._prefix[size_t(index)] = matched;
+        }
+    });
+}
 
-    QVariantMap       resolved = configuration;
-    const QVariantMap defaults {
-        {   "byteDelayMs",     0},
-        {   "lineDelayMs",     0},
-        {        "ending", "\\n"},
-        {"bytesPerSecond",     0},
-        {    "burstBytes",    64}
-    };
-    for (auto it = defaults.cbegin(); it != defaults.cend(); ++it)
-    {
-        if (!resolved.contains(it.key()))
-        {
-            resolved.insert(it.key(), it.value());
-        }
-    }
-    const auto integer = [&](const char* key, double minimum, double maximum) {
-        const auto value = resolved.value(key);
-        const auto type  = value.typeId();
-        if (type != QMetaType::Int && type != QMetaType::UInt && type != QMetaType::LongLong
-            && type != QMetaType::ULongLong && type != QMetaType::Double)
-        {
-            return false;
-        }
-        const auto number = value.toDouble();
-        return std::isfinite(number) && number >= minimum && number <= maximum && number == std::floor(number);
-    };
-    if (!integer("byteDelayMs", 0, 60000) || !integer("lineDelayMs", 0, 60000)
-        || !integer("bytesPerSecond", 0, 1000000000) || !integer("burstBytes", 1, 65536))
-    {
-        return reject("Pacer timing and burst settings must be integers within their allowed bounds");
-    }
-    if (resolved.value("ending").typeId() != QMetaType::QString)
-    {
-        return reject("Pacer ending must be text");
-    }
-    auto ending = decodeEnding(resolved.value("ending").toString(), error);
-    if (!ending)
-    {
-        return {};
-    }
-    return std::unique_ptr<Processor>(new Pacer(std::move(resolved), limits, std::move(*ending)));
+std::unique_ptr<::Processor> Pacer::create(const QVariantMap&         configuration,
+                                           const ::Processor::Limits& limits,
+                                           QString*                   error)
+{
+    termaster::lineflow::Registry registry;
+    registry.add<Pacer>();
+    return registry.types().first().create(configuration, limits, error);
 }

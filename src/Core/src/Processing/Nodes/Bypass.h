@@ -1,24 +1,19 @@
 #pragma once
-#include "SyncProcessorNode.h"
-
-#include <memory>
+#include <Termaster/Lineflow.h>
 
 /** Passes bytes and packet boundaries unchanged without configurable behavior. */
-class Bypass final : public SyncProcessorNode
+class Bypass final : public termaster::lineflow::Processor
 {
 public:
-    static QByteArray                 schema();
-    static std::unique_ptr<Processor> create(const QVariantMap& configuration,
-                                             const Limits&      limits,
-                                             QString*           error = nullptr);
-
-    /** Two independent packet-preserving lanes using the standard duplex port mapping. */
-    static std::unique_ptr<Processor> createDuplex(const QVariantMap& configuration,
-                                                   const Limits&      limits,
-                                                   QString*           error = nullptr);
+    static void                         describe(termaster::lineflow::NodeType<Bypass>& node, bool duplex = false);
+    static QByteArray                   schema();
+    static std::unique_ptr<::Processor> create(const QVariantMap&         configuration,
+                                               const ::Processor::Limits& limits,
+                                               QString*                   error = nullptr);
 
 private:
-    Bypass(QVariantMap configuration, Limits limits);
-    void _process(const Chunk& input, QByteArray& output, QString& error) override;
-    void _reset() override;
+    termaster::lineflow::Output _receiveOutput;
+    termaster::lineflow::Output _transmitOutput;
+    QByteArray                  _receive(QByteArray data);
+    QByteArray                  _transmit(QByteArray data);
 };

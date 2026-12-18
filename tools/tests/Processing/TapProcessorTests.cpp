@@ -64,6 +64,52 @@ public:
         }
     }
 };
+class ActivationBranch final : public Processor
+{
+public:
+    std::function<void(QString)> starting;
+    std::function<void()>        stopping;
+    int                          activations = 0;
+    int                          packets     = 0;
+    QVariantMap                  configuration() const override
+    {
+        return {};
+    }
+    void activate(std::function<void(QString)> ready) override
+    {
+        ++activations;
+        starting = std::move(ready);
+    }
+    AcceptResult accept(Chunk, Callbacks callbacks) override
+    {
+        ++packets;
+        if (callbacks.completed)
+        {
+            callbacks.completed({});
+        }
+        return AcceptResult::Accepted;
+    }
+    void cancel(std::function<void()> ready) override
+    {
+        stopping = std::move(ready);
+    }
+    void finishStartup(QString error = {})
+    {
+        auto ready = std::move(starting);
+        if (ready)
+        {
+            ready(std::move(error));
+        }
+    }
+    void finishCancel()
+    {
+        auto ready = std::move(stopping);
+        if (ready)
+        {
+            ready();
+        }
+    }
+};
 QVariantMap saved(const QString& id, const QString& kind, const QVariantList& nodes)
 {
     return {
@@ -84,6 +130,102 @@ class TapProcessorTests final : public QObject
 {
     Q_OBJECT
 private slots:
+    void activationWaitsForPrivateBranchReadiness()
+    {
+        auto branch = std::make_shared<ActivationBranch>();
+        auto tap    = Tap::compose(branch, {}, {});
+        QVERIFY(tap);
+        int     ready = 0;
+        QString error;
+        tap->activate([&](QString cause) {
+            error = cause;
+            ++ready;
+        });
+        QCOMPARE(branch->activations, 1);
+        QCOMPARE(ready, 0);
+        QCOMPARE(tap->accept({"early"}, {}), Processor::AcceptResult::WouldBlock);
+        QCOMPARE(branch->packets, 0);
+        branch->finishStartup();
+        QTRY_COMPARE(ready, 1);
+        QVERIFY2(error.isEmpty(), qPrintable(error));
+        int completed = 0;
+        QCOMPARE(tap->accept({"ready"},
+                             {{},
+                              [&](QString cause) {
+                                  error = cause;
+                                  ++completed;
+                              }}),
+                 Processor::AcceptResult::Accepted);
+        QCOMPARE(completed, 1);
+        QTRY_COMPARE(branch->packets, 1);
+        bool stopped = false;
+        tap->cancel([&] { stopped = true; });
+        QVERIFY(!stopped);
+        branch->finishCancel();
+        QTRY_VERIFY(stopped);
+        QCOMPARE(ready, 1);
+    }
+
+    void activationPropagatesPrivateBranchStartupRejection()
+    {
+        auto branch = std::make_shared<ActivationBranch>();
+        auto tap    = Tap::compose(branch, {}, {});
+        QVERIFY(tap);
+        int     ready = 0;
+        QString error;
+        tap->activate([&](QString cause) {
+            error = cause;
+            ++ready;
+        });
+        branch->finishStartup("Synthetic branch startup rejection");
+        QTRY_COMPARE(ready, 1);
+        QVERIFY2(error.contains("Synthetic branch startup rejection"), qPrintable(error));
+        QCOMPARE(tap->accept({"rejected"}, {}), Processor::AcceptResult::Rejected);
+        QCOMPARE(branch->packets, 0);
+        bool stopped = false;
+        tap->cancel([&] { stopped = true; });
+        branch->finishCancel();
+        QTRY_VERIFY(stopped);
+    }
+
+    void cancellationBeforeActivationSuppressesStartup()
+    {
+        auto branch = std::make_shared<ActivationBranch>();
+        auto tap    = Tap::compose(branch, {}, {});
+        QVERIFY(tap);
+        bool stopped = false;
+        tap->cancel([&] { stopped = true; });
+        QVERIFY(!stopped);
+        QString rejection;
+        tap->activate([&](QString cause) { rejection = cause; });
+        QCOMPARE(branch->activations, 0);
+        QCOMPARE(tap->accept({"late"}, {}), Processor::AcceptResult::Rejected);
+        branch->finishCancel();
+        QTRY_VERIFY(stopped);
+        QCoreApplication::processEvents();
+        QVERIFY(!rejection.isEmpty());
+        QCOMPARE(branch->packets, 0);
+    }
+
+    void cancellationDuringActivationIgnoresLateReadiness()
+    {
+        auto branch = std::make_shared<ActivationBranch>();
+        auto tap    = Tap::compose(branch, {}, {});
+        QVERIFY(tap);
+        int ready = 0;
+        tap->activate([&](QString) { ++ready; });
+        QCOMPARE(branch->activations, 1);
+        bool stopped = false;
+        tap->cancel([&] { stopped = true; });
+        branch->finishStartup();
+        QCOMPARE(ready, 0);
+        branch->finishCancel();
+        QTRY_VERIFY(stopped);
+        QCoreApplication::processEvents();
+        QCOMPARE(ready, 0);
+        QCOMPARE(branch->packets, 0);
+    }
+
     void emptySavedTapPassesThroughAndHasOnlyOutputSettings()
     {
         ProcessorRegistry registry;

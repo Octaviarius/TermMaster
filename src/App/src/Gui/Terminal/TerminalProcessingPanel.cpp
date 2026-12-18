@@ -52,6 +52,7 @@ QString stateName(ProcessingRouter::State state)
 struct TerminalProcessingPanel::NodeDraft
 {
     QString                            path;
+    QStringList                        binding;
     QString                            type;
     std::unique_ptr<Settings>          inherited;
     std::unique_ptr<Settings>          local;
@@ -619,19 +620,24 @@ bool TerminalProcessingPanel::_flush(QString* error)
         {
             return false;
         }
-        const auto local = node->local->values();
-        if (node->path.isEmpty())
-        {
-            overrides = local;
-        }
-        else if (local.isEmpty())
-        {
-            overrides.remove(node->path);
-        }
-        else
-        {
-            overrides.insert(node->path, local);
-        }
+        const auto update = [&](const auto& recurse, QVariantMap values, qsizetype index) -> QVariantMap {
+            if (index == node->binding.size())
+            {
+                return node->local->values();
+            }
+            const auto& key   = node->binding.at(index);
+            const auto  child = recurse(recurse, values.value(key).toMap(), index + 1);
+            if (child.isEmpty())
+            {
+                values.remove(key);
+            }
+            else
+            {
+                values.insert(key, child);
+            }
+            return values;
+        };
+        overrides = update(update, overrides, 0);
     }
     if (!selection.isEmpty())
     {
@@ -715,14 +721,34 @@ void TerminalProcessingPanel::_showProperties()
             root = branch(root, "block:", metadata ? metadata->title : id);
         }
         branches.insert("block:", root);
+        QHash<QString, QStringList> bindings;
+        QSet<QString>               containers;
         for (const auto& property : *properties)
         {
             int        header = root;
             QString    path;
             const auto segments = property.path.split('/', Qt::SkipEmptyParts);
+            // Visual occurrences use one flat key. Declared aliases nest inside their parent's map.
+            QStringList binding;
+            const auto  parent = segments.mid(0, qMax<qsizetype>(0, segments.size() - 2)).join('/');
+            if (segments.size() >= 2 && segments.at(segments.size() - 2) == "children" && bindings.contains(parent))
+            {
+                binding = bindings.value(parent);
+                binding << "children" << segments.last();
+                containers.insert(segments.mid(0, segments.size() - 1).join('/'));
+            }
+            else if (!property.path.isEmpty())
+            {
+                binding.append(property.path);
+            }
+            bindings.insert(property.path, binding);
             for (const auto& segment : segments)
             {
-                path             = path.isEmpty() ? segment : path + "/" + segment;
+                path = path.isEmpty() ? segment : path + "/" + segment;
+                if (containers.contains(path))
+                {
+                    continue;
+                }
                 const auto title = segment == "@initial" || segment == "@final" ? property.title : segment;
                 header           = branch(header, "block:" + path, title);
             }
@@ -732,15 +758,18 @@ void TerminalProcessingPanel::_showProperties()
             }
             auto node                 = std::make_unique<NodeDraft>();
             node->path                = property.path;
+            node->binding             = binding;
             node->type                = property.type;
             node->inherited           = std::make_unique<Settings>(QString {});
             node->local               = std::make_unique<Settings>(QString {});
             const auto overrides      = selection.value("overrides").toMap();
             const auto inheritedBytes = node->inherited->serializedContent(property.inheritedConfiguration, &error);
-            const auto localBytes     = node->local->serializedContent(property.path.isEmpty() ?
-                                                                           overrides :
-                                                                           overrides.value(property.path).toMap(),
-                                                                       &error);
+            auto       local          = overrides;
+            for (const auto& key : binding)
+            {
+                local = local.value(key).toMap();
+            }
+            const auto localBytes = node->local->serializedContent(local, &error);
             if (!inheritedBytes || !localBytes || !node->inherited->replaceSerialized(*inheritedBytes, &error)
                 || !node->local->replaceSerialized(*localBytes, &error))
             {

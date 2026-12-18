@@ -1,26 +1,22 @@
 #pragma once
 
-#include <Termaster/Core/Processing/Processor.h>
+#include <Termaster/Lineflow.h>
 #include <memory>
+#include <optional>
 
-/** Synchronous byte gate. Disabled input completes successfully with no output. */
-class Gate final : public Processor
+/** Byte gate. Disabled input completes successfully without output. */
+class Gate final : public termaster::lineflow::Processor
 {
 public:
-    static QByteArray                 schema();
-    static std::unique_ptr<Processor> create(const QVariantMap& configuration,
-                                             const Limits&      limits,
-                                             QString*           error = nullptr);
-    QVariantMap                       configuration() const override;
-    AcceptResult                      accept(Chunk input, Callbacks callbacks) override;
-    void                              cancel(std::function<void()> quiescent) override;
+    static QByteArray                   schema();
+    static void                         describe(termaster::lineflow::NodeType<Gate>& node);
+    static std::unique_ptr<::Processor> create(const QVariantMap&         configuration,
+                                               const ::Processor::Limits& limits,
+                                               QString*                   error = nullptr);
 
 private:
-    QVariantMap _configuration;
-    Limits      _limits;
-    bool        _enabled = true;
-    bool        _busy    = false;
-    bool        _stopped = false;
+    termaster::lineflow::Output _output;
+    bool                        _enabled = true;
 
-    Gate(QVariantMap configuration, Limits limits, bool enabled);
+    std::optional<QByteArray> _process(QByteArray input);
 };

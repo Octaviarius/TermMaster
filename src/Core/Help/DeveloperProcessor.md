@@ -5,27 +5,45 @@ The complete, compiled example is in `examples/ProcessorPlugin/`. It registers
 owned byte packet. It preserves binary payloads, including NUL, and emits one
 packet for empty input. It performs no device or network I/O.
 
+## Matching C++ and Python examples
+
+`examples/LineflowNodes/` contains four paired recipes. Start with Prefix for
+ordinary returns, Producer for output from an owned thread, Ack for paired
+inputs with a timeout, and Child for calling the native HEX encoder. The Python
+child requires a published Separate process definition. Child settings appear
+under the local instance name in Properties.
+
+Call the bound output directly. Inspect `result.status()` in C++ or
+`result.status` in Python before dropping or retrying a refused packet.
+In an asynchronous handler use `co_await output(data)` or
+`await self.output(data)` to wait for capacity. Accepted means queued locally.
+Device delivery and protocol acknowledgements are separate events.
+Use trusted code only. Both native and Python code can access user resources
+and may run with administrator privileges when Termaster is elevated.
+
 ## Implement the public contract
 
-`src/PrefixProcessor.h` derives from the public
-`<Termaster/Core/Processing/Processor.h>` SDK header. Its three required methods
-are `configuration()`, `accept(Chunk, Callbacks)` and
-`cancel(std::function<void()>)`. Configuration is copied per instance; the
-constructor converts only the textual prefix to UTF-8. Incoming bytes stay in
-`QByteArray` and are never decoded.
+Include `<Termaster/Lineflow.h>` and derive the node from
+`termaster::lineflow::Processor`. The static `describe` method binds an input
+handler to its output and publishes metadata without constructing an instance.
 
-`accept()` validates the port and checks prefix expansion against
-`Limits::maxBytes` before allocation. It emits an owned output packet followed
-by exactly one successful completion for each accepted invocation. Rejected
-invocations invoke no callbacks. A reentrant invocation returns `WouldBlock`.
-Output port zero is independent of the incoming port selection.
+```cpp
+node.id("sample.prefix").name("Prefix packet (example)").group("Examples").help("example.prefix");
+node.input("input", &PrefixProcessor::_process).title("Packet").returns(&PrefixProcessor::_output);
+node.output("output", &PrefixProcessor::_output).title("Prefixed packet");
+```
 
-All calls and callbacks run on the owning QObject thread, normally the GUI
-thread. The example finishes synchronously. `cancel()` stops acceptance and
-suppresses completion if called from an output callback. It acknowledges only
-after the active invocation stops touching instance state. Repeated cancellation
-acknowledges each caller. Keep the instance alive until acknowledgement; create
-a new instance to reset it.
+The example binds the embedded YAML document with `settingsSchema`. The
+configuration callback converts the prefix to UTF-8 once per instance and
+calls `ctx().setInputLimit(limits.maxBytes - prefix.size())` after checking
+the byte budget. This reserves expansion space before acceptance. The handler
+receives a complete QByteArray and returns one packet, including for empty input.
+It leaves payload bytes untouched.
+
+The SDK owns acceptance, output admission, completion and cancellation.
+A busy input returns WouldBlock. Cancelling from an output callback suppresses
+completion and acknowledges after the active call unwinds. Keep the instance
+alive until cancellation acknowledges.
 
 ## Add settings and register the type
 
@@ -69,33 +87,17 @@ registered schema metadata, without constructing a processor or inspecting its
 private C++ fields. Collapsing sections retains drafts and reset state; object
 and array fields retain their YAML/custom editors.
 
-The host resolves and validates defaults before construction. The sample factory
-also validates direct calls and supplies its useful default when omitted.
-`PrefixPlugin` implements both `Plugin` and `HostedPlugin`; the manager injects
-`PluginHost*` before startup. Its startup assembles the real catalog entry:
+The host validates the descriptor. The example also validates direct factory
+calls. The plugin manager injects PluginHost before startup. Register the type
+once from the plugin's startup method.
 
 ```cpp
-ProcessorCatalog::Type type;
-type.id = "sample.prefix";
-type.title = "Prefix packet (example)";
-type.group = "Examples";
-type.editor.insert("helpTopic", "example.prefix");
-type.settingsSchema = schema.readAll();
-type.inputCount = 1;
-type.outputCount = 1;
-type.inputNames = {"Packet"};
-type.outputNames = {"Prefixed packet"};
-// The complete factory in PrefixPlugin.cpp validates configuration and limits.
-type.create = [](const QVariantMap& configuration,
-                 const Processor::Limits& limits,
-                 QString*) -> std::unique_ptr<Processor> {
-    return std::make_unique<PrefixProcessor>(configuration, limits);
-};
-_host->registerProcessorType(std::move(type));
+termaster::lineflow::Registry registry;
+registry.add<PrefixProcessor>();
+_host->registerProcessorType(registry.types().first());
 ```
 
-The shortened factory above illustrates the signature; build the complete source,
-which handles missing defaults and invalid limits. Registration errors fail
+Registration errors fail
 startup. Shutdown calls
 `_host->unregisterProcessorType("sample.prefix", error)` and returns false on
 refusal, retaining registration state for a retry. Prepared factories and live

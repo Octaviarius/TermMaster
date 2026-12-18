@@ -3,26 +3,51 @@
 #include <QPointer>
 #include <QTimer>
 #include <algorithm>
+#include <stdexcept>
 
-Tap::Tap(std::shared_ptr<Processor> branch, QVariantMap configuration, Limits limits) :
-    _configuration(std::move(configuration)), _limits(limits), _branch(std::move(branch))
+void Tap::describe(termaster::lineflow::NodeType<Tap>& node, std::shared_ptr<::Processor> branch)
 {
-    if (_branch)
-    {
-        QPointer<Tap> guard(this);
-        _branch->setOutputHandler([guard](Chunk output) {
-            if (guard && !guard->_stopped && output.port != 0)
-            {
-                guard->_fail(QStringLiteral("Tap branch emitted an invalid output port"));
-            }
-        });
-        _branch->setErrorHandler([guard](QString error) {
-            if (guard && !guard->_stopped)
-            {
-                guard->_fail(QStringLiteral("Tap branch: ") + error.left(4096));
-            }
-        });
-    }
+    node.id("native.tap")
+        .name("Tap")
+        .group("Control")
+        .failStop()
+        .composition("tap",
+                     {
+                         {"channels",               1},
+                         {   "nodes", QVariantList {}}
+    },
+                     {{"compositionTemplate", true}, {"helpTopic", "processing.tap"}});
+    node.input("input", &Tap::_process).title("Data").returns(&Tap::_output);
+    node.output("output", &Tap::_output).title("Data");
+    node.settingsSchema(schema(), [branch](Tap& self, QVariantMap&, const ::Processor::Limits& limits) {
+        if (limits.maxSteps <= 0 || (branch && (branch->inputCount() != 1 || branch->outputCount() != 1)))
+        {
+            throw std::invalid_argument("Tap requires a 1x1 branch and positive processing limits");
+        }
+        self._limits = limits;
+        self._branch = branch;
+        if (self._branch)
+        {
+            QPointer<Tap> guard(&self);
+            self._branch->setOutputHandler([guard](Chunk output) {
+                if (guard && !guard->_stopped && output.port != 0)
+                {
+                    guard->_fail(QStringLiteral("Tap branch emitted an invalid output port"));
+                }
+            });
+            self._branch->setErrorHandler([guard](QString error) {
+                if (guard && !guard->_stopped)
+                {
+                    guard->_fail(QStringLiteral("Tap branch: ") + error.left(4096));
+                }
+            });
+        }
+        if (branch)
+        {
+            self.ctx().manage([branch](auto ready) { branch->activate(std::move(ready)); },
+                              [&self](auto done) { self.cancel(std::move(done)); });
+        }
+    });
 }
 
 QByteArray Tap::schema()
@@ -35,88 +60,43 @@ content:
 )";
 }
 
-std::unique_ptr<Processor> Tap::create(const QVariantMap& configuration, const Limits& limits, QString* error)
+std::unique_ptr<::Processor> Tap::compose(std::shared_ptr<::Processor> branch,
+                                          QVariantMap                  configuration,
+                                          ::Processor::Limits          limits,
+                                          QString*                     error)
 {
-    return compose({}, configuration, limits, error);
+    termaster::lineflow::Registry registry;
+    registry.add<Tap>(std::move(branch));
+    return registry.types().first().create(configuration, limits, error);
 }
 
-std::unique_ptr<Processor> Tap::compose(std::shared_ptr<Processor> branch,
-                                        QVariantMap                configuration,
-                                        Limits                     limits,
-                                        QString*                   error)
+QByteArray Tap::_process(QByteArray input)
 {
-    if ((branch && (branch->inputCount() != 1 || branch->outputCount() != 1)) || limits.maxBytes <= 0
-        || limits.maxChunks <= 0 || limits.eventBudget <= 0 || limits.maxSteps <= 0 || limits.maxDepth <= 0
-        || limits.maxInstances <= 0)
+    if (_stopped)
     {
-        if (error)
-        {
-            *error = QStringLiteral("Tap requires a 1x1 branch and positive processing limits");
-        }
-        return {};
-    }
-    return std::unique_ptr<Tap>(new Tap(std::move(branch), std::move(configuration), limits));
-}
-
-QVariantMap Tap::configuration() const
-{
-    return _configuration;
-}
-
-Processor::AcceptResult Tap::accept(Chunk input, Callbacks callbacks)
-{
-    if (_stopped || input.port != 0 || input.bytes.size() > _limits.maxBytes)
-    {
-        return AcceptResult::Rejected;
-    }
-    if (_accepting)
-    {
-        return AcceptResult::WouldBlock;
+        throw std::runtime_error("Tap is stopped");
     }
     if (_branch)
     {
         if (_queue.size() + size_t(_busy) >= size_t(_limits.maxChunks)
-            || input.bytes.size() > _limits.maxBytes - _pendingBytes)
+            || input.size() > _limits.maxBytes - _pendingBytes)
         {
             _stopped = true;
             _cancelBranch();
-            if (callbacks.completed)
-            {
-                callbacks.completed(QStringLiteral("Tap copy branch queue limit exceeded"));
-            }
-            return AcceptResult::Accepted;
+            throw std::runtime_error("Tap copy branch queue limit exceeded");
         }
-        Chunk copy {QByteArray(input.bytes.constData(), input.bytes.size()), 0};
+        Chunk copy {QByteArray(input.constData(), input.size()), 0};
         _pendingBytes += copy.bytes.size();
         _queue.push_back(std::move(copy));
         _schedule();
     }
-
-    _accepting = true;
-    QPointer<Tap> guard(this);
-    if (callbacks.output)
-    {
-        input.bytes = QByteArray(input.bytes.constData(), input.bytes.size());
-        callbacks.output(std::move(input));
-    }
-    if (!guard)
-    {
-        return AcceptResult::Accepted;
-    }
-    _accepting = false;
-    if (!_stopped && callbacks.completed)
-    {
-        callbacks.completed({});
-    }
-    return AcceptResult::Accepted;
+    return input;
 }
 
 void Tap::cancel(std::function<void()> quiescent)
 {
     _stopped = true;
     _failure.clear();
-    setOutputHandler({});
-    setErrorHandler({});
     if (_quiescent)
     {
         if (quiescent)
@@ -261,7 +241,7 @@ void Tap::_cancelled()
     auto error     = std::move(_failure);
     if (!error.isEmpty())
     {
-        publishError(std::move(error));
+        ctx().fail(std::move(error));
     }
     for (auto& callback : callbacks)
     {

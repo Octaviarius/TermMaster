@@ -56,8 +56,10 @@ async def exercise(filename, index):
     context = Context(lambda output, data, request: published.append((outputs.index(output), data, request)),
                       child, lambda level, message: logs.append((level, message)),
                       {"maxBytes": 65536, "maxChunks": 1024})
+    context._bind_loop()
     instance = cls(context=context, directory=str(ROOT))
     await maybe(instance.start())
+    context._activate_threads()
 
     async def invoke(data, port=0):
         published.clear()

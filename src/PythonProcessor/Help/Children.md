@@ -58,7 +58,7 @@ class Codeflow(Processor):
     async def route(self, data, port):
         for item in await self.child.process(data, port=port, with_ports=True):
             target = self.rxout if item.port == 0 else self.txout
-            target.emit(item.data)
+            target(item.data)
 
     @handles(rx)
     async def receive(self, data):

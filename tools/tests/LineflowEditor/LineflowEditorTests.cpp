@@ -17,6 +17,7 @@
 #include <QDropEvent>
 #include <QElapsedTimer>
 #include <QFile>
+#include <QGroupBox>
 #include <QJsonDocument>
 #include <QLabel>
 #include <QLineEdit>
@@ -36,6 +37,7 @@
 #include <QtTest>
 #include <Termaster/Core/Gui/Settings/SettingsFormWidget.h>
 #include <Termaster/Core/Processing/NativeProcessors.h>
+#include <Termaster/Lineflow.h>
 #include <stdexcept>
 
 namespace
@@ -68,6 +70,35 @@ QVariantMap fixtureDefinitions()
         {"shared", definition("shared", "Shared framing",                             {operation("frame", "native.framer")})}
     };
 }
+class ChildPropertiesFixture final : public termaster::lineflow::Processor
+{
+public:
+    static void describe(termaster::lineflow::NodeType<ChildPropertiesFixture>& node)
+    {
+        node.id("fixture.children").name("Declared children");
+        node.input("incoming", &ChildPropertiesFixture::process).returns(&ChildPropertiesFixture::_output);
+        node.output("outgoing", &ChildPropertiesFixture::_output);
+        node.child("first", &ChildPropertiesFixture::_first, "native.hex-encoder")
+            .configuration({
+                { "separator",      ""},
+                {"letterCase", "upper"}
+        });
+        node.child("second", &ChildPropertiesFixture::_second, "native.hex-encoder")
+            .configuration({
+                { "separator",      ""},
+                {"letterCase", "upper"}
+        });
+    }
+
+private:
+    termaster::lineflow::Output _output;
+    termaster::lineflow::Node   _first;
+    termaster::lineflow::Node   _second;
+    QByteArray                  process(QByteArray data)
+    {
+        return data;
+    }
+};
 class CustomEditor final : public SettingsFieldEditor
 {
 public:
@@ -128,6 +159,74 @@ class LineflowEditorTests final : public QObject
 {
     Q_OBJECT
 private slots:
+    void declaredChildPropertyGroupsPersistIsolatedEdits()
+    {
+        ProcessorRegistry registry;
+        registerNativeProcessors(registry, "native");
+        termaster::lineflow::Registry sdk;
+        sdk.add<ChildPropertiesFixture>();
+        for (auto type : sdk.types())
+        {
+            registry.registerType("fixture.children", std::move(type));
+        }
+        SettingsWidgetRegistry widgets;
+        const QVariantMap      original {
+            {"root",
+             definition("root",
+             "Child properties", {operation("channel", "fixture.children"), operation("other", "native.bypass")})}
+        };
+        QVariantMap          persisted;
+        LineflowEditorDialog dialog(original,
+                                    registry,
+                                    widgets,
+                                    [&](const auto&, const auto& draft, const auto&, QString*) {
+                                        persisted = draft;
+                                        return true;
+                                    });
+        dialog.resize(1160, 800);
+        dialog.show();
+        auto* tree = dialog.findChild<LineflowCanvas*>("lineflowCanvas");
+        QVERIFY(tree);
+        tree->setCurrentIndex(dialog.model().index(0, 0));
+        auto* first  = dialog.findChild<SettingsFormWidget*>("nodeChildSettingsForm/children/first");
+        auto* second = dialog.findChild<SettingsFormWidget*>("nodeChildSettingsForm/children/second");
+        QVERIFY(first);
+        QVERIFY(second);
+        QVERIFY(qobject_cast<QGroupBox*>(first->parentWidget()));
+        QVERIFY(qobject_cast<QGroupBox*>(second->parentWidget()));
+        QCOMPARE(first->editor("separator")->value().toString(), QString(""));
+        QCOMPARE(second->editor("separator")->value().toString(), QString(""));
+        first->editor("letterCase")->setValue(QString("lower"));
+        QVERIFY(QMetaObject::invokeMethod(first->editor("letterCase"), "valueChanged", Qt::DirectConnection));
+        second->editor("separator")->setValue(QString(":"));
+        QVERIFY(QMetaObject::invokeMethod(second->editor("separator"), "valueChanged", Qt::DirectConnection));
+        QCOMPARE(second->editor("letterCase")->value().toString(), QString("upper"));
+        QCOMPARE(first->editor("separator")->value().toString(), QString(""));
+        const auto screenshot = qEnvironmentVariable("LINEFLOW_CHILD_SCREENSHOT");
+        if (!screenshot.isEmpty())
+        {
+            QCoreApplication::processEvents();
+            QVERIFY(dialog.grab().save(screenshot));
+        }
+        tree->setCurrentIndex(dialog.model().index(1, 0));
+        tree->setCurrentIndex(dialog.model().index(0, 0));
+        first  = dialog.findChild<SettingsFormWidget*>("nodeChildSettingsForm/children/first");
+        second = dialog.findChild<SettingsFormWidget*>("nodeChildSettingsForm/children/second");
+        QVERIFY(first && second);
+        QCOMPARE(first->editor("letterCase")->value().toString(), QString("lower"));
+        QCOMPARE(second->editor("separator")->value().toString(), QString(":"));
+        QString error;
+        QVERIFY2(dialog.applyDraft(&error), qPrintable(error));
+        QVERIFY(!persisted.isEmpty());
+        const auto
+            children = dialog.model().node("root", "channel").value("configuration").toMap().value("children").toMap();
+        QCOMPARE(children.value("first").toMap().value("letterCase").toString(), QString("lower"));
+        QVERIFY(!children.value("first").toMap().contains("separator"));
+        QCOMPARE(children.value("second").toMap().value("separator").toString(), QString(":"));
+        QVERIFY(!children.value("second").toMap().contains("letterCase"));
+        QCOMPARE(persisted, dialog.model().definitions());
+    }
+
     void modelCrudReorderNestedAndCycles()
     {
         ProcessorRegistry registry;

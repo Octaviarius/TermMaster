@@ -60,15 +60,17 @@ class Client:
         threading.Thread(target=stderr, daemon=True).start()
 
     def send(self, op, data=b"", **values):
-        header = json.dumps(dict(op=op, bytes=len(data), **values)).encode()
+        header = json.dumps(dict(op=op, protocol=2, bytes=len(data), **values)).encode()
         self.process.stdin.write(struct.pack(">I", len(header)) + header + data)
         self.process.stdin.flush()
 
-    def receive(self, timeout=5):
+    def receive(self, timeout=5, ack=True):
         item = self.frames.get(timeout=timeout)
         if isinstance(item, BaseException):
             raise item
-        assert item[0]["protocol"] == 1
+        assert item[0]["protocol"] == 2
+        if ack and item[0]["op"] == "output":
+            self.send("admitted", node=item[0]["node"], send=item[0]["send"], request=0)
         return item
 
     def close(self):
@@ -189,6 +191,22 @@ class ProtocolTests(unittest.TestCase):
             self.assertEqual(frame["op"], "output", frame)
             packets.append((frame["port"], payload))
 
+    def test_completion_and_pressure_wait_for_native_credit(self):
+        code = SIMPLE.replace("def process", "async def process").replace(
+            "return data", "await self.outgoing(data)\n        await self.outgoing(data)\n        return None")
+        self.create(code, limits={"maxBytes": 8, "maxChunks": 1})
+        self.client.send("packet", b"xx", node="a", request=2, port=0)
+        last = 0
+        for _ in range(2):
+            frame, data = self.client.receive(ack=False)
+            self.assertEqual((frame["op"], data), ("output", b"xx"))
+            self.assertGreater(frame["send"], last)
+            last = frame["send"]
+            with self.assertRaises(queue.Empty):
+                self.client.receive(timeout=0.1, ack=False)
+            self.client.send("admitted", node="a", send=last, request=0)
+        self.assertEqual(self.client.receive()[0]["op"], "done")
+
     def test_binary_empty_many_and_independent_instances(self):
         code = SIMPLE.replace("return data", "self.count = getattr(self, 'count', 0) + 1\n        return [b'', data, bytes([self.count])]")
         self.create(code)
@@ -241,10 +259,10 @@ class ProtocolTests(unittest.TestCase):
             self.assertEqual(self.packet(b"", node="2")[0], [(0, b"\2")])
 
     def test_mixed_output_and_quota_fail_atomically(self):
-        for i, body in enumerate(("self.outgoing.emit(data)\n        return data", "return [data, data, data]", "return 'bad'")):
+        for i, body in enumerate(("self.outgoing(data)\n        return data", "return [data, data, data]", "return 'bad'")):
             self.create(SIMPLE.replace("return data", body), node=str(i), limits={"maxBytes": 4, "maxChunks": 2})
             packets, frame = self.packet(b"xx", node=str(i))
-            self.assertEqual(packets, [])
+            self.assertEqual(packets, [(0, b"xx")] if i == 0 else [])
             self.assertTrue(frame["error"])
 
     def test_async_native_child_rpc(self):
@@ -314,7 +332,7 @@ class Codeflow(Processor):
         self.assertEqual(self.packet(b"x", port=1)[0], [(1, b"txx")])
 
     def test_async_cancel_stop_and_timer(self):
-        code = "import asyncio\n" + SIMPLE.replace("    incoming", "    async def start(self):\n        self.ctx.timer(0.01, lambda: self.outgoing.emit(b'timer'))\n    def stop(self):\n        self.ctx.log('stopped')\n    incoming").replace("def process", "async def process").replace("return data", "await asyncio.sleep(60)")
+        code = "import asyncio\n" + SIMPLE.replace("    incoming", "    async def start(self):\n        self.ctx.timer(0.01, lambda: self.outgoing(b'timer'))\n    def stop(self):\n        self.ctx.log('stopped')\n    incoming").replace("def process", "async def process").replace("return data", "await asyncio.sleep(60)")
         self.create(code)
         frame, data = self.client.receive()
         self.assertEqual((frame["op"], frame["request"], data), ("output", 0, b"timer"))
@@ -347,6 +365,63 @@ class Codeflow(Processor):
             self.client.receive(timeout=0.15)
         self.client.process.kill()
         self.client.process.wait(timeout=2)
+
+
+class PacketRunnerTests(unittest.TestCase):
+    def test_duplex_capacity_and_manual_clock(self):
+        from termaster import PacketRunner
+        code = """import asyncio
+from termaster import *
+class Codeflow(Processor):
+    rx = Input(flow='rx')
+    tx = Input(flow='tx')
+    rxout = Output(flow='rx')
+    txout = Output(flow='tx')
+    @handles(rx)
+    async def receive(self, data):
+        await self.rxout(data)
+        await asyncio.sleep(10)
+        await self.rxout(b'after')
+    @handles(tx, output=txout)
+    def transmit(self, data): return data
+"""
+        with tempfile.TemporaryDirectory() as directory:
+            path = Path(directory) / 'Node.py'
+            path.write_text(code, encoding='utf-8')
+            with PacketRunner(path, manual_clock=True, max_chunks=1) as runner:
+                runner.hold(0)
+                rx = runner.inject(b'rx', 0)
+                frame, data = runner.receive()
+                self.assertEqual((frame['request'], data), (rx, b'rx'))
+                tx = runner.inject(b'tx', 1)
+                # Shared instance capacity is one: releasing Rx permits Tx.
+                runner.release(0)
+                frame, data = runner.receive()
+                self.assertEqual((frame['request'], data), (tx, b'tx'))
+                frame, _ = runner.receive()
+                self.assertEqual((frame['op'], frame['request']), ('done', tx))
+                runner.advance(10)
+                observed = [runner.receive(), runner.receive(), runner.receive()]
+                self.assertEqual([frame['op'] for frame, _ in observed], ['advanced', 'output', 'done'])
+                self.assertEqual(observed[1][1], b'after')
+
+    def test_injected_child_callback_and_split_delimiter(self):
+        from termaster import PacketRunner, BoundedFrameBuffer
+        code = SIMPLE.replace('    incoming', "    child = Node('native.fixture', prefix='x')\n    incoming")
+        code = code.replace('def process', 'async def process').replace('return data', 'return await self.child.process(data)')
+        with tempfile.TemporaryDirectory() as directory:
+            path = Path(directory) / 'Node.py'
+            path.write_text(code, encoding='utf-8')
+            calls = []
+            def child(data, port, configuration):
+                calls.append((data, port, configuration))
+                return [(0, b''), (0, b'prefix' + data)]
+            with PacketRunner(path, children={'child': child}) as runner:
+                self.assertEqual(runner.packet(b'\0'), [(0, b''), (0, b'prefix\0')])
+            self.assertEqual(calls, [(b'\0', 0, {'prefix': 'x'})])
+        frames = BoundedFrameBuffer(delimiter=b'\r\n')
+        self.assertEqual(frames.feed(b'a\r'), [])
+        self.assertEqual(frames.feed(b'\nb\r\n'), [b'a\r\n', b'b\r\n'])
 
 
 if __name__ == "__main__":

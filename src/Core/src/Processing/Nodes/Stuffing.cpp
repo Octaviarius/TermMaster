@@ -80,3 +80,12 @@ content:
             "wrap",
             "unwrap"};
 }
+
+void Stuffing::addNodes(termaster::lineflow::Registry& registry)
+{
+    descriptor().addNodes(registry,
+                          "Framing",
+                          {"stuffing-wrap", "Stuffing Wrap"},
+                          {"stuffing-unwrap", "Stuffing Unwrap"},
+                          {"stuffing-codec", "Stuffing Codec"});
+}

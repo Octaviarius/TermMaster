@@ -118,6 +118,21 @@ bool fail(QString* error, const QString& message)
     return false;
 }
 
+class WithoutGil
+{
+public:
+    WithoutGil() : _state(PyEval_SaveThread())
+    {
+    }
+    ~WithoutGil()
+    {
+        PyEval_RestoreThread(_state);
+    }
+
+private:
+    PyThreadState* _state;
+};
+
 class Adapter final : public Processor
 {
 public:
@@ -132,6 +147,11 @@ public:
     {
         _timer.stop();
         Gil gil;
+        if (_wake)
+        {
+            *_wake = nullptr;
+        }
+        Py_XDECREF(_wakeRef);
         Py_DECREF(_engine);
         --_state->instances;
     }
@@ -151,11 +171,36 @@ public:
     {
         return _ports;
     }
-    void begin()
+    bool begin(QString* error)
     {
+        // A foreign Python producer only posts a wakeup. Access to the capsule
+        // and retirement of its adapter pointer are serialized by the GIL.
+        static PyMethodDef notify {"notify", &_notify, METH_NOARGS, nullptr};
+        Object             context(PyObject_GetAttrString(_engine, "context"));
+        if (!context)
+        {
+            return fail(error, pythonError());
+        }
+        auto   ref = std::make_unique<Adapter*>(this);
+        Object capsule(PyCapsule_New(ref.get(), "termaster.wake", [](PyObject* obj) {
+            delete static_cast<Adapter**>(PyCapsule_GetPointer(obj, "termaster.wake"));
+        }));
+        if (!capsule)
+        {
+            return fail(error, pythonError());
+        }
+        auto*  wake = ref.release();
+        Object callback(PyCFunction_New(&notify, capsule.get()));
+        if (!callback || PyObject_SetAttrString(context.get(), "_notify", callback.get()) < 0)
+        {
+            return fail(error, pythonError());
+        }
+        _wake    = wake;
+        _wakeRef = capsule.release();
         // Start only after the factory returns and the executor subscribes to
         // output/error channels. Synchronous start failures must be observable.
         _timer.start();
+        return true;
     }
 
     AcceptResult accept(Chunk input, Callbacks callbacks) override
@@ -216,6 +261,8 @@ public:
             return;
         }
         _stopping = true;
+        _sends.clear();
+        _sendBytes = 0;
         _pending.clear();
         _occupied.clear();
         setOutputHandler({});
@@ -231,6 +278,8 @@ public:
     }
 
 private:
+    Adapter**                          _wake    = nullptr;
+    PyObject*                          _wakeRef = nullptr;
     State*                             _state;
     PyObject*                          _engine;
     QVariantMap                        _configuration;
@@ -248,6 +297,146 @@ private:
     bool                               _quiescent = false;
     bool                               _pumping   = false;
 
+    struct Send
+    {
+        Chunk   chunk;
+        quint64 request     = 0;
+        bool    queued      = false;
+        bool    finalResult = false;
+    };
+    QMap<quint64, Send> _sends;
+    qsizetype           _sendBytes = 0;
+
+    void _ack(quint64 send, const QString& error)
+    {
+        Gil        gil;
+        const auto text = error.toUtf8();
+        Object     result(PyObject_CallMethod(_engine, "ack", "Ks", send, text.constData()));
+        if (!result)
+        {
+            _failure = pythonError();
+        }
+        QTimer::singleShot(0, this, [this] { _pump(); });
+    }
+    void _trySend(quint64 send)
+    {
+        if (_stopping || !_sends.contains(send))
+        {
+            return;
+        }
+        const auto pending  = _sends.value(send);
+        _sends[send].queued = false;
+        for (auto it = _sends.cbegin(); it != _sends.cend() && it.key() < send; ++it)
+        {
+            if (it->chunk.port == pending.chunk.port)
+            {
+                return;
+            }
+        }
+        QPointer<Adapter> guard(this);
+        auto              wake = [guard, send] {
+            if (!guard)
+            {
+                return;
+            }
+            QMetaObject::invokeMethod(
+                guard,
+                [guard, send] {
+                    if (!guard || guard->_stopping || !guard->_sends.contains(send) || guard->_sends[send].queued)
+                    {
+                        return;
+                    }
+                    guard->_sends[send].queued = true;
+                    QTimer::singleShot(0, guard, [guard, send] {
+                        if (guard)
+                        {
+                            guard->_trySend(send);
+                        }
+                    });
+                },
+                Qt::QueuedConnection);
+        };
+        Admission status = Admission::Closed;
+        if (!pending.request)
+        {
+            status = admitOutput(pending.chunk, std::move(wake));
+        }
+        else if (_pending.contains(pending.request))
+        {
+            const auto callbacks = _pending.value(pending.request);
+            if (callbacks.admit)
+            {
+                status = callbacks.admit(pending.chunk, std::move(wake));
+            }
+            else
+            {
+                if (callbacks.output)
+                {
+                    callbacks.output(pending.chunk);
+                }
+                status = Admission::Accepted;
+            }
+        }
+        if (!guard || _stopping || !_sends.contains(send))
+        {
+            return;
+        }
+        if (status == Admission::WouldBlock)
+        {
+            return;
+        }
+        _sendBytes -= pending.chunk.bytes.size();
+        _sends.remove(send);
+        const auto error = status == Admission::Accepted ? QString {} :
+                                                           QStringLiteral("Embedded output consumer closed");
+        _ack(send, error);
+        for (auto it = _sends.cbegin(); it != _sends.cend(); ++it)
+        {
+            if (it->chunk.port == pending.chunk.port)
+            {
+                const auto next = it.key();
+                QTimer::singleShot(0, this, [this, next] { _trySend(next); });
+                break;
+            }
+        }
+        if (pending.finalResult)
+        {
+            _complete(pending.request, error);
+        }
+    }
+
+    void _complete(quint64 request, const QString& error)
+    {
+        const auto callbacks = _pending.take(request);
+        _occupied.removeIf([request](auto it) { return it.value() == request; });
+        if (callbacks.completed)
+        {
+            callbacks.completed(error);
+        }
+    }
+
+    static PyObject* _notify(PyObject* capsule, PyObject*)
+    {
+        auto** ref = static_cast<Adapter**>(PyCapsule_GetPointer(capsule, "termaster.wake"));
+        if (!ref)
+        {
+            return nullptr;
+        }
+        if (auto* adapter = *ref)
+        {
+            QMetaObject::invokeMethod(
+                adapter,
+                [adapter] {
+                    if (!adapter->_stopping)
+                    {
+                        adapter->_pump();
+                    }
+                },
+                Qt::QueuedConnection);
+        }
+        Py_RETURN_NONE;
+    }
+
     void _pump()
     {
         if (_pumping || _quiescent)
@@ -260,7 +449,9 @@ private:
         if (!result)
         {
             _failure = pythonError();
-            _pumping = false;
+            _sends.clear();
+            _sendBytes = 0;
+            _pumping   = false;
             _timer.stop();
             const auto pending = std::move(_pending);
             _pending.clear();
@@ -271,6 +462,7 @@ private:
             {
                 if (callbacks.completed)
                 {
+                    WithoutGil released;
                     callbacks.completed(failure);
                 }
                 if (!guard)
@@ -280,6 +472,7 @@ private:
             }
             if (pending.isEmpty() && !_stopping)
             {
+                WithoutGil released;
                 publishError(failure);
             }
             return;
@@ -310,37 +503,32 @@ private:
                 const int  port = int(PyLong_AsLong(PyTuple_GetItem(event, 2)));
                 const auto data = PyTuple_GetItem(event, 3);
                 Chunk      output {QByteArray(PyBytes_AsString(data), qsizetype(PyBytes_Size(data))), port};
-                if (!request)
+                const auto send        = PyLong_AsUnsignedLongLong(PyTuple_GetItem(event, 4));
+                const bool finalResult = PyObject_IsTrue(PyTuple_GetItem(event, 5)) == 1;
+                if (port < 0 || port >= _ports || output.bytes.size() > _limits.maxBytes - _sendBytes
+                    || _sends.size() >= _limits.maxChunks || _sends.contains(send))
                 {
-                    publishOutput(std::move(output));
-                }
-                else if (_pending.contains(request))
-                {
-                    const auto callback = _pending.value(request).output;
-                    if (callback)
+                    const auto error = QStringLiteral("Embedded pending output quota or port invalid");
+                    _ack(send, error);
+                    if (finalResult)
                     {
-                        callback(std::move(output));
+                        WithoutGil released;
+                        _complete(request, error);
                     }
+                }
+                else
+                {
+                    _sendBytes += output.bytes.size();
+                    _sends.insert(send, {std::move(output), request, false, finalResult});
+                    WithoutGil released;
+                    _trySend(send);
                 }
             }
             else if (kind == "done")
             {
-                const auto callbacks = _pending.take(request);
-                for (auto it = _occupied.begin(); it != _occupied.end();)
-                {
-                    if (it.value() == request)
-                    {
-                        it = _occupied.erase(it);
-                    }
-                    else
-                    {
-                        ++it;
-                    }
-                }
-                if (callbacks.completed)
-                {
-                    callbacks.completed(text(PyTuple_GetItem(event, 2)));
-                }
+                const auto error = text(PyTuple_GetItem(event, 2));
+                WithoutGil released;
+                _complete(request, error);
             }
             if (!guard)
             {
@@ -355,6 +543,7 @@ private:
             const auto callbacks = std::move(_cancelled);
             for (const auto& callback : callbacks)
             {
+                WithoutGil released;
                 callback();
             }
             return;
@@ -369,6 +558,7 @@ private:
         }
         if (!failure.isEmpty() && !_stopping)
         {
+            WithoutGil released;
             publishError(failure);
         }
     }
@@ -519,7 +709,10 @@ std::unique_ptr<Processor> EmbeddedRuntime::create(const QVariantMap&       sour
     Object    description(PyObject_GetAttrString(engine.get(), "description"));
     const int ports  = int(PyList_Size(PyDict_GetItemString(description.get(), "inputs")));
     auto      result = std::make_unique<Adapter>(active, engine.release(), parameters, ports, limits);
-    result->begin();
+    if (!result->begin(error))
+    {
+        return {};
+    }
     return result;
 }
 

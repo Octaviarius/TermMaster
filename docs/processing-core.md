@@ -2,9 +2,14 @@
 
 `Processor` is the shared asynchronous byte processing contract. Native elementary
 processors, Lineflow and the delivered Codeflow provider implement this interface.
-Codeflow uses a diagram-owned external Python process; see
+Codeflow supports a diagram-owned Python process and experimental embedded execution. See
 [Python processors](python-and-codecs.md). The original core milestone introduced
 no interpreter or script execution; those capabilities belong to FLOW-6.
+
+The [Lineflow C++ node SDK](cpp-node-sdk.md) maps Python-style declarations
+onto this contract and supports asynchronous output admission. The
+[paired recipes](../examples/LineflowNodes/README.md) cover ordinary handlers,
+threads, coroutines and composition.
 
 The core is independent of terminal widgets and transports. Workspace definitions
 are reusable configuration, while each instantiated pipeline owns separate stream
@@ -111,7 +116,7 @@ types, not QObject pointers.
 ## Plugin lifetime
 
 The plugin SDK consists of header-only `Processor`, `ProcessorCatalog`, and the
-existing pure host interfaces. Hosted capability IID version 10 rejects older
+existing pure host interfaces. Hosted capability IID version 17.0 rejects older
 host layouts before any new SDK field or method can be used. Native plugins link Qt and the SDK, not another
 static Core. `PluginHost::registerProcessorType` uses a manager-assigned owner
 scope during plugin startup. Every type supplies a stable ID, title, version 1
