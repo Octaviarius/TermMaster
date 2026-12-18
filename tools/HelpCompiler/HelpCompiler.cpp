@@ -15,6 +15,7 @@
 #include <QXmlStreamWriter>
 #include <Termaster/Core/Gui/Help/HelpCodeFormatter.h>
 #include <Termaster/Core/Help/HelpSource.h>
+#include <Termaster/Core/Help/NodeReference.h>
 #include <Termaster/Core/Processing/NativeProcessors.h>
 #include <Termaster/Core/Processing/ProcessorRegistry.h>
 #include <Termaster/Core/SettingsSchema.h>
@@ -66,6 +67,7 @@ int main(int argc, char** argv)
             return 1;
         }
     }
+    QMap<QString, QJsonObject> nodes;
     if (parser.isSet("native"))
     {
         ProcessorRegistry registry;
@@ -74,7 +76,8 @@ int main(int argc, char** argv)
         for (const auto& type : registry.types())
         {
             HelpSource::Topic topic;
-            topic.id       = "processor." + type.id;
+            topic.id = "processor." + type.id;
+            nodes.insert(topic.id, NodeReference::describe(type));
             topic.title    = type.title;
             topic.parent   = "processing.nodes";
             topic.category = "Data processing";
@@ -203,6 +206,10 @@ int main(int argc, char** argv)
             {"category",     topic.category},
             {    "file", pageFile(topic.id)}
         };
+        if (nodes.contains(topic.id))
+        {
+            entry.insert("node", nodes.value(topic.id));
+        }
         entry.insert("codeBlocks", codeBlocks.value(topic.id));
         if (!topic.preview.isEmpty())
         {

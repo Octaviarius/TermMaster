@@ -1,4 +1,6 @@
+#include <QJsonArray>
 #include <QTest>
+#include <Termaster/Core/Help/NodeReference.h>
 #include <Termaster/Core/Processing/NativeProcessors.h>
 #include <Termaster/Core/Processing/ProcessorRegistry.h>
 #include <Termaster/Lineflow.h>
@@ -113,6 +115,14 @@ private slots:
         QVERIFY(paths.contains("children/first"));
         QVERIFY(paths.contains("children/second"));
         QVERIFY(paths.contains("children/frames"));
+        const auto  reference = NodeReference::describe(registry, *registry.type("test.children"));
+        QStringList groups;
+        for (const auto& entry : reference.value("fields").toArray())
+        {
+            groups.append(entry.toObject().value("group").toString().section('/', 0, 1).trimmed());
+        }
+        QVERIFY(groups.contains("children/first"));
+        QVERIFY(groups.contains("children/second"));
         const auto prepared = registry.prepare("test.children", {}, {}, &error);
         QVERIFY2(prepared, qPrintable(error));
         auto instance = prepared->instantiate(overrides, &error);

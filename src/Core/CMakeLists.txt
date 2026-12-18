@@ -13,6 +13,12 @@ set_property(TARGET Qt6::Svg PROPERTY IMPORTED_GLOBAL TRUE)
 qt_add_library(${PROJECT_NAME} STATIC
     inc/Termaster/Core/Help/HelpSource.h
     src/Help/HelpSource.cpp
+    inc/Termaster/Core/Help/NodeReference.h
+    src/Help/NodeReference.cpp
+    src/Gui/Help/NodeDiagram.h
+    src/Gui/Help/NodeDiagram.cpp
+    src/Gui/Help/NodeReferenceWidget.h
+    src/Gui/Help/NodeReferenceWidget.cpp
     inc/Termaster/Core/Gui/Help/HelpBrowser.h
     src/Gui/Help/HelpBrowser.cpp
     inc/Termaster/Core/Gui/Help/HelpCodeFormatter.h

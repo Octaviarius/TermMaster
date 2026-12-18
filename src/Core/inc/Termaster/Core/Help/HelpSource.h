@@ -1,6 +1,7 @@
 #pragma once
 
 #include <QByteArray>
+#include <QJsonObject>
 #include <QList>
 #include <QMap>
 #include <QObject>
@@ -26,6 +27,7 @@ public:
         QUrl        source;
         QString     category;
         QVariantMap preview;
+        QJsonObject node;
     };
 
     explicit HelpSource(QObject* parent = nullptr);
