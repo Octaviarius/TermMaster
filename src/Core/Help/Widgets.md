@@ -40,8 +40,10 @@ These bundled native application reference captures show real controls; they are
 
 ![Native shared file and directory path editors](Images/WidgetPaths.png)
 
-See [Plugin-owned editors](help:developer.widgets.plugins) for availability and domain-specific selectors.
-
 ## Validation and limits
 
 YAML parsing is bounded to 4 MiB, depth 64 and 100000 nodes. Aliases, duplicate keys, external references, reference cycles and non-finite numbers are rejected. Integer schema constants and values must be within ±9007199254740991. An editor hint changes presentation, not validation. The isolated help samples contain no device operations, persistence actions or arbitrary code execution.
+
+## Related topics
+
+- [Plugin-owned editors](help:developer.widgets.plugins) for availability and domain-specific selectors.

@@ -15,6 +15,8 @@ Always supply a typed default. The signature's None is not a nullable-property
 feature. All defaults are validated during Check, including inactive fields.
 Unknown runtime parameter keys are rejected.
 
+## Supported types
+
 | Type | Runtime value and validation |
 | --- | --- |
 | `bool` | Real boolean; integer 0/1 rejected |
@@ -28,6 +30,8 @@ Enum values must be nonempty and share one supported scalar type: string,
 integer, number or boolean. Numeric enum values obey exact-range bounds.
 `Property(dict)` and `Property(list)` are unsupported. Generic settings YAML/custom
 editors do not expand the Python Property type set or add recursive object forms.
+
+## Field metadata
 
 | Argument | Effect |
 | --- | --- |
@@ -66,6 +70,8 @@ template descriptor. Opening terminal properties does not run Check, import the
 module or execute Python. Only declared Property metadata is shown; ordinary
 private fields and recursive object members do not become form controls.
 
+## Native editor options
+
 See the [native widget catalog](help:developer.widgets) for supported types and
 options. Path defaults select [filePath](help:widget.filePath); `mode="save"`
 requests a save chooser, and `kind="directory"` selects
@@ -80,6 +86,8 @@ the current native form does not consume that key. Use a choices list plus
 The SDK step check is relative to minimum (or zero), while generated multipleOf
 is relative to zero. Choose aligned minima/steps so both validations agree. This
 does not configure the native spin-box increment.
+
+## Property showcase
 
 This complete showcase passes data when Enabled is true, otherwise suppresses it.
 It performs no file I/O. Its Studio controls use the actual generated descriptor.

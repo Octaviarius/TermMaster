@@ -1,17 +1,23 @@
 # First custom processor
 
-The complete, compiled example is in `examples/ProcessorPlugin/`. It registers
+The complete, compiled example is in `examples/ProcessorPlugin/`.
+
+## Understand the sample
+
+It registers
 `sample.prefix`, a one-input/one-output processor that prepends UTF-8 text to each
 owned byte packet. It preserves binary payloads, including NUL, and emits one
 packet for empty input. It performs no device or network I/O.
 
-## Matching C++ and Python examples
+## Choose a C++ or Python example
 
 `examples/LineflowNodes/` contains four paired recipes. Start with Prefix for
 ordinary returns, Producer for output from an owned thread, Ack for paired
 inputs with a timeout, and Child for calling the native HEX encoder. The Python
 child requires a published Separate process definition. Child settings appear
 under the local instance name in Properties.
+
+## Send packets and handle capacity
 
 Call the bound output directly. Inspect `result.status()` in C++ or
 `result.status` in Python before dropping or retrying a refused packet.
@@ -97,12 +103,15 @@ registry.add<PrefixProcessor>();
 _host->registerProcessorType(registry.types().first());
 ```
 
-Registration errors fail
-startup. Shutdown calls
+## Stop and unload the plugin
+
+Registration errors fail startup. Shutdown calls
 `_host->unregisterProcessorType("sample.prefix", error)` and returns false on
 refusal, retaining registration state for a retry. Prepared factories and live
 instances pin native code; release them before unload. The host also checks
 these leases before invoking shutdown.
+
+## Package contextual help
 
 `src/PrefixPlugin.json` embeds `"help":"help/ProcessorTutorial.qch"`. The versioned
 `Help/manifest.json` associates `example.prefix` with `Prefix.md`. The help
@@ -155,6 +164,8 @@ This sample exports no extra public classes, so its include directory is empty.
 On Unix-like platforms the library and its adjacent compiled `help` directory are under
 `lib`. The sample is deliberately outside the application's normal plugin root.
 
+## Build against an exported SDK
+
 To compile it independently against a previously configured SDK, use the same
 compiler, Qt, architecture and configuration as the application:
 
@@ -177,6 +188,8 @@ processor tutorial** in the plugin manager. In Lineflow, add **Examples / Prefix
 packet (example)** and edit **Prefix** in its generated settings form. Select the
 node and open contextual Help to see the [packaged example](help:example.prefix).
 Avoid changing the normal plugin directory just to run the automatic check.
+
+## Run the integration check
 
 `tests/ProcessorTutorialTests.cpp` loads the compiled library through the real
 `PluginManager`, first disabled and then enabled, using temporary settings and

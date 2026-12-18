@@ -43,4 +43,6 @@ properties:
 
 Only include fields whose factories the host has registered. The console environment schema also bounds property count, names and values in production. Application-owned editors are contextual settings pages, rather than portable processor Property examples. Use [yaml](help:widget.yaml) for general structured plugin configuration.
 
-See [Widget catalogue](help:developer.widgets).
+## Related topics
+
+- [Widget catalogue](help:developer.widgets)

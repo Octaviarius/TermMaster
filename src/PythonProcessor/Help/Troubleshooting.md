@@ -1,5 +1,9 @@
 # Errors and troubleshooting
 
+Identify the failing stage, inspect its diagnostics and correct the concrete cause.
+
+## Messages and corrective actions
+
 | Message / symptom | Cause and corrective action |
 | --- | --- |
 | Cannot start Python | Choose an existing accessible matching interpreter |
@@ -26,6 +30,8 @@
 | processor is stopping / packet invocation has completed | Stop late publication; use owned tasks and valid lifetimes |
 | ModuleNotFoundError | Correct interpreter installation/relative imports; ambient PYTHONPATH is not configuration |
 
+## Diagnose and recover
+
 First Check and inspect Properties/Ports, then Test one small HEX packet and read
 Diagnostics. Click traceback source locations. Separate import, startup and packet
 failures. Check does not establish that every runtime path works.
@@ -40,6 +46,11 @@ Stop/Restart controls processing; it does not prove device delivery or transport
 closure. Embedded blocking Python/native work has no enforced timeout. Use Process
 when forced deadlines are required and still make cleanup cooperative.
 
-See [execution](help:processing.codeflow.execution), [packet rules](help:processing.codeflow.packets)
-and the [widget catalog](help:developer.widgets). Examples use synthetic data;
-they do not send real-device commands or access an external network.
+Examples use synthetic data; they do not send real-device commands or access an
+external network.
+
+## Related topics
+
+- [Execution](help:processing.codeflow.execution)
+- [Packet rules](help:processing.codeflow.packets)
+- [Widget catalog](help:developer.widgets)

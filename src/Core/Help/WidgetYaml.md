@@ -1,16 +1,18 @@
 # Structured YAML (`yaml`)
 
-Supported schema types: `object`, `array`, and scalar/untyped values when explicit YAML syntax is desired.
-
 A plain-text YAML editor represents the entire object or array as one field. It parses the text into a typed value before schema validation. Nested properties are not recursively converted into form rows.
 
-## Consumed widget options
+**Schema type**  `object`, `array`, and scalar/untyped values when explicit YAML syntax is desired.
 
-None. All bound fields also accept `fullWidth: true`, consumed by the form to span the row and use the title as an accessible name. Other options do not configure this builtin.
+## Widget options
+
+| Option | Effect |
+| --- | --- |
+| `fullWidth` | Set to `true` to span the row and use the field title as the accessible name. |
 
 ## Descriptor example
 
-Save the full versioned envelope as a settings descriptor; `content` is the Draft 7 schema.
+Save the entire descriptor. The `content` section contains the Draft 7 schema.
 
 ```yaml
 version: 1
@@ -41,9 +43,7 @@ Python Property supports bool/int/float/str/Path/Enum only: dict and list declar
 
 Use Draft 7 items/properties/additionalProperties to validate the complete value. Object and array fields automatically use YAML when no explicit widget is selected.
 
-Edits are local drafts. Apply validates and saves through the settings owner; reset removes a local override and reveals the inherited/default value. A widget hint does not relax the schema type or constraints. Untouched invalid loaded values are preserved for diagnosis.
-
-See [Widget catalogue](help:developer.widgets) and [Plugin-owned editors](help:developer.widgets.plugins).
+**Apply** validates and saves the draft. **Reset** removes the local override and restores the inherited value or default. The schema still applies. Unchanged invalid values remain available for diagnosis.
 
 ## Array example
 
@@ -75,3 +75,8 @@ from termaster import Property
 # Inside a Processor subclass; this remains a string, not a dict/list.
 value = Property(str, default="false", widget="yaml")
 ```
+
+## Related topics
+
+- [Widget catalogue](help:developer.widgets)
+- [Plugin-owned editors](help:developer.widgets.plugins)

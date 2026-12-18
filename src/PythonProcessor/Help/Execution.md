@@ -4,6 +4,8 @@ Choose Execution in the right inspector. Mode persists with source as process
 (default) or explicit embedded. Check/Test use that mode without silent fallback.
 Editing a draft does not replace a running graph until ordinary Apply/restart.
 
+## Mode capabilities
+
 | Capability | Separate process | Embedded (experimental) |
 | --- | --- | --- |
 | Interpreter | Selected existing executable or venv | Configured base CPython installation only |
@@ -100,4 +102,6 @@ caller-supplied limits apply. Process startup, invocation and stop grace are cla
 to 20–30,000 ms. Queues, diagnostics and unsolicited output are bounded. These
 limits do not prevent an arbitrarily growing Python list: bound persistent buffers.
 
-See [lifecycle](help:processing.codeflow.lifecycle) before using Embedded for blocking work.
+## Related topics
+
+- [Lifecycle](help:processing.codeflow.lifecycle) — Review before using Embedded for blocking work

@@ -5,6 +5,8 @@ overridden SDK constructor. start() and stop() may be synchronous or async. Inpu
 admission waits for successful startup. Use instance fields rather than mutable
 class attributes to keep occurrences independent.
 
+## Owned work and packet context
+
 | API | Contract |
 | --- | --- |
 | `ctx.log(message, level="info")` | Diagnostics; string message truncated to 8,192 characters |
@@ -20,6 +22,8 @@ Retain the returned task when it needs earlier explicit cancellation. The host o
 Context construction and close(); normal processor code uses self.ctx and leaves
 context shutdown to the host.
 
+## Shutdown and cancellation
+
 Shutdown cancels pending startup/invocations, closes the context (cancelling and
 joining owned tasks), then calls stop(). Once stopping starts, task creation,
 child calls and emission fail. Use finally for cleanup; do not suppress cancellation
@@ -29,6 +33,8 @@ Process mode enforces deadlines through process cleanup for noncooperative code.
 Embedded cannot forcibly interrupt loops or native calls: await or terminate and
 ensure native work returns. asyncio.to_thread is not forced cancellation; executor
 work must really finish before shutdown acknowledges quiescence.
+
+## Logging example
 
 The process host redirects stdout to diagnostics; prefer ctx.log. Keep terminal
 payloads and secrets out of routine logs. This example uses synthetic counters.

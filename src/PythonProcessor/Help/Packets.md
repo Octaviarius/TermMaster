@@ -5,6 +5,8 @@ accept bytes only. Codeflow supports exactly 1×1 or paired 2×2 shapes.
 `@handles(input, *, output=None)` binds a sync or async method to a declared Input.
 It receives one owned byte packet, not decoded text or a complete stream message.
 
+## Results and admission
+
 | Handler result | Output |
 | --- | --- |
 | bytes, bytearray, memoryview | One copied byte packet |
@@ -24,9 +26,13 @@ and `SendStatus.Closed`. In an async handler, use `await self.output(data)`
 to wait for capacity. Each result can be awaited once. Discarding a refusal
 never schedules a retry. Admission does not confirm delivery to a device.
 
+## Packet context
+
 `self.ctx.currentpacket` is an immutable mapping of request, port and data during
 a handler. Owned background tasks have no active packet. Do not retain packet
 context assumptions beyond invocation completion.
+
+## Explicit output example
 
 This complete example suppresses the exact packet drop; otherwise it emits an
 empty packet followed by the unchanged bytes.
@@ -46,6 +52,8 @@ class Codeflow(Processor):
         await self.outgoing(data)
         return None
 ```
+
+## Returned packet example
 
 The complete return-based variant below always emits two packets:
 

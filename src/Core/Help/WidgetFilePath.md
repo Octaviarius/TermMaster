@@ -1,16 +1,24 @@
 # File path (`filePath`)
 
-Supported schema type: `string`.
+Enter a file path or use the chooser to select an existing file or a save destination. The selection updates the draft without opening, creating or writing the file.
 
-A raw path line edit and chooser select a file. Default mode opens an existing file; mode: save selects a save destination. Choosing a path changes only the draft. No file is opened, written or created by the settings editor.
+**Schema type**  `string`.
 
-## Consumed widget options
+## Widget options
 
-mode: "save" selects SaveFile; any other value uses OpenFile. title: chooser title. filter: Qt file filter string. baseDirectory: relative chooser starting-location base. placeholder: line-edit placeholder. suggestions: list of completion strings or {windows: [...], unix: [...]}. All bound fields also accept `fullWidth: true`, consumed by the form to span the row and use the title as an accessible name. Other options do not configure this builtin.
+| Option | Effect |
+| --- | --- |
+| `title` | Sets the chooser title. |
+| `filter` | Passes a Qt file filter to the chooser. |
+| `baseDirectory` | Sets the starting location for relative paths. |
+| `placeholder` | Shows a hint in the empty field. |
+| `suggestions` | Supplies completions as a list or a map with `windows` and `unix` lists. |
+| `mode` | Use `save` for a destination file. All other values select an existing file. |
+| `fullWidth` | Set to `true` to span the row and use the field title as the accessible name. |
 
 ## Descriptor example
 
-Save the full versioned envelope as a settings descriptor; `content` is the Draft 7 schema.
+Save the entire descriptor. The `content` section contains the Draft 7 schema.
 
 ```yaml
 version: 1
@@ -47,12 +55,15 @@ from termaster import Property
 value = Property(Path, default=Path("capture.bin"), widget="filePath", placeholder="Enter a path", baseDirectory=".", suggestions=[".", "output"])
 ```
 
-The declaration belongs inside a `Processor` subclass; imports and assignment alone are a declaration snippet, not an executable processor. Widget options are keyword arguments, not a `widget_options` dictionary.
+Declare the property inside a `Processor` subclass. Pass widget options as keyword arguments directly to `Property`.
 
 ## Behavior and limits
 
 Raw relative input is retained, without expansion or normalization. baseDirectory affects the chooser starting location, not persistence or Python Path resolution. Suggestions are case-insensitive completion hints, not installation or existence checks.
 
-Edits are local drafts. Apply validates and saves through the settings owner; reset removes a local override and reveals the inherited/default value. A widget hint does not relax the schema type or constraints. Untouched invalid loaded values are preserved for diagnosis.
+**Apply** validates and saves the draft. **Reset** removes the local override and restores the inherited value or default. The schema still applies. Unchanged invalid values remain available for diagnosis.
 
-See [Widget catalogue](help:developer.widgets) and [Plugin-owned editors](help:developer.widgets.plugins).
+## Related topics
+
+- [Widget catalogue](help:developer.widgets)
+- [Plugin-owned editors](help:developer.widgets.plugins)

@@ -1,16 +1,24 @@
 # Directory path (`directoryPath`)
 
-Supported schema type: `string`.
+Enter a directory path or select one in the chooser. Cancelling leaves the draft unchanged. The editor neither creates directories nor checks access for the processor.
 
-A raw path line edit and directory chooser select a directory. Acceptance changes the draft; cancellation retains it. The editor does not create directories or validate accessibility on behalf of the processor.
+**Schema type**  `string`.
 
-## Consumed widget options
+## Widget options
 
-title: chooser title. filter: passed to the shared path chooser. baseDirectory: relative chooser starting-location base. placeholder: line-edit placeholder. suggestions: completion list or {windows: [...], unix: [...]}. mode is read by the adapter but directoryPath always uses Directory mode. All bound fields also accept `fullWidth: true`, consumed by the form to span the row and use the title as an accessible name. Other options do not configure this builtin.
+| Option | Effect |
+| --- | --- |
+| `title` | Sets the chooser title. |
+| `filter` | Passes a Qt file filter to the chooser. |
+| `baseDirectory` | Sets the starting location for relative paths. |
+| `placeholder` | Shows a hint in the empty field. |
+| `suggestions` | Supplies completions as a list or a map with `windows` and `unix` lists. |
+| `mode` | Always selects a directory. |
+| `fullWidth` | Set to `true` to span the row and use the field title as the accessible name. |
 
 ## Descriptor example
 
-Save the full versioned envelope as a settings descriptor; `content` is the Draft 7 schema.
+Save the entire descriptor. The `content` section contains the Draft 7 schema.
 
 ```yaml
 version: 1
@@ -47,12 +55,15 @@ from termaster import Property
 value = Property(Path, default=Path("."), widget="directoryPath", placeholder="Enter a path", baseDirectory=".", suggestions=[".", "output"])
 ```
 
-The declaration belongs inside a `Processor` subclass; imports and assignment alone are a declaration snippet, not an executable processor. Widget options are keyword arguments, not a `widget_options` dictionary.
+Declare the property inside a `Processor` subclass. Pass widget options as keyword arguments directly to `Property`.
 
 ## Behavior and limits
 
 A Python Path Property defaults to filePath; use widget="directoryPath" or kind="directory". Paths resolve against the processor source directory during Python configuration preparation, independently of chooser baseDirectory.
 
-Edits are local drafts. Apply validates and saves through the settings owner; reset removes a local override and reveals the inherited/default value. A widget hint does not relax the schema type or constraints. Untouched invalid loaded values are preserved for diagnosis.
+**Apply** validates and saves the draft. **Reset** removes the local override and restores the inherited value or default. The schema still applies. Unchanged invalid values remain available for diagnosis.
 
-See [Widget catalogue](help:developer.widgets) and [Plugin-owned editors](help:developer.widgets.plugins).
+## Related topics
+
+- [Widget catalogue](help:developer.widgets)
+- [Plugin-owned editors](help:developer.widgets.plugins)

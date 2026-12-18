@@ -1,5 +1,7 @@
 # First 1×1 processor
 
+Create a reusable or inline processor, then check and test it before applying.
+
 1. Open **Tools / New Codeflow…** for a reusable workspace definition, or drag
    **Native / General / Python Code (1×1)** into Lineflow for an inline occurrence.
 2. For reusable source, select a source file and an existing Python executable.
@@ -30,5 +32,9 @@ class Codeflow(Processor):
         return self.prefix.encode("utf-8") + data
 ```
 
-See [packet semantics](help:processing.codeflow.packets) and
-[editor workflow](help:processing.codeflow.editor) before publishing external edits.
+Review these topics before publishing external edits.
+
+## Related topics
+
+- [Packet semantics](help:processing.codeflow.packets)
+- [Editor workflow](help:processing.codeflow.editor)

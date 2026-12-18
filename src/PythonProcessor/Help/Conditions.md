@@ -27,4 +27,6 @@ class Codeflow(Processor):
         return data
 ```
 
-See [Property metadata](help:processing.codeflow.properties) for editor selection.
+## Related topics
+
+- [Property metadata](help:processing.codeflow.properties) — Editor selection

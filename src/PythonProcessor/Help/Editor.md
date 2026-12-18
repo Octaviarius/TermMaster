@@ -1,5 +1,7 @@
 # Editor, testing and publication
 
+Edit, check and test Python source, then save or apply the intended revision.
+
 ![Source editor with shared path inputs](Images/SourceEditor-100.png)
 
 Source occupies the main pane; Properties, Ports and Execution occupy the right
@@ -7,6 +9,8 @@ inspector. Input/Output/Diagnostics use the lower splitter. Editing provides lin
 numbers, Python highlighting, indentation, bracket matching, Ctrl+/ comments,
 Ctrl+F find, Ctrl+H replace, zoom and clickable traceback locations. Language-server
 completion is not implemented.
+
+## Actions and testing
 
 | Action | Effect |
 | --- | --- |

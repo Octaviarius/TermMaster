@@ -1,5 +1,7 @@
 # Complete processing recipes
 
+Use bounded framing or explicit binary conversion to process packets without implicit text decoding.
+
 ## Bounded LF framing across packets
 
 This processor retains incomplete lines and emits LF-terminated byte packets.
@@ -61,5 +63,7 @@ class Codeflow(Processor):
         return (text.upper() if self.uppercase else text).encode("ascii")
 ```
 
-Reuse catalog behavior through the [Node encoder/pacer recipe](help:processing.codeflow.children).
-Keep lanes independent with [paired processing](help:processing.codeflow.paired).
+## Related topics
+
+- [Node encoder/pacer recipe](help:processing.codeflow.children) — Reuse catalog behavior
+- [Paired processing](help:processing.codeflow.paired) — Keep lanes independent
