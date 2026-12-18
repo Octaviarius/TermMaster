@@ -15,6 +15,7 @@ void registerNodes(lf::Registry& registry);
 class NodePlugin final : public QObject, public Plugin, public HostedPlugin
 {
     Q_OBJECT
+    Q_PROPERTY(QString termasterDocumentationRoot MEMBER _documentationRoot)
     Q_PLUGIN_METADATA(IID "org.octaviarius.Termaster.Plugin/1.0" FILE "NodePlugin.json")
     Q_INTERFACES(Plugin HostedPlugin)
 public:
@@ -42,7 +43,7 @@ public:
         _state = State::Starting;
         try
         {
-            lf::Registry registry;
+            lf::Registry registry({}, _documentationRoot);
             registerNodes(registry);
             auto types = registry.types();
             // Every descriptor has been finalized before any host publication.
@@ -105,5 +106,6 @@ private:
     PluginHost* _host  = nullptr;
     State       _state = State::Stopped;
     QStringList _types;
+    QString     _documentationRoot;
 };
 #include "NodePlugin.moc"

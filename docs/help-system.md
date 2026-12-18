@@ -319,7 +319,7 @@ Windows file path editor with both source tabs.
 
 ## HELP-9 Graphical node reference
 
-The compiler adds structured metadata to navigation entries for native nodes.
+The compiler links native navigation entries to per-topic JSON resources.
 The original HTML remains searchable in Qt Help and readable by external QCH
 viewers. HelpBrowser switches the article area to a native Widgets view when
 node metadata is present. A painted diagram uses descriptor port names and
@@ -335,3 +335,47 @@ the compiled full-text index. Composite properties use the bounded occurrence
 expansion. Inline F1 snapshots use checked metadata and the bounded generated
 page cache. Neither path constructs a processor or executes user source.
 Descriptions are shown when supplied by the descriptor.
+
+## Node documentation verification
+
+The [SDK contract](node-documentation.md) defines one article format.
+HelpCompiler places the node record beside the static HTML in the QCH.
+Only the relative resource name enters navigation. The live reader composes
+Markdown, the port diagram, field notes, YAML and related links. The
+[Base64 Codec capture](../src/Core/Help/Images/NodeDocumentation.png)
+shows the default placement and the selected Line length field.
+
+### Coverage
+
+- [Catalog fixture](../tools/tests/Processing/ProcessorCatalogBaseline.json)
+  covers 28 native entries and both inline Python templates. Comparison with
+  the pre-change catalog found only documentation metadata, schema hints and
+  the two template source changes. The [independent baseline](../tools/tests/Help/NodeBaseline.json)
+  checks port labels, paths, types and declared defaults for 120 native fields
+  against the actual QCH. Every native page has a summary, example and
+  descriptions for its configurable fields.
+- [Shared record](../tools/tests/Help/NodeGolden.json) checks C++ and Python
+  normalization. Additional fixtures cover missing bodies, stripped
+  docstrings, duplicate markers, code fences, unsafe paths, images, stale
+  keys, generated sections and captured text after removing its source.
+  Python validates layout during Check. Both runtime modes use the checked
+  documentation when comparing execution descriptors.
+- The packaged Python plugin ran in a temporary application fixture with
+  isolated data. CodeflowAppTests exercises publication, F1, separate process
+  and embedded execution, cancellation, provider unload and reload. The
+  Help tests open copied QCH packages, exercise local find, history and
+  package search, and enumerate the compiled native pages.
+- Windows Release passed all 92 configured CTest entries. Debug passed
+  HelpBrowserTests, CodeflowAppTests, LineflowPluginTests and LineflowSdkTests.
+  The external SDK consumer built in a temporary source tree. Editing only
+  Prefix.md refreshed the deployed article. All six Qt Test results passed.
+  The extracted C++ tutorial built and passed NodeTests. NativePacketVectors
+  passed in a separate exported-SDK build. PythonHelpExamplesTests executes
+  the guide examples and compares the embedded previews.
+- Native Windows captures were inspected at 100% in a wide light window
+  and 200% in a narrow dark window. Use `TERMASTER_HELP_CAPTURE` with the
+  `captureReferencePages` test and optionally set `TERMASTER_HELP_NARROW`
+  and `TERMASTER_HELP_DARK`. The desktop constrained the external window
+  height at 200%. These are sample visual checks. Packet suites use
+  synthetic input. Prose examples are not all executable test vectors.
+  No installed user application or workspace was replaced.

@@ -7,6 +7,21 @@
 
 void Tap::describe(termaster::lineflow::NodeType<Tap>& node, std::shared_ptr<::Processor> branch)
 {
+    node.description(QStringLiteral("Observe packets through a separate branch."))
+        .documentation(QStringLiteral(R"DOC(## Usage
+
+Send a copy through the configured 1x1 branch while retaining the main packet. Branch output is discarded.
+
+## Example
+
+Main input `41 00` remains `41 00` regardless of branch transformations.
+
+## Limitations and failures
+
+The branch must be 1x1. Branch errors stop processing; this is not durable recording.
+)DOC"))
+        .related({QStringLiteral("native.bypass")});
+
     node.id("native.tap")
         .name("Tap")
         .group("Control")

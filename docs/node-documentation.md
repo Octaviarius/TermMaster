@@ -1,9 +1,8 @@
 # Lineflow node documentation
 
-Status: proposed contract for the next C++ and Python SDK revision. The
-[roadmap](roadmap.md#node-documentation) tracks implementation. The current
-[graphical reference](help-system.md#help-9-graphical-node-reference) is the
-baseline. Examples below show the target API.
+The [roadmap](roadmap.md#node-documentation) tracks delivery. See
+[Help verification](help-system.md) for coverage and limitations of the
+[graphical reference](help-system.md#help-9-graphical-node-reference).
 
 ## Ownership
 
@@ -38,16 +37,17 @@ following declarations extend the [C++ SDK](cpp-node-sdk.md) and
 | Separate authored guide, by topic ID | `.help(topicId)` | `help_topic=topic_id` |
 | Related catalog IDs, in display order | `.related({"id"})` | `related=["id"]` |
 | Attribution and presentation | `.author()`, `.version()`, `.icon()`, `.group()` with values | `author=`, `version=`, `icon=`, `group=` |
+| Port hint | `node.input(...).description(text)` or `node.output(...).description(text)` | `Input(description=text)` or `Output(description=text)` |
 | Short property hint | `.description(text)` | `Property(..., description=text)` |
 | Longer property notes | `.documentation(markdown)` | `Property(..., documentation=markdown)` |
 
-Keep the existing C++ node `.help()` meaning. The current Python
-`@processor(help=...)`, Python `Property(help=...)` and C++ property
-`.help(...)` supply short text. Move their callers to `description` in the
-same SDK cutover. Never reinterpret that text as a topic ID. Update
-documentation, templates, fixtures, installed SDK and runtime together.
-Publish source upgrade instructions, with no compatibility aliases or
-automatic rewriting of third-party code or user workspaces.
+### Upgrade an existing node
+
+Keep C++ node `.help()` for a guide topic ID. Replace Python decorator and
+property `help=` with `description=` and C++ property `.help(text)` with
+`.description(text)`. Rebuild plugins with the exported SDK. Recheck Python
+sources and publish the checked revision. Existing user sources and workspace
+documents are never rewritten automatically.
 
 ### C++ example
 
@@ -74,6 +74,10 @@ static void describe(lf::NodeType<Prefix>& node)
 
 For a short article use `.documentation("Each packet gets its own prefix.")`
 instead of the file declaration.
+List `DOCUMENTATION Help/Prefix.md Help/Images/Prefix.png` in
+`termaster_add_nodes` when the article uses that image. Paths are relative
+to the plugin directory at registration and image links are relative to the
+article. The generated adapter receives the plugin root from the loader.
 No temporary processor, macro or generated class is required.
 
 ### Python example
@@ -182,6 +186,9 @@ Use one versioned, language-neutral documentation record. Normalize to
 `content`. The catalog owns the association with the node ID. Content holds
 the resolved Markdown body, field notes keyed by stable property key, ordered
 related IDs, optional guide ID and an asset index with package-local references.
+The keys are `body` (string), `fields` (string map), `related` (array of
+catalog IDs), `guide` (topic ID or empty string) and `assets` (relative
+image names mapped to Base64 strings). See the [shared record](../tools/tests/Help/NodeGolden.json).
 Keep asset bytes in the owning bounded package or snapshot. Never store file
 handles, plugin callbacks, live editor state or machine-specific paths.
 Reject dangling field keys and invalid identifiers. Deduplicate related IDs

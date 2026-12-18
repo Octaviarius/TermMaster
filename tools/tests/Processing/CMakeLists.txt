@@ -348,6 +348,9 @@ add_test(NAME TapProcessorTests COMMAND TapProcessorTests)
 
 if(TARGET PythonProcessorBackend)
     if(TERMASTER_PYTHON_EXECUTABLE)
+        add_test(NAME PythonDocumentationTests
+            COMMAND "${TERMASTER_PYTHON_EXECUTABLE}" -B "${CMAKE_SOURCE_DIR}/tools/tests/Python/DocumentationTests.py"
+        )
         add_test(NAME PythonSdkTests
             COMMAND "${TERMASTER_PYTHON_EXECUTABLE}" -B "${CMAKE_SOURCE_DIR}/tools/tests/Python/SdkTests.py"
         )

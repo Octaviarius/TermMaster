@@ -331,6 +331,96 @@ public:
     {
         node.id("native." + label.id).name(label.title).group(group).failStop();
         const bool direct = mode == Codec::Mode::Direct;
+        node.description(
+            QString("%1 conversion between %2 and %3.").arg(label.title, family._payloadName, family._wireName));
+        QString     payload;
+        QString     encoded;
+        QString     settings;
+        QString     limitations;
+        QStringList related;
+        if (label.id.startsWith("hex"))
+        {
+            payload  = "41 00";
+            encoded  = "34 31 20 30 30 (ASCII 41 00)";
+            settings = "Default settings";
+            limitations
+                = "The encoder inserts its literal separator between bytes. Only hexadecimal digits and optionally ASCII whitespace are accepted by the decoder; arbitrary separators are not decoded. With accumulate disabled, an odd digit count fails the packet; enabling it retains an unmatched digit across packets.";
+            related = {"native.hex-encoder", "native.hex-decoder", "native.hex-codec"};
+        }
+        else if (label.id.startsWith("base64"))
+        {
+            payload  = "41";
+            encoded  = "51 51 3D 3D (ASCII QQ==)";
+            settings = "Default standard alphabet and padding";
+            limitations
+                = "Supply a complete Base64 packet. Invalid alphabet characters, misplaced padding and nonzero unused bits fail decoding. requirePadding controls incomplete final groups, not streaming accumulation. Wrapped encoder lines use the configured line ending; decoder whitespace acceptance is independent.";
+            related = {"native.base64-encoder", "native.base64-decoder", "native.base64-codec"};
+        }
+        else if (label.id.startsWith("length"))
+        {
+            payload  = "41 42";
+            encoded  = "02 00 41 42";
+            settings = "Default fixed two-byte little-endian prefix, excluding field size with zero adjustment";
+            limitations
+                = "The length field describes one whole packet, not a byte-stream accumulator. Unwrap rejects a field inconsistent with the supplied packet. Fixed-width overflow, noncanonical or oversized ULEB128 and invalid length arithmetic fail processing. Both peers must agree on field inclusion and adjustment.";
+            related = {"native.length-wrap", "native.length-unwrap", "native.length-codec"};
+        }
+        else if (label.id.startsWith("checksum"))
+        {
+            payload  = "01 02";
+            encoded  = "01 02 03";
+            settings = "Set algorithm to sum8 and position to suffix (the default algorithm is crc16-modbus)";
+            limitations
+                = "Only payload bytes enter the checksum. Supply the entire payload and checksum in one packet. Unwrap rejects a missing or mismatched checksum. A checksum detects accidental corruption and provides no authentication. Custom CRC parameters and byte order must match the peer.";
+            related = {"native.checksum-wrap", "native.checksum-unwrap", "native.checksum-codec"};
+        }
+        else if (label.id.startsWith("stuffing"))
+        {
+            payload  = "41";
+            encoded  = "41 C0";
+            settings = "Default suffix boundary and byte replacement settings";
+            limitations
+                = "Reserved delimiter and escape bytes are replaced by configured byte pairs. Invalid escapes or missing required boundaries fail decoding. With framing disabled supply a complete packet; enabling framing buffers chunks until delimiters and cancellation discards an incomplete frame. This is fixed-pair stuffing, not every SLIP variant.";
+            related = {"native.stuffing-wrap", "native.stuffing-unwrap", "native.stuffing-codec"};
+        }
+        else
+        {
+            payload  = "41 00";
+            encoded  = "78 9C 73 64 00 00 00 84 00 42";
+            settings = "Default zlib wrapper and default compression level";
+            limitations
+                = "Each packet contains a complete independent DEFLATE stream. Wire bytes can vary with compressor versions or settings; the example is one valid zlib stream. Uncompress rejects truncation and trailing junk. Concatenated complete members require explicit acceptance. Expanded output is limited by maxOutputBytes and the host limit. Raw streams require explicit raw format selection.";
+            related = {"native.compress", "native.uncompress", "native.compression-codec"};
+        }
+        related.removeAll("native." + label.id);
+        QString usage;
+        QString example;
+        if (mode == Codec::Mode::Duplex)
+        {
+            usage = QString(
+                        "On Rx, convert %1 to %2. On Tx, convert %2 back to %1. Use matching settings at both ends.")
+                        .arg(family._wireName, family._payloadName);
+            example
+                = QString(
+                      "%1. Rx converts `%2` to `%3`. Tx converts `%3` to `%2`. All values are hexadecimal bytes unless explicitly marked ASCII.")
+                      .arg(settings, encoded, payload);
+        }
+        else
+        {
+            usage = QString("Convert each complete %1 packet to %2. Use matching settings at both ends.")
+                        .arg(direct ? family._payloadName : family._wireName,
+                             direct ? family._wireName : family._payloadName);
+            example
+                = QString(
+                      "%1. Input `%2` produces output `%3`. All values are hexadecimal bytes unless explicitly marked ASCII.")
+                      .arg(settings, direct ? payload : encoded, direct ? encoded : payload);
+        }
+        node.documentation(
+                QString(
+                    "## Usage\n\n%1\n\n## Example\n\n%2\n\n## Limitations and failures\n\n%3 Input and output remain bounded by runtime byte limits; a processing error stops this node instance.")
+                    .arg(usage, example, limitations))
+            .related(related);
+
         if (mode == Codec::Mode::Duplex)
         {
             node.description(QString("Decodes incoming %1 to %2 and encodes outgoing %2 to %1.")

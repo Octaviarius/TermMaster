@@ -1,6 +1,7 @@
 #include <QJsonArray>
 #include <QJsonDocument>
 #include <QRegularExpression>
+#include <Termaster/Core/Help/NodeDocumentation.h>
 #include <Termaster/Core/Help/NodeReference.h>
 #include <Termaster/Core/SettingsSchema.h>
 #include <algorithm>
@@ -33,13 +34,21 @@ QJsonObject NodeReference::describe(const ProcessorRegistry::Type& type)
         {"inputs", ports(type.inputCount, type.inputNames, "Input")},
         {"outputs", ports(type.outputCount, type.outputNames, "Output")}
     };
+    for (const auto& key : {"author", "version", "icon", "inputDescriptions", "outputDescriptions"})
+    {
+        if (type.editor.contains(key))
+        {
+            result.insert(key, QJsonValue::fromVariant(type.editor.value(key)));
+        }
+    }
     QJsonArray fields;
     try
     {
         if (!type.settingsSchema.isEmpty())
         {
             SettingsSchema schema(type.settingsSchema);
-            auto           groups = schema.groups();
+            auto           groups   = schema.groups();
+            const auto     defaults = schema.withDefaults(type.defaults);
             std::stable_sort(groups.begin(), groups.end(), [](const auto& a, const auto& b) {
                 return a.order < b.order;
             });
@@ -109,7 +118,11 @@ QJsonObject NodeReference::describe(const ProcessorRegistry::Type& type)
                 }
                 QVariant value = type.defaults.contains(field.key) ? type.defaults.value(field.key) :
                                                                      field.defaultValue;
-                QString  condition;
+                if (field.widget == "password" || field.definition.value("writeOnly").toBool())
+                {
+                    value = {};
+                }
+                QString condition;
                 if (!field.variants.isEmpty())
                 {
                     condition = schema.discriminator() + " = " + field.variants.join(" | ");
@@ -139,6 +152,8 @@ QJsonObject NodeReference::describe(const ProcessorRegistry::Type& type)
                     {        "path",                                      field.settingsPath},
                     {        "yaml", value.isValid() ? key + ": " + label(value) : QString()}
                 };
+                item.insert("active", schema.isActive(field.key, defaults));
+                item.insert("notes", field.definition.value("x-documentation").toString());
                 fields.append(item);
             }
         }
@@ -149,6 +164,7 @@ QJsonObject NodeReference::describe(const ProcessorRegistry::Type& type)
         fields = QJsonArray {};
     }
     result.insert("fields", fields);
+    NodeDocumentation::attach(result, QJsonObject::fromVariantMap(type.editor.value("documentation").toMap()));
     return result;
 }
 
@@ -183,14 +199,43 @@ QJsonObject NodeReference::describe(const ProcessorRegistry&       registry,
     QJsonArray fields;
     for (const auto& occurrence : *nodes)
     {
-        ProcessorRegistry::Type child;
+        auto child           = registry.type(occurrence.type).value_or(ProcessorRegistry::Type {});
         child.settingsSchema = occurrence.settingsSchema;
-        const auto entries   = describe(child).value("fields").toArray();
+        if (!occurrence.editor.isEmpty())
+        {
+            child.editor = occurrence.editor;
+        }
+        const auto reference = describe(child);
+        if (occurrence.path.isEmpty() && !occurrence.editor.isEmpty())
+        {
+            for (const auto& key : {"body", "description", "guide", "author", "version", "documentationError"})
+            {
+                if (reference.contains(key) && !reference.value(key).toString().isEmpty())
+                {
+                    result.insert(key, reference.value(key));
+                }
+            }
+            for (const auto& key : {"assets", "related"})
+            {
+                if (reference.contains(key))
+                {
+                    result.insert(key, reference.value(key));
+                }
+            }
+        }
+        const auto entries = reference.value("fields").toArray();
         for (const auto& entry : entries)
         {
             auto field = entry.toObject();
             if (!occurrence.path.isEmpty())
             {
+                if (!field.value("notes").toString().isEmpty() && !reference.value("assets").toObject().isEmpty())
+                {
+                    field.insert("assetOwner", occurrence.type);
+                    auto childAssets = result.value("childAssets").toObject();
+                    childAssets.insert(occurrence.type, reference.value("assets"));
+                    result.insert("childAssets", childAssets);
+                }
                 auto group = occurrence.path;
                 if (!field.value("group").toString().isEmpty())
                 {

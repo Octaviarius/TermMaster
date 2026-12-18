@@ -15,6 +15,7 @@
 #include <QXmlStreamWriter>
 #include <Termaster/Core/Gui/Help/HelpCodeFormatter.h>
 #include <Termaster/Core/Help/HelpSource.h>
+#include <Termaster/Core/Help/NodeDocumentation.h>
 #include <Termaster/Core/Help/NodeReference.h>
 #include <Termaster/Core/Processing/NativeProcessors.h>
 #include <Termaster/Core/Processing/ProcessorRegistry.h>
@@ -76,17 +77,24 @@ int main(int argc, char** argv)
         for (const auto& type : registry.types())
         {
             HelpSource::Topic topic;
-            topic.id = "processor." + type.id;
-            nodes.insert(topic.id, NodeReference::describe(type));
-            topic.title    = type.title;
-            topic.parent   = "processing.nodes";
-            topic.category = "Data processing";
-            topic.markdown = "# " + type.title + "\n\n`" + type.id + "`\n\n" + "Topology: "
-                           + QString::number(type.inputCount) + " inputs, " + QString::number(type.outputCount)
-                           + " outputs.\n\n" + "Input ports: " + type.inputNames.join(", ")
-                           + ".\n\nOutput ports: " + type.outputNames.join(", ") + ".\n\n"
-                           + "[Processing concepts](help:processing) · [Lineflow](help:processing.lineflow)\n\n"
-                           + HelpSource::schemaReference(type.settingsSchema);
+            topic.id        = "processor." + type.id;
+            const auto node = NodeReference::describe(type);
+            if (node.contains("documentationError"))
+            {
+                qCritical().noquote() << topic.id << node.value("documentationError").toString();
+                return 1;
+            }
+            nodes.insert(topic.id, node);
+            topic.title     = type.title;
+            topic.parent    = "processing.nodes";
+            topic.category  = "Data processing";
+            topic.markdown  = "# " + type.title + "\n\n`" + type.id + "`\n\n" + "Topology: "
+                            + QString::number(type.inputCount) + " inputs, " + QString::number(type.outputCount)
+                            + " outputs.\n\n" + "Input ports: " + type.inputNames.join(", ")
+                            + ".\n\nOutput ports: " + type.outputNames.join(", ") + ".\n\n"
+                            + "[Processing concepts](help:processing) · [Lineflow](help:processing.lineflow)\n\n"
+                            + HelpSource::schemaReference(type.settingsSchema);
+            topic.markdown += "\n\n" + NodeDocumentation::staticText(node);
             references.append(std::move(topic));
         }
         if (!source.replaceTopics("native", std::move(references), &error))
@@ -171,6 +179,31 @@ int main(int argc, char** argv)
                                          + (url.fragment().isEmpty() ? QString() : "#" + url.fragment().toHtmlEscaped())
                                          + "\""});
             }
+            else if (match.captured(1) == "src" && nodes.contains(topic.id))
+            {
+                const auto key  = QUrl::fromEncoded(match.captured(2).toUtf8()).path();
+                const auto data = QByteArray::fromBase64(
+                    nodes.value(topic.id).value("assets").toObject().value(key).toString().toLatin1());
+                const auto file = "assets/node-"
+                                + QString::fromLatin1(
+                                      QCryptographicHash::hash(data, QCryptographicHash::Sha256).toHex())
+                                + "." + QFileInfo(key).suffix();
+                if (data.isEmpty() || !QDir(output).mkpath("assets") || !writeFile(QDir(output).filePath(file), data))
+                {
+                    qCritical().noquote() << "Cannot export node image" << topic.id << key;
+                    return 1;
+                }
+                if (!files.contains(file))
+                {
+                    files.append(file);
+                }
+                replacements.append({match.captured(0), "src=\"" + file + "\""});
+            }
+            else if (nodes.contains(topic.id) && url.scheme() == "help" && !source.topic(url.path()))
+            {
+                qCritical().noquote() << "Unknown node link" << topic.id << url;
+                return 1;
+            }
             else if (assets.contains(url))
             {
                 replacements.append(
@@ -208,7 +241,15 @@ int main(int argc, char** argv)
         };
         if (nodes.contains(topic.id))
         {
-            entry.insert("node", nodes.value(topic.id));
+            const auto file  = pageFile(topic.id) + ".json";
+            const auto bytes = QJsonDocument(nodes.value(topic.id)).toJson(QJsonDocument::Compact);
+            if (bytes.size() > 16 * 1024 * 1024 || !writeFile(QDir(output).filePath(file), bytes))
+            {
+                qCritical().noquote() << "Cannot export node reference" << topic.id;
+                return 1;
+            }
+            files.append(file);
+            entry.insert("nodeFile", file);
         }
         entry.insert("codeBlocks", codeBlocks.value(topic.id));
         if (!topic.preview.isEmpty())

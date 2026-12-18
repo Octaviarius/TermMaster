@@ -18,6 +18,7 @@
 #include <QTcpSocket>
 #include <QTemporaryDir>
 #include <QTest>
+#include <QTextBrowser>
 #include <QTextEdit>
 #include <QThread>
 #include <QTimer>
@@ -142,6 +143,12 @@ private:
         QCOMPARE(definitions.size(), 1);
         const auto id = definitions.firstKey();
         QTRY_VERIFY(help->openTopic("processor." + id));
+        QString article;
+        for (auto* part : help->findChildren<QTextBrowser*>("helpNodeProse"))
+        {
+            article += part->toPlainText();
+        }
+        QVERIFY2(article.contains("Prepend UTF-8 text on Rx"), qPrintable(article));
         auto* parameters = help->findChild<QTreeWidget*>("helpNodeParameters");
         QVERIFY(parameters);
         QVERIFY(!parameters->findItems("Prefix", Qt::MatchExactly | Qt::MatchRecursive).isEmpty());

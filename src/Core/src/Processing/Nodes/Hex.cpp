@@ -16,11 +16,11 @@ Codec::Definition Hex::descriptor()
 {
     return {
         envelope({}),
-        R"(letterCase: {type: string, title: Letter case, enum: [upper, lower], x-widget-options: {variantTitles: {upper: Uppercase, lower: Lowercase}}, default: upper}
-separator: {type: string, title: Byte separator, maxLength: 16, default: ' ', description: 'Literal UTF-8 separator, at most 16 characters.'}
+        R"(letterCase: {type: string, title: Letter case, description: 'Choose uppercase or lowercase hexadecimal digits.', enum: [upper, lower], x-widget-options: {variantTitles: {upper: Uppercase, lower: Lowercase}}, default: upper}
+separator: {x-documentation: 'Decoder whitespace skipping does not make arbitrary separators valid hexadecimal input.', type: string, title: Byte separator, maxLength: 16, default: ' ', description: 'Literal UTF-8 separator, at most 16 characters.'}
 )",
-        R"(ignoreWhitespace: {type: boolean, title: Ignore ASCII whitespace, default: true}
-accumulate: {type: boolean, title: Accumulate incomplete HEX byte, default: false}
+        R"(ignoreWhitespace: {type: boolean, title: Ignore ASCII whitespace, description: 'Skip ASCII whitespace before parsing hexadecimal digits.', default: true}
+accumulate: {x-documentation: 'When enabled, decoder state spans packets and an odd final digit can delay output. Disabled mode rejects incomplete bytes.', type: boolean, title: Accumulate incomplete HEX byte, description: 'Retain a final unmatched digit until the next incoming packet.', default: false}
 )",
         HexEncoder::create,
         HexDecoder::create,

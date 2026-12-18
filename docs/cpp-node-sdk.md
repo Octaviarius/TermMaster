@@ -1,7 +1,7 @@
 # Lineflow C++ node SDK
 
-See the proposed [node documentation contract](node-documentation.md) for
-the next revision of node and property descriptions in both SDKs.
+See the [node documentation contract](node-documentation.md) for
+node articles, field notes, packaging and source upgrade instructions.
 
 Start with the [runnable C++ and Python recipes](../examples/LineflowNodes/README.md).
 The [roadmap](roadmap.md#lineflow-c-node-sdk) tracks delivery.
@@ -26,7 +26,7 @@ such as `rx` and `tx` carry no routing semantics.
 | Python | C++20 | Meaning |
 | --- | --- | --- |
 | `class Prefix(Processor)` | `class Prefix final : public lf::Processor` | One instance per placement |
-| `@processor(title=..., group=..., help=...)` | `node.id(...).name(...).group(...).description(...)` | Class metadata |
+| `@processor(title=..., group=..., description=...)` | `node.id(...).name(...).group(...).description(...)` | Class metadata |
 | `incoming = Input()` and `@handles(incoming)` | `node.input("incoming", &Self::process)` | Input and its handler |
 | `outgoing = Output()` | `node.output("outgoing", &Self::outgoing)` | Named output bound to an `lf::Output` member |
 | `@handles(incoming, output=outgoing)` | `node.input("incoming", &Self::process).returns(&Self::outgoing)` | Destination for returned packets |
@@ -53,7 +53,7 @@ and survive C++ member renames. Callable ports require no Qt keyword changes.
 ```python
 from termaster import Processor, Input, Output, Property, handles, processor
 
-@processor(title="Add prefix", group="Text", help="Prepend text to each packet")
+@processor(title="Add prefix", group="Text", description="Prepend text to each packet")
 class Prefix(Processor):
     incoming = Input()
     outgoing = Output()
@@ -189,7 +189,7 @@ configuration before constructing a live node. No file I/O in descriptors.
 | `Enum` | `enum class` with an explicit value table | Stable serialized choices independent of translated labels |
 | `default`, `read_only`, `max_length` | `.defaultValue(...)`, `.readOnly(...)`, `.maxLength(...)` | Validated defaults and editor restrictions |
 | `minimum`, `maximum`, `step`, `choices` | `.range(min, max)`, `.step(...)`, `.choices(...)` | Validation and editor hints |
-| `title`, `group`, `help`, `order`, `widget` | Chain the same methods | Group and order fields within the form |
+| `title`, `group`, `description`, `order`, `widget` | Chain the same methods | Group and order fields within the form |
 | `when=mode.is_("fixed")` | `.when(&Self::mode, "fixed")` | Equality against one unconditional finite selector |
 
 Infer the property type from `node.property(id, &Self::member)`. Ordinary

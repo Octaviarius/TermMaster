@@ -24,6 +24,21 @@ content:
 
 void Gate::describe(lf::NodeType<Gate>& node)
 {
+    node.description(QStringLiteral("Enable or discard packet traffic."))
+        .documentation(QStringLiteral(R"DOC(## Usage
+
+Enable the gate to forward input to output; disable it to discard packets.
+
+## Example
+
+With enabled true, `41 00` produces `41 00`; with false it produces no packet.
+
+## Limitations and failures
+
+Discarded packets cannot be recovered. The enabled setting must be boolean.
+)DOC"))
+        .related({QStringLiteral("native.bypass")});
+
     node.id("native.gate").name("Gate").group("Control");
     node.input("input", &Gate::_process).title("Data").returns(&Gate::_output);
     node.output("output", &Gate::_output).title("Data");

@@ -133,7 +133,7 @@ endfunction()
 # A node package supplies registerNodes; the adapter owns Qt plugin lifecycle glue.
 function(termaster_add_nodes target)
     cmake_parse_arguments(PARSE_ARGV 1 ARG "" "ID;TITLE;VERSION;OUTPUT_ROOT"
-        "SOURCES;DEPENDENCIES"
+        "SOURCES;DEPENDENCIES;DOCUMENTATION"
     )
     if(ARG_UNPARSED_ARGUMENTS OR ARG_KEYWORDS_MISSING_VALUES)
         message(FATAL_ERROR "Invalid arguments to termaster_add_nodes(${target})")
@@ -183,4 +183,23 @@ function(termaster_add_nodes target)
     )
 
     target_include_directories(${target} PRIVATE "${adapter_dir}")
+    foreach(document IN LISTS ARG_DOCUMENTATION)
+        if(IS_ABSOLUTE "${document}" OR document MATCHES "(^|/)\\.\\.(/|$)")
+            message(FATAL_ERROR "Documentation must be package-relative: ${document}")
+        endif()
+        file(REAL_PATH "${document}" document_absolute BASE_DIRECTORY "${CMAKE_CURRENT_SOURCE_DIR}")
+        file(REAL_PATH "${CMAKE_CURRENT_SOURCE_DIR}" documentation_root)
+        cmake_path(IS_PREFIX documentation_root "${document_absolute}" NORMALIZE contained)
+        if(NOT contained OR NOT EXISTS "${document_absolute}")
+            message(FATAL_ERROR "Documentation is missing or escapes package root: ${document}")
+        endif()
+        get_filename_component(document_directory "${document}" DIRECTORY)
+        add_custom_command(TARGET ${target} POST_BUILD
+            COMMAND "${CMAKE_COMMAND}" -E make_directory "$<TARGET_FILE_DIR:${target}>/${document_directory}"
+            COMMAND "${CMAKE_COMMAND}" -E copy_if_different
+                "${document_absolute}" "$<TARGET_FILE_DIR:${target}>/${document}"
+            VERBATIM
+        )
+        set_property(TARGET ${target} APPEND PROPERTY LINK_DEPENDS "${document_absolute}")
+    endforeach()
 endfunction()

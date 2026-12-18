@@ -39,12 +39,20 @@ public:
             .name("Add prefix")
             .description("Prepend text to each packet")
             .group("Text")
-            .icon("text-prefix");
+            .icon("text-prefix")
+            .documentationFile("Help/Prefix.md")
+            .related({"native.hex-encoder"});
 
         node.input("incoming", &Self::process).returns(&Self::_outgoing);
         node.output("outgoing", &Self::_outgoing);
 
-        node.property("prefix", &Self::_prefix).title("Prefix").group("Format").defaultValue("RX: ").maxLength(256);
+        node.property("prefix", &Self::_prefix)
+            .title("Prefix")
+            .group("Format")
+            .defaultValue("RX: ")
+            .maxLength(256)
+            .description("Text inserted before the payload.")
+            .documentation("Use an empty string to pass the payload unchanged.");
     }
 
 private:
@@ -63,7 +71,12 @@ class Producer final : public lf::Processor
 public:
     static void describe(lf::NodeType<Producer>& node)
     {
-        node.id("example.producer").name("One tick").group("Examples");
+        node.id("example.producer")
+            .name("One tick")
+            .group("Examples")
+            .description("Emit one tick packet from an owned worker thread.")
+            .documentation(
+                "## Usage\n\nStart to emit one packet. Incoming packets are ignored.\n\n## Example\n\nStartup emits `74 69 63 6B` (tick).\n\n## Limits\n\nNo retries. Output backpressure raises an error; cancellation stops the worker.");
         node.input("incoming", &Producer::process);
         node.output("outgoing", &Producer::_output);
     }
@@ -95,7 +108,12 @@ class AckChannel final : public lf::Processor
 public:
     static void describe(lf::NodeType<AckChannel>& node)
     {
-        node.id("example.ack").name("Request and ACK").group("Protocol");
+        node.id("example.ack")
+            .name("Request and ACK")
+            .group("Protocol")
+            .description("Send framed requests and wait for matching acknowledgments.")
+            .documentation(
+                "## Usage\n\nPlace a complete-frame parser upstream. TX prefixes requests; RX consumes ACK frames.\n\n## Example\n\nTX `41 00` sends `52 45 51 3A 41 00`; RX `41 43 4B 3A 41 00` completes it.\n\n## Limits\n\nTwo-second timeout; no retransmission. All ACK-prefixed frames are consumed, including mismatches.");
         node.input("from_device", &AckChannel::receive)
             .title("Device")
             .flow(lf::Flow::Rx)
@@ -139,7 +157,13 @@ class ChildEncoder final : public lf::Processor
 public:
     static void describe(lf::NodeType<ChildEncoder>& node)
     {
-        node.id("example.child").name("HEX through a child").group("Examples");
+        node.id("example.child")
+            .name("HEX through a child")
+            .group("Examples")
+            .description("Encode each packet using a declared hexadecimal child.")
+            .related({"native.hex-encoder"})
+            .documentation(
+                "## Usage\n\nThe owned child encodes packets as uppercase hexadecimal without separators.\n\n## Example\n\nInput `41 00` produces ASCII `4100` (`34 31 30 30`).\n\n## Limits\n\nRequires the native.hex-encoder provider. Encoded output uses twice the input bytes and must fit runtime limits.");
         node.input("incoming", &ChildEncoder::process).returns(&ChildEncoder::_output);
         node.output("outgoing", &ChildEncoder::_output);
         node.child("encoder", &ChildEncoder::_encoder, "native.hex-encoder")
@@ -172,7 +196,12 @@ class Heartbeat final : public lf::Processor
 public:
     static void describe(lf::NodeType<Heartbeat>& node)
     {
-        node.id("example.heartbeat").name("Heartbeat").group("Tests");
+        node.id("example.heartbeat")
+            .name("Heartbeat")
+            .group("Tests")
+            .description("Exercise cancellation of an asynchronous timer callback.")
+            .documentation(
+                "## Usage\n\nStart the synthetic timer fixture; incoming packets are ignored.\n\n## Example\n\nFirst callback emits `68 65 61 72 74 62 65 61 74` (heartbeat).\n\n## Limits\n\nTest-only. Later callbacks sleep for thirty seconds; cancellation must drain suspended work.");
         node.input("incoming", &Heartbeat::process);
         node.output("outgoing", &Heartbeat::_outgoing);
     }

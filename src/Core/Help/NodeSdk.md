@@ -67,12 +67,15 @@ public:
         node.id("example.prefix")
             .name("Add prefix")
             .description("Prepend text to each packet")
+            .documentation("## Usage\n\nLabel packets before forwarding.\n\n## Example\n\nWith RX: and a space, 41 becomes 52 58 3A 20 41.")
             .group("Text")
             .icon("text-prefix");
         node.input("incoming", &Prefix::process).returns(&Prefix::_outgoing);
         node.output("outgoing", &Prefix::_outgoing);
         node.property("prefix", &Prefix::_prefix)
-            .title("Prefix").group("Format").defaultValue("RX: ").maxLength(256);
+            .title("Prefix").group("Format").defaultValue("RX: ").maxLength(256)
+            .description("UTF-8 text inserted before the payload.")
+            .documentation("An empty prefix preserves every byte.");
     }
 
 private:
@@ -100,6 +103,19 @@ The handler receives a whole owned byte packet. Empty input is still one packet;
 NUL and invalid UTF-8 bytes in the payload remain bytes. Only the configured text
 prefix crosses the UTF-8 encoding boundary. A transport read is not necessarily a
 message: place an explicit Framer upstream when messages span reads.
+
+## Write the F1 article
+
+Use `.description()` for a short hint and `.documentation()` for Markdown on
+the node or an individual property. Replace old property `.help(text)` calls
+with `.description(text)`. Node `.help(topicId)` still links to a guide.
+Use `.related({"native.hex-encoder"})` for other catalog entries.
+
+For a separate article, replace the node body with
+`.documentationFile("Help/Prefix.md")`. Add `DOCUMENTATION Help/Prefix.md`
+to `termaster_add_nodes` alongside `SOURCES`. List any local PNG or JPEG files
+there too. Keep image paths relative to the article. Rebuild and deploy the
+plugin directory together. Open the operation with **F1** to verify it.
 
 ## Add settings
 

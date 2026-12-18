@@ -14,6 +14,7 @@ content:
     algorithm:
       type: string
       title: Algorithm
+      description: Choose the checksum algorithm applied to payload bytes.
       default: crc16-modbus
       x-group: checksum
       x-order: 0
@@ -113,6 +114,7 @@ content:
         width:
           type: integer
           title: CRC width (bits)
+          description: Number of bits in the custom CRC register and checksum result.
           enum: [8, 16, 32]
           default: 16
           x-group: custom
@@ -140,12 +142,14 @@ content:
         refin:
           type: boolean
           title: Reflect input
+          description: Reflect each payload byte before updating the CRC register.
           default: true
           x-group: custom
           x-order: 3
         refout:
           type: boolean
           title: Reflect output
+          description: Reflect the final CRC register before applying the final XOR.
           default: true
           x-group: custom
           x-order: 4

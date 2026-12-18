@@ -23,7 +23,7 @@ The preview shows the native form; it does not run the handler.
 from termaster import Processor, Property, Input, Output, handles
 
 class Codeflow(Processor):
-    prefix = Property(str, default="", title="Prefix", help="UTF-8 prefix for each packet")
+    prefix = Property(str, default="", title="Prefix", description="UTF-8 prefix for each packet")
     incoming = Input(bytes, title="Data")
     outgoing = Output(bytes, title="Data")
 

@@ -200,6 +200,7 @@ content:
     - {id: timing, title: Timing, order: 0}
   properties:
     byteDelayMs:
+      x-documentation: A positive delay changes packet boundaries by emitting single-byte packets. Downstream packet-based codecs must account for this.
       type: integer
       minimum: 0
       maximum: 60000
@@ -215,6 +216,7 @@ content:
       maximum: 60000
       default: 0
       title: Delay after line ending (ms)
+      description: Pause after each configured line-ending byte pattern.
       x-widget: integer
       x-group: timing
       x-order: 1
@@ -228,6 +230,7 @@ content:
       x-group: timing
       x-order: 2
     bytesPerSecond:
+      x-documentation: Zero disables throughput control. Positive rates work with burstBytes and can split an incoming packet.
       type: integer
       minimum: 0
       maximum: 1000000000
@@ -238,6 +241,7 @@ content:
       x-group: timing
       x-order: 3
     burstBytes:
+      x-documentation: Controls chunk size under rate limiting rather than physical device buffering. Runtime byte limits may reduce the effective burst.
       type: integer
       minimum: 1
       maximum: 65536
@@ -252,6 +256,21 @@ content:
 
 void Pacer::describe(termaster::lineflow::NodeType<Pacer>& node)
 {
+    node.description(QStringLiteral("Schedule outgoing byte traffic."))
+        .documentation(QStringLiteral(R"DOC(## Usage
+
+Configure delays and throughput limits before forwarding input to output.
+
+## Example
+
+With all delay and rate controls disabled, input `41 42` is forwarded without a configured wait.
+
+## Limitations and failures
+
+Timers are approximate; pacing is not evidence of physical device delivery. Queued work is bounded.
+)DOC"))
+        .related({QStringLiteral("native.timestamp")});
+
     node.id("native.pacer").name("Pacer").group("Timing");
     node.input("input", &Pacer::_process).title("Data");
     node.output("output", &Pacer::_output).title("Data");

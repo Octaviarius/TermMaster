@@ -115,6 +115,7 @@ def load(source):
         if len(classes) != 1:
             raise ValueError("source must define one concrete Processor or specify className")
         cls = classes[0]
+    cls._documentation_root = (str(Path(source["file"]).resolve().parent) if source.get("file") else None)
     return cls
 
 
@@ -157,8 +158,8 @@ class Host:
         if node_id in self.nodes:
             raise ValueError("node already exists")
         cls = load(header["source"])
-        description = describe(cls)
         expected = header.get("expected")
+        description = describe(cls, checked_documentation=expected.get("documentation") if isinstance(expected, dict) else None)
         if expected is not None:
             if not isinstance(expected, dict) or any(description.get(key) != value for key, value in expected.items()):
                 raise ValueError("Codeflow descriptor changed since approval; check and republish the source")

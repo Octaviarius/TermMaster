@@ -16,7 +16,22 @@ public:
     static void describe(termaster::lineflow::NodeType<Example>& node)
     {
         using termaster::lineflow::Flow;
-        node.id("examples." + vectorNames()[Kind].toLower()).name(vectorNames()[Kind]).group("Packet examples");
+        const QStringList articles {
+            "## Usage\n\nPreserve each input packet unchanged.\n\n## Example and limits\n\nInput `00 FF` produces `00 FF`. Empty packets are retained; no decoding occurs.",
+            "## Usage\n\nUppercase ASCII letters in each byte packet.\n\n## Example and limits\n\nInput `61 5A 00` produces `41 5A 00`. Non-ASCII bytes remain unchanged.",
+            "## Usage\n\nReplace every literal byte pair `ab` with `XY`.\n\n## Example and limits\n\nInput `61 62 00` produces `58 59 00`. Matches do not span packets.",
+            "## Usage\n\nDrop packets beginning with the byte `#`.\n\n## Example and limits\n\nInput `23 61` produces no output; input `00 61` is preserved. Empty packets pass through.",
+            "## Usage\n\nAccumulate bytes until a newline and emit each complete line including its delimiter.\n\n## Example and limits\n\nInput `61` then `0A` produces `61 0A`. Incomplete trailing data is discarded on stop; the frame buffer is bounded.",
+            "## Usage\n\nDecode frames prefixed by one unsigned length byte.\n\n## Example and limits\n\nInput `02 61 00` produces payload `61 00`. Split frames are buffered and incomplete trailing frames are discarded on stop.",
+            "## Usage\n\nAppend an eight-bit sum, or validate and strip it in check mode.\n\n## Example and limits\n\nDefault input `01 02` produces `01 02 03`. Check mode rejects empty input and mismatched sums.",
+            "## Usage\n\nPrepend a configurable UTF-8 prefix to each packet.\n\n## Example and limits\n\nDefault input `00 FF` produces `50 3A 00 FF`. Prefix length is limited to 256 Unicode characters.",
+            "## Usage\n\nUppercase ASCII bytes on Rx and lowercase ASCII bytes on Tx.\n\n## Example and limits\n\nRx input `61 5A` produces `41 5A`; Tx produces `61 7A`. Non-ASCII bytes are preserved.",
+            "## Usage\n\nReject packets beginning with `!` and report a synthetic error.\n\n## Example and limits\n\nInput `21` logs an error and fails the invocation. Input `00 FF` is preserved; no raw payload is logged."};
+        node.id("examples." + vectorNames()[Kind].toLower())
+            .name(vectorNames()[Kind])
+            .group("Packet examples")
+            .description(articles[Kind].section('\n', 2, 2))
+            .documentation(articles[Kind]);
         node.input("incoming", &Example::_receive).title("Input1").flow(Flow::Rx).returns(&Example::_output);
         node.output("outgoing", &Example::_output).title("Output1").flow(Flow::Rx);
         if constexpr (Kind == 8)
@@ -26,11 +41,16 @@ public:
         }
         if constexpr (Kind == 7)
         {
-            node.property("prefix", &Example::_prefix).defaultValue("P:").maxLength(256);
+            node.property("prefix", &Example::_prefix)
+                .description("UTF-8 text inserted before each packet.")
+                .defaultValue("P:")
+                .maxLength(256);
         }
         if constexpr (Kind == 6)
         {
-            node.property("check", &Example::_check).defaultValue(false);
+            node.property("check", &Example::_check)
+                .description("Validate and strip the final checksum instead of appending one.")
+                .defaultValue(false);
         }
         node.configure([](Example& object, QVariantMap&, const ::Processor::Limits& limits) {
             object._bytes  = std::min<qsizetype>(limits.maxBytes, 65536);

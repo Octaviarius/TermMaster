@@ -4,6 +4,14 @@ from termaster import Processor, Input, Output, handles
 
 
 class Ack(Processor):
+    """## Usage
+
+    Send a framed request on Tx and wait for its matching ACK while Rx remains available.
+
+    ## Example and limits
+
+    Tx `hello` emits `REQ:hello`; Rx `ACK:hello` completes the request without terminal output. Ordinary Rx passes through. Packets must be framed; missing ACK fails after two seconds.
+    """
     rx = Input(flow="rx")
     tx = Input(flow="tx")
     terminal = Output(flow="rx")

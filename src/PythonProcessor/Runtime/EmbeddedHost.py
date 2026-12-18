@@ -47,6 +47,7 @@ def load(source):
         candidates = [value for value in candidates if not any(other is not value and issubclass(other, value) for other in candidates)]
     if len(candidates) != 1 or not inspect.isclass(candidates[0]) or not issubclass(candidates[0], Processor):
         raise ValueError("select one concrete Processor subclass")
+    candidates[0]._documentation_root = str(Path(source["file"]).resolve().parent) if source.get("file") else None
     return candidates[0]
 
 
@@ -59,8 +60,8 @@ async def maybe(value):
 class Engine:
     def __init__(self, source, parameters, limits, directory):
         cls = load(source)
-        self.description = describe(cls)
         expected = source.get("description")
+        self.description = describe(cls, checked_documentation=(expected or {}).get("documentation"))
         if expected is not None and any(self.description.get(k) != v for k, v in expected.items()):
             raise ValueError("embedded descriptor changed since approval")
         if self.description["nodes"]:

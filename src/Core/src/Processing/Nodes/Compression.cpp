@@ -21,11 +21,11 @@ Codec::Definition Compression::descriptor()
 )"),
         R"(level: {type: integer, title: Compression level, description: '-1 selects the zlib default; 0 stores bytes without compression.', minimum: -1, maximum: 9, default: -1}
 memLevel: {type: integer, title: Memory level, description: 'Memory/speed trade-off: 1 uses the least compression memory, 9 the most.', minimum: 1, maximum: 9, default: 8}
-strategy: {type: string, title: Strategy, enum: [default, filtered, huffman, rle, fixed], x-widget-options: {variantTitles: {default: Default, filtered: Filtered, huffman: Huffman, rle: RLE, fixed: Fixed}}, default: default}
+strategy: {type: string, title: Strategy, description: 'Choose the zlib compression strategy for the expected payload distribution.', enum: [default, filtered, huffman, rle, fixed], x-widget-options: {variantTitles: {default: Default, filtered: Filtered, huffman: Huffman, rle: RLE, fixed: Fixed}}, default: default}
 )",
         R"(autoDetect: {type: boolean, title: Auto-detect wrapper, description: 'Accept either zlib or gzip when Format is zlib or gzip; raw always uses explicit raw DEFLATE.', default: true}
-maxOutputBytes: {type: integer, title: Maximum output bytes, description: 'Per-packet output limit, also bounded by the host byte limit.', minimum: 1, maximum: 67108864, default: 1048576}
-concatenated: {type: boolean, title: Accept concatenated streams, description: 'Decode every complete member into one packet. Trailing junk is always rejected.', default: false}
+maxOutputBytes: {x-documentation: 'Limits expanded bytes per input packet and protects against excessive expansion. The host byte limit can impose a smaller bound.', type: integer, title: Maximum output bytes, description: 'Per-packet output limit, also bounded by the host byte limit.', minimum: 1, maximum: 67108864, default: 1048576}
+concatenated: {x-documentation: 'Each member must be complete. This option does not accept trailing junk or incomplete stream fragments.', type: boolean, title: Accept concatenated streams, description: 'Decode every complete member into one packet. Trailing junk is always rejected.', default: false}
 )",
         Compress::create,
         Uncompress::create,

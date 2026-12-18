@@ -138,7 +138,12 @@ public:
     static void describe(termaster::lineflow::NodeType<AsyncPass>& node)
     {
         namespace lf = termaster::lineflow;
-        node.id(Paired ? "profile.async.paired" : "profile.async.single").name("Async passthrough").group("Control");
+        node.id(Paired ? "profile.async.paired" : "profile.async.single")
+            .name("Async passthrough")
+            .group("Control")
+            .description("Pass packets through an asynchronous benchmark node.")
+            .documentation(
+                "## Usage\n\nBenchmark scheduling overhead with unchanged packets.\n\n## Example\n\nInput `41 00` produces `41 00`.\n\n## Limits\n\nSynthetic benchmark fixture; runtime packet and byte limits apply.");
         node.input("rx", &AsyncPass::process)
             .title(Paired ? "Wire" : "Data")
             .flow(lf::Flow::Rx)

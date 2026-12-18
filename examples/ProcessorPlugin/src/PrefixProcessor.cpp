@@ -10,7 +10,13 @@ void PrefixProcessor::describe(termaster::lineflow::NodeType<PrefixProcessor>& n
     {
         throw std::runtime_error("Prefix example needs its embedded settings schema");
     }
-    node.id("sample.prefix").name("Prefix packet (example)").group("Examples").help("example.prefix");
+    node.id("sample.prefix")
+        .name("Prefix packet (example)")
+        .group("Examples")
+        .help("example.prefix")
+        .description("Prepend a UTF-8 label to each packet without changing payload bytes.")
+        .documentation(
+            "## Usage\n\nEach packet receives its configured prefix.\n\n## Example\n\nWith prefix `RX: `, `41 00` becomes `52 58 3A 20 41 00`.\n\n## Limits\n\nThe prefix is limited to 256 UTF-16 code units; output must fit the runtime byte limit.");
     node.input("input", &PrefixProcessor::_process).title("Packet").returns(&PrefixProcessor::_output);
     node.output("output", &PrefixProcessor::_output).title("Prefixed packet");
     node.settingsSchema(schema.readAll(),

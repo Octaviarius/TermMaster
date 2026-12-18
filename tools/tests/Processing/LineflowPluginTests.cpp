@@ -20,6 +20,9 @@ private slots:
         const auto path   = directory.filePath("plugin/" + QFileInfo(source).fileName());
         QVERIFY(QDir().mkpath(directory.filePath("plugin")));
         QVERIFY(QFile::copy(source, path));
+        QVERIFY(QDir().mkpath(QFileInfo(path).dir().filePath("Help")));
+        QVERIFY(QFile::copy(QFileInfo(source).dir().filePath("Help/Prefix.md"),
+                            QFileInfo(path).dir().filePath("Help/Prefix.md")));
         Settings settings(directory.filePath("plugins.yaml"));
         QVERIFY(settings.load());
         QVERIFY(settings.setValue("enabled/sample.processors", true));
@@ -31,6 +34,10 @@ private slots:
         registerNativeProcessors(registry, "native");
         QString error;
         QVERIFY2(manager.start(&error), qPrintable(error));
+        const auto prefixType = registry.type("example.prefix");
+        QVERIFY(prefixType);
+        const auto content = prefixType->editor.value("documentation").toMap().value("content").toMap();
+        QVERIFY(content.value("body").toString().contains("52 58 3A 20 41 00"));
         struct Observation
         {
             QList<Processor::Chunk> packets;
@@ -145,6 +152,9 @@ private slots:
         const auto path   = directory.filePath("plugin/" + QFileInfo(source).fileName());
         QVERIFY(QDir().mkpath(directory.filePath("plugin")));
         QVERIFY(QFile::copy(source, path));
+        QVERIFY(QDir().mkpath(QFileInfo(path).dir().filePath("Help")));
+        QVERIFY(QFile::copy(QFileInfo(source).dir().filePath("Help/Prefix.md"),
+                            QFileInfo(path).dir().filePath("Help/Prefix.md")));
         Settings settings(directory.filePath("plugins.yaml"));
         QVERIFY(settings.load());
         QVERIFY(settings.setValue("enabled/sample.processors", true));
@@ -211,6 +221,9 @@ private slots:
         const auto path   = directory.filePath("plugin/" + QFileInfo(source).fileName());
         QVERIFY(QDir().mkpath(directory.filePath("plugin")));
         QVERIFY(QFile::copy(source, path));
+        QVERIFY(QDir().mkpath(QFileInfo(path).dir().filePath("Help")));
+        QVERIFY(QFile::copy(QFileInfo(source).dir().filePath("Help/Prefix.md"),
+                            QFileInfo(path).dir().filePath("Help/Prefix.md")));
         Settings settings(directory.filePath("plugins.yaml"));
         QVERIFY(settings.load());
         QVERIFY(settings.setValue("enabled/sample.processors", true));

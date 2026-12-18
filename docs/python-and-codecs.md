@@ -1,7 +1,7 @@
 # Python processors and Codeflow
 
-See the proposed [node documentation contract](node-documentation.md) for
-class docstrings, Markdown files and field notes in the next SDK revision.
+See the [node documentation contract](node-documentation.md) for
+class docstrings, Markdown files and field notes.
 
 Status: the declarative SDK, selectable Separate process/Embedded execution,
 workspace publication, common source editor, isolated packet tests and declared
@@ -526,3 +526,18 @@ checks a 150 ms deadline in Separate process and a ValueError in Embedded.
 Each failed invocation emitted no packet. After cancellation, republishing the
 corrected handler and creating a new instance returned exactly one unchanged
 packet. The tests exercise the backend directly with synthetic input.
+
+## Node documentation authoring
+
+Use `@processor(description="Short summary", documentation="## Usage\n...")`
+or the class's own docstring for Markdown. `documentation_file="Help/Node.md"`
+resolves under the module directory at Check. It conflicts with explicit
+`documentation`. Inline snippets accept embedded text only. `Property` accepts
+`description` for a short hint and `documentation` for longer Markdown notes.
+Use `related=["native.hex-encoder"]`, `help_topic="topic.id"`, `author`,
+`version` and `icon` for optional reference metadata. Check captures resolved
+text and local raster images in the immutable published descriptor. Help reads
+that descriptor without importing or executing the module.
+
+Upgrade source by replacing decorator and Property `help=` with `description=`.
+Guide topic IDs use `help_topic=`.

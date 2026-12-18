@@ -1,0 +1,12 @@
+{
+    "version": 1,
+    "type": "termaster.node-documentation",
+    "description": "Node documentation",
+    "content": {
+        "body": "## Usage\nPreserve payload bytes.",
+        "fields": {},
+        "related": ["test.reverse"],
+        "guide": "guide.prefix",
+        "assets": {}
+    }
+}

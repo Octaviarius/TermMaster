@@ -15,6 +15,8 @@ qt_add_library(${PROJECT_NAME} STATIC
     src/Help/HelpSource.cpp
     inc/Termaster/Core/Help/NodeReference.h
     src/Help/NodeReference.cpp
+    inc/Termaster/Core/Help/NodeDocumentation.h
+    src/Help/NodeDocumentation.cpp
     src/Gui/Help/NodeDiagram.h
     src/Gui/Help/NodeDiagram.cpp
     src/Gui/Help/NodeReferenceWidget.h

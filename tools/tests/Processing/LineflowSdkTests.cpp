@@ -15,7 +15,13 @@ public:
     }
     static void describe(lf::NodeType<Prefix>& node)
     {
-        node.id("test.prefix").name("Prefix").group("Text");
+        node.id("test.prefix")
+            .name("Prefix")
+            .group("Text")
+            .description("Prefix packets")
+            .documentation("## Usage\nPreserve payload bytes.")
+            .related({"test.reverse", "test.reverse", "test.prefix"})
+            .help("guide.prefix");
         node.input("incoming", &Prefix::process).title("Incoming").returns(&Prefix::outgoing);
         node.output("outgoing", &Prefix::outgoing).title("Outgoing");
     }
@@ -109,6 +115,19 @@ public:
         node.output("to_user", &Inherited::output);
     }
 };
+class FileDocumented final : public lf::Processor
+{
+public:
+    static void describe(lf::NodeType<FileDocumented>& node)
+    {
+        node.id("test.file").name("File documented").documentationFile("Help/Node.md");
+        node.input("in", [](QByteArray data) { return data; }).returns(&FileDocumented::_out);
+        node.output("out", &FileDocumented::_out);
+    }
+
+private:
+    lf::Output _out;
+};
 class Lambda final : public lf::Processor
 {
 public:
@@ -127,6 +146,28 @@ class LineflowSdkTests final : public QObject
 {
     Q_OBJECT
 private slots:
+    void fileDocumentationUsesExplicitRootAndOwnsSnapshot()
+    {
+        QTemporaryDir directory;
+        QVERIFY(directory.isValid());
+        QVERIFY(QDir(directory.path()).mkpath("Help"));
+        QFile file(directory.filePath("Help/Node.md"));
+        QVERIFY(file.open(QIODevice::WriteOnly));
+        QCOMPARE(file.write("## Usage\nPacket data stays unchanged."),
+                 qint64(QByteArray("## Usage\nPacket data stays unchanged.").size()));
+        file.close();
+        lf::Registry missingRoot;
+        QVERIFY_THROWS_EXCEPTION(std::invalid_argument, missingRoot.add<FileDocumented>());
+        QVERIFY(missingRoot.types().isEmpty());
+        lf::Registry registry({}, directory.path());
+        registry.add<FileDocumented>();
+        QVERIFY(file.remove());
+        const auto content = registry.types().first().editor.value("documentation").toMap().value("content").toMap();
+        QCOMPARE(content.value("body").toString(), QString("## Usage\nPacket data stays unchanged."));
+        lf::Registry missingFile({}, directory.path());
+        QVERIFY_THROWS_EXCEPTION(std::invalid_argument, missingFile.add<FileDocumented>());
+        QVERIFY(missingFile.types().isEmpty());
+    }
     void metadataDoesNotConstructNodes()
     {
         lf::Registry registry;
@@ -138,6 +179,16 @@ private slots:
         QCOMPARE(type.id, QString("test.prefix"));
         QCOMPARE(type.title, QString("Prefix"));
         QCOMPARE(type.group, QString("Text"));
+        const auto record = type.editor.value("documentation").toMap();
+        QFile      golden(QFINDTESTDATA("../Help/NodeGolden.json"));
+        QVERIFY(golden.open(QIODevice::ReadOnly));
+        QCOMPARE(QJsonObject::fromVariantMap(record), QJsonDocument::fromJson(golden.readAll()).object());
+        QCOMPARE(record.value("version").toInt(), 1);
+        QCOMPARE(record.value("type").toString(), QString("termaster.node-documentation"));
+        const auto content = record.value("content").toMap();
+        QCOMPARE(content.value("body").toString(), QString("## Usage\nPreserve payload bytes."));
+        QCOMPARE(content.value("related").toStringList(), QStringList {"test.reverse"});
+        QCOMPARE(content.value("guide").toString(), QString("guide.prefix"));
         QCOMPARE(type.inputCount, 1);
         QCOMPARE(type.outputCount, 1);
         QCOMPARE(type.inputNames, QStringList {"Incoming"});

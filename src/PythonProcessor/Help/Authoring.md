@@ -4,6 +4,27 @@ Create a source module, test its packet contract offline, then publish the check
 revision in the workspace catalog. Python processors use the bundled `termaster`
 SDK; they do not need a compiled plugin, CMake target or registration function.
 
+## Document the processor
+
+Write a class docstring with `## Usage`, `## Example` and any limits. Include
+a concrete input and expected output in hex. Use `description=` on the
+decorator and properties for short hints. Replace old `help=` arguments.
+Use `documentation=` for longer property notes. A decorator body supplied
+with `documentation=` or `documentation_file="Help/Node.md"` overrides the
+docstring. Choose only one. Files require a file-backed module. Images must
+be local PNG or JPEG files relative to the article.
+
+The page already includes a diagram and parameters. Put `{{node.parameters}}`
+alone between blank lines to move the list. Give `Input` and `Output` a `description=` and add
+`{{node.inputs}}` or `{{node.outputs}}` to explain each port.
+Use `{{node.configuration}}` to
+show active defaults. Add `related=["native.hex-encoder"]` for a related
+processor or `help_topic="processing.codeflow"` for a guide.
+
+Run **Check** again after changing the article or an image. Apply the checked
+revision, then select the operation and press **F1**. Help uses the snapshot
+even if the original Markdown file is no longer available.
+
 ## Prepare the source and interpreter
 
 Keep authored source outside disposable build output. Start with this layout:
@@ -36,7 +57,7 @@ packet, including NUL or an explicit empty packet.
 ```python
 from termaster import Processor, Property, Input, Output, handles, processor
 
-@processor(title="Prefix packets", group="Text", help="Prepend UTF-8 text")
+@processor(title="Prefix packets", group="Text", description="Prepend UTF-8 text")
 class Codeflow(Processor):
     prefix = Property(str, default="RX: ", max_length=256, group="Format")
     incoming = Input()

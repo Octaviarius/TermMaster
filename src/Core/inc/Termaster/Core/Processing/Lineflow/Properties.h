@@ -50,9 +50,14 @@ public:
         {
             return _set("x-order", v);
         }
-        Builder& help(const QString& v)
+        Builder& description(const QString& v)
         {
             return _set("description", v);
+        }
+        Builder& documentation(const QString& v)
+        {
+            _owner._notes.insert(_field().key, v);
+            return *this;
         }
         Builder& widget(const QString& v)
         {
@@ -232,6 +237,11 @@ public:
         return setters;
     }
 
+    QVariantMap documentation() const
+    {
+        return _notes;
+    }
+
     QByteArray schema(const QString& title, QVariantMap& defaults) const
     {
         prepare({}, QString());
@@ -301,6 +311,7 @@ public:
     }
 
 private:
+    QVariantMap        _notes;
     std::vector<Field> _fields;
 };
 } // namespace termaster::lineflow
