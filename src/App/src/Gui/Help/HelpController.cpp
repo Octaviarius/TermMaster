@@ -81,6 +81,10 @@ void HelpController::showContext(QWidget* context)
     {
         _browser->openTopic("index");
     }
+    else if (!topic.node.isEmpty())
+    {
+        _browser->openGenerated(topic.id, topic.title, topic.markdown, topic.node);
+    }
     else if (!_browser->openTopic(topic.id) && !topic.markdown.isEmpty())
     {
         _browser->openGenerated(topic.id, topic.title, topic.markdown);
@@ -202,6 +206,7 @@ void HelpController::_ensureWindow()
     _dialog->resize(QSize(1340, 840).boundedTo(available));
     auto* layout = new QVBoxLayout(_dialog);
     _browser     = new HelpBrowser(_dialog);
+    _browser->setProcessorRegistry(&_plugins.processors());
     layout->addWidget(_browser, 1);
     auto* buttons          = new QDialogButtonBox(QDialogButtonBox::Close, _dialog);
     auto* footer           = new QHBoxLayout;

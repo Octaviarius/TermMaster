@@ -21,6 +21,7 @@
 #include <QTextEdit>
 #include <QThread>
 #include <QTimer>
+#include <QTreeWidget>
 #include <Termaster/App/App.h>
 #include <Termaster/Core/CommandRegistry.h>
 #include <Termaster/Core/Gui/Help/HelpBrowser.h>
@@ -139,7 +140,14 @@ private:
         QTRY_VERIFY_WITH_TIMEOUT(status->text().startsWith("Published catalog revision"), 10000);
         const auto definitions = _app.workspace()->processorDefinitions().values();
         QCOMPARE(definitions.size(), 1);
-        const auto id                = definitions.firstKey();
+        const auto id = definitions.firstKey();
+        QTRY_VERIFY(help->openTopic("processor." + id));
+        auto* parameters = help->findChild<QTreeWidget*>("helpNodeParameters");
+        QVERIFY(parameters);
+        QVERIFY(!parameters->findItems("Prefix", Qt::MatchExactly | Qt::MatchRecursive).isEmpty());
+        QVERIFY(help->findChild<QWidget*>("helpNodeBlock")->accessibleDescription().contains("Wire"));
+        QVERIFY(help->openTopic("processor.native.duplex-python-code"));
+        QVERIFY(!parameters->findItems("Prefix", Qt::MatchExactly | Qt::MatchRecursive).isEmpty());
         const auto initialDefinition = definitions.value(id).toMap();
         QCOMPARE(initialDefinition.value("name").toString(), QString("Published from workspace action"));
         QCOMPARE(editor->definition(), initialDefinition);

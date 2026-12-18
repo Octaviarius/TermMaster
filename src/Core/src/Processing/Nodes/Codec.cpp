@@ -331,6 +331,11 @@ public:
     {
         node.id("native." + label.id).name(label.title).group(group).failStop();
         const bool direct = mode == Codec::Mode::Direct;
+        if (mode == Codec::Mode::Duplex)
+        {
+            node.description(QString("Decodes incoming %1 to %2 and encodes outgoing %2 to %1.")
+                                 .arg(family._wireName, family._payloadName));
+        }
         node.input("incoming", &CodecNode::_receive)
             .flow(lf::Flow::Rx)
             .title(direct ? family._payloadName : family._wireName)

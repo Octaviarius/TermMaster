@@ -1,3 +1,5 @@
+#include "NodeReferenceWidget.h"
+
 #include <QApplication>
 #include <QBuffer>
 #include <QClipboard>
@@ -22,6 +24,8 @@
 #include <QLineEdit>
 #include <QMap>
 #include <QPlainTextEdit>
+#include <QPointer>
+#include <QPushButton>
 #include <QRegularExpression>
 #include <QResizeEvent>
 #include <QSaveFile>
@@ -48,6 +52,7 @@
 #include <Termaster/Core/Gui/Settings/SettingsFormModel.h>
 #include <Termaster/Core/Gui/Settings/SettingsFormWidget.h>
 #include <Termaster/Core/Gui/Settings/SettingsWidgetRegistry.h>
+#include <Termaster/Core/Help/NodeReference.h>
 #include <functional>
 #include <stdexcept>
 
@@ -83,9 +88,19 @@ public:
         setOpenExternalLinks(false);
     }
 
-    void putGenerated(const QUrl& url, const QByteArray& html)
+    QJsonObject generatedNode(const QUrl& url) const
+    {
+        return QJsonDocument::fromJson(_nodeData.value(url)).object();
+    }
+
+    void putGenerated(const QUrl& url, const QByteArray& html, const QJsonObject& node)
     {
         _generated.remove(url);
+        _nodeData.remove(url);
+        if (!node.isEmpty())
+        {
+            _nodeData.insert(url, QJsonDocument(node).toJson(QJsonDocument::Compact));
+        }
         _order.removeAll(url);
         _generated.insert(url, QByteArray(html.constData(), html.size()));
         _order.append(url);
@@ -95,10 +110,15 @@ public:
         {
             total += bytes.size();
         }
+        for (const auto& bytes : _nodeData)
+        {
+            total += bytes.size();
+        }
         while (_generated.size() > generatedCount || total > generatedLimit)
         {
             const auto oldest  = _order.takeFirst();
             total             -= _generated.value(oldest).size();
+            total             -= _nodeData.take(oldest).size();
             _generated.remove(oldest);
         }
     }
@@ -154,6 +174,7 @@ private:
     bool                   _fittingImages = false;
     QHelpEngine&           _engine;
     QMap<QUrl, QByteArray> _generated;
+    QMap<QUrl, QByteArray> _nodeData;
     QList<QUrl>            _order;
 
     void _fitImages()
@@ -272,6 +293,10 @@ struct HelpBrowser::Data
     QLabel*                      location   = nullptr;
     QTabWidget*                  navigation = nullptr;
     QLabel*                      status     = nullptr;
+    QPointer<ProcessorRegistry>  processors;
+    NodeReferenceWidget*         nodeView = nullptr;
+    QPushButton*                 guide    = nullptr;
+    QString                      guideTopic;
     struct Topic
     {
         QString     id;
@@ -281,6 +306,7 @@ struct HelpBrowser::Data
         QUrl        url;
         QJsonObject preview;
         QJsonArray  codeBlocks;
+        QJsonObject node;
     };
     QTreeWidget*              contents      = nullptr;
     QToolButton*              examples      = nullptr;
@@ -434,6 +460,23 @@ HelpBrowser::HelpBrowser(QWidget* parent) : QWidget(parent), _data(std::make_uni
     articleLayout->addWidget(_data->location);
     _data->text = new HelpText(*_data->engine, article);
     articleLayout->addWidget(_data->text, 1);
+    _data->nodeView = new NodeReferenceWidget(article);
+    _data->nodeView->setObjectName("helpNodeReference");
+    articleLayout->addWidget(_data->nodeView, 1);
+    _data->nodeView->hide();
+    _data->guide = new QPushButton(article);
+    _data->guide->setFlat(true);
+    _data->guide->setAutoDefault(false);
+    _data->guide->hide();
+    articleLayout->addWidget(_data->guide, 0, Qt::AlignLeft);
+    connect(_data->guide, &QPushButton::clicked, this, [this] {
+        const auto links = _data->engine->documentsForIdentifier(_data->guideTopic);
+        if (!links.isEmpty())
+        {
+            _openUrl(links.first().url);
+        }
+    });
+    _data->location->setTextFormat(Qt::PlainText);
     _data->text->setObjectName(QStringLiteral("helpText"));
     auto articleFont = _data->text->font();
     articleFont.setPointSizeF(qMax(10.5, articleFont.pointSizeF()));
@@ -537,6 +580,7 @@ HelpBrowser::HelpBrowser(QWidget* parent) : QWidget(parent), _data(std::make_uni
         auto size    = delta ? qBound(baseSize - 4, current.pointSizeF() + delta, baseSize + 12) : baseSize;
         current.setPointSizeF(size);
         _data->text->setFont(current);
+        _data->nodeView->setArticleFont(current);
         reset->setText(QString::number(qRound(100 * size / baseSize)) + "%");
     };
     connect(zoomIn, &QShortcut::activated, this, [zoom] { zoom(1); });
@@ -595,6 +639,11 @@ HelpBrowser::HelpBrowser(QWidget* parent) : QWidget(parent), _data(std::make_uni
     connect(find, &QLineEdit::returnPressed, this, [this, find] {
         if (find->text().isEmpty())
         {
+            return;
+        }
+        if (!_data->nodeView->isHidden())
+        {
+            _data->nodeView->findText(find->text());
             return;
         }
         if (!_data->text->find(find->text()))
@@ -746,8 +795,29 @@ QStringList HelpBrowser::namespaces() const
     return _data->engine->registeredDocumentations();
 }
 
+void HelpBrowser::setProcessorRegistry(ProcessorRegistry* registry)
+{
+    if (_data->processors)
+    {
+        disconnect(_data->processors, nullptr, this, nullptr);
+    }
+    _data->processors = registry;
+    if (registry)
+    {
+        connect(registry, &ProcessorRegistry::changed, this, &HelpBrowser::_rebuildNavigation, Qt::QueuedConnection);
+        connect(registry, &QObject::destroyed, this, &HelpBrowser::_rebuildNavigation, Qt::QueuedConnection);
+    }
+    _rebuildNavigation();
+}
+
 bool HelpBrowser::openTopic(const QString& id)
 {
+    const auto generated = generatedUrl(id);
+    if (_data->topics.contains(generated))
+    {
+        _openUrl(generated);
+        return true;
+    }
     const auto links = _data->engine->documentsForIdentifier(id);
     if (links.isEmpty())
     {
@@ -767,7 +837,10 @@ bool HelpBrowser::openTopic(const QString& id)
     return true;
 }
 
-void HelpBrowser::openGenerated(const QString& id, const QString& title, const QString& markdown)
+void HelpBrowser::openGenerated(const QString&     id,
+                                const QString&     title,
+                                const QString&     markdown,
+                                const QJsonObject& node)
 {
     QTextDocument document;
     document.setResourceProvider([](const QUrl&) -> QVariant { return QByteArray(); });
@@ -783,7 +856,7 @@ void HelpBrowser::openGenerated(const QString& id, const QString& title, const Q
                                HelpCodeFormatter::codeBlocks(document),
                                palette().color(QPalette::Base).lightnessF() < 0.5);
     const auto url = generatedUrl(id.left(256));
-    _data->text->putGenerated(url, document.toHtml().toUtf8());
+    _data->text->putGenerated(url, document.toHtml().toUtf8(), node);
     _data->topicIds.insert(documentUrl(url), QString(id.constData(), id.size()));
     while (_data->topicIds.size() > 256)
     {
@@ -842,6 +915,12 @@ void HelpBrowser::_openUrl(const QUrl& requested)
     }
     if (url.scheme() == QStringLiteral("help-generated"))
     {
+        if (_data->topics.contains(url))
+        {
+            const auto topic = _data->topics.value(url);
+            openGenerated(topic.id, topic.title, tr("This processor is no longer available in the active catalog."));
+            return;
+        }
         _data->text->setSource(url, QTextDocument::HtmlResource);
     }
 }
@@ -909,6 +988,39 @@ void HelpBrowser::_updatePreview(const QUrl& source)
     if (topic.id.isEmpty())
     {
         _data->location->setText(tr("Reference"));
+    }
+    auto node         = url.scheme() == "help-generated" ? _data->text->generatedNode(url) : topic.node;
+    _data->guideTopic = node.value("guide").toString();
+    if (!node.isEmpty() && topic.id.isEmpty())
+    {
+        _data->location->setText(tr("Data processing / %1").arg(node.value("title").toString()));
+    }
+    if (node.isEmpty() && _data->processors && url.scheme() == "help-generated" && topic.id.startsWith("processor."))
+    {
+        if (const auto type = _data->processors->type(topic.id.mid(10)))
+        {
+            node              = NodeReference::describe(*_data->processors, *type);
+            _data->guideTopic = type->editor.value("helpTopic").toString();
+            if (_data->guideTopic.isEmpty() && !_data->engine->documentsForIdentifier(topic.id).isEmpty())
+            {
+                _data->guideTopic = topic.id;
+            }
+        }
+    }
+    _data->guide->hide();
+    _data->text->setVisible(node.isEmpty());
+    _data->nodeView->setVisible(!node.isEmpty());
+    if (!node.isEmpty())
+    {
+        _data->nodeView->setArticleFont(_data->text->font());
+        _data->nodeView->setNode(node);
+        const auto links = _data->engine->documentsForIdentifier(_data->guideTopic);
+        if (!_data->guideTopic.isEmpty() && !links.isEmpty())
+        {
+            _data->guide->setText(tr("Open guide: %1").arg(links.first().title));
+            _data->guide->show();
+        }
+        return;
     }
     if (topic.preview.isEmpty())
     {
@@ -1008,7 +1120,9 @@ void HelpBrowser::_rebuildNavigation()
         item->setIcon(0, Icons::icon("folder-open"));
         categories.insert(category, item);
     }
-    QSet<QString> indexedNamespaces;
+    QTreeWidgetItem* processorRoot = nullptr;
+    QSet<QString>    compiledNodes;
+    QSet<QString>    indexedNamespaces;
     for (const auto& ns : namespaces())
     {
         QUrl index;
@@ -1062,11 +1176,29 @@ void HelpBrowser::_rebuildNavigation()
             {
                 blocks = {};
             }
-            _data->topics.insert(url, {id, title, record.value("parent").toString(), category, url, preview, blocks});
+            auto node = record.value("node").toObject();
+            if (!node.isEmpty())
+            {
+                if (id != "processor." + node.value("id").toString() || node.value("fields").toArray().size() > 4096
+                    || node.value("inputs").toArray().size() > 32 || node.value("outputs").toArray().size() > 32)
+                {
+                    node = {};
+                }
+                else
+                {
+                    compiledNodes.insert(id);
+                }
+            }
+            _data->topics.insert(url,
+                                 {id, title, record.value("parent").toString(), category, url, preview, blocks, node});
             auto* item = new QTreeWidgetItem(QStringList {title});
             item->setData(0, Qt::UserRole, url);
             item->setToolTip(0, title);
             item->setIcon(0, Icons::icon("Article"));
+            if (id == "processing.nodes")
+            {
+                processorRoot = item;
+            }
             items.insert(id, item);
             parents.insert(id, record.value("parent").toString());
             groups.insert(id, category);
@@ -1090,6 +1222,24 @@ void HelpBrowser::_rebuildNavigation()
             {
                 categories.value(groups.value(it.key()), categories.value("Reference"))->addChild(it.value());
             }
+        }
+    }
+    if (_data->processors)
+    {
+        for (const auto& type : _data->processors->types())
+        {
+            const auto id = "processor." + type.id;
+            if (compiledNodes.contains(id) || id.size() > 256 || type.editor.contains("inlineOwner"))
+            {
+                continue;
+            }
+            const auto url  = generatedUrl(id);
+            auto*      item = new QTreeWidgetItem(processorRoot ? processorRoot : categories.value("Data processing"),
+                                                  {type.title});
+            item->setIcon(0, Icons::icon("Article"));
+            item->setData(0, Qt::UserRole, url);
+            item->setToolTip(0, type.id);
+            _data->topics.insert(url, {id, type.title, "processing.nodes", "Data processing", url, {}, {}, {}});
         }
     }
     // Ordinary third-party QCH packages retain their native table of contents.

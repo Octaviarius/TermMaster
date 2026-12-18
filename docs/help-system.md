@@ -54,7 +54,7 @@ flowchart LR
 F1 and native Help buttons resolve the selected settings page/field or Lineflow
 node, including nested linked operations and palette selections. Native nodes
 open `processor.<catalog-id>`; a provider can set `Type.editor["helpTopic"]` to
-its authored topic ID. Settings and private runtime definitions can render a
+its authored topic ID for a separate guide link. Settings and private runtime definitions can render a
 schema-derived page on demand when no compiled topic exists. This fallback does
 not publish workspace processors or modify drafts. Explicit shortcut assignments
 for Help.Contents remain editable; its default is F1.
@@ -313,3 +313,22 @@ SDK and the binary packet check passed. The [Python guide](../src/PythonProcesso
 includes handler, coroutine and thread recipes exercised by PythonHelpExamplesTests.
 The [window capture](../src/App/Help/Images/HelpWindow.png) shows the native
 Windows file path editor with both source tabs.
+
+## HELP-9 Graphical node reference
+
+The compiler adds structured metadata to navigation entries for native nodes.
+The original HTML remains searchable in Qt Help and readable by external QCH
+viewers. HelpBrowser switches the article area to a native Widgets view when
+node metadata is present. A painted diagram uses descriptor port names and
+shows the opposite Tx direction for paired lanes. Parameter groups retain
+schema ordering. The list shows display values and the detail pane shows
+stored values, constraints, conditions and a YAML field example when a default
+exists. Narrow views stack the panes.
+
+Help borrows the active registry on its owning thread. Catalog entries outside
+the compiled reference are resolved on selection and refreshed on registry
+changes. These runtime pages are available through Contents and F1, outside
+the compiled full-text index. Composite properties use the bounded occurrence
+expansion. Inline F1 snapshots use checked metadata and the bounded generated
+page cache. Neither path constructs a processor or executes user source.
+Descriptions are shown when supplied by the descriptor.

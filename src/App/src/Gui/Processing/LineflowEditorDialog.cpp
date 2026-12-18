@@ -35,6 +35,7 @@
 #include <QVBoxLayout>
 #include <Termaster/Core/Gui/Icons.h>
 #include <Termaster/Core/Gui/Settings/SettingsFormWidget.h>
+#include <Termaster/Core/Help/NodeReference.h>
 #include <Termaster/Core/Processing/LineflowEndpoint.h>
 #include <algorithm>
 #include <exception>
@@ -699,10 +700,13 @@ HelpSource::Topic LineflowEditorDialog::helpContext() const
         return topic;
     }
 
-    const auto authoredTopic = metadata->editor.value("helpTopic").toString();
-    if (!authoredTopic.isEmpty())
+    if (!paletteFocused && index.isValid() && metadata->editor.value("inlineCode").toBool())
     {
-        topic.id = authoredTopic;
+        const auto occurrence = _model->node(index.data(LineflowEditorModel::BlockRole).toString(),
+                                             index.data(LineflowEditorModel::NodeRole).toString());
+        topic.node = NodeReference::describe(_registry, *metadata, occurrence.value("configuration").toMap());
+        topic.id   = "inline." + id;
+        return topic;
     }
     topic.markdown = tr("## Ports\n\nInputs: %1. Outputs: %2. Each invocation carries one complete byte packet.")
                          .arg(metadata->inputCount)

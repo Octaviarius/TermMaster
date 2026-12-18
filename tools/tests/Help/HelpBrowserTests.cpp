@@ -85,6 +85,7 @@ private slots:
     void initTestCase();
     void compiledMetadataAndNativeReference();
     void nativeFullTextSearch();
+    void nodeReference();
     void fencedCodeExtractionAndLexing();
     void compiledAndExampleCodeFormatting();
     void allCompiledCodeBlocksRetainText();
@@ -515,7 +516,10 @@ void HelpBrowserTests::captureReferencePages()
 #endif
     browser.resize(1440, 900);
     browser.show();
-    const QStringList pages {"developer.nodesdk",
+    const QStringList pages {"processor.native.base64-codec",
+                             "processor.native.timestamp",
+                             "processor.native.bypass",
+                             "developer.nodesdk",
                              "processing.lineflow",
                              "processing.codeflow.authoring",
                              "developer.widgets",
@@ -531,6 +535,13 @@ void HelpBrowserTests::captureReferencePages()
             continue;
         }
         QVERIFY(browser.openTopic(id));
+        if (id == "processor.native.base64-codec")
+        {
+            auto*      list    = browser.findChild<QTreeWidget*>("helpNodeParameters");
+            const auto matches = list->findItems("Line length", Qt::MatchRecursive | Qt::MatchExactly);
+            QVERIFY(!matches.isEmpty());
+            list->setCurrentItem(matches.first());
+        }
         if (id == "processing.codeflow.quickstart")
         {
             reader(browser)->moveCursor(QTextCursor::End);
@@ -577,6 +588,53 @@ void HelpBrowserTests::imagesFitArticleWidth()
     QApplication::processEvents();
     QVERIFY(imageWidth() <= original);
     QVERIFY(imageWidth() <= text->viewport()->width() - 2 * text->document()->documentMargin());
+}
+
+void HelpBrowserTests::nodeReference()
+{
+    HelpBrowser browser;
+    QVERIFY(browser.addDocumentation(mainDocumentation()));
+    browser.resize(1040, 740);
+    browser.show();
+    auto* block   = browser.findChild<QWidget*>("helpNodeBlock");
+    auto* list    = browser.findChild<QTreeWidget*>("helpNodeParameters");
+    auto* details = browser.findChild<QTextBrowser*>("helpNodeDetails");
+    QVERIFY(block && list && details);
+    auto*      contents = browser.findChild<QTreeWidget*>("helpContents");
+    const auto roots    = contents->findItems("Processor parameter reference", Qt::MatchRecursive | Qt::MatchExactly);
+    QVERIFY(!roots.isEmpty());
+    auto* root = roots.first();
+    QVERIFY(root->childCount() > 0);
+    for (int i = 0; i < root->childCount(); ++i)
+    {
+        auto* item = root->child(i);
+        contents->setCurrentItem(item);
+        if (!browser.currentTopic().startsWith("processor.native."))
+        {
+            continue;
+        }
+        QVERIFY2(block->isVisible(), qPrintable(item->text(0)));
+        QVERIFY2(!details->toPlainText().isEmpty(), qPrintable(item->text(0)));
+    }
+    QVERIFY(browser.openTopic("processor.native.base64-codec"));
+    QVERIFY(block->isVisible());
+    QVERIFY(block->accessibleDescription().contains("Base64, Bytes"));
+    QCOMPARE(list->topLevelItemCount(), 3);
+    QCOMPARE(list->topLevelItem(0)->text(0), QString("Format"));
+    QCOMPARE(list->topLevelItem(0)->child(0)->text(1), QString("Standard"));
+    QVERIFY(!details->toPlainText().contains("tag:yaml"));
+    auto* find = browser.findChild<QLineEdit*>("helpFind");
+    find->setText("encodeLineLength");
+    QTest::keyClick(find, Qt::Key_Return);
+    QCOMPARE(list->currentItem()->text(0), QString("Line length"));
+    QVERIFY(details->toPlainText().contains("4096"));
+    QVERIFY(details->toPlainText().contains("encodeLineLength: 0"));
+    list->setCurrentItem(list->topLevelItem(1)->child(0));
+    QVERIFY(details->toPlainText().contains("decodeIgnoreWhitespace"));
+    QVERIFY(browser.openTopic("index"));
+    QVERIFY(!block->isVisible());
+    reader(browser)->backward();
+    QVERIFY(block->isVisible());
 }
 
 void HelpBrowserTests::nativeFullTextSearch()
