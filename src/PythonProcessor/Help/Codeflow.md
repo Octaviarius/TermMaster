@@ -30,6 +30,7 @@ live mutable configuration or generator streaming.
 
 ## Related topics
 
+- [Author a processor module](help:processing.codeflow.authoring) — Source layout, packaging, registration and offline tests
 - [Quick start](help:processing.codeflow.quickstart) — Create, check, test and apply a 1×1 processor
 - [Paired ports](help:processing.codeflow.paired) — Rx/Tx declarations and routing
 - [Property reference](help:processing.codeflow.properties) — Types, defaults, constraints and native editors

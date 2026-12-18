@@ -21,6 +21,7 @@
 #include <QPointer>
 #include <QSet>
 #include <QSignalSpy>
+#include <QTabBar>
 #include <QTabWidget>
 #include <QTemporaryDir>
 #include <QTextBlock>
@@ -381,6 +382,14 @@ void HelpBrowserTests::isolatedNativePreview()
     model->setValue(fields.first().key, QStringLiteral("local preview edit"));
     // The preview is a draft backed exclusively by its private owner.
     QVERIFY(model->isDirty());
+    auto* toggle = browser.findChild<QToolButton*>("helpToggleExample");
+    QVERIFY(toggle);
+    toggle->click();
+    QVERIFY(inspector->isHidden());
+    toggle->click();
+    QVERIFY(!inspector->isHidden());
+    QCOMPARE(browser.findChild<SettingsFormWidget*>("helpLivePreview"), form);
+    QVERIFY(model->isDirty());
     const auto collection = QFileInfo(browser.engine().collectionFile()).absolutePath();
     QVERIFY(!QFileInfo::exists(QDir(collection).filePath("preview-unused.yaml")));
     QVERIFY(browser.removeDocumentation(ns));
@@ -440,6 +449,19 @@ void HelpBrowserTests::allBuiltinPreviews()
         QVERIFY(!model->isDirty());
         const auto preview = topic.value("preview").toObject();
         QCOMPARE(browser.findChild<QPlainTextEdit*>("helpExample")->toPlainText(), preview.value("code").toString());
+        if (id == "widget.filePath")
+        {
+            auto* tabs = browser.findChild<QTabBar*>("helpLanguages");
+            QVERIFY(tabs);
+            QCOMPARE(tabs->count(), 2);
+            tabs->setCurrentIndex(1);
+            QCOMPARE(tabs->tabText(1), QString("YAML"));
+            auto* code = browser.findChild<QPlainTextEdit*>("helpExample");
+            QVERIFY(code->toPlainText().contains("termaster.settings-schema"));
+            QCOMPARE(browser.findChild<SettingsFormWidget*>("helpLivePreview"), form);
+            tabs->setCurrentIndex(0);
+            QCOMPARE(code->toPlainText(), preview.value("code").toString());
+        }
         const auto values = preview.value("values").toObject();
         for (const auto& field : model->schema().fields())
         {
@@ -493,7 +515,10 @@ void HelpBrowserTests::captureReferencePages()
 #endif
     browser.resize(1440, 900);
     browser.show();
-    const QStringList pages {"developer.widgets",
+    const QStringList pages {"developer.nodesdk",
+                             "processing.lineflow",
+                             "processing.codeflow.authoring",
+                             "developer.widgets",
                              "widget.hexInteger",
                              "widget.filePath",
                              "widget.terminalPreview",
@@ -568,7 +593,10 @@ void HelpBrowserTests::nativeFullTextSearch()
     browser.show();
     auto* navigation = browser.findChild<QTabWidget*>(QStringLiteral("helpNavigation"));
     QVERIFY(navigation);
-    navigation->setCurrentIndex(1);
+    auto* toggle = browser.findChild<QToolButton*>("helpToggleContents");
+    QVERIFY(toggle);
+    toggle->click();
+    QVERIFY(navigation->isHidden());
     auto* input = search->queryWidget()->findChild<QLineEdit*>();
     QVERIFY(input);
 
@@ -576,6 +604,8 @@ void HelpBrowserTests::nativeFullTextSearch()
     QTest::keyClicks(input, QStringLiteral("workspace"));
     QTest::keyClick(input, Qt::Key_Return);
     QTRY_VERIFY_WITH_TIMEOUT(!completed.isEmpty(), 10000);
+    QVERIFY(!navigation->isHidden());
+    QCOMPARE(navigation->currentIndex(), 1);
     QCOMPARE(search->searchInput(), QStringLiteral("workspace"));
     QVERIFY(search->searchResultCount() > 0);
     const auto results = search->searchResults(0, search->searchResultCount());

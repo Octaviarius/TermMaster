@@ -6,6 +6,8 @@ No user code, package installation, devices or external network are involved.
 import asyncio
 import inspect
 import json
+import os
+import tempfile
 from pathlib import Path
 import re
 import subprocess
@@ -68,7 +70,21 @@ async def exercise(filename, index):
         return [(p, d) for p, d, _ in published]
 
     try:
-        if filename == "Quickstart.md":
+        if filename == "Authoring.md":
+            if index == 0:
+                assert await invoke(b"\0\xff") == [(0, b"RX: \0\xff")]
+                assert await invoke(b"") == [(0, b"RX: ")]
+            elif index == 1:
+                assert await invoke(b"\0\xff") == [(0, b""), (0, b"\0\xff")]
+                assert await invoke(b"") == [(0, b""), (0, b"")]
+            else:
+                for _ in range(100):
+                    if published:
+                        break
+                    await asyncio.sleep(0.001)
+                assert published == [(0, b"tick", 0)]
+                assert await invoke(b"ignored") == []
+        elif filename == "Quickstart.md":
             assert await invoke(b"\0\xff") == [(0, b"\0\xff")]
             assert await invoke(b"") == [(0, b"")]
             configured = cls(parameters={"prefix": "RX:"}, context=context)
@@ -160,6 +176,20 @@ class HelpExamplesTests(unittest.TestCase):
                     self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
                 count += 1
         self.assertGreaterEqual(count, 10)
+
+    def test_offline_authoring_verification_script(self):
+        markdown = (HELP / "Authoring.md").read_text(encoding="utf-8-sig")
+        scripts = re.findall(r"^```text\r?\n(.*?)^```\s*$", markdown, re.M | re.S)
+        verification = next(source for source in scripts if source.startswith("from pathlib import Path"))
+        with tempfile.TemporaryDirectory() as directory:
+            path = Path(directory)
+            (path / "Prefix.py").write_text(blocks(HELP / "Authoring.md")[0], encoding="utf-8")
+            (path / "Verify.py").write_text(verification, encoding="utf-8")
+            environment = dict(os.environ)
+            environment["PYTHONPATH"] = str(ROOT / "src" / "PythonProcessor" / "Runtime")
+            result = subprocess.run([sys.executable, "-B", "-P", str(path / "Verify.py")],
+                                    env=environment, capture_output=True, text=True, timeout=10)
+            self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
 
     def test_manifest_previews_match_real_sdk(self):
         manifest = json.loads((HELP / "manifest.json").read_text(encoding="utf-8"))

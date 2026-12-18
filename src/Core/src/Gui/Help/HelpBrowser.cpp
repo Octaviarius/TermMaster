@@ -30,6 +30,7 @@
 #include <QSignalBlocker>
 #include <QSplitter>
 #include <QStyle>
+#include <QTabBar>
 #include <QTabWidget>
 #include <QTemporaryDir>
 #include <QTextBlock>
@@ -282,6 +283,8 @@ struct HelpBrowser::Data
         QJsonArray  codeBlocks;
     };
     QTreeWidget*              contents      = nullptr;
+    QToolButton*              examples      = nullptr;
+    QTabBar*                  languages     = nullptr;
     QWidget*                  inspector     = nullptr;
     QVBoxLayout*              previewLayout = nullptr;
     QPlainTextEdit*           code          = nullptr;
@@ -297,6 +300,18 @@ struct HelpBrowser::Data
     QString                   currentTopic;
     QString                   error;
     bool                      indexing = false;
+
+    void _showExample(int index)
+    {
+        if (index < 0)
+        {
+            return;
+        }
+        code->setPlainText(languages->tabData(index).toString());
+        HelpCodeFormatter::example(*code->document(),
+                                   languages->tabText(index).toLower(),
+                                   code->palette().color(QPalette::Base).lightnessF() < 0.5);
+    }
 
     void _cleanupRetiredSnapshots()
     {
@@ -342,10 +357,22 @@ HelpBrowser::HelpBrowser(QWidget* parent) : QWidget(parent), _data(std::make_uni
     find->setPlaceholderText(tr("Find in current page"));
     find->setClearButtonEnabled(true);
     find->setMaxLength(256);
+    auto panelButton = [this](const QString& name, const QString& icon, const QString& label) {
+        auto* button = new QToolButton(this);
+        button->setObjectName(name);
+        button->setIcon(Icons::icon(icon));
+        button->setToolTip(label);
+        button->setCheckable(true);
+        button->setChecked(true);
+        return button;
+    };
+    auto* contents  = panelButton("helpToggleContents", "SidebarLeft", tr("Show contents and search results"));
+    _data->examples = panelButton("helpToggleExample", "SidebarRight", tr("Show example"));
+    _data->examples->setEnabled(false);
+    toolbar->addWidget(contents);
     toolbar->addWidget(back);
     toolbar->addWidget(forward);
     toolbar->addStretch();
-    toolbar->addWidget(find);
     layout->addLayout(toolbar);
 
     auto* splitter    = new QSplitter(this);
@@ -364,7 +391,37 @@ HelpBrowser::HelpBrowser(QWidget* parent) : QWidget(parent), _data(std::make_uni
     auto* search  = _data->engine->searchEngine();
     auto* query   = search->queryWidget();
     auto* results = search->resultWidget();
-    searchLayout->addWidget(query);
+    connect(contents, &QToolButton::toggled, _data->navigation, &QWidget::setVisible);
+    query->setMaximumWidth(440);
+    toolbar->addWidget(query, 2);
+    if (auto* input = query->findChild<QLineEdit*>())
+    {
+        input->setPlaceholderText(tr("Search help    Ctrl+K"));
+        input->setMaxLength(256);
+        input->setClearButtonEnabled(true);
+        auto* shortcut = new QShortcut(QKeySequence("Ctrl+K"), this);
+        connect(shortcut, &QShortcut::activated, input, [input] {
+            input->setFocus();
+            input->selectAll();
+        });
+    }
+    toolbar->addStretch();
+    auto* pageFind = panelButton("helpToggleFind", "scan-text", tr("Find in current page (Ctrl+F)"));
+    pageFind->setChecked(false);
+    find->hide();
+    toolbar->addWidget(find);
+    toolbar->addWidget(pageFind);
+    connect(pageFind, &QToolButton::toggled, find, [find](bool visible) {
+        find->setVisible(visible);
+        if (visible)
+        {
+            find->setFocus();
+        }
+    });
+    auto* escape = new QShortcut(QKeySequence(Qt::Key_Escape), find);
+    escape->setContext(Qt::WidgetShortcut);
+    connect(escape, &QShortcut::activated, pageFind, [pageFind] { pageFind->setChecked(false); });
+
     searchLayout->addWidget(results, 1);
     _data->navigation->addTab(searchPage, tr("Search"));
     auto* article       = new QWidget(splitter);
@@ -386,15 +443,15 @@ HelpBrowser::HelpBrowser(QWidget* parent) : QWidget(parent), _data(std::make_uni
     const auto paper          = dark ? "#18212d" : "#ffffff";
     const auto ink            = dark ? "#dde8f5" : "#263b52";
     const auto accent         = dark ? "#8cc9ff" : "#235d99";
-    const auto secondary      = dark ? "#79d5cf" : "#137d82";
+    const auto secondary      = dark ? "#79d5cf" : "#53677e";
     const auto codeBackground = dark ? "#243449" : "#edf4fc";
     _data->text->setStyleSheet(QString("QTextBrowser#helpText { background: %1; color: %2; border: 1px solid %3; }")
                                    .arg(paper, ink, dark ? "#37485d" : "#d6e2ef"));
     _data->text->document()->setDefaultStyleSheet(
         QStringLiteral(
             "body { line-height: 140%; color: %1; } "
-            "h1 { color: %2; font-size: 185%; margin-top: 12px; margin-bottom: 22px; } "
-            "h2 { color: %3; font-size: 140%; margin-top: 24px; margin-bottom: 12px; } "
+            "h1 { color: %1; font-size: 185%; margin-top: 12px; margin-bottom: 22px; } "
+            "h2 { color: %1; font-size: 140%; margin-top: 24px; margin-bottom: 12px; } "
             "h3 { color: %2; margin-top: 20px; } p, li { margin-top: 8px; margin-bottom: 10px; } "
             "pre { background-color: %4; color: %1; margin-top: 12px; margin-bottom: 12px; white-space: pre-wrap; } "
             "code { background-color: %4; color: %2; font-family: Consolas; } "
@@ -403,32 +460,33 @@ HelpBrowser::HelpBrowser(QWidget* parent) : QWidget(parent), _data(std::make_uni
             .arg(ink, accent, secondary, codeBackground));
     _data->contents->setStyleSheet(
         QString("QTreeWidget#helpContents { background: %1; border: 1px solid %2; padding: 6px; } "
-                "QTreeWidget#helpContents::item { padding: 4px 2px; } "
+                "QTreeWidget#helpContents::item { padding: 6px 2px; } "
                 "QTreeWidget#helpContents::item:selected { background: %3; color: %4; }")
-            .arg(dark ? "#1d2937" : "#f7faff", dark ? "#37485d" : "#d6e2ef", codeBackground, accent));
-    _data->location->setStyleSheet(
-        QString("background: %1; color: %2; border-top: 3px solid %2; font-weight: 600;").arg(codeBackground, accent));
+            .arg(dark ? "#1d2937" : "#f8f9fb", dark ? "#37485d" : "#d6e2ef", codeBackground, accent));
+    _data->location->setStyleSheet(QString("background: %1; color: %2; padding-left: 18px;").arg(paper, secondary));
     _data->inspector = new QWidget(splitter);
     _data->inspector->setObjectName(QStringLiteral("helpInspector"));
     _data->inspector->setMinimumWidth(280);
     _data->inspector->setStyleSheet(
-        QString("QWidget#helpInspector { background: %1; border: 1px solid %2; border-top: 3px solid %3; }")
-            .arg(dark ? "#1d2937" : "#f3f7fc", dark ? "#37485d" : "#d6e2ef", secondary));
+        QString("QWidget#helpInspector { background: %1; border: 1px solid %2; color: %3; }")
+            .arg(paper, dark ? "#37485d" : "#d6e2ef", ink));
     auto* inspectorLayout = new QVBoxLayout(_data->inspector);
-    inspectorLayout->setContentsMargins(12, 4, 4, 4);
+    inspectorLayout->setContentsMargins(12, 12, 12, 12);
     auto* exampleHeading = new QHBoxLayout;
-    auto* exampleLabel   = new QLabel(tr("Example"), _data->inspector);
-    auto  headingFont    = exampleLabel->font();
+    auto  headingFont    = font();
     headingFont.setBold(true);
-    exampleLabel->setFont(headingFont);
-    exampleHeading->addWidget(exampleLabel);
+    _data->languages = new QTabBar(_data->inspector);
+    _data->languages->setObjectName("helpLanguages");
+    _data->languages->setDrawBase(false);
+    _data->languages->setExpanding(false);
+    exampleHeading->addWidget(_data->languages);
     exampleHeading->addStretch();
     auto* copy = new QToolButton(_data->inspector);
     copy->setObjectName(QStringLiteral("helpCopyExample"));
     copy->setIcon(Icons::icon(QStringLiteral("copy")));
     copy->setToolTip(tr("Copy example"));
     exampleHeading->addWidget(copy);
-    inspectorLayout->addLayout(exampleHeading);
+
     _data->code = new QPlainTextEdit(_data->inspector);
     _data->code->setObjectName(QStringLiteral("helpExample"));
     _data->code->setReadOnly(true);
@@ -437,8 +495,8 @@ HelpBrowser::HelpBrowser(QWidget* parent) : QWidget(parent), _data(std::make_uni
             .arg(codeBackground, ink, dark ? "#37485d" : "#d6e2ef"));
     _data->code->setFont(HelpCodeFormatter::font());
     _data->code->setTabStopDistance(QFontMetricsF(_data->code->font()).horizontalAdvance(QLatin1Char(' ')) * 4);
-    _data->code->setLineWrapMode(QPlainTextEdit::NoWrap);
-    inspectorLayout->addWidget(_data->code, 1);
+    _data->code->setLineWrapMode(QPlainTextEdit::WidgetWidth);
+
     auto* previewLabel = new QLabel(tr("Live preview"), _data->inspector);
     previewLabel->setFont(headingFont);
     inspectorLayout->addWidget(previewLabel);
@@ -446,22 +504,56 @@ HelpBrowser::HelpBrowser(QWidget* parent) : QWidget(parent), _data(std::make_uni
         tr("Try the controls. Changes stay in this example and never affect application settings. Code is not executed."),
         _data->inspector);
     explanation->setWordWrap(true);
-    inspectorLayout->addWidget(explanation);
+
     _data->previewLayout = new QVBoxLayout;
-    inspectorLayout->addLayout(_data->previewLayout, 2);
+    inspectorLayout->addLayout(_data->previewLayout, 1);
+    inspectorLayout->addWidget(explanation);
+    inspectorLayout->addLayout(exampleHeading);
+    inspectorLayout->addWidget(_data->code, 3);
+    connect(_data->examples, &QToolButton::toggled, _data->inspector, &QWidget::setVisible);
+    connect(_data->languages, &QTabBar::currentChanged, this, [this](int index) { _data->_showExample(index); });
     _data->inspector->hide();
     connect(copy, &QToolButton::clicked, this, [this] {
         QApplication::clipboard()->setText(_data->code->toPlainText());
     });
     auto* zoomIn  = new QShortcut(QKeySequence::ZoomIn, this);
     auto* zoomOut = new QShortcut(QKeySequence::ZoomOut, this);
-    connect(zoomIn, &QShortcut::activated, this, [this] { _data->text->zoomIn(); });
-    connect(zoomOut, &QShortcut::activated, this, [this] { _data->text->zoomOut(); });
+    auto* smaller = new QToolButton(this);
+    auto* reset   = new QToolButton(this);
+    auto* larger  = new QToolButton(this);
+    smaller->setText(QStringLiteral("\u2212"));
+    smaller->setToolTip(tr("Zoom out"));
+    larger->setText("+");
+    larger->setToolTip(tr("Zoom in"));
+    reset->setText("100%");
+    reset->setToolTip(tr("Reset text size"));
+    toolbar->addWidget(smaller);
+    toolbar->addWidget(reset);
+    toolbar->addWidget(larger);
+    toolbar->addWidget(_data->examples);
+    const auto baseSize = articleFont.pointSizeF();
+    auto       zoom     = [this, reset, baseSize](int delta) {
+        auto current = _data->text->font();
+        auto size    = delta ? qBound(baseSize - 4, current.pointSizeF() + delta, baseSize + 12) : baseSize;
+        current.setPointSizeF(size);
+        _data->text->setFont(current);
+        reset->setText(QString::number(qRound(100 * size / baseSize)) + "%");
+    };
+    connect(zoomIn, &QShortcut::activated, this, [zoom] { zoom(1); });
+    connect(zoomOut, &QShortcut::activated, this, [zoom] { zoom(-1); });
+    connect(smaller, &QToolButton::clicked, this, [zoom] { zoom(-1); });
+    connect(larger, &QToolButton::clicked, this, [zoom] { zoom(1); });
+    connect(reset, &QToolButton::clicked, this, [zoom] { zoom(0); });
+    for (auto* button : findChildren<QToolButton*>(QString(), Qt::FindDirectChildrenOnly))
+    {
+        button->setAutoRaise(true);
+        button->setMinimumSize(30, 30);
+    }
     splitter->setChildrenCollapsible(false);
     splitter->setStretchFactor(0, 0);
     splitter->setStretchFactor(1, 1);
     splitter->setStretchFactor(2, 0);
-    splitter->setSizes({240, 720, 370});
+    splitter->setSizes({275, 720, 390});
     layout->addWidget(splitter, 1);
     _data->status = new QLabel(this);
     _data->status->setObjectName(QStringLiteral("helpStatus"));
@@ -480,7 +572,9 @@ HelpBrowser::HelpBrowser(QWidget* parent) : QWidget(parent), _data(std::make_uni
         }
     });
     connect(results, &QHelpSearchResultWidget::requestShowLink, this, &HelpBrowser::_openUrl);
-    connect(query, &QHelpSearchQueryWidget::search, this, [search, query] {
+    connect(query, &QHelpSearchQueryWidget::search, this, [this, search, query, contents] {
+        contents->setChecked(true);
+        _data->navigation->setCurrentIndex(1);
         search->search(query->searchInput().left(256));
     });
     connect(search, &QHelpSearchEngine::indexingStarted, this, [this] {
@@ -512,7 +606,8 @@ HelpBrowser::HelpBrowser(QWidget* parent) : QWidget(parent), _data(std::make_uni
         }
     });
     auto* findShortcut = new QShortcut(QKeySequence::Find, this);
-    connect(findShortcut, &QShortcut::activated, this, [find] {
+    connect(findShortcut, &QShortcut::activated, this, [find, pageFind] {
+        pageFind->setChecked(true);
         find->setFocus();
         find->selectAll();
     });
@@ -778,6 +873,7 @@ void HelpBrowser::_clearPreview()
     delete _data->previewModel;
     _data->previewModel = nullptr;
     _data->previewSettings.reset();
+    _data->examples->setEnabled(false);
     _data->inspector->hide();
 }
 
@@ -799,6 +895,12 @@ void HelpBrowser::_updatePreview(const QUrl& source)
         {
             if (item->data(0, Qt::UserRole).toUrl() == url)
             {
+                QStringList path;
+                for (auto* parent = item; parent; parent = parent->parent())
+                {
+                    path.prepend(parent->text(0));
+                }
+                _data->location->setText(path.join(QStringLiteral("  /  ")));
                 _data->contents->setCurrentItem(item);
                 break;
             }
@@ -812,11 +914,33 @@ void HelpBrowser::_updatePreview(const QUrl& source)
     {
         return;
     }
-    _data->code->setPlainText(topic.preview.value("code").toString());
-    HelpCodeFormatter::example(*_data->code->document(),
-                               topic.preview.value("language").toString(),
-                               palette().color(QPalette::Base).lightnessF() < 0.5);
-    _data->inspector->show();
+    auto* tabs = _data->languages;
+    {
+        const QSignalBlocker blocker(tabs);
+        while (tabs->count())
+        {
+            tabs->removeTab(0);
+        }
+        const auto primary    = topic.preview.value("language").toString();
+        auto       addExample = [tabs](const QString& language, const QString& code) {
+            const int index = tabs->addTab(language == "python" ? "Python" : "YAML");
+            tabs->setTabData(index, code);
+        };
+        addExample(primary, topic.preview.value("code").toString());
+        for (const auto& block : topic.codeBlocks)
+        {
+            const auto object   = block.toObject();
+            const auto language = object.value("language").toString();
+            if (language != primary && (language == "python" || language == "yaml"))
+            {
+                addExample(language, object.value("text").toString());
+                break;
+            }
+        }
+    }
+    _data->_showExample(0);
+    _data->examples->setEnabled(true);
+    _data->inspector->setVisible(_data->examples->isChecked());
     try
     {
         const auto schemaValue = topic.preview.value("schema");
@@ -881,11 +1005,6 @@ void HelpBrowser::_rebuildNavigation()
         auto  font = item->font(0);
         font.setBold(true);
         item->setFont(0, font);
-        const QStringList accents {"#235d99", "#137d82", "#90651b", "#7652a3", "#b14e67"};
-        item->setForeground(0,
-                            QColor(palette().color(QPalette::Base).lightnessF() < 0.5 ?
-                                       "#a6c9ee" :
-                                       accents.at(categoryNames.indexOf(category))));
         item->setIcon(0, Icons::icon("folder-open"));
         categories.insert(category, item);
     }
@@ -947,6 +1066,7 @@ void HelpBrowser::_rebuildNavigation()
             auto* item = new QTreeWidgetItem(QStringList {title});
             item->setData(0, Qt::UserRole, url);
             item->setToolTip(0, title);
+            item->setIcon(0, Icons::icon("Article"));
             items.insert(id, item);
             parents.insert(id, record.value("parent").toString());
             groups.insert(id, category);

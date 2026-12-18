@@ -2,6 +2,16 @@
 
 Select the Initial/Device or Final/Terminal boundary control in Lineflow. Boundaries are fixed and do not appear in the palette. Recording is disabled by default; editing a form does not open files.
 
+## Set up packet recording
+
+1. Select Initial/Device or Final/Terminal in the diagram.
+2. Choose packet recording, then select a file and format.
+3. Choose the direction when the diagram has paired lanes.
+4. Create the parent folder and enable recording.
+5. Apply the containing draft. Recording begins with the active processing configuration.
+
+![Device packet recording form](Images/LineflowRecording.png)
+
 ## Record packets
 
 Choose JSONL, binary or HEX. JSONL preserves packet boundaries with UTC time, an exact index, direction, byte length and Base64 payload. Choose a direction in paired flows.
@@ -21,3 +31,13 @@ Choose LF/CRLF and whether to trim trailing spaces. **Flush active screen** incl
 ## Stop recording and handle errors
 
 File writes run off the GUI thread with bounded admission. Queued records and each logical line are bounded to 1 MiB, with at most 1024 pending records. Stopping drains and flushes the owned worker before releasing terminal resources. A rendered-line file error is reported without interrupting the connection. Nested composition boundaries do not claim to observe the terminal display.
+
+## Compare wire and processed data
+
+Record Device and Terminal boundaries into different files. Compare Rx on Device with Rx on Terminal to inspect transformations toward the display. Compare Tx on Terminal with Tx on Device to inspect outgoing transformations. JSONL is useful when packet boundaries matter; binary is useful when exact byte streams are needed.
+
+## Related topics
+
+- [Lineflow editor](help:processing.lineflow)
+- [Packet processing](help:processing)
+- [Tap](help:processing.tap)

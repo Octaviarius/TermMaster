@@ -288,3 +288,28 @@ fallback warnings during 200% font enumeration remain unchanged.
 
 Final Release and Debug application builds include the refreshed compiled help.
 No Python runtime, plugin execution or persistent settings behavior changed.
+
+## HELP-8 Reference window and processor walkthroughs
+
+The toolbar hosts the Qt Help query widget. Ctrl+K focuses the package search
+and submitting a query restores the results pane. Ctrl+F opens a separate
+article search. Back and Forward follow article history. The size controls
+adjust the article independently of the example editor.
+
+The contents tree and example pane can be hidden independently. The breadcrumb
+follows the selected topic's ancestors. Interactive pages place the isolated
+settings form above the source. The first tab uses the declared preview code.
+A second tab displays the first fenced example in the other supported language
+(Python or YAML), when available. Switching tabs updates the copy target and
+highlighting without constructing a new draft. Navigating away releases the
+draft. Help does not run code.
+
+The [Lineflow walkthrough](../src/Core/Help/Lineflow.md) illustrates placement,
+lane direction and recording with editor captures. Some captures predate the
+current dialog footer. Follow the article instructions for applying changes.
+The [C++ project](../src/Core/Help/NodeSdk.md) includes a standalone packet
+test. Its three source blocks were built together against the exported Release
+SDK and the binary packet check passed. The [Python guide](../src/PythonProcessor/Help/Authoring.md)
+includes handler, coroutine and thread recipes exercised by PythonHelpExamplesTests.
+The [window capture](../src/App/Help/Images/HelpWindow.png) shows the native
+Windows file path editor with both source tabs.

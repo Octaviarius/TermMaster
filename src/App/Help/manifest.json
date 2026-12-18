@@ -39,7 +39,8 @@
       }
     ],
     "assets": [
-      "Images/Termaster.png"
+      "Images/Termaster.png",
+      "Images/HelpWindow.png"
     ],
     "category": "Getting started"
   }
