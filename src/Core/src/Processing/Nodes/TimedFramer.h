@@ -1,39 +1,24 @@
 #pragma once
+#include <Termaster/Lineflow.h>
 
-#include <QElapsedTimer>
-#include <QTimer>
-#include <Termaster/Core/Processing/Processor.h>
-#include <memory>
-
-/** Owner-thread idle-gap framer. Empty inputs neither create frames nor reset the gap.
- * Frames use the lifetime output channel, independently of input acknowledgements.
- */
-class TimedFramer final : public Processor
+/** One idle watchdog per non-empty stream. Silence emits via the lifetime route. */
+class TimedFramer final : public termaster::lineflow::Processor
 {
 public:
-    static QByteArray                 schema();
-    static std::unique_ptr<Processor> create(const QVariantMap& configuration,
-                                             const Limits&      limits,
-                                             QString*           error = nullptr);
-    Q_DISABLE_COPY_MOVE(TimedFramer)
-
-    QVariantMap  configuration() const override;
-    QString      inputName(int port) const override;
-    QString      outputName(int port) const override;
-    AcceptResult accept(Chunk input, Callbacks callbacks) override;
-    void         cancel(std::function<void()> quiescent) override;
+    static QByteArray                   schema();
+    static void                         describe(termaster::lineflow::NodeType<TimedFramer>& node);
+    static std::unique_ptr<::Processor> create(const QVariantMap&         configuration,
+                                               const ::Processor::Limits& limits,
+                                               QString*                   error = nullptr);
 
 private:
-    QVariantMap   _configuration;
-    Limits        _limits;
-    int           _gapMs;
-    QElapsedTimer _idle;
-    QTimer        _timer;
-    QByteArray    _buffer;
-    bool          _busy    = false;
-    bool          _stopped = false;
+    termaster::lineflow::Output _frames;
+    QByteArray                  _buffer;
+    qsizetype                   _limit    = 0;
+    qint64                      _gapNs    = 0;
+    qint64                      _lastNs   = 0;
+    bool                        _watching = false;
 
-    TimedFramer(QVariantMap configuration, Limits limits);
-    void _flush();
-    void _timeout();
+    termaster::lineflow::Task<void> _process(QByteArray data);
+    termaster::lineflow::Task<void> _watch();
 };

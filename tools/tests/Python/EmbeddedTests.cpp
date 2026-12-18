@@ -120,7 +120,7 @@ private slots:
         QString error;
         auto    processor = EmbeddedRuntime::create(
             {
-                {"code", script("if data: self.outgoing.emit(data)\n        return None")}
+                {"code", script("if data: self.outgoing(data)\n        return None")}
         },
             {},
             {},
@@ -141,7 +141,7 @@ private slots:
     {
         QTest::addColumn<QString>("body");
         QTest::newRow("exception") << QString("raise ValueError('fixture error')");
-        QTest::newRow("mixed") << QString("self.outgoing.emit(data)\n        return data");
+        QTest::newRow("mixed") << QString("self.outgoing(data)\n        return data");
         QTest::newRow("quota") << QString("return [data, data, data]");
         QTest::newRow("text") << QString("return 'invalid'");
     }
@@ -165,7 +165,7 @@ private slots:
         const auto result = invoke(*processor, "xx");
         QVERIFY(result->done);
         QVERIFY(!result->error.isEmpty());
-        QVERIFY(result->output.isEmpty());
+        QCOMPARE(result->output.size(), body.startsWith("self.outgoing(") ? 1 : 0);
     }
 
     void pairedPortsAndIndependentInstances()

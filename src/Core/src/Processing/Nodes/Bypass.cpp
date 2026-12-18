@@ -1,46 +1,44 @@
 #include "Bypass.h"
 
-#include "Codec.h"
-
 #include <Termaster/Core/Processing/PacketStorage.h>
 
-Bypass::Bypass(QVariantMap configuration, Limits limits) : SyncProcessorNode(std::move(configuration), limits)
+void Bypass::describe(termaster::lineflow::NodeType<Bypass>& node, bool duplex)
 {
+    using termaster::lineflow::Flow;
+    node.id(duplex ? "native.duplex-bypass" : "native.bypass")
+        .name(duplex ? "Bypass (Duplex)" : "Bypass")
+        .group("Control")
+        .settingsSchema(schema());
+    node.input("incoming", &Bypass::_receive)
+        .title(duplex ? "Wire" : "Data")
+        .flow(Flow::Rx)
+        .returns(&Bypass::_receiveOutput);
+    node.output("outgoing", &Bypass::_receiveOutput).title(duplex ? "Bytes" : "Data").flow(Flow::Rx);
+    if (duplex)
+    {
+        node.input("transmit", &Bypass::_transmit).title("Bytes").flow(Flow::Tx).returns(&Bypass::_transmitOutput);
+        node.output("wire", &Bypass::_transmitOutput).title("Wire").flow(Flow::Tx);
+    }
 }
-
 QByteArray Bypass::schema()
 {
     return "version: 1\ntype: termaster.settings-schema\ndescription: Bypass processor\ncontent:\n  type: object\n  properties: {}\n";
 }
-
-std::unique_ptr<Processor> Bypass::create(const QVariantMap& configuration, const Limits& limits, QString* error)
+std::unique_ptr<::Processor> Bypass::create(const QVariantMap&         configuration,
+                                            const ::Processor::Limits& limits,
+                                            QString*                   error)
 {
-    if (!_validLimits(limits, error))
-    {
-        return {};
-    }
-    return std::unique_ptr<Processor>(new Bypass(configuration, limits));
+    termaster::lineflow::Registry nodes;
+    nodes.add<Bypass>();
+    return nodes.types().first().create(configuration, limits, error);
 }
-
-std::unique_ptr<Processor> Bypass::createDuplex(const QVariantMap& configuration, const Limits& limits, QString* error)
+QByteArray Bypass::_receive(QByteArray data)
 {
-    if (!_validLimits(limits, error))
-    {
-        return {};
-    }
-
-    auto receive  = create(configuration, limits, error);
-    auto transmit = create(configuration, limits, error);
-    return std::make_unique<Codec>(configuration, "Wire", "Bytes", std::move(receive), std::move(transmit));
+    retainPacketBytes(data, "bypass");
+    return data;
 }
-
-void Bypass::_process(const Chunk& input, QByteArray& output, QString& error)
+QByteArray Bypass::_transmit(QByteArray data)
 {
-    output = input.bytes;
-    retainPacketBytes(output, "bypass");
-    Q_UNUSED(error)
-}
-
-void Bypass::_reset()
-{
+    retainPacketBytes(data, "bypass");
+    return data;
 }

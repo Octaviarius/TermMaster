@@ -1,20 +1,14 @@
 #pragma once
-#include "SyncProcessorNode.h"
-
-#include <memory>
+#include <Termaster/Lineflow.h>
 
 /** Discards all input, including empty packets, while completing each invocation. */
-class Stub final : public SyncProcessorNode
+class Stub final : public termaster::lineflow::Processor
 {
 public:
-    static QByteArray                 schema();
-    static std::unique_ptr<Processor> create(const QVariantMap& configuration,
-                                             const Limits&      limits,
-                                             QString*           error = nullptr);
+    static void       describe(termaster::lineflow::NodeType<Stub>& node);
+    static QByteArray schema();
 
 private:
-    Stub(QVariantMap configuration, Limits limits);
-    void _process(const Chunk& input, QByteArray& output, QString& error) override;
-    void _reset() override;
-    bool _emitEmptyPacket() const override;
+    termaster::lineflow::Output _output;
+    void                        _process(QByteArray data);
 };

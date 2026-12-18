@@ -79,9 +79,13 @@ class Engine:
         self._pending_bytes = 0
         self._pending_chunks = 0
         self._loop_closed = False
+        self._send_sequence = 0
+        self._sends = {}
         outputs = list(descriptors(cls, Output).values())
         self.context = Context(lambda output, data, request: self._output(outputs.index(output), data, request),
                                self._unsupported, self._log, limits)
+        self.context._publish_result = lambda output, data, request: self._output(
+            outputs.index(output), data, request, final=True)
         self.instance = cls.__new__(cls)
         Processor.__init__(self.instance, parameters=parameters, directory=directory, context=self.context)
         self.loop = asyncio.new_event_loop()
@@ -94,17 +98,37 @@ class Engine:
     async def _unsupported(self, *args):
         raise RuntimeError("Embedded execution does not support declared Node children; select Process execution")
 
-    def _output(self, port, data, request):
+    def _output(self, port, data, request, final=False):
         if self._pending_bytes + len(data) > self._max_bytes or self._pending_chunks >= self._max_chunks:
             raise ValueError("embedded pending output quota exceeded")
         self._pending_bytes += len(data)
         self._pending_chunks += 1
-        self.events.append(("output", request, port, data))
+        self._send_sequence += 1
+        send = self._send_sequence
+        future = self.loop.create_future()
+        self._sends[send] = (future, len(data))
+        self.events.append(("output", request, port, bytes(data), send, final))
+        return future
+
+    def ack(self, send, error=""):
+        entry = self._sends.pop(send, None)
+        if entry is None:
+            return
+        future, size = entry
+        self._pending_bytes -= size
+        self._pending_chunks -= 1
+        if not future.done():
+            if error:
+                future.set_exception(RuntimeError(error))
+            else:
+                future.set_result(None)
 
     async def _start(self):
+        self.context._bind_loop()
         try:
             await maybe(self.instance.start())
             if not self.stopping:
+                self.context._activate_threads()
                 self.ready = True
         except asyncio.CancelledError:
             pass
@@ -126,7 +150,8 @@ class Engine:
     async def _packet(self, port, data, request):
         error = ""
         try:
-            await self.instance._invoke(port, data, request)
+            if await self.instance._invoke(port, data, request):
+                return
         except asyncio.CancelledError:
             return
         except BaseException:
@@ -161,6 +186,11 @@ class Engine:
         if not self.stopping:
             self.stopping = True
             self.events.clear()
+            for future, _ in self._sends.values():
+                future.cancel()
+            self._sends.clear()
+            self._pending_bytes = 0
+            self._pending_chunks = 0
             self.loop.create_task(self._stop())
 
     def pump(self):
@@ -169,9 +199,11 @@ class Engine:
         self.loop.call_soon(self.loop.stop)
         self.loop.run_forever()
         events, self.events = self.events, []
-        self._pending_bytes = 0
-        self._pending_chunks = 0
-        busy = not self.ready or bool(self.tasks) or bool(self.context._tasks) or self.stopping
+        busy = not self.ready or bool(self.tasks) or bool(self.context._tasks) or self.context._wake_pending or self.stopping
+        # Credit wakes and native acknowledgements drive a fully parked engine.
+        # Timed or already scheduled Python work still needs cooperative ticks.
+        if self._sends and not self.loop._ready and not self.loop._scheduled and not self.stopping:
+            busy = False
         if self.stopped:
             busy = False
             self.loop.close()

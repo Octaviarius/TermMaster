@@ -1,7 +1,9 @@
 #include "../../../src/Core/src/Processing/Nodes/Pacer.h"
 
+#include <QElapsedTimer>
 #include <QPointer>
 #include <QTest>
+#include <Termaster/Core/Processing/Lineflow/PacketRunner.h>
 #include <Termaster/Core/Processing/NativeProcessors.h>
 #include <Termaster/Core/Processing/ProcessorRegistry.h>
 #include <Termaster/Core/SettingsSchema.h>
@@ -53,6 +55,61 @@ class PacerProcessorTests final : public QObject
 {
     Q_OBJECT
 private slots:
+    void manualClockPacingCapacityAndCancellation()
+    {
+        using namespace std::chrono_literals;
+        termaster::lineflow::PacketRunner<Pacer> runner({
+            {"byteDelayMs", 100}
+        });
+        QVERIFY(runner.ready());
+        QCOMPARE(runner.inject(QByteArray("A\0B", 3)), Processor::AcceptResult::Accepted);
+        runner.drain();
+        auto packets = runner.take();
+        QCOMPARE(packets.size(), 1);
+        QCOMPARE(packets.first().bytes, QByteArray("A"));
+        QCOMPARE(runner.pending(), 1);
+        runner.advance(99ms);
+        QVERIFY(runner.take().isEmpty());
+        runner.setCapacity(0);
+        runner.advance(1ms);
+        QVERIFY(runner.take().isEmpty());
+        QCOMPARE(runner.pending(), 1);
+        runner.setCapacity(1);
+        runner.drain();
+        packets = runner.take();
+        QCOMPARE(packets.size(), 1);
+        QCOMPARE(packets.first().bytes, QByteArray("\0", 1));
+        runner.drain();
+        QVERIFY(runner.take().isEmpty());
+        runner.advance(99ms);
+        QVERIFY(runner.take().isEmpty());
+        runner.advance(1ms);
+        packets = runner.take();
+        QCOMPARE(packets.size(), 1);
+        QCOMPARE(packets.first().bytes, QByteArray("B"));
+        runner.drain();
+        QCOMPARE(runner.pending(), 0);
+        QVERIFY(runner.take().isEmpty());
+        QVERIFY(runner.errors().isEmpty());
+
+        termaster::lineflow::PacketRunner<Pacer> cancelled({
+            {"byteDelayMs", 100}
+        });
+        QVERIFY(cancelled.ready());
+        QCOMPARE(cancelled.inject("xyz"), Processor::AcceptResult::Accepted);
+        cancelled.drain();
+        packets = cancelled.take();
+        QCOMPARE(packets.size(), 1);
+        QCOMPARE(packets.first().bytes, QByteArray("x"));
+        cancelled.advance(50ms);
+        cancelled.close();
+        cancelled.advance(1000ms);
+        QVERIFY(cancelled.take().isEmpty());
+        QCOMPARE(cancelled.pending(), 0);
+        QVERIFY(cancelled.errors().isEmpty());
+        QCOMPARE(cancelled.inject("later"), Processor::AcceptResult::Rejected);
+    }
+
     void nativeDescriptorAndUnpacedBinary()
     {
         ProcessorRegistry registry;

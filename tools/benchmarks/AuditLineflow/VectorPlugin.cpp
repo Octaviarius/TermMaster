@@ -1,170 +1,154 @@
 #include "Vectors.h"
 
-#include <QJsonDocument>
 #include <Termaster/Core/Plugin/HostedPlugin.h>
 #include <Termaster/Core/Plugin/Plugin.h>
 #include <Termaster/Core/Plugin/PluginHost.h>
-#include <Termaster/Core/Processing/SynchronousProcessor.h>
+#include <Termaster/Core/Processing/Lineflow/BoundedFrameBuffer.h>
+#include <Termaster/Lineflow.h>
 #include <algorithm>
 #include <exception>
+#include <stdexcept>
 
-class Example final : public SynchronousProcessor
+template <int Kind>
+class Example final : public termaster::lineflow::Processor
 {
 public:
-    Example(int kind, const Limits& limits, QVariantMap configuration) :
-        SynchronousProcessor(_bounded(limits)), _kind(kind), _bytes(_bounded(limits).maxBytes),
-        _configuration(std::move(configuration)), _prefix(_configuration.value("prefix").toString().toUtf8()),
-        _check(_configuration.value("check").toBool())
+    static void describe(termaster::lineflow::NodeType<Example>& node)
     {
-    }
-    QVariantMap configuration() const override
-    {
-        return _configuration;
-    }
-    int inputCount() const override
-    {
-        return _kind == 8 ? 2 : 1;
-    }
-    int outputCount() const override
-    {
-        return inputCount();
-    }
-    QString diagnostics() const override
-    {
-        return _diagnostic;
-    }
-    static bool verify(const QByteArray& data)
-    {
-        if (data.isEmpty())
+        using termaster::lineflow::Flow;
+        node.id("examples." + vectorNames()[Kind].toLower()).name(vectorNames()[Kind]).group("Packet examples");
+        node.input("incoming", &Example::_receive).title("Input1").flow(Flow::Rx).returns(&Example::_output);
+        node.output("outgoing", &Example::_output).title("Output1").flow(Flow::Rx);
+        if constexpr (Kind == 8)
         {
-            return false;
+            node.input("transmit", &Example::_transmit).title("Input2").flow(Flow::Tx).returns(&Example::_txOutput);
+            node.output("wire", &Example::_txOutput).title("Output2").flow(Flow::Tx);
         }
-        unsigned char sum = 0;
-        for (auto byte : data.first(data.size() - 1))
+        if constexpr (Kind == 7)
         {
-            sum += static_cast<unsigned char>(byte);
+            node.property("prefix", &Example::_prefix).defaultValue("P:").maxLength(256);
         }
-        return sum == static_cast<unsigned char>(data.back());
+        if constexpr (Kind == 6)
+        {
+            node.property("check", &Example::_check).defaultValue(false);
+        }
+        node.configure([](Example& object, QVariantMap&, const ::Processor::Limits& limits) {
+            object._bytes  = std::min<qsizetype>(limits.maxBytes, 65536);
+            object._chunks = std::min<qsizetype>(limits.maxChunks, 1024);
+            object.ctx().setInputLimit(object._bytes);
+            if constexpr (Kind == 4 || Kind == 5)
+            {
+                object._frames.emplace(object._bytes,
+                                       object._chunks,
+                                       Kind == 4 ? std::optional<QByteArray> {"\n"} : std::nullopt);
+            }
+        });
     }
 
 private:
-    int         _kind;
-    qsizetype   _bytes;
-    QByteArray  _pending;
-    QVariantMap _configuration;
-    QByteArray  _prefix;
-    QString     _diagnostic;
-    bool        _check = false;
+    qsizetype                                              _bytes  = 65536;
+    qsizetype                                              _chunks = 1024;
+    QString                                                _prefix;
+    bool                                                   _check = false;
+    termaster::lineflow::Output                            _output;
+    termaster::lineflow::Output                            _txOutput;
+    std::optional<termaster::lineflow::BoundedFrameBuffer> _frames;
 
-    static Limits _bounded(Limits limits)
+    QList<QByteArray> _receive(QByteArray data)
     {
-        limits.maxBytes  = std::min<qsizetype>(limits.maxBytes, 65536);
-        limits.maxChunks = std::min<qsizetype>(limits.maxChunks, 1024);
-        return limits;
-    }
-
-    void _reset() noexcept override
-    {
-        _pending.clear();
-    }
-
-    QString _process(Chunk input, Output& outputs) override
-    {
-        auto    data = std::move(input.bytes);
-        QString error;
-        switch (_kind)
+        if (data.size() > _bytes)
         {
-            case 0:
-                outputs.append(data);
-                break;
-            case 1:
-                outputs.append(data.toUpper());
-                break;
-            case 2:
-                outputs.append(data.replace("ab", "XY"));
-                break;
-            case 3:
-                if (!data.startsWith('#'))
-                {
-                    outputs.append(data);
-                }
-                break;
-            case 4:
-            case 5:
-            {
-                if (data.size() > _bytes - _pending.size())
-                {
-                    _pending.clear();
-                    error = QString::fromLatin1("frame byte limit exceeded, buffer reset");
-                    break;
-                }
-                _pending.append(data.constData(), data.size());
-                qsizetype start = 0;
-                while (start < _pending.size())
-                {
-                    const auto end = _kind == 4 ? _pending.indexOf('\n', start) + 1 :
-                                                  start + 1 + static_cast<unsigned char>(_pending.at(start));
-                    if (!end || end > _pending.size())
-                    {
-                        break;
-                    }
-                    const auto offset = start + (_kind == 5 ? 1 : 0);
-                    if (!outputs.append(_pending.mid(offset, end - offset)))
-                    {
-                        _pending.clear();
-                        error = QString::fromLatin1("frame count limit exceeded, buffer reset");
-                        break;
-                    }
-                    start = end;
-                }
-                if (error.isEmpty())
-                {
-                    _pending.remove(0, start);
-                }
-                break;
-            }
-            case 6:
-            {
-                if (_check)
-                {
-                    if (!verify(data))
-                    {
-                        error = QString::fromLatin1("checksum mismatch");
-                    }
-                    else
-                    {
-                        outputs.append(data.first(data.size() - 1));
-                    }
-                    break;
-                }
-                unsigned char sum = 0;
-                for (auto byte : data)
-                {
-                    sum += static_cast<unsigned char>(byte);
-                }
-                data.append(char(sum));
-                outputs.append(data);
-                break;
-            }
-            case 7:
-                outputs.append(_prefix + data);
-                break;
-            case 8:
-                outputs.append(input.port == 0 ? data.toUpper() : data.toLower(), input.port);
-                break;
-            case 9:
-                if (data.startsWith('!'))
-                {
-                    _diagnostic = QString::fromLatin1("invalid packet");
-                    error       = _diagnostic;
-                }
-                else
-                {
-                    outputs.append(data);
-                }
-                break;
+            throw std::length_error("packet byte limit exceeded");
         }
-        return error;
+        QList<QByteArray> outputs;
+        if constexpr (Kind == 0)
+        {
+            outputs.append(data);
+        }
+        if constexpr (Kind == 1 || Kind == 8)
+        {
+            outputs.append(data.toUpper());
+        }
+        if constexpr (Kind == 2)
+        {
+            outputs.append(data.replace("ab", "XY"));
+        }
+        if constexpr (Kind == 3)
+        {
+            if (!data.startsWith('#'))
+            {
+                outputs.append(data);
+            }
+        }
+        if constexpr (Kind == 4 || Kind == 5)
+        {
+            try
+            {
+                outputs = _frames->feed(data);
+            }
+            catch (const std::length_error& error)
+            {
+                auto message = QString::fromUtf8(error.what());
+                if (!message.isEmpty())
+                {
+                    message[0] = message[0].toLower();
+                }
+                throw std::length_error(message.toStdString());
+            }
+        }
+        if constexpr (Kind == 6)
+        {
+            unsigned char sum   = 0;
+            const auto    count = data.size() - (_check ? 1 : 0);
+            for (qsizetype index = 0; index < count; ++index)
+            {
+                sum += static_cast<unsigned char>(data[index]);
+            }
+            if (_check)
+            {
+                if (data.isEmpty() || sum != static_cast<unsigned char>(data.back()))
+                {
+                    throw std::runtime_error("checksum mismatch");
+                }
+                data.chop(1);
+            }
+            else
+            {
+                data.append(char(sum));
+            }
+            outputs.append(data);
+        }
+        if constexpr (Kind == 7)
+        {
+            outputs.append(_prefix.toUtf8() + data);
+        }
+        if constexpr (Kind == 9)
+        {
+            if (data.startsWith('!'))
+            {
+                ctx().log("invalid packet");
+                throw std::runtime_error("invalid packet");
+            }
+            outputs.append(data);
+        }
+        qsizetype bytes = 0;
+        for (const auto& packet : outputs)
+        {
+            bytes += packet.size();
+        }
+        if (bytes > _bytes || outputs.size() > _chunks)
+        {
+            throw std::length_error("packet output limit exceeded");
+        }
+        return outputs;
+    }
+    QByteArray _transmit(QByteArray data)
+    {
+        if (data.size() > _bytes)
+        {
+            throw std::length_error("packet byte limit exceeded");
+        }
+        return data.toLower();
     }
 };
 
@@ -197,81 +181,19 @@ public:
         _state = State::Starting;
         try
         {
-            const auto names = vectorNames();
-            for (int kind = 0; kind < names.size(); ++kind)
+            termaster::lineflow::Registry nodes;
+            nodes.add<Example<0>>();
+            nodes.add<Example<1>>();
+            nodes.add<Example<2>>();
+            nodes.add<Example<3>>();
+            nodes.add<Example<4>>();
+            nodes.add<Example<5>>();
+            nodes.add<Example<6>>();
+            nodes.add<Example<7>>();
+            nodes.add<Example<8>>();
+            nodes.add<Example<9>>();
+            for (auto type : nodes.types())
             {
-                ProcessorCatalog::Type type;
-                type.id         = "examples." + names[kind].toLower();
-                type.title      = names[kind];
-                type.group      = "Packet examples";
-                type.inputCount = type.outputCount = kind == 8 ? 2 : 1;
-                QVariantMap properties;
-                if (kind == 7)
-                {
-                    properties.insert("prefix",
-                                      QVariantMap {
-                                          {     "type", "string"},
-                                          {  "default",     "P:"},
-                                          {"maxLength",      256}
-                    });
-                }
-                if (kind == 6)
-                {
-                    properties.insert("check",
-                                      QVariantMap {
-                                          {   "type", "boolean"},
-                                          {"default",     false}
-                    });
-                }
-                for (auto it = properties.cbegin(); it != properties.cend(); ++it)
-                {
-                    type.defaults.insert(it.key(), it.value().toMap().value("default"));
-                }
-                const QVariantMap document {
-                    {    "version",                                                            1},
-                    {       "type",                                  "termaster.settings-schema"},
-                    {"description",                                             "Packet example"},
-                    {    "content", QVariantMap {{"type", "object"}, {"properties", properties}}}
-                };
-                type.settingsSchema = QJsonDocument::fromVariant(document).toJson(QJsonDocument::Compact);
-                type.create         = [kind, properties](const QVariantMap&       config,
-                                                         const Processor::Limits& limits,
-                                                         QString*                 why) -> std::unique_ptr<Processor> {
-                    if (limits.maxBytes < 1 || limits.maxChunks < 1)
-                    {
-                        if (why)
-                        {
-                            *why = QString::fromLatin1("Invalid packet example limits");
-                        }
-                        return {};
-                    }
-                    QVariantMap resolved = config;
-                    for (auto it = properties.cbegin(); it != properties.cend(); ++it)
-                    {
-                        const auto field    = it.value().toMap();
-                        const auto fallback = field.value("default");
-                        const auto value    = config.value(it.key(), fallback);
-                        if (value.typeId() != fallback.typeId())
-                        {
-                            if (why)
-                            {
-                                *why = it.key() + " must be " + field.value("type").toString();
-                            }
-                            return {};
-                        }
-                        if (field.contains("maxLength")
-                            && value.toString().toUcs4().size() > field.value("maxLength").toInt())
-                        {
-                            if (why)
-                            {
-                                *why = it.key() + " exceeds maxLength " + field.value("maxLength").toString();
-                            }
-                            return {};
-                        }
-                        resolved.insert(it.key(), value);
-                    }
-                    return std::make_unique<Example>(kind, limits, std::move(resolved));
-                };
                 const auto id = type.id;
                 _host->registerProcessorType(std::move(type));
                 _ids.append(id);

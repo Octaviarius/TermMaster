@@ -1,72 +1,48 @@
 #include "PrefixProcessor.h"
 
-#include <QThread>
+#include <QFile>
+#include <stdexcept>
 
-PrefixProcessor::PrefixProcessor(QVariantMap configuration, Limits limits) :
-    _configuration(std::move(configuration)), _prefix(_configuration.value("prefix").toString().toUtf8()),
-    _limits(limits)
+void PrefixProcessor::describe(termaster::lineflow::NodeType<PrefixProcessor>& node)
 {
+    QFile schema(":/ProcessorTutorial/Prefix.yaml");
+    if (!schema.open(QIODevice::ReadOnly))
+    {
+        throw std::runtime_error("Prefix example needs its embedded settings schema");
+    }
+    node.id("sample.prefix").name("Prefix packet (example)").group("Examples").help("example.prefix");
+    node.input("input", &PrefixProcessor::_process).title("Packet").returns(&PrefixProcessor::_output);
+    node.output("output", &PrefixProcessor::_output).title("Prefixed packet");
+    node.settingsSchema(schema.readAll(),
+                        [](PrefixProcessor& object, QVariantMap& configuration, const ::Processor::Limits& limits) {
+                            if (!configuration.contains("prefix"))
+                            {
+                                configuration.insert("prefix", "[sample] ");
+                            }
+                            const auto prefix = configuration.value("prefix");
+                            if (prefix.typeId() != QMetaType::QString || prefix.toString().size() > 256)
+                            {
+                                throw std::invalid_argument("Prefix must be a string of at most 256 UTF-16 code units");
+                            }
+                            object._prefix = prefix.toString().toUtf8();
+                            if (limits.maxChunks < 1 || limits.maxBytes < object._prefix.size())
+                            {
+                                throw std::invalid_argument("Processor limits cannot hold one prefix packet");
+                            }
+                            object._maximumBytes = limits.maxBytes;
+                            object.ctx().setInputLimit(limits.maxBytes - object._prefix.size());
+                        });
 }
 
-QVariantMap PrefixProcessor::configuration() const
+QByteArray PrefixProcessor::_process(QByteArray input)
 {
-    return _configuration;
-}
-
-Processor::AcceptResult PrefixProcessor::accept(Chunk input, Callbacks callbacks)
-{
-    Q_ASSERT(QThread::currentThread() == thread());
-    if (_cancelled || input.port != 0 || _limits.maxChunks < 1 || _limits.maxBytes < _prefix.size()
-        || input.bytes.size() > _limits.maxBytes - _prefix.size())
+    if (input.size() > _maximumBytes - _prefix.size())
     {
-        return AcceptResult::Rejected;
+        throw std::length_error("Prefixed packet exceeds runtime byte limit");
     }
-    if (_busy)
-    {
-        return AcceptResult::WouldBlock;
-    }
-
-    _busy = true;
-    // append() copies arbitrary bytes, including NUL. Even empty input is one packet.
     QByteArray bytes;
-    bytes.reserve(_prefix.size() + input.bytes.size());
+    bytes.reserve(_prefix.size() + input.size());
     bytes.append(_prefix);
-    bytes.append(input.bytes);
-    if (callbacks.output)
-    {
-        callbacks.output({std::move(bytes), 0});
-    }
-    // Output callbacks may reenter cancel(). Suppress completion in that case.
-    if (!_cancelled && callbacks.completed)
-    {
-        callbacks.completed({});
-    }
-
-    _busy                 = false;
-    auto acknowledgements = std::move(_quiescent);
-    // Nothing touches this instance after acknowledgement: the caller may release it.
-    for (auto& acknowledge : acknowledgements)
-    {
-        acknowledge();
-    }
-    return AcceptResult::Accepted;
-}
-
-void PrefixProcessor::cancel(std::function<void()> quiescent)
-{
-    Q_ASSERT(QThread::currentThread() == thread());
-    _cancelled = true;
-    setOutputHandler({});
-    setErrorHandler({});
-
-    if (!quiescent)
-    {
-        return;
-    }
-    if (_busy)
-    {
-        _quiescent.append(std::move(quiescent));
-        return;
-    }
-    quiescent();
+    bytes.append(input);
+    return bytes;
 }

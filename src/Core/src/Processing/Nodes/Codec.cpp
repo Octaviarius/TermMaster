@@ -1,6 +1,9 @@
 #include "Codec.h"
 
+#include "PacketTransform.h"
+
 #include <Termaster/Core/SettingsSchema.h>
+#include <Termaster/Lineflow.h>
 #include <yaml-cpp/yaml.h>
 
 namespace
@@ -240,15 +243,33 @@ std::unique_ptr<Processor> Codec::Definition::create(Mode                     mo
                                                      const Processor::Limits& limits,
                                                      QString*                 error) const
 {
-    if (mode == Mode::Direct)
+    auto normalized = configuration;
+    auto lanes      = _prepare(mode, normalized, limits, error);
+    if (!lanes[0] || mode != Mode::Duplex)
     {
-        return _direct(configuration, limits, error);
+        return std::move(lanes[0]);
     }
-    if (mode == Mode::Inverse)
-    {
-        return _inverse(configuration, limits, error);
-    }
+    return std::make_unique<Codec>(std::move(normalized),
+                                   _wireName,
+                                   _payloadName,
+                                   std::move(lanes[0]),
+                                   std::move(lanes[1]));
+}
 
+Codec::Definition::Lanes Codec::Definition::_prepare(Mode                     mode,
+                                                     QVariantMap&             configuration,
+                                                     const Processor::Limits& limits,
+                                                     QString*                 error) const
+{
+    if (mode != Mode::Duplex)
+    {
+        auto lane = (mode == Mode::Direct ? _direct : _inverse)(configuration, limits, error);
+        if (lane)
+        {
+            configuration = lane->configuration();
+        }
+        return {std::move(lane), nullptr};
+    }
     auto normalized  = configuration;
     auto instantiate = [&](const Factory& factory, const QByteArray& fragment, const QString& prefix) {
         const auto fields = properties(fragment);
@@ -292,10 +313,91 @@ std::unique_ptr<Processor> Codec::Definition::create(Mode                     mo
     {
         return {};
     }
-    normalized = SettingsSchema(schema(Mode::Duplex)).activeValues(normalized);
-    return std::make_unique<Codec>(std::move(normalized),
-                                   _wireName,
-                                   _payloadName,
-                                   std::move(inverse),
-                                   std::move(direct));
+    configuration = SettingsSchema(schema(Mode::Duplex)).activeValues(normalized);
+    return {std::move(inverse), std::move(direct)};
+}
+
+namespace lf = termaster::lineflow;
+
+/** Bind each direction directly to its stateful byte algorithm. The SDK owns delivery. */
+class CodecNode final : public lf::Processor
+{
+public:
+    static void describe(lf::NodeType<CodecNode>&        node,
+                         const Codec::Definition&        family,
+                         Codec::Mode                     mode,
+                         const QString&                  group,
+                         const Codec::Definition::Label& label)
+    {
+        node.id("native." + label.id).name(label.title).group(group).failStop();
+        const bool direct = mode == Codec::Mode::Direct;
+        node.input("incoming", &CodecNode::_receive)
+            .flow(lf::Flow::Rx)
+            .title(direct ? family._payloadName : family._wireName)
+            .returns(&CodecNode::_rx);
+        node.output("outgoing", &CodecNode::_rx)
+            .flow(lf::Flow::Rx)
+            .title(direct ? family._wireName : family._payloadName);
+        if (mode == Codec::Mode::Duplex)
+        {
+            node.input("transmit", &CodecNode::_send)
+                .flow(lf::Flow::Tx)
+                .title(family._payloadName)
+                .returns(&CodecNode::_tx);
+            node.output("wire", &CodecNode::_tx).flow(lf::Flow::Tx).title(family._wireName);
+        }
+        node.settingsSchema(family.schema(mode),
+                            [family, mode](CodecNode& self, QVariantMap& values, const ::Processor::Limits& limits) {
+                                QString error;
+                                self._lanes = family._prepare(mode, values, limits, &error);
+                                if (!self._lanes[0])
+                                {
+                                    throw std::invalid_argument(error.toStdString());
+                                }
+                                for (size_t port = 0; port < self._lanes.size(); ++port)
+                                {
+                                    if (self._lanes[port])
+                                    {
+                                        self._algorithms[port] = &dynamic_cast<PacketTransform&>(*self._lanes[port]);
+                                    }
+                                }
+                            });
+    }
+
+private:
+    lf::Output                      _rx;
+    lf::Output                      _tx;
+    Codec::Definition::Lanes        _lanes;
+    std::array<PacketTransform*, 2> _algorithms {};
+
+    QList<QByteArray> _transform(size_t port, QByteArray data)
+    {
+        QString error;
+        auto    output = _algorithms[port]->transform(std::move(data), error);
+        if (!error.isEmpty())
+        {
+            throw std::runtime_error(error.toStdString());
+        }
+        return output;
+    }
+
+    QList<QByteArray> _receive(QByteArray data)
+    {
+        return _transform(0, std::move(data));
+    }
+    QList<QByteArray> _send(QByteArray data)
+    {
+        return _transform(1, std::move(data));
+    }
+};
+
+void Codec::Definition::addNodes(lf::Registry&  registry,
+                                 const QString& group,
+                                 Label          direct,
+                                 Label          inverse,
+                                 Label          duplex) const
+{
+    registry.add<CodecNode>(*this, Mode::Direct, group, direct);
+    registry.add<CodecNode>(*this, Mode::Inverse, group, inverse);
+    registry.add<CodecNode>(*this, Mode::Duplex, group, duplex);
 }

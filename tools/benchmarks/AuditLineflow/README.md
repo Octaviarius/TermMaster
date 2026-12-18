@@ -41,12 +41,13 @@ with PacketRunner("Upper.py") as runner:
     assert runner.packet(b"abc") == [(0, b"ABC")]
 ```
 
-Use one caller and one node. Pass a parameters dictionary at construction
+Use one caller for the blocking packet helper. Pass a parameters dictionary at construction
 and a zero-based port as the second packet argument. A packet returns ordered
 output tuples or an empty list for a drop. Inspect `runner.logs` immediately
 after the call. Handler failures raise ValueError. The timeout bounds the wait
-for each response frame. Exit the context to shut down the child. Nested nodes
-and unsolicited asynchronous output require the application host.
+for each response frame. Exit the context to shut down the child. For concurrent lanes, use `inject` and correlate `receive` events by request.
+Use `hold(port)` and `release(port)` for downstream pressure. A runner can
+provide synthetic children by alias. Full graph execution uses the host.
 
 ## Native plugin
 
@@ -59,21 +60,14 @@ Detach the host and catalog before unloading the DLL. The runner checks these
 steps and exits with an error on failure. Full application discovery, settings
 forms and transport integration are outside this fixture.
 
-## FLOW-49 · export a bounded synchronous C++ processor adapter
+## Native SDK bindings
 
-Include `<Termaster/Core/Processing/SynchronousProcessor.h>`, derive from
-SynchronousProcessor, pass factory limits to its constructor and implement
-configuration() and _process(Chunk, Output&). Append zero or more owned packets
-to Output in order, then return an empty QString on success or an error string
-to discard the staged output. Bound temporary allocations and retained state
-inside the handler. Release partial frames in _reset().
-
-Use the QObject owner thread and keep the plugin loaded through the enclosing
-call. A busy invocation blocks nested admission. Rejected calls have no callbacks.
-Cancellation during output suppresses further callbacks and acknowledges after
-the handler and output callback return. The ten native vectors exercise the
-adapter, including empty packets, drop, split frames, overflow, nested admission,
-repeated cancellation and unload.
+Include `<Termaster/Lineflow.h>`, derive from `termaster::lineflow::Processor`
+and bind each handler with `node.input(...).returns(...)`. A list result
+delivers one complete batch in order. An empty list drops the packet. A list
+containing an empty QByteArray delivers one empty packet. Framing examples
+use `BoundedFrameBuffer` and clear partial state on overflow. The SDK
+handles admission, same-port reentry and cancellation during output.
 
 ## FLOW-50 · align example schemas and parameter validation
 

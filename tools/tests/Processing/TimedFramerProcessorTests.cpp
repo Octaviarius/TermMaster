@@ -2,6 +2,7 @@
 
 #include <QPointer>
 #include <QTest>
+#include <Termaster/Core/Processing/Lineflow/PacketRunner.h>
 #include <Termaster/Core/SettingsSchema.h>
 
 namespace
@@ -22,6 +23,31 @@ class TimedFramerProcessorTests final : public QObject
 {
     Q_OBJECT
 private slots:
+    void manualGapAndFreshInstance()
+    {
+        using namespace std::chrono_literals;
+        termaster::lineflow::PacketRunner<TimedFramer> runner;
+        runner.inject("a");
+        runner.advance(15ms);
+        runner.inject("b");
+        runner.advance(19ms);
+        QVERIFY(runner.take().isEmpty());
+        runner.advance(1ms);
+        const auto frames = runner.take();
+        QCOMPARE(frames.size(), 1);
+        QCOMPARE(frames.first().bytes, "ab");
+        runner.inject("discard");
+        runner.close();
+        runner.advance(100ms);
+        QVERIFY(runner.take().isEmpty());
+        termaster::lineflow::PacketRunner<TimedFramer> restarted;
+        restarted.inject("fresh");
+        restarted.advance(20ms);
+        const auto fresh = restarted.take();
+        QCOMPARE(fresh.size(), 1);
+        QCOMPARE(fresh.first().bytes, "fresh");
+    }
+
     void binaryAndBorrowedInput()
     {
         auto processor = TimedFramer::create({}, {});

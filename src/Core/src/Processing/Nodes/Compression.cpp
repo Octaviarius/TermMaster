@@ -34,3 +34,12 @@ concatenated: {type: boolean, title: Accept concatenated streams, description: '
         "compress",
         "uncompress"};
 }
+
+void Compression::addNodes(termaster::lineflow::Registry& registry)
+{
+    descriptor().addNodes(registry,
+                          "Compression",
+                          {"compress", "Compress"},
+                          {"uncompress", "Uncompress"},
+                          {"compression-codec", "Compression Codec"});
+}

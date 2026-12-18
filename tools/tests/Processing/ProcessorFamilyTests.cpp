@@ -337,8 +337,96 @@ private slots:
                 QCOMPARE(decoded.output.first().bytes, payload);
             }
             QCOMPARE(invoke(*codec, {}, 2).accepted, Processor::AcceptResult::Rejected);
+            const auto        flippedId = "flipped-" + family;
+            const QVariantMap operation {
+                {   "name",   "pair"},
+                {   "type",       id},
+                {   "lane", "duplex"},
+                {"flipped",     true}
+            };
+            const ProcessorRegistry::Definition line {
+                flippedId,
+                flippedId,
+                "lineflow",
+                {{"channels", 2}, {"nodes", QVariantList {operation}}},
+                {}
+            };
+            QVERIFY2(registry.publishDefinitions("owner-" + family, {line}, &error), qPrintable(error));
+            auto flipped = registry.create(flippedId, {}, {}, &error);
+            QVERIFY2(flipped, qPrintable(error));
+            const auto encoded = invoke(*flipped, payload, 0);
+            QCOMPARE(encoded.output.size(), 1);
+            QCOMPARE(encoded.output.first().port, 0);
+            const auto decoded = invoke(*flipped, encoded.output.first().bytes, 1);
+            QCOMPARE(decoded.output.size(), 1);
+            QCOMPARE(decoded.output.first().port, 1);
+            QCOMPARE(decoded.output.first().bytes, payload);
         }
     }
+    void registeredHexCodecRetainsSplitNibbleAndFlipsPorts()
+    {
+        ProcessorRegistry registry;
+        registerNativeProcessors(registry, "native");
+        QString           error;
+        const QVariantMap configuration {
+            {"decodeAccumulate",    true},
+            {"encodeLetterCase", "lower"},
+            { "encodeSeparator",     ":"}
+        };
+        auto codec = registry.create("native.hex-codec", configuration, {}, &error);
+        QVERIFY2(codec, qPrintable(error));
+        const auto first = invoke(*codec, "A", 0);
+        QCOMPARE(first.completed, 1);
+        QVERIFY2(first.error.isEmpty(), qPrintable(first.error));
+        QVERIFY(first.output.isEmpty());
+        const auto tx = invoke(*codec, QByteArray::fromHex("abcd"), 1);
+        QCOMPARE(tx.completed, 1);
+        QVERIFY2(tx.error.isEmpty(), qPrintable(tx.error));
+        QCOMPARE(tx.output.size(), 1);
+        QCOMPARE(tx.output.first().port, 1);
+        QCOMPARE(tx.output.first().bytes, QByteArray("ab:cd"));
+        const auto second = invoke(*codec, "b 00", 0);
+        QCOMPARE(second.completed, 1);
+        QVERIFY2(second.error.isEmpty(), qPrintable(second.error));
+        QCOMPARE(second.output.size(), 1);
+        QCOMPARE(second.output.first().port, 0);
+        QCOMPARE(second.output.first().bytes, QByteArray::fromHex("ab00"));
+        const auto invalid = invoke(*codec, "G0", 0);
+        QCOMPARE(invalid.completed, 1);
+        QVERIFY(!invalid.error.isEmpty());
+        QVERIFY(invalid.output.isEmpty());
+
+        ProcessorRegistry::Definition definition {
+            "flipped-hex",
+            "Flipped HEX",
+            "lineflow",
+            {{"channels", 2},
+              {"nodes",
+              QVariantList {QVariantMap {{"name", "hex"},
+                                         {"type", "native.hex-codec"},
+                                         {"lane", "duplex"},
+                                         {"flipped", true},
+                                         {"configuration", configuration}}}}},
+            {},
+            {},
+            {},
+            {}
+        };
+        QVERIFY2(registry.publishDefinitions("workspace", {definition}, &error), qPrintable(error));
+        auto flipped = registry.create("flipped-hex", {}, {}, &error);
+        QVERIFY2(flipped, qPrintable(error));
+        const auto encoded = invoke(*flipped, QByteArray::fromHex("abcd"), 0);
+        QVERIFY2(encoded.error.isEmpty(), qPrintable(encoded.error));
+        QCOMPARE(encoded.output.size(), 1);
+        QCOMPARE(encoded.output.first().port, 0);
+        QCOMPARE(encoded.output.first().bytes, QByteArray("ab:cd"));
+        const auto decoded = invoke(*flipped, "AB CD", 1);
+        QVERIFY2(decoded.error.isEmpty(), qPrintable(decoded.error));
+        QCOMPARE(decoded.output.size(), 1);
+        QCOMPARE(decoded.output.first().port, 1);
+        QCOMPARE(decoded.output.first().bytes, QByteArray::fromHex("abcd"));
+    }
+
     void framingStateCoexistsWithWrapAndOwnsOutputs()
     {
         ProcessorRegistry registry;

@@ -1,34 +1,26 @@
 #pragma once
-
-#include <Termaster/Core/Processing/Processor.h>
+#include <Termaster/Lineflow.h>
 #include <memory>
 
-/** Bounded binary PCRE2 stream framing. Calls and callbacks use the owning thread. */
-class PatternFramer final : public Processor
+/** Bounded binary PCRE2 stream framing on the runtime owner thread. */
+class PatternFramer final : public termaster::lineflow::Processor
 {
 public:
-    static QByteArray                 schema();
-    static std::unique_ptr<Processor> create(const QVariantMap& configuration,
-                                             const Limits&      limits,
-                                             QString*           error = nullptr);
-    ~PatternFramer() override;
+    static QByteArray                   schema();
+    static void                         describe(termaster::lineflow::NodeType<PatternFramer>& node);
+    static std::unique_ptr<::Processor> create(const QVariantMap&         configuration,
+                                               const ::Processor::Limits& limits,
+                                               QString*                   error = nullptr);
+    PatternFramer();
+    ~PatternFramer();
     Q_DISABLE_COPY_MOVE(PatternFramer)
-
-    QVariantMap  configuration() const override;
-    QString      inputName(int port) const override;
-    QString      outputName(int port) const override;
-    AcceptResult accept(Chunk input, Callbacks callbacks) override;
-    void         cancel(std::function<void()> quiescent) override;
-
 private:
     struct Data;
-    QVariantMap           _configuration;
-    Limits                _limits;
-    std::unique_ptr<Data> _data;
-    QByteArray            _buffer;
-    qsizetype             _searchOffset = 0;
-    bool                  _busy         = false;
-    bool                  _stopped      = false;
-
-    PatternFramer(QVariantMap configuration, Limits limits, std::unique_ptr<Data> data);
+    ::Processor::Limits         _limits;
+    std::unique_ptr<Data>       _data;
+    QByteArray                  _buffer;
+    qsizetype                   _searchOffset = 0;
+    termaster::lineflow::Output _output;
+    void                        _configure(QVariantMap& resolved, const ::Processor::Limits& limits);
+    QList<QByteArray>           _process(QByteArray input);
 };

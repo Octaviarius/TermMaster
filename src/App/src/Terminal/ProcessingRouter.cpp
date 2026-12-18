@@ -5,6 +5,7 @@
 #include <Termaster/Core/Processing/PacketStorage.h>
 #include <algorithm>
 #include <limits>
+#include <utility>
 
 namespace
 {
@@ -147,6 +148,7 @@ void ProcessingRouter::_clear(Lane& lane)
 {
     lane.inputs.clear();
     lane.outputs.clear();
+    _wakeAdmissions(lane);
     lane.inputBytes  = 0;
     lane.outputBytes = 0;
     lane.activeBytes = 0;
@@ -309,6 +311,11 @@ void ProcessingRouter::_installHandlers(Direction direction)
             guard->_output(direction, generation, std::move(chunk), {}, false);
         }
     });
+    lane.processor->setAdmissionHandler(
+        [guard, direction, generation](const Processor::Chunk& chunk, std::function<void()> wake) {
+            return guard ? guard->_admit(direction, generation, chunk, {}, false, std::move(wake)) :
+                           Processor::Admission::Closed;
+        });
     lane.processor->setErrorHandler([guard, direction, generation](QString message) {
         if (guard && guard->_lane(direction).generation == generation)
         {
@@ -348,6 +355,55 @@ void ProcessingRouter::_output(Direction                         source,
     target.outputBytes += chunk.bytes.size();
     target.outputs.enqueue({std::move(chunk), direction == source ? options : TerminalSendQueue::Options {}});
     _schedule();
+}
+
+void ProcessingRouter::_wakeAdmissions(Lane& lane)
+{
+    auto waiters = std::exchange(lane.admissionWaiters, {});
+    for (auto& wake : waiters)
+    {
+        QMetaObject::invokeMethod(this, std::move(wake), Qt::QueuedConnection);
+    }
+}
+
+Processor::Admission ProcessingRouter::_admit(Direction                         source,
+                                              quint64                           generation,
+                                              const Processor::Chunk&           chunk,
+                                              const TerminalSendQueue::Options& options,
+                                              bool                              requireActive,
+                                              std::function<void()>             wake)
+{
+    const auto& origin = _lane(source);
+    if (_pairReplacing || origin.generation != generation || origin.failed || origin.replacing
+        || (requireActive && !origin.active))
+    {
+        return Processor::Admission::Closed;
+    }
+    if (chunk.port < 0 || chunk.port >= (_duplex ? 2 : 1) || chunk.bytes.size() > _limits.maxBytes)
+    {
+        fail(source, QStringLiteral("Invalid processor output port or packet size"));
+        return Processor::Admission::Closed;
+    }
+    const auto direction = _duplex ? (chunk.port == 0 ? Direction::Rx : Direction::Tx) : source;
+    auto&      target    = _lane(direction);
+    if (target.failed || target.replacing)
+    {
+        return Processor::Admission::Closed;
+    }
+    if (target.outputs.size() >= _limits.maxChunks || chunk.bytes.size() > _limits.maxBytes - target.outputBytes)
+    {
+        if (wake)
+        {
+            if (target.admissionWaiters.size() >= _limits.maxChunks)
+            {
+                return Processor::Admission::Closed;
+            }
+            target.admissionWaiters.append(std::move(wake));
+        }
+        return Processor::Admission::WouldBlock;
+    }
+    _output(source, generation, chunk, options, requireActive);
+    return Processor::Admission::Accepted;
 }
 
 void ProcessingRouter::_replaceLane(Direction                  direction,
@@ -540,6 +596,7 @@ void ProcessingRouter::_pump(Direction direction)
             }
             count(lane.forwardedBytes, quint64(item.chunk.bytes.size()));
             lane.outputBytes -= lane.outputs.dequeue().chunk.bytes.size();
+            _wakeAdmissions(lane);
             emit capacityAvailable(direction);
             if (!guard)
             {
@@ -598,6 +655,16 @@ void ProcessingRouter::_pump(Direction direction)
                                                    {
                                                        guard->_schedule();
                                                    }
+                                                 },
+                                                 [guard, direction, generation](const Processor::Chunk& output,
+                                                                                std::function<void()>   wake) {
+                                                   return guard ? guard->_admit(direction,
+                                                                                generation,
+                                                                                output,
+                                                                                guard->_lane(direction).activeOptions,
+                                                                                true,
+                                                                                std::move(wake)) :
+                                                                  Processor::Admission::Closed;
                                                  }});
         if (!guard)
         {

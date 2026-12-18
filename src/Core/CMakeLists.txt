@@ -86,7 +86,6 @@ qt_add_library(${PROJECT_NAME} STATIC
     inc/Termaster/Core/Processing/ProcessorFixture.h
     src/Processing/ProcessorFixture.cpp
     inc/Termaster/Core/Processing/Processor.h
-    inc/Termaster/Core/Processing/SynchronousProcessor.h
     inc/Termaster/Core/Processing/ProcessorCatalog.h
     inc/Termaster/Core/Processing/ProcessorRegistry.h
     src/Processing/ProcessorRegistry.cpp
@@ -172,6 +171,7 @@ qt_add_library(${PROJECT_NAME} STATIC
     src/Processing/Nodes/Base64.cpp
     src/Processing/Nodes/Compression.h
     src/Processing/Nodes/Compression.cpp
+    src/Processing/Nodes/PacketTransform.h
     src/Processing/Nodes/SyncProcessorNode.h
     inc/Termaster/Core/WorkspaceFileTransaction.h
     src/WorkspaceFileTransaction.cpp

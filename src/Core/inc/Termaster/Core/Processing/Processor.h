@@ -29,6 +29,20 @@ public:
         int        port = 0;
     };
 
+    enum class Admission
+    {
+        Accepted,
+        WouldBlock,
+        Closed
+    };
+
+    /** Synchronous owner-thread admission; the borrowed chunk must not be retained.
+     * A consumer retains at most one wake callback per blocked producer. A wake is
+     * only a request to recheck capacity, never reserved credit. Producers ignore
+     * stale notifications after cancellation or completion.
+     */
+    using Admit = std::function<Admission(const Chunk&, std::function<void()>)>;
+
     struct Limits
     {
         qsizetype maxBytes     = 1024 * 1024;
@@ -53,6 +67,8 @@ public:
          * Error text must own heap storage rather than a native library string literal.
          */
         std::function<void(QString)> completed;
+
+        Admit admit;
     };
 
     explicit Processor(QObject* parent = nullptr) : QObject(parent)
@@ -94,10 +110,26 @@ public:
     virtual void setOutputHandler(std::function<void(Chunk)> handler)
     {
         _outputHandler = std::move(handler);
+        if (!_outputHandler)
+        {
+            _admissionHandler = {};
+        }
+    }
+    virtual void setAdmissionHandler(Admit handler)
+    {
+        _admissionHandler = std::move(handler);
     }
     virtual void setErrorHandler(std::function<void(QString)> handler)
     {
         _errorHandler = std::move(handler);
+    }
+
+    /** Called once on the owner thread after independent channels have been wired.
+     * An empty cause signals readiness. Cancellation suppresses outstanding readiness callbacks.
+     */
+    virtual void activate(std::function<void(QString)> ready)
+    {
+        ready({});
     }
 
     /** Owned input. WouldBlock/Rejected consume nothing and must not invoke callbacks.
@@ -116,6 +148,17 @@ public:
     virtual void cancel(std::function<void()> quiescent) = 0;
 
 protected:
+    Admission admitOutput(const Chunk& output, std::function<void()> wake)
+    {
+        auto handler = _admissionHandler;
+        if (handler)
+        {
+            return handler(output, std::move(wake));
+        }
+        publishOutput(output);
+        return Admission::Accepted;
+    }
+
     void publishOutput(Chunk output)
     {
         auto handler = _outputHandler;
@@ -134,6 +177,7 @@ protected:
     }
 
 private:
+    Admit                        _admissionHandler;
     std::function<void(Chunk)>   _outputHandler;
     std::function<void(QString)> _errorHandler;
 };

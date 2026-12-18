@@ -2,11 +2,11 @@
 
 #include <QElapsedTimer>
 #include <QList>
-#include <QPointer>
 #include <algorithm>
 #include <bitset>
 #include <optional>
 #include <pcre2.h>
+#include <stdexcept>
 #include <vector>
 
 struct PatternFramer::Data
@@ -314,45 +314,26 @@ std::optional<std::bitset<256>> completionBytes(const QByteArray& pattern)
 
 } // namespace
 
-PatternFramer::PatternFramer(QVariantMap configuration, Limits limits, std::unique_ptr<Data> data) :
-    _configuration(std::move(configuration)), _limits(limits), _data(std::move(data))
-{
-}
+PatternFramer::PatternFramer()  = default;
 PatternFramer::~PatternFramer() = default;
-QVariantMap PatternFramer::configuration() const
+
+void PatternFramer::describe(termaster::lineflow::NodeType<PatternFramer>& node)
 {
-    return _configuration;
+    node.id("native.pattern-framer").name("Pattern Framer").group("Framing").failStop();
+    node.input("input", &PatternFramer::_process).title("Stream").returns(&PatternFramer::_output);
+    node.output("output", &PatternFramer::_output).title("Frames");
+    node.settingsSchema(schema(), &PatternFramer::_configure);
 }
 
-QString PatternFramer::inputName(int port) const
+void PatternFramer::_configure(QVariantMap& resolved, const ::Processor::Limits& limits)
 {
-    return port == 0 ? QStringLiteral("Stream") : QString {};
-}
-
-QString PatternFramer::outputName(int port) const
-{
-    return port == 0 ? QStringLiteral("Frames") : QString {};
-}
-
-std::unique_ptr<Processor> PatternFramer::create(const QVariantMap& configuration, const Limits& limits, QString* error)
-{
-    if (error)
+    if (limits.maxSteps <= 0)
     {
-        error->clear();
+        throw std::invalid_argument("Framer runtime step limit must be positive");
     }
-    const auto reject = [&](QString message) -> std::unique_ptr<Processor> {
-        if (error)
-        {
-            *error = std::move(message);
-        }
-        return {};
-    };
-    if (limits.maxBytes <= 0 || limits.maxChunks <= 0 || limits.maxSteps <= 0 || limits.maxDepth <= 0
-        || limits.maxInstances <= 0 || limits.eventBudget <= 0)
-    {
-        return reject("Pattern framer runtime limits must be positive");
-    }
-    auto resolved = configuration;
+
+    const auto reject = [](const QString& message) { throw std::invalid_argument(message.toStdString()); };
+
     if (!resolved.contains("pattern"))
     {
         resolved.insert("pattern", QString("(?<payload>[^\\r\\n]+)\\r?\\n"));
@@ -364,13 +345,13 @@ std::unique_ptr<Processor> PatternFramer::create(const QVariantMap& configuratio
     if (resolved.value("pattern").typeId() != QMetaType::QString
         || resolved.value("outputTemplate").typeId() != QMetaType::QString)
     {
-        return reject("Pattern and output template must be text");
+        reject("Pattern and output template must be text");
     }
     const auto pattern = resolved.value("pattern").toString().toUtf8();
     const auto text    = resolved.value("outputTemplate").toString();
     if (pattern.isEmpty() || pattern.size() > 4096 || text.size() > 16384 || text.toUtf8().size() > 16384)
     {
-        return reject("Pattern or output template exceeds its length limit");
+        reject("Pattern or output template exceeds its length limit");
     }
     auto data           = std::make_unique<Data>();
     // \G is relative to the supplied start offset, so preserve zero for such patterns.
@@ -378,7 +359,7 @@ std::unique_ptr<Processor> PatternFramer::create(const QVariantMap& configuratio
     auto* compile       = pcre2_compile_context_create(nullptr);
     if (!compile)
     {
-        return reject("Cannot allocate pattern compile context");
+        reject("Cannot allocate pattern compile context");
     }
     pcre2_set_parens_nest_limit(compile, 64);
     int        code   = 0;
@@ -392,25 +373,25 @@ std::unique_ptr<Processor> PatternFramer::create(const QVariantMap& configuratio
     pcre2_compile_context_free(compile);
     if (!data->code)
     {
-        return reject(QString("Invalid pattern at byte %1: %2").arg(offset).arg(regexError(code)));
+        reject(QString("Invalid pattern at byte %1: %2").arg(offset).arg(regexError(code)));
     }
     data->completionBytes = completionBytes(pattern);
     uint32_t empty        = 0;
     pcre2_pattern_info(data->code, PCRE2_INFO_MATCHEMPTY, &empty);
     if (empty)
     {
-        return reject("Pattern must not match an empty frame");
+        reject("Pattern must not match an empty frame");
     }
     code = pcre2_jit_compile(data->code, PCRE2_JIT_COMPLETE | PCRE2_JIT_PARTIAL_HARD);
     if (code < 0)
     {
-        return reject(QString("Pattern JIT compilation failed: %1").arg(regexError(code)));
+        reject(QString("Pattern JIT compilation failed: %1").arg(regexError(code)));
     }
     PCRE2_SIZE jitSize = 0;
     pcre2_pattern_info(data->code, PCRE2_INFO_JITSIZE, &jitSize);
     if (!jitSize)
     {
-        return reject("Pattern does not support JIT execution");
+        reject("Pattern does not support JIT execution");
     }
     uint32_t captures = 0;
     pcre2_pattern_info(data->code, PCRE2_INFO_CAPTURECOUNT, &captures);
@@ -439,17 +420,17 @@ std::unique_ptr<Processor> PatternFramer::create(const QVariantMap& configuratio
             }
             if (index == text.size() || text[index++] != '{')
             {
-                return reject("Output template dollar must use $$ or ${capture}");
+                reject("Output template dollar must use $$ or ${capture}");
             }
             const auto end = text.indexOf('}', index);
             if (end < 0 || end == index)
             {
-                return reject("Output template has an incomplete capture reference");
+                reject("Output template has an incomplete capture reference");
             }
             const auto name = text.mid(index, end - index);
             if (name.contains(QChar(0)))
             {
-                return reject("Output template capture name contains NUL");
+                reject("Output template capture name contains NUL");
             }
             index        = end + 1;
             bool numeric = true;
@@ -461,7 +442,7 @@ std::unique_ptr<Processor> PatternFramer::create(const QVariantMap& configuratio
             int  capture = numeric ? name.toInt(&ok) : -1;
             if (numeric && (!ok || capture < 0 || uint32_t(capture) > captures))
             {
-                return reject(QString("Output template refers to unknown capture number: %1").arg(name));
+                reject(QString("Output template refers to unknown capture number: %1").arg(name));
             }
             if (!numeric)
             {
@@ -469,7 +450,7 @@ std::unique_ptr<Processor> PatternFramer::create(const QVariantMap& configuratio
                 capture = pcre2_substring_number_from_name(data->code, reinterpret_cast<PCRE2_SPTR>(bytes.constData()));
                 if (capture < 0)
                 {
-                    return reject(QString("Output template refers to unknown or ambiguous capture name: %1").arg(name));
+                    reject(QString("Output template refers to unknown or ambiguous capture name: %1").arg(name));
                 }
             }
             flush();
@@ -479,7 +460,7 @@ std::unique_ptr<Processor> PatternFramer::create(const QVariantMap& configuratio
         {
             if (index == text.size())
             {
-                return reject("Output template has an incomplete escape");
+                reject("Output template has an incomplete escape");
             }
             const auto escaped = text[index++];
             if (escaped == '\\')
@@ -506,14 +487,14 @@ std::unique_ptr<Processor> PatternFramer::create(const QVariantMap& configuratio
             {
                 if (index + 1 >= text.size() || hexDigit(text[index]) < 0 || hexDigit(text[index + 1]) < 0)
                 {
-                    return reject("Output template hexadecimal escape requires two digits");
+                    reject("Output template hexadecimal escape requires two digits");
                 }
                 literal.append(char((hexDigit(text[index]) << 4) | hexDigit(text[index + 1])));
                 index += 2;
             }
             else
             {
-                return reject("Output template contains an unsupported escape");
+                reject("Output template contains an unsupported escape");
             }
         }
         else
@@ -532,48 +513,44 @@ std::unique_ptr<Processor> PatternFramer::create(const QVariantMap& configuratio
     data->stack   = pcre2_jit_stack_create(32 * 1024, 128 * 1024, nullptr);
     if (!data->match || !data->context || !data->stack)
     {
-        return reject("Cannot allocate pattern matching resources");
+        reject("Cannot allocate pattern matching resources");
     }
     pcre2_set_match_limit(data->context, uint32_t(std::min<qsizetype>(limits.maxSteps, 100000)));
     pcre2_set_heap_limit(data->context, 8 * 1024);
     pcre2_jit_stack_assign(data->context, nullptr, data->stack);
-    return std::unique_ptr<Processor>(new PatternFramer(std::move(resolved), limits, std::move(data)));
+    _limits = limits;
+    _data   = std::move(data);
 }
 
-Processor::AcceptResult PatternFramer::accept(Chunk input, Callbacks callbacks)
+std::unique_ptr<::Processor> PatternFramer::create(const QVariantMap&         configuration,
+                                                   const ::Processor::Limits& limits,
+                                                   QString*                   error)
 {
-    if (_stopped || input.port != 0)
-    {
-        return AcceptResult::Rejected;
-    }
-    if (_busy)
-    {
-        return AcceptResult::WouldBlock;
-    }
-    if (input.bytes.size() > _limits.maxBytes)
-    {
-        return AcceptResult::Rejected;
-    }
-    _busy = true;
-    QString      error;
-    QList<Chunk> outputs;
-    qsizetype    outputBytes = 0;
-    qsizetype    consumed    = 0;
-    if (input.bytes.size() > _limits.maxBytes - _buffer.size())
+    termaster::lineflow::Registry nodes;
+    nodes.add<PatternFramer>();
+    return nodes.types().first().create(configuration, limits, error);
+}
+
+QList<QByteArray> PatternFramer::_process(QByteArray input)
+{
+    QString           error;
+    QList<QByteArray> outputs;
+    qsizetype         outputBytes = 0;
+    qsizetype         consumed    = 0;
+    if (input.size() > _limits.maxBytes - _buffer.size())
     {
         error = "Pattern framer accumulated input exceeds its byte limit";
     }
     else
     {
-        _buffer.append(input.bytes.constData(), input.bytes.size());
+        _buffer.append(input.constData(), input.size());
     }
     QElapsedTimer timer;
     timer.start();
     qsizetype  searches    = 0;
-    const bool mayComplete = !_data->completionBytes
-                          || std::any_of(input.bytes.cbegin(), input.bytes.cend(), [this](char byte) {
-                                 return (*_data->completionBytes)[static_cast<unsigned char>(byte)];
-                             });
+    const bool mayComplete = !_data->completionBytes || std::any_of(input.cbegin(), input.cend(), [this](char byte) {
+        return (*_data->completionBytes)[static_cast<unsigned char>(byte)];
+    });
     while (mayComplete && error.isEmpty() && consumed < _buffer.size())
     {
         if (++searches > _limits.maxSteps || timer.elapsed() >= 20)
@@ -647,7 +624,7 @@ Processor::AcceptResult PatternFramer::accept(Chunk input, Callbacks callbacks)
         _searchOffset  = 0;
         consumed      += qsizetype(offsets[1]);
         outputBytes   += bytes.size();
-        outputs.append({std::move(bytes), 0});
+        outputs.append(std::move(bytes));
     }
     if (error.isEmpty())
     {
@@ -659,39 +636,11 @@ Processor::AcceptResult PatternFramer::accept(Chunk input, Callbacks callbacks)
     }
     if (!error.isEmpty())
     {
-        _stopped = true;
         _buffer.clear();
         _searchOffset = 0;
+        throw std::runtime_error(error.toStdString());
     }
-    QPointer<PatternFramer> guard(this);
-    if (error.isEmpty() && callbacks.output)
-    {
-        for (auto& output : outputs)
-        {
-            callbacks.output(std::move(output));
-            if (!guard || guard->_stopped)
-            {
-                return AcceptResult::Accepted;
-            }
-        }
-    }
-    _busy = false;
-    if (callbacks.completed)
-    {
-        callbacks.completed(std::move(error));
-    }
-    return AcceptResult::Accepted;
-}
-void PatternFramer::cancel(std::function<void()> quiescent)
-{
-    _stopped = true;
-    _busy    = false;
-    _buffer.clear();
-    _searchOffset = 0;
-    if (quiescent)
-    {
-        quiescent();
-    }
+    return outputs;
 }
 QByteArray PatternFramer::schema()
 {

@@ -14,7 +14,7 @@ class attributes to keep occurrences independent.
 | `ctx.currentpacket` | Immutable request/port/data mapping during handler, otherwise None |
 
 Use ctx.create_task to register owned work. Owned tasks may publish unsolicited
-output with `self.outgoing.emit(bytes)`. This is lifetime traffic, not the result
+output with `self.outgoing(bytes)`. This is lifetime traffic, not the result
 of the last input, and has no current packet. Bound production rate and buffers.
 Retain the returned task when it needs earlier explicit cancellation. The host owns
 Context construction and close(); normal processor code uses self.ctx and leaves

@@ -1,23 +1,17 @@
 #pragma once
 
-#include <QList>
-#include <Termaster/Core/Processing/Processor.h>
+#include <Termaster/Lineflow.h>
 
-/** Synchronous, owning-thread example. No transport, timer or worker is involved. */
-class PrefixProcessor final : public Processor
+/** Complete-packet UTF-8 prefix example using the native authoring SDK. */
+class PrefixProcessor final : public termaster::lineflow::Processor
 {
 public:
-    PrefixProcessor(QVariantMap configuration, Limits limits);
-
-    QVariantMap  configuration() const override;
-    AcceptResult accept(Chunk input, Callbacks callbacks) override;
-    void         cancel(std::function<void()> quiescent) override;
+    static void describe(termaster::lineflow::NodeType<PrefixProcessor>& node);
 
 private:
-    QVariantMap                  _configuration;
-    QByteArray                   _prefix;
-    Limits                       _limits;
-    QList<std::function<void()>> _quiescent;
-    bool                         _cancelled = false;
-    bool                         _busy      = false;
+    termaster::lineflow::Output _output;
+    QByteArray                  _prefix;
+    qsizetype                   _maximumBytes = 0;
+
+    QByteArray _process(QByteArray input);
 };

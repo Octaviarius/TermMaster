@@ -22,6 +22,7 @@
 #include <QTimer>
 #include <QUuid>
 #include <QtEndian>
+#include <Termaster/Lineflow.h>
 #include <algorithm>
 #include <functional>
 #include <map>
@@ -206,6 +207,7 @@ public:
         {
             return false;
         }
+        header.insert("protocol", 2);
         header.insert("bytes", bytes.size());
         const auto json = QJsonDocument::fromVariant(header).toJson(QJsonDocument::Compact);
         if (json.size() > maxHeader || bytes.size() > payloadLimit)
@@ -352,7 +354,8 @@ private:
             const auto      doc     = QJsonDocument::fromJson(buffer.mid(4, size), &parse);
             const auto      header  = doc.toVariant().toMap();
             const qint64    payload = header.value("bytes", 0).toLongLong();
-            if (parse.error != QJsonParseError::NoError || !doc.isObject() || payload < 0 || payload > payloadLimit)
+            if (parse.error != QJsonParseError::NoError || !doc.isObject() || header.value("protocol").toInt() != 2
+                || payload < 0 || payload > payloadLimit)
             {
                 fault("Invalid Python protocol frame");
                 return;
@@ -472,33 +475,79 @@ public:
         {
             return false;
         }
-        const auto aliases = _description.value("nodes").toMap();
+        const auto aliases   = _description.value("nodes").toMap();
+        const auto overrides = _configuration.value("children").toMap();
+        if (_configuration.contains("children") && _configuration.value("children").typeId() != QMetaType::QVariantMap)
+        {
+            return fail(error, "Python children configuration must be a map");
+        }
+        for (auto it = overrides.cbegin(); it != overrides.cend(); ++it)
+        {
+            if (!aliases.contains(it.key()) || it.value().typeId() != QMetaType::QVariantMap)
+            {
+                return fail(error, "Unknown or invalid Python child override: " + it.key());
+            }
+        }
+        auto parameters = _configuration;
+        parameters.remove("children");
         for (auto it = aliases.cbegin(); it != aliases.cend(); ++it)
         {
-            const auto node      = it.value().toMap();
-            const auto reference = node.value("id").toString();
+            const auto reference = it.key();
             if (!_references.contains(reference))
             {
                 return fail(error, "Unknown declared child processor: " + reference);
             }
-            auto child = _references.value(reference)(node.value("configuration").toMap(), _limits, error);
+            auto child = _references.value(reference)(overrides.value(reference).toMap(), _limits, error);
             if (!child)
             {
                 return false;
             }
-            _children.insert(it.key(), std::shared_ptr<Processor>(std::move(child)));
+            auto instance = std::shared_ptr<Processor>(std::move(child));
+            _children.insert(it.key(), instance);
+            QPointer<ScriptProcessor> guard(this);
+            instance->setOutputHandler([guard, reference](Chunk) {
+                if (guard && !guard->_stopped)
+                {
+                    guard->_host->fault("Unsolicited output from Python declared child: " + reference);
+                }
+            });
+            instance->setErrorHandler([guard, reference](QString cause) {
+                if (guard && !guard->_stopped)
+                {
+                    guard->_host->fault("Python declared child " + reference + ": " + cause);
+                }
+            });
+            ++_activatingChildren;
+            instance->activate([guard](QString cause) {
+                if (!guard || guard->_stopped)
+                {
+                    return;
+                }
+                if (!cause.isEmpty())
+                {
+                    guard->_host->fault("Python declared child activation failed: " + cause);
+                    return;
+                }
+                --guard->_activatingChildren;
+                guard->_ready = guard->_pythonReady && guard->_activatingChildren == 0;
+            });
+        }
+        if (!_host->failure.isEmpty())
+        {
+            return fail(error, _host->failure);
         }
         _startRequest = _host->next();
         _host->deadline(_startRequest, timeout(_source, "startupTimeoutMs", 3500));
         if (!_host->send({
-                {        "op",                                                                       "create"},
-                {   "request",                                                       qlonglong(_startRequest)},
-                {      "node",                                                                            _id},
-                {    "source",                                                                         source},
-                {"parameters",                                                                 _configuration},
-                {  "expected",                                                                   _description},
-                { "directory",                                                                     _directory},
-                {    "limits", QVariantMap {{"maxBytes", _limits.maxBytes}, {"maxChunks", _limits.maxChunks}}}
+                {          "op",                                                                       "create"},
+                {"inlineResult",                                                                           true},
+                {     "request",                                                       qlonglong(_startRequest)},
+                {        "node",                                                                            _id},
+                {      "source",                                                                         source},
+                {  "parameters",                                                                     parameters},
+                {    "expected",                                                                   _description},
+                {   "directory",                                                                     _directory},
+                {      "limits", QVariantMap {{"maxBytes", _limits.maxBytes}, {"maxChunks", _limits.maxChunks}}}
         }))
         {
             return fail(error, _host->failure);
@@ -578,6 +627,8 @@ public:
             _host->finished(it.key());
         }
         _pending.clear();
+        _credits.clear();
+        _creditBytes = 0;
         _retryTimer.stop();
         _queuedCalls.clear();
         _childCalls.clear();
@@ -637,18 +688,144 @@ private:
     QTimer                                    _retryTimer;
     qsizetype                                 _queuedCallBytes = 0;
     std::vector<std::function<void()>>        _cancelled;
-    quint64                                   _cancelRequest   = 0;
-    quint64                                   _startRequest    = 0;
-    bool                                      _ready           = false;
-    bool                                      _settingUpCancel = false;
-    qsizetype                                 _idleBytes       = 0;
-    qsizetype                                 _idleChunks      = 0;
-    qint64                                    _idleWindow      = 0;
-    QElapsedTimer                             _idleClock;
-    int                                       _remainingChildren = 0;
-    bool                                      _stopped           = false;
-    bool                                      _pythonStopped     = false;
-    bool                                      _quiescent         = false;
+    quint64                                   _cancelRequest      = 0;
+    quint64                                   _startRequest       = 0;
+    bool                                      _ready              = false;
+    bool                                      _pythonReady        = false;
+    int                                       _activatingChildren = 0;
+    bool                                      _settingUpCancel    = false;
+    int                                       _remainingChildren  = 0;
+    bool                                      _stopped            = false;
+    bool                                      _pythonStopped      = false;
+    bool                                      _quiescent          = false;
+
+    struct Credit
+    {
+        Chunk   output;
+        quint64 request     = 0;
+        bool    finalResult = false;
+    };
+    QMap<quint64, Credit> _credits;
+    quint64               _lastSend    = 0;
+    qsizetype             _creditBytes = 0;
+
+    void _deliverCredit(quint64 send)
+    {
+        auto it = _credits.find(send);
+        if (_stopped || it == _credits.end())
+        {
+            return;
+        }
+        // Preserve FIFO on each output port while allowing independent ports to progress.
+        for (auto prior = _credits.cbegin(); prior != _credits.cend() && prior.key() != send; ++prior)
+        {
+            if (prior->output.port == it->output.port)
+            {
+                return;
+            }
+        }
+        const auto                packet      = it->output;
+        const auto                request     = it->request;
+        const auto                finalResult = it->finalResult;
+        QPointer<ScriptProcessor> guard(this);
+        auto                      wake = [guard, send] {
+            if (guard)
+            {
+                QMetaObject::invokeMethod(
+                    guard,
+                    [guard, send] {
+                        if (guard)
+                        {
+                            guard->_deliverCredit(send);
+                        }
+                    },
+                    Qt::QueuedConnection);
+            }
+        };
+        Admission result;
+        if (!request)
+        {
+            result = admitOutput(packet, wake);
+        }
+        else
+        {
+            auto pending = _pending.find(request);
+            if (pending == _pending.end())
+            {
+                _host->fault("Stale Python output request");
+                return;
+            }
+            const auto callbacks = pending->callbacks;
+            if (callbacks.admit)
+            {
+                result = callbacks.admit(packet, wake);
+            }
+            else
+            {
+                if (callbacks.output)
+                {
+                    callbacks.output(packet);
+                }
+                result = Admission::Accepted;
+            }
+        }
+        if (!guard || _stopped)
+        {
+            return;
+        }
+        if (result == Admission::WouldBlock)
+        {
+            return;
+        }
+        if (result == Admission::Closed)
+        {
+            _host->fault("Python output route closed");
+            return;
+        }
+        _creditBytes -= packet.bytes.size();
+        _credits.remove(send);
+        _host->send({
+            {     "op",      "admitted"},
+            {   "node",             _id},
+            {   "send", qlonglong(send)},
+            {"request",               0}
+        });
+        if (!guard || _stopped)
+        {
+            return;
+        }
+        for (auto next = _credits.cbegin(); next != _credits.cend(); ++next)
+        {
+            if (next->output.port == packet.port)
+            {
+                const auto nextId = next.key();
+                QMetaObject::invokeMethod(
+                    this,
+                    [guard, nextId] {
+                        if (guard)
+                        {
+                            guard->_deliverCredit(nextId);
+                        }
+                    },
+                    Qt::QueuedConnection);
+                break;
+            }
+        }
+        if (finalResult)
+        {
+            _complete(request, {});
+        }
+    }
+
+    void _complete(quint64 request, const QString& error)
+    {
+        _host->finished(request);
+        const auto pending = _pending.take(request);
+        if (pending.callbacks.completed)
+        {
+            pending.callbacks.completed(error);
+        }
+    }
 
     void _finishCancel()
     {
@@ -671,7 +848,8 @@ private:
         if (op == "ready")
         {
             _host->finished(request);
-            _ready = true;
+            _pythonReady = true;
+            _ready       = _activatingChildren == 0;
             return;
         }
         if (op == "error")
@@ -736,52 +914,57 @@ private:
                 _host->fault("Python returned an invalid output port");
                 return;
             }
-            if (!request)
+            const auto sendId = header.value("send").toULongLong();
+            if (header.value("send").typeId() == QMetaType::QString || header.value("send").toDouble() != double(sendId)
+                || sendId > 9007199254740991ULL || !sendId || sendId <= _lastSend || _credits.contains(sendId)
+                || _credits.size() >= _limits.maxChunks || data.size() > _limits.maxBytes - _creditBytes)
             {
-                if (!_idleClock.isValid())
+                _host->fault("Invalid Python output credit or queue limit exceeded");
+                return;
+            }
+            _lastSend              = sendId;
+            const auto finalResult = header.value("final").toBool();
+            if (finalResult && (!request || !_pending.contains(request) || _pending.value(request).chunks))
+            {
+                _host->fault("Invalid single Python result");
+                return;
+            }
+            if (request)
+            {
+                auto it = _pending.find(request);
+                if (it == _pending.end())
                 {
-                    _idleClock.start();
-                }
-                if (_idleClock.elapsed() - _idleWindow >= 1000)
-                {
-                    _idleWindow = _idleClock.elapsed();
-                    _idleBytes  = 0;
-                    _idleChunks = 0;
-                }
-                if (++_idleChunks > _limits.maxChunks || data.size() > _limits.maxBytes - _idleBytes)
-                {
-                    _host->fault("Python unsolicited output exceeded its admission limit");
+                    _host->fault("Stale Python output request");
                     return;
                 }
-                _idleBytes += data.size();
-                publishOutput({QByteArray(data.constData(), data.size()), port});
-                return;
+                if (++it->chunks > _limits.maxSteps || data.size() > _limits.maxBytes - it->bytes)
+                {
+                    _host->fault("Python packet output exceeded its expansion limit");
+                    return;
+                }
+                it->bytes += data.size();
             }
-            auto it = _pending.find(request);
-            if (it == _pending.end())
-            {
-                return;
-            }
-            if (++it->chunks > _limits.maxChunks || data.size() > _limits.maxBytes - it->bytes)
-            {
-                _host->fault("Python packet output exceeded its expansion limit");
-                return;
-            }
-            it->bytes         += data.size();
-            const auto output  = it->callbacks.output;
-            if (output)
-            {
-                output({QByteArray(data.constData(), data.size()), port});
-            }
+            _creditBytes += data.size();
+            _credits.insert(sendId,
+                            {
+                                {QByteArray(data.constData(), data.size()), port},
+                                request,
+                                finalResult
+            });
+            _deliverCredit(sendId);
         }
+
         else if (op == "done")
         {
-            _host->finished(request);
-            const auto pending = _pending.take(request);
-            if (pending.callbacks.completed)
+            for (const auto& credit : std::as_const(_credits))
             {
-                pending.callbacks.completed(header.value("error").toString());
+                if (credit.request == request)
+                {
+                    _host->fault("Python completed before output admission");
+                    return;
+                }
             }
+            _complete(request, header.value("error").toString());
         }
     }
     void _call(const QVariantMap& header, const QByteArray& bytes)
@@ -1049,39 +1232,39 @@ ProcessorCatalog::Type Codeflow::inlineType(int channels, std::shared_ptr<Embedd
     {
         runtime = std::make_shared<EmbeddedService>();
     }
-    ProcessorCatalog::Type type;
-    type.id          = channels == 1 ? "native.python-code" : "native.duplex-python-code";
-    type.title       = channels == 1 ? QString::fromUtf8("Python Code (1×1)") : QString::fromUtf8("Python Code (2×2)");
-    type.group       = "General";
-    type.inputCount  = channels;
-    type.outputCount = channels;
-    type.inputNames  = channels == 1 ? QStringList {"Data"} : QStringList {"Wire", "Data"};
-    type.outputNames = channels == 1 ? QStringList {"Data"} : QStringList {"Data", "Wire"};
-    type.editor      = {
-        {"inlineCode",                  true},
-        {  "channels",              channels},
-        { "helpTopic", "processing.codeflow"},
-        {"sourceKind",            "codeflow"},
-        {  "iconName",                "Code"}
+    if (channels != 1 && channels != 2)
+    {
+        throw std::invalid_argument("Inline Python requires one or two channels");
+    }
+    termaster::lineflow::NodeType<Codeflow> node;
+    node.id(channels == 1 ? "native.python-code" : "native.duplex-python-code")
+        .name(channels == 1 ? QStringLiteral("Python Code (1\u00d71)") : QStringLiteral("Python Code (2\u00d72)"))
+        .group("General")
+        .help("processing.codeflow");
+    const QVariantMap editor {
+        {"inlineCode",       true},
+        {  "channels",   channels},
+        {"sourceKind", "codeflow"},
+        {  "iconName",     "Code"}
     };
-    type.settingsSchema = QJsonDocument::fromVariant(QVariantMap {
-                                                         {    "version",1                                                                        },
-                                                         {       "type",           "termaster.settings-schema"},
-                                                         {"description", "Inline Python source and parameters"},
-                                                         {    "content",
-                                                          QVariantMap {{"type", "object"},
-                                                          {"properties", QVariantMap {}},
-                                                          {"additionalProperties", true}}                     }
+    node.settingsSchema(
+        QJsonDocument::fromVariant(
+            QVariantMap {
+                {    "version",                                                  1                               },
+                {       "type",                                                       "termaster.settings-schema"},
+                {"description",                                             "Inline Python source and parameters"},
+                {    "content",
+                 QVariantMap {{"type", "object"}, {"properties", QVariantMap {}}, {"additionalProperties", true}}}
     })
-                              .toJson(QJsonDocument::Compact);
+            .toJson(QJsonDocument::Compact));
     // Descriptor maps are occurrence snapshots. Keeping them out of catalog
     // defaults avoids recursive overlays retaining fields from the template.
-    type.defaults       = {
+    const QVariantMap defaults {
         {    "source", QVariantMap {{"code", templateSource(channels)}}},
         {"parameters",                                   QVariantMap {}}
     };
-    type.create = [channels,
-                   runtime](const QVariantMap& configuration, const Processor::Limits& limits, QString* error) {
+    auto factory = [channels,
+                    runtime](const QVariantMap& configuration, const Processor::Limits& limits, QString* error) {
         for (const auto& key : {QStringLiteral("source"), QStringLiteral("parameters")})
         {
             if (configuration.contains(key) && configuration.value(key).typeId() != QMetaType::QVariantMap)
@@ -1139,7 +1322,11 @@ ProcessorCatalog::Type Codeflow::inlineType(int channels, std::shared_ptr<Embedd
         reported.insert("parameters", resolved.value("parameters"));
         return createScript(runtime, source, resolved.value("parameters").toMap(), {}, limits, error, reported);
     };
-    return type;
+    return std::move(node).provider(channels == 1 ? QStringList {"Data"} : QStringList {"Wire", "Data"},
+                                    channels == 1 ? QStringList {"Data"} : QStringList {"Data", "Wire"},
+                                    defaults,
+                                    editor,
+                                    std::move(factory));
 }
 
 QString Codeflow::defaultPython()

@@ -5,6 +5,12 @@
 #include <array>
 #include <memory>
 
+namespace termaster::lineflow
+{
+class Registry;
+} // namespace termaster::lineflow
+class CodecNode;
+
 /** Independent inverse/direct processing endpoints. Port zero receives wire data;
  * port one sends payload data. Owns both children on its QObject thread and waits
  * for both child cancellation acknowledgements before reporting quiescence.
@@ -33,6 +39,17 @@ public:
                    QString    payloadName,
                    QString    directPrefix  = "encode",
                    QString    inversePrefix = "decode");
+        struct Label
+        {
+            QString id;
+            QString title;
+        };
+        void addNodes(termaster::lineflow::Registry& registry,
+                      const QString&                 group,
+                      Label                          direct,
+                      Label                          inverse,
+                      Label                          duplex) const;
+
         QByteArray                 schema(Mode mode) const;
         std::unique_ptr<Processor> create(Mode                     mode,
                                           const QVariantMap&       configuration,
@@ -40,6 +57,10 @@ public:
                                           QString*                 error = nullptr) const;
 
     private:
+        friend class CodecNode;
+        using Lanes = std::array<std::unique_ptr<::Processor>, 2>;
+        Lanes _prepare(Mode mode, QVariantMap& configuration, const Processor::Limits& limits, QString* error) const;
+
         QByteArray _commonSchema;
         QByteArray _directProperties;
         QByteArray _inverseProperties;

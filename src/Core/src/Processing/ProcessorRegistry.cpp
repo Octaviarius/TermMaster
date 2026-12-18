@@ -228,6 +228,28 @@ ProcessorRegistry::Type metadata(const ProcessorRegistry::Type& type)
     return result;
 }
 
+QVariantMap declaredChildren(const ProcessorCatalog::Type& type)
+{
+    const auto direct = type.definition.value("children");
+    const auto value  = direct.isValid() ? direct : type.definition.value("description").toMap().value("nodes");
+    if (value.isValid() && value.typeId() != QMetaType::QVariantMap)
+    {
+        throw std::invalid_argument("Declared children must be a mapping");
+    }
+    const auto children = value.toMap();
+    for (auto it = children.cbegin(); it != children.cend(); ++it)
+    {
+        const auto child = it.value().toMap();
+        if (it.key().isEmpty() || it.key().contains('/') || it.value().typeId() != QMetaType::QVariantMap
+            || child.value("id").typeId() != QMetaType::QString || child.value("id").toString().isEmpty()
+            || (child.contains("configuration") && child.value("configuration").typeId() != QMetaType::QVariantMap))
+        {
+            throw std::invalid_argument("Invalid declared child binding");
+        }
+    }
+    return children;
+}
+
 const QByteArray defaultSchema = R"(version: 1
 type: termaster.settings-schema
 description: Processor settings
@@ -396,6 +418,24 @@ public:
             retainPacketBytes(output.bytes, "registry.out");
             guard->publishOutput(std::move(output));
         });
+        _instance->setAdmissionHandler([guard](const Chunk& output, std::function<void()> wake) {
+            if (!guard || guard->_stopped)
+            {
+                return Admission::Closed;
+            }
+            if (!guard->_validOutput(output))
+            {
+                guard->_stop(QString::fromLatin1("Processor published invalid output"), {});
+                return Admission::Closed;
+            }
+            const auto generation = guard->_stopGeneration;
+            return guard->admitOutput(output, [guard, generation, wake = std::move(wake)] {
+                if (guard && !guard->_stopped && guard->_stopGeneration == generation && wake)
+                {
+                    wake();
+                }
+            });
+        });
         _instance->setErrorHandler([guard](QString error) {
             if (guard && !guard->_stopped)
             {
@@ -435,6 +475,32 @@ public:
         return port >= 0 && port < _outputCount ? _outputNames[port] : QString {};
     }
 
+    void activate(std::function<void(QString)> ready) override
+    {
+        if (_stopped)
+        {
+            if (ready)
+            {
+                ready(QString::fromLatin1("Processor is stopped"));
+            }
+            return;
+        }
+        QPointer<ForwardProcessor> guard(this);
+        const auto                 generation = _stopGeneration;
+        auto                       once       = std::make_shared<bool>(false);
+        _instance->activate([guard, generation, once, ready = std::move(ready)](QString error) mutable {
+            if (*once || !guard || guard->_stopped || guard->_stopGeneration != generation)
+            {
+                return;
+            }
+            *once = true;
+            if (ready)
+            {
+                ready(owned(error));
+            }
+        });
+    }
+
     AcceptResult accept(Chunk input, Callbacks callbacks) override
     {
         if (!_stopped && (_instance->inputCount() != _inputCount || _instance->outputCount() != _outputCount))
@@ -456,44 +522,72 @@ public:
         _pending[port]     = pending;
         QPointer<ForwardProcessor> guard(this);
         retainPacketBytes(input.bytes, "registry.in");
-        auto instance = _instance;
-        const auto
-            result = instance
-                         ->accept(std::move(input),
-                                  {[guard, pending](Chunk output) {
-                                       if (!guard || guard->_stopped || pending->done)
-                                       {
-                                           return;
-                                       }
-                                       if (!guard->_validOutput(output))
-                                       {
-                                           guard
-                                               ->_stop(QString::fromLatin1(
-                                                           "Processor returned an invalid output port or payload size"),
-                                                       {});
-                                           return;
-                                       }
-                                       auto callback = pending->callbacks.output;
-                                       if (callback)
-                                       {
-                                           retainPacketBytes(output.bytes, "registry.out");
-                                           callback(std::move(output));
-                                       }
-                                   },
-                                   [guard, pending, port](QString error) {
-                                       if (!guard || guard->_stopped || pending->done)
-                                       {
-                                           return;
-                                       }
-                                       pending->done = true;
-                                       guard->_pending[port].reset();
-                                       auto completed     = std::move(pending->callbacks.completed);
-                                       pending->callbacks = {};
-                                       if (completed)
-                                       {
-                                           completed(owned(error.left(4096)));
-                                       }
-                                   }});
+        auto      instance = _instance;
+        Callbacks routes {[guard, pending](Chunk output) {
+                              if (!guard || guard->_stopped || pending->done)
+                              {
+                                  return;
+                              }
+                              if (!guard->_validOutput(output))
+                              {
+                                  guard->_stop(QString::fromLatin1(
+                                                   "Processor returned an invalid output port or payload size"),
+                                               {});
+                                  return;
+                              }
+                              auto callback = pending->callbacks.output;
+                              if (callback)
+                              {
+                                  retainPacketBytes(output.bytes, "registry.out");
+                                  callback(std::move(output));
+                              }
+                          },
+                          [guard, pending, port](QString error) {
+                              if (!guard || guard->_stopped || pending->done)
+                              {
+                                  return;
+                              }
+                              pending->done = true;
+                              guard->_pending[port].reset();
+                              auto completed     = std::move(pending->callbacks.completed);
+                              pending->callbacks = {};
+                              if (completed)
+                              {
+                                  completed(owned(error.left(4096)));
+                              }
+                          },
+                          [guard, pending](const Chunk& output, std::function<void()> wake) {
+                              if (!guard || guard->_stopped || pending->done)
+                              {
+                                  return Admission::Closed;
+                              }
+                              if (!guard->_validOutput(output))
+                              {
+                                  guard->_stop(QString::fromLatin1("Processor returned invalid output"), {});
+                                  return Admission::Closed;
+                              }
+                              auto admit = pending->callbacks.admit;
+                              if (admit)
+                              {
+                                  return admit(output, [guard, pending, wake = std::move(wake)] {
+                                      if (guard && !guard->_stopped && !pending->done && wake)
+                                      {
+                                          wake();
+                                      }
+                                  });
+                              }
+                              auto callback = pending->callbacks.output;
+                              if (callback)
+                              {
+                                  callback(output);
+                              }
+                              return Admission::Accepted;
+                          }};
+        if (!pending->callbacks.admit)
+        {
+            routes.admit = {};
+        }
+        const auto result = instance->accept(std::move(input), std::move(routes));
         if (guard && result != AcceptResult::Accepted && _pending[port] == pending)
         {
             pending->done = true;
@@ -1355,9 +1449,15 @@ void ProcessorRegistry::registerType(const QString& owner, Type type)
     {
         throw std::invalid_argument("Invalid processor owner");
     }
-    entry->saved       = false;
-    entry->type.create = std::move(type.create);
-    auto entries       = _entries;
+    entry->saved             = false;
+    entry->type.create       = std::move(type.create);
+    entry->type.bindChildren = std::move(type.bindChildren);
+    for (const auto& child : declaredChildren(entry->type))
+    {
+        entry->type.references.append(child.toMap().value("id").toString());
+    }
+    entry->type.references.removeDuplicates();
+    auto entries = _entries;
     entries.insert(entry->type.id, entry);
     QString error;
     if (!_validateGraph(entries, &error))
@@ -1660,14 +1760,71 @@ std::optional<QVariantMap> ProcessorRegistry::resolveConfiguration(const QString
     }
     try
     {
-        auto       effective = entry->schema->activeValues(merged(merged(entry->defaults, stored), overrides));
-        const auto errors    = entry->schema->validate(effective);
-        if (!errors.isEmpty())
-        {
-            fail(error, "Invalid processor configuration at " + errors.first().path + ": " + errors.first().message);
-            return std::nullopt;
-        }
-        return effective;
+        QSet<QString>                                                                      visiting;
+        int                                                                                count = 0;
+        std::function<std::optional<QVariantMap>(const QString&, const QVariantMap&, int)> resolve;
+        resolve = [&](const QString& target, const QVariantMap& values, int depth) -> std::optional<QVariantMap> {
+            if (depth > 16 || ++count > 256 || visiting.contains(target))
+            {
+                fail(error, "Declared child configuration exceeds expansion limits or contains a cycle");
+                return std::nullopt;
+            }
+            const auto current = _entries.value(target);
+            if (!current)
+            {
+                fail(error, "Unknown child processor: " + target);
+                return std::nullopt;
+            }
+            visiting.insert(target);
+            const auto  leave        = qScopeGuard([&] { visiting.remove(target); });
+            auto        own          = merged(current->defaults, values);
+            const auto  declarations = declaredChildren(current->type);
+            QVariantMap children;
+            if (!declarations.isEmpty())
+            {
+                if (own.contains("children") && own.value("children").typeId() != QMetaType::QVariantMap)
+                {
+                    fail(error, "Child overrides must be a mapping");
+                    return std::nullopt;
+                }
+                children = own.take("children").toMap();
+                for (auto it = children.cbegin(); it != children.cend(); ++it)
+                {
+                    if (!declarations.contains(it.key()) || it.value().typeId() != QMetaType::QVariantMap)
+                    {
+                        fail(error, "Unknown child alias or invalid override: " + it.key());
+                        return std::nullopt;
+                    }
+                }
+                for (auto it = declarations.cbegin(); it != declarations.cend(); ++it)
+                {
+                    const auto declaration = it.value().toMap();
+                    const auto child       = resolve(declaration.value("id").toString(),
+                                                     merged(declaration.value("configuration").toMap(),
+                                                            children.value(it.key()).toMap()),
+                                                     depth + 1);
+                    if (!child)
+                    {
+                        return std::nullopt;
+                    }
+                    children.insert(it.key(), *child);
+                }
+            }
+            auto       effective = current->schema->activeValues(own);
+            const auto errors    = current->schema->validate(effective);
+            if (!errors.isEmpty())
+            {
+                fail(error,
+                     "Invalid processor configuration at " + errors.first().path + ": " + errors.first().message);
+                return std::nullopt;
+            }
+            if (!declarations.isEmpty())
+            {
+                effective.insert("children", children);
+            }
+            return effective;
+        };
+        return resolve(id, merged(stored, overrides), 1);
     }
     catch (const std::exception& exception)
     {
@@ -1782,12 +1939,27 @@ std::optional<QList<ProcessorRegistry::PropertyNode>> ProcessorRegistry::propert
             tree.entry     = entry;
             tree.base      = *base;
             tree.composite = entry->saved && (entry->type.kind == "lineflow" || entry->type.kind == "tap");
-            if (!tree.composite)
-            {
-                return tree;
-            }
             visiting.insert(target);
             const auto leave = qScopeGuard([&] { visiting.remove(target); });
+            if (!tree.composite)
+            {
+                const auto declarations = declaredChildren(entry->type);
+                for (auto it = declarations.cbegin(); it != declarations.cend(); ++it)
+                {
+                    const auto definition = it.value().toMap();
+                    auto       child      = expand(definition.value("id").toString(),
+                                                   merged(definition.value("configuration").toMap(),
+                                                          tree.base.value("children").toMap().value(it.key()).toMap()),
+                                                   depth + 1);
+                    if (!child)
+                    {
+                        return std::nullopt;
+                    }
+                    child->name = it.key();
+                    tree.children.push_back(std::move(*child));
+                }
+                return tree;
+            }
             for (const auto& endpoint : {"initial", "final"})
             {
                 if (entry->type.kind == "tap" && QString::fromLatin1(endpoint) == "initial")
@@ -1865,6 +2037,33 @@ std::optional<QList<ProcessorRegistry::PropertyNode>> ProcessorRegistry::propert
                     merged(merged(node.entry->defaults, node.base), inheritedOverrides));
                 auto effective = node.entry->schema->activeValues(
                     merged(merged(node.entry->defaults, node.base), effectiveOverrides));
+                QVariantMap inheritedChildren;
+                QVariantMap effectiveChildren;
+                if (!node.children.empty())
+                {
+                    const auto aliases = declaredChildren(node.entry->type);
+                    for (const auto& layer : {inherited, effective})
+                    {
+                        if (!layer.contains("children"))
+                        {
+                            continue;
+                        }
+                        if (layer.value("children").typeId() != QMetaType::QVariantMap)
+                        {
+                            return fail(error, "Child overrides must be a mapping");
+                        }
+                        const auto values = layer.value("children").toMap();
+                        for (auto it = values.cbegin(); it != values.cend(); ++it)
+                        {
+                            if (!aliases.contains(it.key()) || it.value().typeId() != QMetaType::QVariantMap)
+                            {
+                                return fail(error, "Unknown child alias or invalid override: " + it.key());
+                            }
+                        }
+                    }
+                    inheritedChildren = inherited.take("children").toMap();
+                    effectiveChildren = effective.take("children").toMap();
+                }
                 for (const auto& configuration : {inherited, effective})
                 {
                     if (node.endpointChannels
@@ -2003,6 +2202,17 @@ std::optional<QList<ProcessorRegistry::PropertyNode>> ProcessorRegistry::propert
                                QByteArray(descriptor.constData(), descriptor.size()),
                                inherited,
                                effective});
+                for (const auto& child : node.children)
+                {
+                    const auto childPath = (path.isEmpty() ? QString {} : path + '/') + "children/" + child.name;
+                    if (!collect(child,
+                                 childPath,
+                                 inheritedChildren.value(child.name).toMap(),
+                                 effectiveChildren.value(child.name).toMap()))
+                    {
+                        return false;
+                    }
+                }
                 return true;
             }
             const auto defaults  = node.base.value("overrides").toMap();
@@ -2359,6 +2569,11 @@ std::shared_ptr<const ProcessorRegistry::Prepared> ProcessorRegistry::_prepare(c
         execution->reserved = true;
         return execution;
     };
+    result->_validate = [schema = entry->schema,
+                         base   = merged(entry->defaults, *effective)](const QVariantMap& overrides, QString* error) {
+        const auto errors = schema->validate(schema->activeValues(merged(base, overrides)));
+        return errors.isEmpty() || fail(error, "Invalid processor configuration: " + errors.first().message);
+    };
     result->_configuration                  = *effective;
     result->_limits                         = limits;
     result->_activeInstancesOnCurrentThread = [lifetime = _lifetime] {
@@ -2608,10 +2823,70 @@ std::shared_ptr<const ProcessorRegistry::Prepared> ProcessorRegistry::_prepare(c
             });
         return result;
     }
-    Type::Factory                                factory = entry->type.create;
-    std::vector<std::shared_ptr<const Prepared>> referencePins;
-    std::shared_ptr<ProviderEntry>               provider;
-    std::shared_ptr<Lease>                       providerLease;
+    Type::Factory                                  factory = entry->type.create;
+    std::vector<std::shared_ptr<const Prepared>>   referencePins;
+    std::shared_ptr<ProviderEntry>                 provider;
+    std::shared_ptr<Lease>                         providerLease;
+    const auto                                     declarations = declaredChildren(entry->type);
+    QMap<QString, std::shared_ptr<const Prepared>> declaredPrepared;
+    Provider::References                           declaredFactories;
+    for (auto it = declarations.cbegin(); it != declarations.cend(); ++it)
+    {
+        const auto declaration = it.value().toMap();
+        auto       child       = _prepare(declaration.value("id").toString(),
+                                          merged(declaration.value("configuration").toMap(),
+                                                 effective->value("children").toMap().value(it.key()).toMap()),
+                                          limits,
+                                          visiting,
+                                          depth + 1,
+                                          instances,
+                                          error);
+        if (!child)
+        {
+            return {};
+        }
+        referencePins.push_back(child);
+        declaredPrepared.insert(it.key(), child);
+        declaredFactories.insert(it.key(),
+                                 [child](const QVariantMap& overrides,
+                                         const Processor::Limits&,
+                                         QString* error) -> std::unique_ptr<Processor> {
+                                     auto instance = child->instantiate(overrides, error);
+                                     return instance ? std::make_unique<ForwardProcessor>(std::move(instance)) :
+                                                       nullptr;
+                                 });
+    }
+    result->_validate = [schema = entry->schema,
+                         base   = merged(entry->defaults, *effective),
+                         declarations,
+                         declaredPrepared](const QVariantMap& overrides, QString* error) {
+        auto        values = merged(base, overrides);
+        QVariantMap children;
+        if (!declarations.isEmpty())
+        {
+            if (values.contains("children") && values.value("children").typeId() != QMetaType::QVariantMap)
+            {
+                return fail(error, "Child overrides must be a mapping");
+            }
+            children = values.take("children").toMap();
+            for (auto it = children.cbegin(); it != children.cend(); ++it)
+            {
+                if (!declarations.contains(it.key()) || it.value().typeId() != QMetaType::QVariantMap)
+                {
+                    return fail(error, "Unknown child alias or invalid override: " + it.key());
+                }
+            }
+            for (auto it = declaredPrepared.cbegin(); it != declaredPrepared.cend(); ++it)
+            {
+                if (!it.value()->_validate(children.value(it.key()).toMap(), error))
+                {
+                    return false;
+                }
+            }
+        }
+        const auto errors = schema->validate(schema->activeValues(values));
+        return errors.isEmpty() || fail(error, "Invalid processor configuration: " + errors.first().message);
+    };
     if (entry->saved)
     {
         provider = _providers.value(entry->type.kind);
@@ -2621,10 +2896,10 @@ std::shared_ptr<const ProcessorRegistry::Prepared> ProcessorRegistry::_prepare(c
             return {};
         }
         ++provider->instances;
-        providerLease          = std::make_shared<Lease>();
-        providerLease->release = releaseCatalogLease(_lifetime->owner, provider);
-        Provider::References references;
-        for (const auto& reference : entry->type.references)
+        providerLease                   = std::make_shared<Lease>();
+        providerLease->release          = releaseCatalogLease(_lifetime->owner, provider);
+        Provider::References references = declaredFactories;
+        for (const auto& reference : declarations.isEmpty() ? entry->type.references : QStringList {})
         {
             auto child = _prepare(reference, {}, limits, visiting, depth + 1, instances, error);
             if (!child)
@@ -2675,7 +2950,7 @@ std::shared_ptr<const ProcessorRegistry::Prepared> ProcessorRegistry::_prepare(c
     else
     {
         // Native declarations may also depend on catalog entries for cycle and availability checks.
-        for (const auto& reference : entry->type.references)
+        for (const auto& reference : declarations.isEmpty() ? entry->type.references : QStringList {})
         {
             auto child = _prepare(reference, {}, limits, visiting, depth + 1, instances, error);
             if (!child)
@@ -2691,12 +2966,42 @@ std::shared_ptr<const ProcessorRegistry::Prepared> ProcessorRegistry::_prepare(c
                                          providerLease,
                                          entry,
                                          referencePins,
+                                         declaredFactories,
+                                         validate = result->_validate,
+                                         declarations,
                                          factory   = std::move(factory),
                                          effective = *effective,
                                          limits](const QVariantMap& overrides,
                                                  QString*           error) -> std::shared_ptr<Processor> {
-                                            auto configuration = entry->schema->activeValues(
-                                                merged(merged(entry->defaults, effective), overrides));
+                                            if (!declarations.isEmpty() && !validate(overrides, error))
+                                            {
+                                                return {};
+                                            }
+                                            auto configuration = merged(merged(entry->defaults, effective), overrides);
+                                            QVariantMap childOverrides;
+                                            if (!declarations.isEmpty())
+                                            {
+                                                if (configuration.contains("children")
+                                                    && configuration.value("children").typeId()
+                                                           != QMetaType::QVariantMap)
+                                                {
+                                                    fail(error, "Child overrides must be a mapping");
+                                                    return {};
+                                                }
+                                                childOverrides = configuration.take("children").toMap();
+                                                for (auto it = childOverrides.cbegin(); it != childOverrides.cend();
+                                                     ++it)
+                                                {
+                                                    if (!declarations.contains(it.key())
+                                                        || it.value().typeId() != QMetaType::QVariantMap)
+                                                    {
+                                                        fail(error,
+                                                             "Unknown child alias or invalid override: " + it.key());
+                                                        return {};
+                                                    }
+                                                }
+                                            }
+                                            configuration     = entry->schema->activeValues(configuration);
                                             const auto errors = entry->schema->validate(configuration);
                                             if (!errors.isEmpty())
                                             {
@@ -2704,6 +3009,36 @@ std::shared_ptr<const ProcessorRegistry::Prepared> ProcessorRegistry::_prepare(c
                                                      "Invalid processor configuration at " + errors.first().path + ": "
                                                          + errors.first().message);
                                                 return {};
+                                            }
+                                            auto instanceFactory = factory;
+                                            if (entry->type.bindChildren)
+                                            {
+                                                Provider::References children;
+                                                for (auto it = declaredFactories.cbegin();
+                                                     it != declaredFactories.cend();
+                                                     ++it)
+                                                {
+                                                    const auto base = childOverrides.value(it.key()).toMap();
+                                                    children.insert(it.key(),
+                                                                    [create = it.value(),
+                                                                     base](const QVariantMap&       values,
+                                                                           const Processor::Limits& limits,
+                                                                           QString*                 error) {
+                                                                        return create(merged(base, values),
+                                                                                      limits,
+                                                                                      error);
+                                                                    });
+                                                }
+                                                instanceFactory = entry->type.bindChildren(children);
+                                                if (!instanceFactory)
+                                                {
+                                                    fail(error, "Child binding returned no factory");
+                                                    return {};
+                                                }
+                                            }
+                                            if (!declarations.isEmpty())
+                                            {
+                                                configuration.insert("children", childOverrides);
                                             }
                                             struct Pins
                                             {
@@ -2713,7 +3048,7 @@ std::shared_ptr<const ProcessorRegistry::Prepared> ProcessorRegistry::_prepare(c
                                             };
                                             auto pins = std::make_shared<Pins>(
                                                 Pins {lease, providerLease, referencePins});
-                                            return _create(factory,
+                                            return _create(instanceFactory,
                                                            configuration,
                                                            limits,
                                                            pins,

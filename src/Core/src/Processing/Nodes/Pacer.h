@@ -1,8 +1,6 @@
 #pragma once
 
-#include <QElapsedTimer>
-#include <QTimer>
-#include <Termaster/Core/Processing/Processor.h>
+#include <Termaster/Lineflow.h>
 #include <memory>
 #include <vector>
 
@@ -12,18 +10,14 @@
  * One owned input and one output fragment are resident; maxChunks does not limit the total
  * number of fragments emitted over time. Input and burst sizes respect maxBytes.
  */
-class Pacer final : public Processor
+class Pacer final : public termaster::lineflow::Processor
 {
 public:
-    static QByteArray                 schema();
-    static std::unique_ptr<Processor> create(const QVariantMap& configuration,
-                                             const Limits&      limits,
-                                             QString*           error = nullptr);
-    Q_DISABLE_COPY_MOVE(Pacer)
-
-    QVariantMap  configuration() const override;
-    AcceptResult accept(Chunk input, Callbacks callbacks) override;
-    void         cancel(std::function<void()> quiescent) override;
+    static QByteArray                   schema();
+    static void                         describe(termaster::lineflow::NodeType<Pacer>& node);
+    static std::unique_ptr<::Processor> create(const QVariantMap&         configuration,
+                                               const ::Processor::Limits& limits,
+                                               QString*                   error = nullptr);
 
 private:
     struct Fragment
@@ -33,31 +27,18 @@ private:
         qsizetype endings = 0;
     };
 
-    QVariantMap            _configuration;
-    Limits                 _limits;
-    QByteArray             _ending;
-    std::vector<qsizetype> _prefix;
-    qint64                 _byteDelayNs;
-    qint64                 _lineDelayNs;
-    qint64                 _rate;
-    qsizetype              _burst;
-    QElapsedTimer          _clock;
-    QTimer                 _timer;
-    Chunk                  _input;
-    Callbacks              _callbacks;
-    qsizetype              _offset  = 0;
-    qsizetype              _matched = 0;
-    Fragment               _fragment;
-    qint64                 _timingReadyNs   = 0;
-    qint64                 _rateFinishNs    = 0;
-    qint64                 _plannedFinishNs = 0;
-    qint64                 _readyNs         = 0;
-    bool                   _planned         = false;
-    bool                   _busy            = false;
-    bool                   _stopped         = false;
+    ::Processor::Limits         _limits;
+    QByteArray                  _ending;
+    std::vector<qsizetype>      _prefix;
+    qint64                      _byteDelayNs = 0;
+    qint64                      _lineDelayNs = 0;
+    qint64                      _rate        = 0;
+    qsizetype                   _burst       = 0;
+    qsizetype                   _matched     = 0;
+    termaster::lineflow::Output _output;
+    qint64                      _timingReadyNs = 0;
+    qint64                      _rateFinishNs  = 0;
 
-    Pacer(QVariantMap configuration, Limits limits, QByteArray ending);
-    Fragment _nextFragment(const QByteArray& bytes, qsizetype offset, qsizetype matched) const;
-    void     _pump();
-    void     _complete(QString error = {});
+    Fragment                        _nextFragment(const QByteArray& bytes, qsizetype offset, qsizetype matched) const;
+    termaster::lineflow::Task<void> _process(QByteArray input);
 };

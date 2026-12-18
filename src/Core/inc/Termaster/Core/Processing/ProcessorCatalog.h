@@ -35,6 +35,8 @@ public:
         int         outputCount = 1;
         QStringList inputNames;
         QStringList outputNames;
+        /** Bound only by a prepared registry with one independent factory per child alias. */
+        std::function<Factory(const QMap<QString, Factory>&)> bindChildren;
     };
 
     /** Language-owned services used by the common source editor. A registry snapshot

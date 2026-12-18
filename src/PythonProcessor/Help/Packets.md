@@ -11,17 +11,18 @@ It receives one owned byte packet, not decoded text or a complete stream message
 | `b""` | One explicit empty packet |
 | None or empty list | No packet |
 | list or tuple of byte buffers | Multiple packets in order |
-| `self.output.emit(data)` then None | Packets routed through the chosen Output |
+| `self.output(data)` then None | Packets routed through the chosen Output |
 
 NUL, FF and arbitrary bytes are data. Strings, dictionaries and generators are
-errors. Encode text explicitly. Returned packets require the decorator's output;
-explicit routing uses the Output's `.emit(data)`. There is no public `ctx.emit`.
-Do not mix explicit emission and returned packets in the same invocation.
+errors. Encode text explicitly. Returned packets require the decorator's output.
+A returned batch is validated before publication. Explicit calls immediately
+attempt queue admission. An accepted packet remains published if the handler
+later raises. Finish with None after explicit routing.
 
-Invocation outputs accumulate before publication. A handler failure prevents its
-accumulated packets from being published. Output count and bytes must fit configured
-limits. Background output has a separate lifetime and cannot be rolled back with
-a later invocation error.
+Check `result.status` against `SendStatus.Accepted`, `SendStatus.WouldBlock`
+and `SendStatus.Closed`. In an async handler, use `await self.output(data)`
+to wait for capacity. Each result can be awaited once. Discarding a refusal
+never schedules a retry. Admission does not confirm delivery to a device.
 
 `self.ctx.currentpacket` is an immutable mapping of request, port and data during
 a handler. Owned background tasks have no active packet. Do not retain packet
@@ -38,11 +39,11 @@ class Codeflow(Processor):
     outgoing = Output()
 
     @handles(incoming)
-    def process(self, data):
+    async def process(self, data):
         if data == b"drop":
             return None
-        self.outgoing.emit(b"")
-        self.outgoing.emit(data)
+        await self.outgoing(b"")
+        await self.outgoing(data)
         return None
 ```
 

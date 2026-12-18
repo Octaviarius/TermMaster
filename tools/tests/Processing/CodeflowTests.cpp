@@ -2,8 +2,11 @@
 
 #include <QElapsedTimer>
 #include <QFile>
+#include <QJsonDocument>
+#include <QJsonObject>
 #include <QTemporaryDir>
 #include <QTest>
+#include <QThread>
 #include <Termaster/Core/Processing/NativeProcessors.h>
 #include <Termaster/Core/Processing/ThreadedProcessor.h>
 #include <atomic>
@@ -211,6 +214,506 @@ class CodeflowTests final : public QObject
 {
     Q_OBJECT
 private slots:
+    void publishedChildExample()
+    {
+        QFile recipe(QFINDTESTDATA("../../../examples/LineflowNodes/Python/Child.py"));
+        QVERIFY2(recipe.open(QIODevice::ReadOnly), qPrintable(recipe.errorString()));
+        Fixture    fixture;
+        const auto prepared = fixture.prepare(QString::fromUtf8(recipe.readAll()),
+                                              {
+                                                  {"executionMode", "process"}
+        });
+        QVERIFY2(prepared, qPrintable(fixture.error));
+        const auto processor = fixture.instantiate(prepared);
+        QVERIFY2(processor, qPrintable(fixture.error));
+        const auto result = invoke(*processor, QByteArray::fromHex("00ffaa"));
+        QVERIFY2(result->completed && result->error.isEmpty(), qPrintable(result->error));
+        QCOMPARE(result->outputs.size(), 1);
+        QCOMPARE(result->outputs.first().port, 0);
+        QCOMPARE(result->joined(), QByteArray("00FFAA"));
+    }
+
+    void returnedPacketWaitsForDownstreamAdmission_data()
+    {
+        QTest::addColumn<QString>("mode");
+        QTest::newRow("process") << QString("process");
+        QTest::newRow("embedded") << QString("embedded");
+    }
+
+    void returnedPacketWaitsForDownstreamAdmission()
+    {
+        QFETCH(QString, mode);
+        Fixture    fixture;
+        const auto prepared = fixture.prepare(source("return data"),
+                                              {
+                                                  {"executionMode", mode},
+                                                  {    "timeoutMs", 4000}
+        });
+        if (!prepared && mode == "embedded" && fixture.error.contains("unavailable in this build"))
+        {
+            QSKIP("Optional embedded runtime was not built");
+        }
+        QVERIFY2(prepared, qPrintable(fixture.error));
+        const auto processor = fixture.instantiate(prepared);
+        QVERIFY2(processor, qPrintable(fixture.error));
+        struct Sink
+        {
+            bool                    blocked       = true;
+            int                     attempts      = 0;
+            int                     completions   = 0;
+            int                     legacyOutputs = 0;
+            QString                 error;
+            QList<Processor::Chunk> packets;
+            std::function<void()>   wake;
+        };
+        auto                 sink = std::make_shared<Sink>();
+        Processor::Callbacks callbacks;
+        callbacks.output    = [sink](Processor::Chunk) { ++sink->legacyOutputs; };
+        callbacks.completed = [sink](QString error) {
+            sink->error = std::move(error);
+            ++sink->completions;
+        };
+        callbacks.admit = [sink](const Processor::Chunk& packet, std::function<void()> wake) {
+            ++sink->attempts;
+            if (sink->blocked)
+            {
+                sink->wake = std::move(wake);
+                return Processor::Admission::WouldBlock;
+            }
+            sink->packets.append(packet);
+            return Processor::Admission::Accepted;
+        };
+        const QByteArray packet("A\0\xff", 3);
+        QCOMPARE(processor->accept({packet, 0}, callbacks), Processor::AcceptResult::Accepted);
+        QVERIFY(waitUntil([&] { return bool(sink->wake); }));
+        const auto attempts = sink->attempts;
+        QTest::qWait(50);
+        QCOMPARE(sink->attempts, attempts);
+        QCOMPARE(sink->completions, 0);
+        QVERIFY(sink->packets.isEmpty());
+        QCOMPARE(sink->legacyOutputs, 0);
+        QCOMPARE(processor->accept({packet, 0}, {}), Processor::AcceptResult::WouldBlock);
+        auto wake     = sink->wake;
+        sink->blocked = false;
+        wake();
+        wake();
+        QVERIFY(waitUntil([&] { return sink->completions == 1; }));
+        QVERIFY2(sink->error.isEmpty(), qPrintable(sink->error));
+        QCOMPARE(sink->packets.size(), 1);
+        QCOMPARE(sink->packets.first().bytes, packet);
+        QCOMPARE(sink->packets.first().port, 0);
+        wake();
+        QTest::qWait(30);
+        QCOMPARE(sink->completions, 1);
+        QCOMPARE(sink->packets.size(), 1);
+        QCOMPARE(sink->legacyOutputs, 0);
+        const auto next = invoke(*processor, "next");
+        QVERIFY2(next->completed && next->error.isEmpty(), qPrintable(next->error));
+        QCOMPARE(next->joined(), QByteArray("next"));
+
+        sink->blocked = true;
+        sink->wake    = {};
+        QCOMPARE(processor->accept({QByteArray("cancelled"), 0}, callbacks), Processor::AcceptResult::Accepted);
+        QVERIFY(waitUntil([&] { return bool(sink->wake); }));
+        auto stale   = sink->wake;
+        auto stopped = std::make_shared<bool>(false);
+        processor->cancel([stopped] { *stopped = true; });
+        QVERIFY(waitUntil([stopped] { return *stopped; }));
+        sink->blocked = false;
+        stale();
+        stale();
+        QTest::qWait(50);
+        QCOMPARE(sink->completions, 1);
+        QCOMPARE(sink->packets.size(), 1);
+        QCOMPARE(sink->legacyOutputs, 0);
+        QCOMPARE(processor->accept({packet, 0}, {}), Processor::AcceptResult::Rejected);
+    }
+
+    void sharedPacketConformanceAcrossRuntimes_data()
+    {
+        QTest::addColumn<QString>("mode");
+        QTest::newRow("process") << QString("process");
+        QTest::newRow("embedded") << QString("embedded");
+    }
+
+    void sharedPacketConformanceAcrossRuntimes()
+    {
+        QFETCH(QString, mode);
+        QFile input(QFINDTESTDATA("../Python/SdkConformance.json"));
+        QVERIFY2(input.open(QIODevice::ReadOnly), qPrintable(input.errorString()));
+        QJsonParseError parseError;
+        const auto      document = QJsonDocument::fromJson(input.readAll(), &parseError);
+        QCOMPARE(parseError.error, QJsonParseError::NoError);
+        const auto cases = document.object().value("cases").toVariant().toList();
+        QVERIFY(!cases.isEmpty());
+        const QMap<QString, QString> scripts {
+            {        "identity",                                                               source()},
+            {            "many",                            source("return [b'', data, b'\\x00\\xff']")},
+            {           "mixed",                     source("self.outgoing(data)\n        return data")},
+            {  "invalid-result",                                             source("return 'invalid'")},
+            {"throw-after-emit", source("self.outgoing(data)\n        raise RuntimeError('synthetic')")},
+            {          "paired",                                              QString::fromUtf8(R"PY(
+from termaster import *
+class Codeflow(Processor):
+    tx = Input(flow='tx')
+    txout = Output(flow='tx')
+    rx = Input(flow='rx')
+    rxout = Output(flow='rx')
+    @handles(tx, output=txout)
+    def send(self, data): return b'tx' + data
+    @handles(rx, output=rxout)
+    def receive(self, data): return b'rx' + data
+)PY")}
+        };
+        Fixture     fixture;
+        QVariantMap definitions;
+        for (auto it = scripts.cbegin(); it != scripts.cend(); ++it)
+        {
+            const auto definition = fixture.definition(it.value(),
+                                                       it.key(),
+                                                       {
+                                                           {"executionMode", mode}
+            });
+            if (definition.isEmpty() && mode == "embedded" && fixture.error.contains("unavailable in this build"))
+            {
+                QSKIP("Optional embedded runtime was not built");
+            }
+            QVERIFY2(!definition.isEmpty(), qPrintable(fixture.error));
+            definitions.insert(it.key(), definition);
+        }
+        QVERIFY2(fixture.publish(definitions), qPrintable(fixture.error));
+        QMap<QString, std::shared_ptr<Processor>> instances;
+        for (const auto& value : cases)
+        {
+            const auto test = value.toMap();
+            const auto id   = test.value("node").toString();
+            QVERIFY2(scripts.contains(id), qPrintable("Missing conformance script: " + id));
+            if (!instances.contains(id))
+            {
+                const auto prepared = fixture.registry.prepare(id, {}, {}, &fixture.error);
+                QVERIFY2(prepared, qPrintable(fixture.error));
+                const auto processor = fixture.instantiate(prepared);
+                QVERIFY2(processor, qPrintable(fixture.error));
+                instances.insert(id, processor);
+            }
+            struct Observation
+            {
+                QVariantList packets;
+                QStringList  order;
+                QString      error;
+                bool         done = false;
+            };
+            auto                    result   = std::make_shared<Observation>();
+            const auto              packet   = test.value("input").toMap();
+            Processor::AcceptResult accepted = Processor::AcceptResult::WouldBlock;
+            QVERIFY(waitUntil([&] {
+                accepted = instances.value(id)->accept({QByteArray::fromHex(packet.value("hex").toByteArray()),
+                                                        packet.value("port").toInt()},
+                                                       {[result](Processor::Chunk output) {
+                                                            result->packets.append(QVariantMap {
+                                                                {"port",                               output.port},
+                                                                { "hex", QString::fromLatin1(output.bytes.toHex())}
+                                                            });
+                                                            result->order.append("output");
+                                                        },
+                                                        [result](QString error) {
+                                                            result->error = std::move(error);
+                                                            result->order.append("done");
+                                                            result->done = true;
+                                                        }});
+                return accepted != Processor::AcceptResult::WouldBlock;
+            }));
+            QCOMPARE(accepted, Processor::AcceptResult::Accepted);
+            QVERIFY2(waitUntil([&] { return result->done; }), qPrintable(test.value("id").toString()));
+            const auto expected = test.value("expected").toMap();
+            QCOMPARE(result->packets, expected.value("packets").toList());
+            QCOMPARE(result->order, expected.value("completionOrder").toStringList());
+            const auto category = expected.value("errorCategory").toString();
+            if (category == "none")
+            {
+                QVERIFY2(result->error.isEmpty(), qPrintable(result->error));
+            }
+            else if (category == "mixed-results")
+            {
+                QVERIFY2(result->error.contains("mix explicit"), qPrintable(result->error));
+            }
+            else if (category == "invalid-packet")
+            {
+                QVERIFY2(result->error.contains("packet must be"), qPrintable(result->error));
+            }
+            else if (category == "handler-exception")
+            {
+                QVERIFY2(result->error.contains("RuntimeError") && result->error.contains("synthetic"),
+                         qPrintable(result->error));
+            }
+            else
+            {
+                QFAIL(qPrintable("Unknown conformance error category: " + category));
+            }
+        }
+    }
+
+    void declaredChildAliasesAndPacketForms()
+    {
+        Fixture    fixture;
+        const auto code       = QString::fromUtf8(R"PY(
+from termaster import Processor, Input, Output, Node, handles
+class Codeflow(Processor):
+    incoming = Input()
+    outgoing = Output()
+    frames = Node('native.framer', ending='\\n', includeEnding=False)
+    first = Node('native.hex-encoder', separator='', letterCase='upper')
+    second = Node('native.hex-encoder', separator='', letterCase='upper')
+    @handles(incoming, output=outgoing)
+    async def process(self, data):
+        results = []
+        for frame in await self.frames.process(data):
+            results.extend(await self.first.process(frame))
+            for packet in await self.second.process(frame, with_ports=True):
+                assert packet.port == 0
+                results.append(packet.data)
+        return results
+)PY");
+        const auto definition = fixture.definition(code);
+        QVERIFY2(!definition.isEmpty(), qPrintable(fixture.error));
+        QVERIFY(fixture.publish({
+            {"script", definition}
+        }));
+        const QVariantMap overrides {
+            {"children",
+             QVariantMap {{"first", QVariantMap {{"letterCase", "lower"}}},
+                          {"second", QVariantMap {{"separator", ":"}}}}}
+        };
+        const auto prepared = fixture.registry.prepare("script", overrides, {}, &fixture.error);
+        QVERIFY2(prepared, qPrintable(fixture.error));
+        const auto processor = fixture.instantiate(prepared);
+        QVERIFY2(processor, qPrintable(fixture.error));
+        const auto split = invoke(*processor, QByteArray("\xab", 1));
+        QVERIFY2(split->completed && split->error.isEmpty(), qPrintable(split->error));
+        QVERIFY(split->outputs.isEmpty());
+        const auto joined = invoke(*processor, QByteArray("\xcd\n\xef\n", 4));
+        QVERIFY2(joined->completed && joined->error.isEmpty(), qPrintable(joined->error));
+        QCOMPARE(joined->outputs.size(), 4);
+        QCOMPARE(joined->outputs[0].bytes, QByteArray("abcd"));
+        QCOMPARE(joined->outputs[1].bytes, QByteArray("AB:CD"));
+        QCOMPARE(joined->outputs[2].bytes, QByteArray("ef"));
+        QCOMPARE(joined->outputs[3].bytes, QByteArray("EF"));
+    }
+
+    void pairedAckLifecycle_data()
+    {
+        QTest::addColumn<QString>("mode");
+        QTest::newRow("process") << QString("process");
+        QTest::newRow("embedded") << QString("embedded");
+    }
+
+    void pairedAckLifecycle()
+    {
+        QFETCH(QString, mode);
+        Fixture    fixture;
+        const auto code     = QString::fromUtf8(R"PY(
+import asyncio
+from termaster import Processor, Input, Output, handles
+class Codeflow(Processor):
+    rx = Input(flow='rx')
+    tx = Input(flow='tx')
+    terminal = Output(flow='rx')
+    device = Output(flow='tx')
+    def start(self):
+        self.ack = asyncio.Event()
+        self.pending = None
+        self.sequence = 0
+    @handles(tx)
+    async def transmit(self, data):
+        self.sequence += 1
+        self.pending = self.sequence
+        self.ack.clear()
+        try:
+            await self.device(b'REQ:' + str(self.pending).encode() + b':' + data)
+            await asyncio.wait_for(self.ack.wait(), 1.5)
+        finally:
+            self.pending = None
+    @handles(rx, output=terminal)
+    def receive(self, data):
+        if data.startswith(b'ACK:'):
+            if data == b'ACK:' + str(self.pending).encode():
+                self.ack.set()
+            return None
+        return data
+)PY");
+        const auto prepared = fixture.prepare(code,
+                                              {
+                                                  {"executionMode", mode},
+                                                  {    "timeoutMs", 4000}
+        });
+        if (!prepared && mode == "embedded" && fixture.error.contains("unavailable in this build"))
+        {
+            QSKIP("Optional embedded runtime was not built");
+        }
+        QVERIFY2(prepared, qPrintable(fixture.error));
+        const auto processor = fixture.instantiate(prepared);
+        QVERIFY2(processor, qPrintable(fixture.error));
+        auto begin = [&](const QByteArray& data) {
+            auto result      = std::make_shared<Invocation>();
+            result->accepted = processor->accept({data, 1},
+                                                 {[result](Processor::Chunk packet) {
+                                                      result->outputs.append(std::move(packet));
+                                                  },
+                                                  [result](QString error) {
+                                                      result->error     = std::move(error);
+                                                      result->completed = true;
+                                                  }});
+            return result;
+        };
+        auto publishedBeforeCompletion = std::make_shared<bool>(false);
+        // The earliest possible reply is submitted from the Tx publication callback.
+        auto first                     = std::make_shared<Invocation>();
+        auto early                     = std::make_shared<Invocation>();
+        first->accepted = processor
+                              ->accept({QByteArray("hello"), 1},
+                                       {[first, early, processor, publishedBeforeCompletion](Processor::Chunk packet) {
+                                            *publishedBeforeCompletion = !first->completed;
+                                            first->outputs.append(std::move(packet));
+                                            early->accepted = processor->accept({QByteArray("ACK:1"), 0},
+                                                                                {[early](Processor::Chunk output) {
+                                                                                     early->outputs.append(
+                                                                                         std::move(output));
+                                                                                 },
+                                                                                 [early](QString error) {
+                                                                                     early->error = std::move(error);
+                                                                                     early->completed = true;
+                                                                                 }});
+                                        },
+                                        [first](QString error) {
+                                            first->error     = std::move(error);
+                                            first->completed = true;
+                                        }});
+        QCOMPARE(first->accepted, Processor::AcceptResult::Accepted);
+        QVERIFY(waitUntil([&] { return first->completed && early->completed; }));
+        QCOMPARE(early->accepted, Processor::AcceptResult::Accepted);
+        QVERIFY(*publishedBeforeCompletion);
+        QVERIFY2(first->error.isEmpty(), qPrintable(first->error));
+        QVERIFY(early->error.isEmpty());
+        QCOMPARE(first->joined(), QByteArray("REQ:1:hello"));
+        QCOMPARE(first->outputs.first().port, 1);
+        QVERIFY(early->outputs.isEmpty());
+
+        auto waiting = begin("missing");
+        QCOMPARE(waiting->accepted, Processor::AcceptResult::Accepted);
+        QVERIFY(waitUntil([&] { return !waiting->outputs.isEmpty(); }));
+        QVERIFY(!waiting->completed);
+        const auto ordinary = invoke(*processor, QByteArray("ordinary\0", 9), 0);
+        QVERIFY(ordinary->completed && ordinary->error.isEmpty());
+        QCOMPARE(ordinary->joined(), QByteArray("ordinary\0", 9));
+        QCOMPARE(ordinary->outputs.first().port, 0);
+        for (const auto& reply : {QByteArray("ACK:1"), QByteArray("ACK:999")})
+        {
+            const auto unrelated = invoke(*processor, reply, 0);
+            QVERIFY(unrelated->completed && unrelated->error.isEmpty());
+            QVERIFY(unrelated->outputs.isEmpty());
+            QVERIFY(!waiting->completed);
+        }
+        QVERIFY(waitUntil([&] { return waiting->completed; }));
+        QVERIFY2(waiting->error.contains("TimeoutError"), qPrintable(waiting->error));
+        QCOMPARE(waiting->outputs.size(), 1);
+        QCOMPARE(waiting->joined(), QByteArray("REQ:2:missing"));
+        const auto late = invoke(*processor, "ACK:2", 0);
+        QVERIFY(late->completed && late->error.isEmpty());
+        QVERIFY(late->outputs.isEmpty());
+
+        auto stoppedInvocation = begin("stop");
+        QCOMPARE(stoppedInvocation->accepted, Processor::AcceptResult::Accepted);
+        QVERIFY(waitUntil([&] { return !stoppedInvocation->outputs.isEmpty(); }));
+        QVERIFY(!stoppedInvocation->completed);
+        auto stopped = std::make_shared<bool>(false);
+        processor->cancel([stopped] { *stopped = true; });
+        QVERIFY(waitUntil([stopped] { return *stopped; }));
+        QTest::qWait(1600);
+        QVERIFY(!stoppedInvocation->completed);
+        QCOMPARE(stoppedInvocation->outputs.size(), 1);
+        QCOMPARE(stoppedInvocation->joined(), QByteArray("REQ:3:stop"));
+        QCOMPARE(waiting->outputs.size(), 1);
+    }
+
+    void producerThreadWithoutInput_data()
+    {
+        QTest::addColumn<QString>("mode");
+        QTest::newRow("separate-process") << QString("process");
+        QTest::newRow("embedded") << QString("embedded");
+    }
+
+    void producerThreadWithoutInput()
+    {
+        QFETCH(QString, mode);
+        Fixture    fixture;
+        const auto code     = QString::fromUtf8(R"PY(
+import threading
+from termaster import Processor, Input, Output, handles, SendStatus
+class Codeflow(Processor):
+    incoming = Input()
+    output = Output()
+    @handles(incoming, output=output)
+    def process(self, data):
+        raise AssertionError('Producer test must not submit input')
+    def start(self):
+        self.ctx.create_thread(self.produce)
+    def produce(self, stop):
+        assert isinstance(stop, threading.Event)
+        for packet in (b'', b'A\x00\xff'):
+            data = bytearray(packet)
+            result = self.output(memoryview(data))
+            assert result.status == SendStatus.Accepted
+            data[:] = b'X' * len(data)
+        while not stop.wait(0.01):
+            result = self.output(b'tick')
+            assert result.status in (SendStatus.Accepted, SendStatus.WouldBlock, SendStatus.Closed)
+            if result.status == SendStatus.Closed:
+                return
+)PY");
+        const auto prepared = fixture.prepare(code,
+                                              {
+                                                  {"executionMode", mode}
+        });
+        if (!prepared && mode == "embedded" && fixture.error.contains("unavailable in this build"))
+        {
+            QSKIP("Optional embedded runtime was not built");
+        }
+        QVERIFY2(prepared, qPrintable(fixture.error));
+        const auto processor = fixture.instantiate(prepared);
+        QVERIFY2(processor, qPrintable(fixture.error));
+        struct Observation
+        {
+            QList<Processor::Chunk> packets;
+            QString                 error;
+            bool                    ownerThread = true;
+        };
+        auto  observation = std::make_shared<Observation>();
+        auto* owner       = QThread::currentThread();
+        processor->setOutputHandler([observation, owner](Processor::Chunk packet) {
+            observation->ownerThread &= QThread::currentThread() == owner;
+            observation->packets.append(std::move(packet));
+        });
+        processor->setErrorHandler([observation, owner](QString error) {
+            observation->ownerThread &= QThread::currentThread() == owner;
+            observation->error        = std::move(error);
+        });
+        QVERIFY2(waitUntil([&] { return observation->packets.size() >= 3 || !observation->error.isEmpty(); }),
+                 "Producer did not publish without input");
+        QVERIFY2(observation->error.isEmpty(), qPrintable(observation->error));
+        QVERIFY(observation->ownerThread);
+        QCOMPARE(observation->packets[0].bytes, QByteArray());
+        QCOMPARE(observation->packets[1].bytes, QByteArray("A\0\xff", 3));
+        QCOMPARE(observation->packets[0].port, 0);
+        QCOMPARE(observation->packets[1].port, 0);
+        auto stopped = std::make_shared<bool>(false);
+        processor->cancel([stopped] { *stopped = true; });
+        QVERIFY(waitUntil([stopped] { return *stopped; }));
+        const auto count = observation->packets.size();
+        QTest::qWait(100);
+        QCOMPARE(observation->packets.size(), count);
+        QVERIFY2(observation->error.isEmpty(), qPrintable(observation->error));
+    }
+
     void executionModesUseActualFactory_data()
     {
         QTest::addColumn<QString>("mode");
@@ -497,6 +1000,61 @@ private slots:
         QCOMPARE(fixture.registry.type("native.duplex-python-code")->title, QString::fromUtf8("Python Code (2×2)"));
     }
 
+    void inlineDefaultTemplatesAcrossExecutionModes_data()
+    {
+        QTest::addColumn<QString>("mode");
+        QTest::addColumn<int>("channels");
+        for (const auto& mode : {QString("process"), QString("embedded")})
+        {
+            for (const int channels : {1, 2})
+            {
+                QTest::newRow(qPrintable(QString("%1-%2x%2").arg(mode).arg(channels))) << mode << channels;
+            }
+        }
+    }
+
+    void inlineDefaultTemplatesAcrossExecutionModes()
+    {
+        QFETCH(QString, mode);
+        QFETCH(int, channels);
+        Fixture    fixture;
+        const auto prepared = fixture.registry.prepare(channels == 1 ? "native.python-code" :
+                                                                       "native.duplex-python-code",
+                                                       {
+                                                           {    "source", QVariantMap {{"executionMode", mode}}},
+                                                           {"parameters",         QVariantMap {{"prefix", "P"}}}
+        },
+                                                       {},
+                                                       &fixture.error);
+        if (!prepared && mode == "embedded" && fixture.error.contains("unavailable in this build"))
+        {
+            QSKIP("Optional embedded runtime was not built");
+        }
+        QVERIFY2(prepared, qPrintable(fixture.error));
+        const auto processor = fixture.instantiate(prepared);
+        QVERIFY2(processor, qPrintable(fixture.error));
+        for (const auto& bytes : {QByteArray("A\0\xff", 3), QByteArray()})
+        {
+            const auto rx = invoke(*processor, bytes, 0);
+            QVERIFY2(rx->completed && rx->error.isEmpty(), qPrintable(rx->error));
+            QCOMPARE(rx->outputs.size(), 1);
+            QCOMPARE(rx->outputs.first().port, 0);
+            QCOMPARE(rx->joined(), QByteArray("P") + bytes);
+            if (channels == 2)
+            {
+                const auto tx = invoke(*processor, bytes, 1);
+                QVERIFY2(tx->completed && tx->error.isEmpty(), qPrintable(tx->error));
+                QCOMPARE(tx->outputs.size(), 1);
+                QCOMPARE(tx->outputs.first().port, 1);
+                QCOMPARE(tx->joined(), bytes);
+            }
+        }
+        auto stopped = std::make_shared<bool>(false);
+        processor->cancel([stopped] { *stopped = true; });
+        QVERIFY(waitUntil([stopped] { return *stopped; }));
+        QCOMPARE(processor->accept({QByteArray("late"), 0}, {}), Processor::AcceptResult::Rejected);
+    }
+
     void inlineNativeBinaryAndPairedPackets()
     {
         Fixture fixture;
@@ -717,7 +1275,7 @@ class Codeflow(Base):
         QCOMPARE(result->outputs[2].bytes, QByteArray(1, char(1)));
 
         Fixture    explicitFixture;
-        const auto explicitPrepared = explicitFixture.prepare(source("self.outgoing.emit(data)\n        return None"));
+        const auto explicitPrepared = explicitFixture.prepare(source("self.outgoing(data)\n        return None"));
         QVERIFY2(explicitPrepared, qPrintable(explicitFixture.error));
         const auto explicitProcessor = explicitFixture.instantiate(explicitPrepared);
         QVERIFY2(explicitProcessor, qPrintable(explicitFixture.error));

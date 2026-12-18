@@ -1,0 +1,288 @@
+{
+  "version": 1,
+  "contract": "callable-output-v2",
+  "supportedModes": [
+    "separate-process",
+    "embedded",
+    "native"
+  ],
+  "exceptions": {
+    "native": {"invalid-result": "Rejected by the typed handler at compile time"}
+  },
+  "descriptions": {
+    "identity": {
+      "className": "Codeflow",
+      "title": "Codeflow",
+      "inputs": [
+        {
+          "id": "incoming",
+          "title": "Incoming",
+          "flow": "rx",
+          "type": "bytes"
+        }
+      ],
+      "outputs": [
+        {
+          "id": "outgoing",
+          "title": "Outgoing",
+          "flow": "rx",
+          "type": "bytes"
+        }
+      ],
+      "schema": {
+        "$schema": "http://json-schema.org/draft-07/schema#",
+        "type": "object",
+        "properties": {},
+        "required": []
+      },
+      "defaults": {},
+      "schemaDocument": {
+        "version": 1,
+        "type": "termaster.settings-schema",
+        "description": "Codeflow configuration",
+        "content": {
+          "$schema": "http://json-schema.org/draft-07/schema#",
+          "type": "object",
+          "properties": {},
+          "required": []
+        }
+      },
+      "nodes": {}
+    },
+    "paired": {
+      "className": "Codeflow",
+      "title": "Codeflow",
+      "inputs": [
+        {
+          "id": "rx",
+          "title": "Rx",
+          "flow": "rx",
+          "type": "bytes"
+        },
+        {
+          "id": "tx",
+          "title": "Tx",
+          "flow": "tx",
+          "type": "bytes"
+        }
+      ],
+      "outputs": [
+        {
+          "id": "rxout",
+          "title": "Rxout",
+          "flow": "rx",
+          "type": "bytes"
+        },
+        {
+          "id": "txout",
+          "title": "Txout",
+          "flow": "tx",
+          "type": "bytes"
+        }
+      ],
+      "schema": {
+        "$schema": "http://json-schema.org/draft-07/schema#",
+        "type": "object",
+        "properties": {},
+        "required": []
+      },
+      "defaults": {},
+      "schemaDocument": {
+        "version": 1,
+        "type": "termaster.settings-schema",
+        "description": "Codeflow configuration",
+        "content": {
+          "$schema": "http://json-schema.org/draft-07/schema#",
+          "type": "object",
+          "properties": {},
+          "required": []
+        }
+      },
+      "nodes": {}
+    }
+  },
+  "validation": [
+    {
+      "id": "missing-handler",
+      "errorCategory": "invalid-description"
+    },
+    {
+      "id": "duplicate-flows",
+      "errorCategory": "invalid-description"
+    }
+  ],
+  "cases": [
+    {
+      "id": "empty",
+      "node": "identity",
+      "input": {
+        "port": 0,
+        "hex": ""
+      },
+      "expected": {
+        "packets": [
+          {
+            "port": 0,
+            "hex": ""
+          }
+        ],
+        "completionOrder": [
+          "output",
+          "done"
+        ],
+        "errorCategory": "none"
+      }
+    },
+    {
+      "id": "binary",
+      "node": "identity",
+      "input": {
+        "port": 0,
+        "hex": "00ff80"
+      },
+      "expected": {
+        "packets": [
+          {
+            "port": 0,
+            "hex": "00ff80"
+          }
+        ],
+        "completionOrder": [
+          "output",
+          "done"
+        ],
+        "errorCategory": "none"
+      }
+    },
+    {
+      "id": "many",
+      "node": "many",
+      "input": {
+        "port": 0,
+        "hex": "00ff"
+      },
+      "expected": {
+        "packets": [
+          {
+            "port": 0,
+            "hex": ""
+          },
+          {
+            "port": 0,
+            "hex": "00ff"
+          },
+          {
+            "port": 0,
+            "hex": "00ff"
+          }
+        ],
+        "completionOrder": [
+          "output",
+          "output",
+          "output",
+          "done"
+        ],
+        "errorCategory": "none"
+      }
+    },
+    {
+      "id": "rx",
+      "node": "paired",
+      "input": {
+        "port": 0,
+        "hex": "00"
+      },
+      "expected": {
+        "packets": [
+          {
+            "port": 0,
+            "hex": "727800"
+          }
+        ],
+        "completionOrder": [
+          "output",
+          "done"
+        ],
+        "errorCategory": "none"
+      }
+    },
+    {
+      "id": "tx",
+      "node": "paired",
+      "input": {
+        "port": 1,
+        "hex": "ff"
+      },
+      "expected": {
+        "packets": [
+          {
+            "port": 1,
+            "hex": "7478ff"
+          }
+        ],
+        "completionOrder": [
+          "output",
+          "done"
+        ],
+        "errorCategory": "none"
+      }
+    },
+    {
+      "id": "mixed",
+      "node": "mixed",
+      "input": {
+        "port": 0,
+        "hex": "00"
+      },
+      "expected": {
+        "packets": [
+          {
+            "port": 0,
+            "hex": "00"
+          }
+        ],
+        "completionOrder": [
+          "output",
+          "done"
+        ],
+        "errorCategory": "mixed-results"
+      }
+    },
+    {
+      "id": "invalid-result",
+      "node": "invalid-result",
+      "input": {
+        "port": 0,
+        "hex": "00"
+      },
+      "expected": {
+        "packets": [],
+        "completionOrder": [
+          "done"
+        ],
+        "errorCategory": "invalid-packet"
+      }
+    },
+    {
+      "id": "throw-after-emit",
+      "node": "throw-after-emit",
+      "input": {
+        "port": 0,
+        "hex": "00"
+      },
+      "expected": {
+        "packets": [
+          {
+            "port": 0,
+            "hex": "00"
+          }
+        ],
+        "completionOrder": [
+          "output",
+          "done"
+        ],
+        "errorCategory": "handler-exception"
+      }
+    }
+  ]
+}

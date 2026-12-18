@@ -7,4 +7,5 @@ class Base64 final
 {
 public:
     static Codec::Definition descriptor();
+    static void              addNodes(termaster::lineflow::Registry& registry);
 };

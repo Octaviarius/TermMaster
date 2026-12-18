@@ -51,43 +51,53 @@ QVariantMap StuffingUnwrap::configuration() const
     return _configuration;
 }
 
-Processor::AcceptResult StuffingUnwrap::accept(Chunk input, Callbacks callbacks)
+QList<QByteArray> StuffingUnwrap::transform(QByteArray data, QString& error)
 {
-    if (_stopped || input.port != 0 || input.bytes.size() > _limits.maxBytes)
+    error.clear();
+    if (_stopped)
     {
-        return AcceptResult::Rejected;
+        _fail(&error, QStringLiteral("Stuffing decoder is stopped"));
+        return {};
     }
     if (_busy)
     {
-        return AcceptResult::WouldBlock;
+        _fail(&error, QStringLiteral("Stuffing decoder is busy"));
+        return {};
+    }
+    if (data.size() > _limits.maxBytes)
+    {
+        _fail(&error, QStringLiteral("Stuffing input exceeds byte limit"));
+        _stopped = true;
+        _buffer.clear();
+        _awaitOpening = _settings.boundaries() == 2;
+        return {};
     }
     _busy = true;
 
-    QList<Chunk> outputs;
-    qsizetype    outputBytes = 0;
-    qsizetype    remaining   = _limits.maxSteps;
-    QString      error;
-    if (_charge(input.bytes.size(), remaining, error))
+    QList<QByteArray> outputs;
+    qsizetype         outputBytes = 0;
+    qsizetype         remaining   = _limits.maxSteps;
+    if (_charge(data.size(), remaining, error))
     {
         if (!_framing)
         {
             const auto boundaries = _settings.boundaries();
-            if (input.bytes.size() < boundaries
-                || (boundaries > 0 && static_cast<unsigned char>(input.bytes.back()) != _settings.delimiter())
-                || (boundaries == 2 && static_cast<unsigned char>(input.bytes.front()) != _settings.delimiter()))
+            if (data.size() < boundaries
+                || (boundaries > 0 && static_cast<unsigned char>(data.back()) != _settings.delimiter())
+                || (boundaries == 2 && static_cast<unsigned char>(data.front()) != _settings.delimiter()))
             {
                 _fail(&error, QStringLiteral("Stuffed packet is missing its configured delimiter boundary"));
             }
             else
             {
                 const qsizetype start = boundaries == 2 ? 1 : 0;
-                const auto      body  = QByteArrayView(input.bytes).sliced(start, input.bytes.size() - boundaries);
+                const auto      body  = QByteArrayView(data).sliced(start, data.size() - boundaries);
                 _decode(body, outputs, outputBytes, remaining, error);
             }
         }
         else
         {
-            for (const unsigned char byte : input.bytes)
+            for (const unsigned char byte : data)
             {
                 if (_awaitOpening)
                 {
@@ -129,13 +139,35 @@ Processor::AcceptResult StuffingUnwrap::accept(Chunk input, Callbacks callbacks)
         _awaitOpening = _settings.boundaries() == 2;
     }
 
+    _busy = false;
+    if (!error.isEmpty())
+    {
+        return {};
+    }
+    return outputs;
+}
+
+Processor::AcceptResult StuffingUnwrap::accept(Chunk input, Callbacks callbacks)
+{
+    if (_stopped || input.port != 0 || input.bytes.size() > _limits.maxBytes)
+    {
+        return AcceptResult::Rejected;
+    }
+    if (_busy)
+    {
+        return AcceptResult::WouldBlock;
+    }
+    QString error;
+    auto    outputs = transform(std::move(input.bytes), error);
+    _busy           = true;
+
     // State and the complete invocation's output are prepared before arbitrary callbacks.
     QPointer<StuffingUnwrap> guard(this);
     if (error.isEmpty() && callbacks.output)
     {
         for (auto& output : outputs)
         {
-            callbacks.output(std::move(output));
+            callbacks.output({std::move(output), input.port});
             if (!guard || guard->_stopped)
             {
                 return AcceptResult::Accepted;
@@ -181,11 +213,11 @@ bool StuffingUnwrap::_charge(qsizetype count, qsizetype& remaining, QString& err
     return true;
 }
 
-bool StuffingUnwrap::_decode(QByteArrayView body,
-                             QList<Chunk>&  outputs,
-                             qsizetype&     outputBytes,
-                             qsizetype&     remaining,
-                             QString&       error) const
+bool StuffingUnwrap::_decode(QByteArrayView     body,
+                             QList<QByteArray>& outputs,
+                             qsizetype&         outputBytes,
+                             qsizetype&         remaining,
+                             QString&           error) const
 {
     qsizetype decodedBytes = 0;
     for (qsizetype index = 0; index < body.size(); ++index)
@@ -234,6 +266,6 @@ bool StuffingUnwrap::_decode(QByteArrayView body,
         }
     }
     outputBytes += decodedBytes;
-    outputs.append({std::move(output), 0});
+    outputs.append(std::move(output));
     return true;
 }

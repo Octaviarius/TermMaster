@@ -1,35 +1,32 @@
 #pragma once
 
-#include <Termaster/Core/Processing/Processor.h>
+#include <Termaster/Lineflow.h>
 #include <memory>
 #include <vector>
 
 /** Stateful delimiter/size byte framer. Calls and callbacks use the owning thread. */
-class Framer final : public Processor
+class Framer final : public termaster::lineflow::Processor
 {
 public:
-    static QByteArray                 schema();
-    static std::unique_ptr<Processor> create(const QVariantMap&       configuration,
-                                             const Processor::Limits& limits,
-                                             QString*                 error = nullptr);
-    Q_DISABLE_COPY_MOVE(Framer)
+    static QByteArray                   schema();
+    static void                         describe(termaster::lineflow::NodeType<Framer>& node);
+    static std::unique_ptr<::Processor> create(const QVariantMap&         configuration,
+                                               const ::Processor::Limits& limits,
+                                               QString*                   error = nullptr);
 
-    QVariantMap  configuration() const override;
-    AcceptResult accept(Chunk input, Callbacks callbacks) override;
-    void         cancel(std::function<void()> quiescent) override;
+    void stop();
 
 private:
-    QVariantMap            _configuration;
-    Limits                 _limits;
-    QByteArray             _ending;
-    qsizetype              _frameSize;
-    bool                   _includeEnding;
-    bool                   _emitEmpty;
-    std::vector<qsizetype> _prefix;
-    QByteArray             _buffer;
-    qsizetype              _matched = 0;
-    bool                   _busy    = false;
-    bool                   _stopped = false;
+    ::Processor::Limits         _limits;
+    QByteArray                  _ending;
+    qsizetype                   _frameSize     = 0;
+    bool                        _includeEnding = false;
+    bool                        _emitEmpty     = true;
+    std::vector<qsizetype>      _prefix;
+    QByteArray                  _buffer;
+    qsizetype                   _matched = 0;
+    termaster::lineflow::Output _output;
 
-    Framer(QVariantMap configuration, Limits limits, QByteArray ending, qsizetype frameSize);
+    void              _configure(QVariantMap& resolved, const ::Processor::Limits& limits);
+    QList<QByteArray> _process(QByteArray input);
 };

@@ -1,3 +1,5 @@
+#include "../../../tools/tests/Processing/ProcessorTestHost.h"
+
 #include <QDir>
 #include <QFile>
 #include <QFileInfo>
@@ -11,78 +13,6 @@
 #include <Termaster/Core/Plugin/PluginManager.h>
 #include <Termaster/Core/Settings.h>
 
-class ProcessorTestHost final : public QObject, public PluginHost
-{
-public:
-    QVariantMap workspaceSettings() const override
-    {
-        return {};
-    }
-    void showMessage(const QString&) override
-    {
-    }
-    QObject* context() override
-    {
-        return this;
-    }
-    void registerTerminalType(TerminalType) override
-    {
-    }
-    bool unregisterTerminalType(const QString&, QString*) override
-    {
-        return true;
-    }
-    void registerAction(Action) override
-    {
-    }
-    void unregisterAction(const QString&) override
-    {
-    }
-    void registerEditor(const QString&, EditorFactory) override
-    {
-    }
-    void unregisterEditor(const QString&) override
-    {
-    }
-    void showCreateTerminal(const QString&) override
-    {
-    }
-    SerialDevice* selectedDevice(const QString&) override
-    {
-        return nullptr;
-    }
-    bool canCreateTerminal() const override
-    {
-        return false;
-    }
-    bool connectionRequested(const QString&) const override
-    {
-        return false;
-    }
-    bool hasSelectedTerminal(const QString&) const override
-    {
-        return false;
-    }
-    void connectSelectedTerminal() override
-    {
-    }
-    void disconnectSelectedTerminal() override
-    {
-    }
-    void closeSelectedTerminal() override
-    {
-    }
-    void clearSelectedTerminal() override
-    {
-    }
-    void showSelectedTerminalSettings() override
-    {
-    }
-    void refreshTerminalActions() override
-    {
-    }
-};
-
 class ProcessorTutorialTests final : public QObject
 {
     Q_OBJECT
@@ -94,9 +24,10 @@ private:
         QVERIFY(temporary.isValid());
         const QString directory = temporary.path() + "/plugin";
         QVERIFY(QDir().mkpath(directory));
-        const QString library = directory + "/" + QFileInfo(TUTORIAL_PLUGIN).fileName();
-        QVERIFY(QFile::copy(TUTORIAL_PLUGIN, library));
-        QVERIFY(QFileInfo::exists(QFileInfo(TUTORIAL_PLUGIN).absolutePath() + "/help/ProcessorTutorial.qch"));
+        const auto    source  = qEnvironmentVariable("TERMASTER_TUTORIAL_PLUGIN", QString::fromUtf8(TUTORIAL_PLUGIN));
+        const QString library = directory + "/" + QFileInfo(source).fileName();
+        QVERIFY(QFile::copy(source, library));
+        QVERIFY(QFileInfo::exists(QFileInfo(source).absolutePath() + "/help/ProcessorTutorial.qch"));
         QPluginLoader metadata(library);
         QCOMPARE(metadata.metaData().value("MetaData").toObject().value("help").toString(),
                  QString("help/ProcessorTutorial.qch"));

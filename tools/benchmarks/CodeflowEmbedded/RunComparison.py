@@ -18,7 +18,7 @@ def aggregate(runs):
             for sample in case["samples"]:
                 bucket = values.setdefault((*key, sample["packetBytes"]), {})
                 for field in ("packetsps", "throughputMiBps", "p50packetms", "p95packetms",
-                              "rxP95ms", "txP95ms", "maxCompletionSkewMs"):
+                              "rxP95ms", "txP95ms", "maxCompletionSkewMs", "peakQueuedBytes"):
                     if field in sample:
                         bucket.setdefault(field, []).append(sample[field])
                 for field in ("startupMs", "stopMs"):
@@ -26,7 +26,8 @@ def aggregate(runs):
                         bucket.setdefault(field, []).append(case[field])
     return [dict(backend=key[0], facade=key[1], nodes=key[2], paired=key[3], packetBytes=key[4],
                  runs=len(next(iter(bucket.values()))),
-                 **{field: statistics.median(samples) for field, samples in bucket.items()})
+                 **{field: max(samples) if field == "peakQueuedBytes" else statistics.median(samples)
+                    for field, samples in bucket.items()})
             for key, bucket in sorted(values.items())]
 
 
@@ -35,6 +36,7 @@ def main():
     parser.add_argument("executable", type=Path)
     parser.add_argument("--iterations", type=int, default=1000)
     parser.add_argument("--dispatch", action="store_true", help="Compare one and two Lineflow nodes with Pass.py")
+    parser.add_argument("--sdk", action="store_true", help="Add low-level and coroutine C++ controls")
     parser.add_argument("--timeout", type=float, default=90)
     parser.add_argument("--output", type=Path, required=True, help="Durable JSON summary including all raw runs")
     parser.add_argument("--dll-directory", type=Path, action="append", default=[])
@@ -53,6 +55,9 @@ def main():
               "aggregation": "median across three fresh processes with rotated backend orders",
               "iterations": args.iterations, "timeoutSecondsPerRun": args.timeout, "runs": []}
     orders = ("native,pipe,embedded", "pipe,embedded,native", "embedded,native,pipe")
+    if args.sdk:
+        orders = ("control,native,async,pipe,embedded", "pipe,embedded,async,native,control",
+                  "embedded,async,control,pipe,native")
     exit_code = 0
     for index, order in enumerate(orders):
         command = [str(executable), "--iterations", str(args.iterations), "--order", order]

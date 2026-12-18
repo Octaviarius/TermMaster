@@ -93,3 +93,12 @@ content:
             "wrap",
             "unwrap"};
 }
+
+void Length::addNodes(termaster::lineflow::Registry& registry)
+{
+    descriptor().addNodes(registry,
+                          "Framing",
+                          {"length-wrap", "Length Wrap"},
+                          {"length-unwrap", "Length Unwrap"},
+                          {"length-codec", "Length Codec"});
+}

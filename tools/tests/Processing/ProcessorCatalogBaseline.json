@@ -1,0 +1,3574 @@
+{
+    "entries": [
+        {
+            "available": true,
+            "defaults": {
+                "alphabet": "standard",
+                "decodeIgnoreWhitespace": true,
+                "decodeRequirePadding": true,
+                "encodeLineEnding": "lf",
+                "encodeLineLength": 0,
+                "encodePadding": true
+            },
+            "definition": {
+            },
+            "editor": {
+            },
+            "effectiveDefaults": {
+                "alphabet": "standard",
+                "decodeIgnoreWhitespace": true,
+                "decodeRequirePadding": true,
+                "encodeLineEnding": "lf",
+                "encodeLineLength": 0,
+                "encodePadding": true
+            },
+            "group": "Codecs",
+            "id": "native.base64-codec",
+            "inputCount": 2,
+            "inputNames": [
+                "Base64",
+                "Bytes"
+            ],
+            "kind": "native",
+            "outputCount": 2,
+            "outputNames": [
+                "Bytes",
+                "Base64"
+            ],
+            "references": [
+            ],
+            "schema": {
+                "content": {
+                    "properties": {
+                        "alphabet": {
+                            "default": "standard",
+                            "enum": [
+                                "standard",
+                                "url"
+                            ],
+                            "title": "Alphabet",
+                            "type": "string",
+                            "x-group": "format",
+                            "x-widget-options": {
+                                "variantTitles": {
+                                    "standard": "Standard",
+                                    "url": "URL"
+                                }
+                            }
+                        },
+                        "decodeIgnoreWhitespace": {
+                            "default": true,
+                            "title": "Ignore ASCII whitespace",
+                            "type": "boolean",
+                            "x-group": "decode"
+                        },
+                        "decodeRequirePadding": {
+                            "default": true,
+                            "title": "Require padding",
+                            "type": "boolean",
+                            "x-group": "decode"
+                        },
+                        "encodeLineEnding": {
+                            "default": "lf",
+                            "enum": [
+                                "lf",
+                                "crlf"
+                            ],
+                            "title": "Line ending",
+                            "type": "string",
+                            "x-group": "encode",
+                            "x-widget-options": {
+                                "variantTitles": {
+                                    "crlf": "CRLF",
+                                    "lf": "LF"
+                                }
+                            }
+                        },
+                        "encodeLineLength": {
+                            "default": 0,
+                            "maximum": 4096,
+                            "minimum": 0,
+                            "multipleOf": 4,
+                            "title": "Line length",
+                            "type": "integer",
+                            "x-group": "encode"
+                        },
+                        "encodePadding": {
+                            "default": true,
+                            "title": "Emit padding",
+                            "type": "boolean",
+                            "x-group": "encode"
+                        }
+                    },
+                    "type": "object",
+                    "x-groups": [
+                        {
+                            "id": "format",
+                            "order": -1,
+                            "title": "Format"
+                        },
+                        {
+                            "id": "decode",
+                            "title": "Decode"
+                        },
+                        {
+                            "id": "encode",
+                            "title": "Encode"
+                        }
+                    ]
+                },
+                "description": "Base64 processor settings",
+                "type": "termaster.settings-schema",
+                "version": 1
+            },
+            "title": "Base64 Codec",
+            "unavailableReason": ""
+        },
+        {
+            "available": true,
+            "defaults": {
+                "alphabet": "standard",
+                "ignoreWhitespace": true,
+                "requirePadding": true
+            },
+            "definition": {
+            },
+            "editor": {
+            },
+            "effectiveDefaults": {
+                "alphabet": "standard",
+                "ignoreWhitespace": true,
+                "requirePadding": true
+            },
+            "group": "Codecs",
+            "id": "native.base64-decoder",
+            "inputCount": 1,
+            "inputNames": [
+                "Base64"
+            ],
+            "kind": "native",
+            "outputCount": 1,
+            "outputNames": [
+                "Bytes"
+            ],
+            "references": [
+            ],
+            "schema": {
+                "content": {
+                    "properties": {
+                        "alphabet": {
+                            "default": "standard",
+                            "enum": [
+                                "standard",
+                                "url"
+                            ],
+                            "title": "Alphabet",
+                            "type": "string",
+                            "x-group": "format",
+                            "x-widget-options": {
+                                "variantTitles": {
+                                    "standard": "Standard",
+                                    "url": "URL"
+                                }
+                            }
+                        },
+                        "ignoreWhitespace": {
+                            "default": true,
+                            "title": "Ignore ASCII whitespace",
+                            "type": "boolean"
+                        },
+                        "requirePadding": {
+                            "default": true,
+                            "title": "Require padding",
+                            "type": "boolean"
+                        }
+                    },
+                    "type": "object",
+                    "x-groups": [
+                        {
+                            "id": "format",
+                            "order": -1,
+                            "title": "Format"
+                        }
+                    ]
+                },
+                "description": "Base64 processor settings",
+                "type": "termaster.settings-schema",
+                "version": 1
+            },
+            "title": "Base64 Decoder",
+            "unavailableReason": ""
+        },
+        {
+            "available": true,
+            "defaults": {
+                "alphabet": "standard",
+                "lineEnding": "lf",
+                "lineLength": 0,
+                "padding": true
+            },
+            "definition": {
+            },
+            "editor": {
+            },
+            "effectiveDefaults": {
+                "alphabet": "standard",
+                "lineEnding": "lf",
+                "lineLength": 0,
+                "padding": true
+            },
+            "group": "Codecs",
+            "id": "native.base64-encoder",
+            "inputCount": 1,
+            "inputNames": [
+                "Bytes"
+            ],
+            "kind": "native",
+            "outputCount": 1,
+            "outputNames": [
+                "Base64"
+            ],
+            "references": [
+            ],
+            "schema": {
+                "content": {
+                    "properties": {
+                        "alphabet": {
+                            "default": "standard",
+                            "enum": [
+                                "standard",
+                                "url"
+                            ],
+                            "title": "Alphabet",
+                            "type": "string",
+                            "x-group": "format",
+                            "x-widget-options": {
+                                "variantTitles": {
+                                    "standard": "Standard",
+                                    "url": "URL"
+                                }
+                            }
+                        },
+                        "lineEnding": {
+                            "default": "lf",
+                            "enum": [
+                                "lf",
+                                "crlf"
+                            ],
+                            "title": "Line ending",
+                            "type": "string",
+                            "x-widget-options": {
+                                "variantTitles": {
+                                    "crlf": "CRLF",
+                                    "lf": "LF"
+                                }
+                            }
+                        },
+                        "lineLength": {
+                            "default": 0,
+                            "maximum": 4096,
+                            "minimum": 0,
+                            "multipleOf": 4,
+                            "title": "Line length",
+                            "type": "integer"
+                        },
+                        "padding": {
+                            "default": true,
+                            "title": "Emit padding",
+                            "type": "boolean"
+                        }
+                    },
+                    "type": "object",
+                    "x-groups": [
+                        {
+                            "id": "format",
+                            "order": -1,
+                            "title": "Format"
+                        }
+                    ]
+                },
+                "description": "Base64 processor settings",
+                "type": "termaster.settings-schema",
+                "version": 1
+            },
+            "title": "Base64 Encoder",
+            "unavailableReason": ""
+        },
+        {
+            "available": true,
+            "defaults": {
+            },
+            "definition": {
+            },
+            "editor": {
+            },
+            "effectiveDefaults": {
+            },
+            "group": "Control",
+            "id": "native.bypass",
+            "inputCount": 1,
+            "inputNames": [
+                "Data"
+            ],
+            "kind": "native",
+            "outputCount": 1,
+            "outputNames": [
+                "Data"
+            ],
+            "references": [
+            ],
+            "schema": {
+                "content": {
+                    "properties": {
+                    },
+                    "type": "object"
+                },
+                "description": "Bypass processor",
+                "type": "termaster.settings-schema",
+                "version": 1
+            },
+            "title": "Bypass",
+            "unavailableReason": ""
+        },
+        {
+            "available": true,
+            "defaults": {
+                "algorithm": "crc16-modbus",
+                "endianness": "little",
+                "position": "suffix"
+            },
+            "definition": {
+            },
+            "editor": {
+            },
+            "effectiveDefaults": {
+                "algorithm": "crc16-modbus",
+                "endianness": "little",
+                "position": "suffix"
+            },
+            "group": "Integrity",
+            "id": "native.checksum-codec",
+            "inputCount": 2,
+            "inputNames": [
+                "Packet",
+                "Payload"
+            ],
+            "kind": "native",
+            "outputCount": 2,
+            "outputNames": [
+                "Payload",
+                "Packet"
+            ],
+            "references": [
+            ],
+            "schema": {
+                "content": {
+                    "oneOf": [
+                        {
+                            "properties": {
+                                "algorithm": {
+                                    "const": "sum8",
+                                    "type": "string"
+                                }
+                            },
+                            "required": [
+                                "algorithm"
+                            ],
+                            "title": "Sum 8"
+                        },
+                        {
+                            "properties": {
+                                "algorithm": {
+                                    "const": "xor8",
+                                    "type": "string"
+                                }
+                            },
+                            "required": [
+                                "algorithm"
+                            ],
+                            "title": "XOR 8"
+                        },
+                        {
+                            "properties": {
+                                "algorithm": {
+                                    "const": "crc8-smbus",
+                                    "type": "string"
+                                }
+                            },
+                            "required": [
+                                "algorithm"
+                            ],
+                            "title": "CRC-8/SMBUS"
+                        },
+                        {
+                            "properties": {
+                                "algorithm": {
+                                    "const": "crc16-modbus",
+                                    "type": "string"
+                                },
+                                "endianness": {
+                                    "default": "little",
+                                    "description": "Byte order of the checksum field; irrelevant for an 8-bit custom CRC.",
+                                    "enum": [
+                                        "little",
+                                        "big"
+                                    ],
+                                    "title": "Endianness",
+                                    "type": "string",
+                                    "x-group": "checksum",
+                                    "x-order": 2,
+                                    "x-widget-options": {
+                                        "variantTitles": {
+                                            "big": "Big-endian",
+                                            "little": "Little-endian"
+                                        }
+                                    }
+                                }
+                            },
+                            "required": [
+                                "algorithm"
+                            ],
+                            "title": "CRC-16/MODBUS"
+                        },
+                        {
+                            "properties": {
+                                "algorithm": {
+                                    "const": "crc16-ibm3740",
+                                    "type": "string"
+                                },
+                                "endianness": {
+                                    "default": "little",
+                                    "description": "Byte order of the checksum field; irrelevant for an 8-bit custom CRC.",
+                                    "enum": [
+                                        "little",
+                                        "big"
+                                    ],
+                                    "title": "Endianness",
+                                    "type": "string",
+                                    "x-group": "checksum",
+                                    "x-order": 2,
+                                    "x-widget-options": {
+                                        "variantTitles": {
+                                            "big": "Big-endian",
+                                            "little": "Little-endian"
+                                        }
+                                    }
+                                }
+                            },
+                            "required": [
+                                "algorithm"
+                            ],
+                            "title": "CRC-16/IBM-3740"
+                        },
+                        {
+                            "properties": {
+                                "algorithm": {
+                                    "const": "crc32-iso-hdlc",
+                                    "type": "string"
+                                },
+                                "endianness": {
+                                    "default": "little",
+                                    "description": "Byte order of the checksum field; irrelevant for an 8-bit custom CRC.",
+                                    "enum": [
+                                        "little",
+                                        "big"
+                                    ],
+                                    "title": "Endianness",
+                                    "type": "string",
+                                    "x-group": "checksum",
+                                    "x-order": 2,
+                                    "x-widget-options": {
+                                        "variantTitles": {
+                                            "big": "Big-endian",
+                                            "little": "Little-endian"
+                                        }
+                                    }
+                                }
+                            },
+                            "required": [
+                                "algorithm"
+                            ],
+                            "title": "CRC-32/ISO-HDLC"
+                        },
+                        {
+                            "properties": {
+                                "algorithm": {
+                                    "const": "crc32-iscsi",
+                                    "type": "string"
+                                },
+                                "endianness": {
+                                    "default": "little",
+                                    "description": "Byte order of the checksum field; irrelevant for an 8-bit custom CRC.",
+                                    "enum": [
+                                        "little",
+                                        "big"
+                                    ],
+                                    "title": "Endianness",
+                                    "type": "string",
+                                    "x-group": "checksum",
+                                    "x-order": 2,
+                                    "x-widget-options": {
+                                        "variantTitles": {
+                                            "big": "Big-endian",
+                                            "little": "Little-endian"
+                                        }
+                                    }
+                                }
+                            },
+                            "required": [
+                                "algorithm"
+                            ],
+                            "title": "CRC-32/ISCSI"
+                        },
+                        {
+                            "allOf": [
+                                {
+                                    "if": {
+                                        "properties": {
+                                            "width": {
+                                                "const": 8
+                                            }
+                                        },
+                                        "required": [
+                                            "width"
+                                        ]
+                                    },
+                                    "then": {
+                                        "properties": {
+                                            "init": {
+                                                "maximum": 255
+                                            },
+                                            "polynomial": {
+                                                "maximum": 255
+                                            },
+                                            "xorout": {
+                                                "maximum": 255
+                                            }
+                                        }
+                                    }
+                                },
+                                {
+                                    "if": {
+                                        "properties": {
+                                            "width": {
+                                                "const": 16
+                                            }
+                                        },
+                                        "required": [
+                                            "width"
+                                        ]
+                                    },
+                                    "then": {
+                                        "properties": {
+                                            "init": {
+                                                "maximum": 65535
+                                            },
+                                            "polynomial": {
+                                                "maximum": 65535
+                                            },
+                                            "xorout": {
+                                                "maximum": 65535
+                                            }
+                                        }
+                                    }
+                                }
+                            ],
+                            "properties": {
+                                "algorithm": {
+                                    "const": "crc-custom",
+                                    "type": "string"
+                                },
+                                "endianness": {
+                                    "default": "little",
+                                    "description": "Byte order of the checksum field; irrelevant for an 8-bit custom CRC.",
+                                    "enum": [
+                                        "little",
+                                        "big"
+                                    ],
+                                    "title": "Endianness",
+                                    "type": "string",
+                                    "x-group": "checksum",
+                                    "x-order": 2,
+                                    "x-widget-options": {
+                                        "variantTitles": {
+                                            "big": "Big-endian",
+                                            "little": "Little-endian"
+                                        }
+                                    }
+                                },
+                                "init": {
+                                    "default": 65535,
+                                    "description": "Initial normal register value, in hexadecimal; must fit CRC width.",
+                                    "maximum": 4294967295,
+                                    "minimum": 0,
+                                    "title": "Initial register",
+                                    "type": "integer",
+                                    "x-group": "custom",
+                                    "x-order": 2,
+                                    "x-widget": "hexInteger"
+                                },
+                                "polynomial": {
+                                    "default": 32773,
+                                    "description": "Normal unreflected polynomial without its top bit, in hexadecimal. Nonzero; must fit CRC width.",
+                                    "maximum": 4294967295,
+                                    "minimum": 1,
+                                    "title": "Polynomial",
+                                    "type": "integer",
+                                    "x-group": "custom",
+                                    "x-order": 1,
+                                    "x-widget": "hexInteger"
+                                },
+                                "refin": {
+                                    "default": true,
+                                    "title": "Reflect input",
+                                    "type": "boolean",
+                                    "x-group": "custom",
+                                    "x-order": 3
+                                },
+                                "refout": {
+                                    "default": true,
+                                    "title": "Reflect output",
+                                    "type": "boolean",
+                                    "x-group": "custom",
+                                    "x-order": 4
+                                },
+                                "width": {
+                                    "default": 16,
+                                    "enum": [
+                                        8,
+                                        16,
+                                        32
+                                    ],
+                                    "title": "CRC width (bits)",
+                                    "type": "integer",
+                                    "x-group": "custom",
+                                    "x-order": 0
+                                },
+                                "xorout": {
+                                    "default": 0,
+                                    "description": "XOR applied after output reflection, in hexadecimal; must fit CRC width.",
+                                    "maximum": 4294967295,
+                                    "minimum": 0,
+                                    "title": "Final XOR",
+                                    "type": "integer",
+                                    "x-group": "custom",
+                                    "x-order": 5,
+                                    "x-widget": "hexInteger"
+                                }
+                            },
+                            "required": [
+                                "algorithm"
+                            ],
+                            "title": "Custom CRC"
+                        }
+                    ],
+                    "properties": {
+                        "algorithm": {
+                            "default": "crc16-modbus",
+                            "title": "Algorithm",
+                            "type": "string",
+                            "x-group": "checksum",
+                            "x-order": 0
+                        },
+                        "position": {
+                            "default": "suffix",
+                            "description": "Place the checksum before or after the payload; only payload bytes enter the checksum.",
+                            "enum": [
+                                "suffix",
+                                "prefix"
+                            ],
+                            "title": "Position",
+                            "type": "string",
+                            "x-group": "checksum",
+                            "x-order": 1,
+                            "x-widget-options": {
+                                "variantTitles": {
+                                    "prefix": "Prefix",
+                                    "suffix": "Suffix"
+                                }
+                            }
+                        }
+                    },
+                    "type": "object",
+                    "x-groups": [
+                        {
+                            "id": "checksum",
+                            "order": 0,
+                            "title": "Checksum"
+                        },
+                        {
+                            "id": "custom",
+                            "order": 1,
+                            "title": "Custom CRC"
+                        }
+                    ]
+                },
+                "description": "Whole-packet payload checksum settings",
+                "type": "termaster.settings-schema",
+                "version": 1
+            },
+            "title": "Checksum Codec",
+            "unavailableReason": ""
+        },
+        {
+            "available": true,
+            "defaults": {
+                "algorithm": "crc16-modbus",
+                "endianness": "little",
+                "position": "suffix"
+            },
+            "definition": {
+            },
+            "editor": {
+            },
+            "effectiveDefaults": {
+                "algorithm": "crc16-modbus",
+                "endianness": "little",
+                "position": "suffix"
+            },
+            "group": "Integrity",
+            "id": "native.checksum-unwrap",
+            "inputCount": 1,
+            "inputNames": [
+                "Packet"
+            ],
+            "kind": "native",
+            "outputCount": 1,
+            "outputNames": [
+                "Payload"
+            ],
+            "references": [
+            ],
+            "schema": {
+                "content": {
+                    "oneOf": [
+                        {
+                            "properties": {
+                                "algorithm": {
+                                    "const": "sum8",
+                                    "type": "string"
+                                }
+                            },
+                            "required": [
+                                "algorithm"
+                            ],
+                            "title": "Sum 8"
+                        },
+                        {
+                            "properties": {
+                                "algorithm": {
+                                    "const": "xor8",
+                                    "type": "string"
+                                }
+                            },
+                            "required": [
+                                "algorithm"
+                            ],
+                            "title": "XOR 8"
+                        },
+                        {
+                            "properties": {
+                                "algorithm": {
+                                    "const": "crc8-smbus",
+                                    "type": "string"
+                                }
+                            },
+                            "required": [
+                                "algorithm"
+                            ],
+                            "title": "CRC-8/SMBUS"
+                        },
+                        {
+                            "properties": {
+                                "algorithm": {
+                                    "const": "crc16-modbus",
+                                    "type": "string"
+                                },
+                                "endianness": {
+                                    "default": "little",
+                                    "description": "Byte order of the checksum field; irrelevant for an 8-bit custom CRC.",
+                                    "enum": [
+                                        "little",
+                                        "big"
+                                    ],
+                                    "title": "Endianness",
+                                    "type": "string",
+                                    "x-group": "checksum",
+                                    "x-order": 2,
+                                    "x-widget-options": {
+                                        "variantTitles": {
+                                            "big": "Big-endian",
+                                            "little": "Little-endian"
+                                        }
+                                    }
+                                }
+                            },
+                            "required": [
+                                "algorithm"
+                            ],
+                            "title": "CRC-16/MODBUS"
+                        },
+                        {
+                            "properties": {
+                                "algorithm": {
+                                    "const": "crc16-ibm3740",
+                                    "type": "string"
+                                },
+                                "endianness": {
+                                    "default": "little",
+                                    "description": "Byte order of the checksum field; irrelevant for an 8-bit custom CRC.",
+                                    "enum": [
+                                        "little",
+                                        "big"
+                                    ],
+                                    "title": "Endianness",
+                                    "type": "string",
+                                    "x-group": "checksum",
+                                    "x-order": 2,
+                                    "x-widget-options": {
+                                        "variantTitles": {
+                                            "big": "Big-endian",
+                                            "little": "Little-endian"
+                                        }
+                                    }
+                                }
+                            },
+                            "required": [
+                                "algorithm"
+                            ],
+                            "title": "CRC-16/IBM-3740"
+                        },
+                        {
+                            "properties": {
+                                "algorithm": {
+                                    "const": "crc32-iso-hdlc",
+                                    "type": "string"
+                                },
+                                "endianness": {
+                                    "default": "little",
+                                    "description": "Byte order of the checksum field; irrelevant for an 8-bit custom CRC.",
+                                    "enum": [
+                                        "little",
+                                        "big"
+                                    ],
+                                    "title": "Endianness",
+                                    "type": "string",
+                                    "x-group": "checksum",
+                                    "x-order": 2,
+                                    "x-widget-options": {
+                                        "variantTitles": {
+                                            "big": "Big-endian",
+                                            "little": "Little-endian"
+                                        }
+                                    }
+                                }
+                            },
+                            "required": [
+                                "algorithm"
+                            ],
+                            "title": "CRC-32/ISO-HDLC"
+                        },
+                        {
+                            "properties": {
+                                "algorithm": {
+                                    "const": "crc32-iscsi",
+                                    "type": "string"
+                                },
+                                "endianness": {
+                                    "default": "little",
+                                    "description": "Byte order of the checksum field; irrelevant for an 8-bit custom CRC.",
+                                    "enum": [
+                                        "little",
+                                        "big"
+                                    ],
+                                    "title": "Endianness",
+                                    "type": "string",
+                                    "x-group": "checksum",
+                                    "x-order": 2,
+                                    "x-widget-options": {
+                                        "variantTitles": {
+                                            "big": "Big-endian",
+                                            "little": "Little-endian"
+                                        }
+                                    }
+                                }
+                            },
+                            "required": [
+                                "algorithm"
+                            ],
+                            "title": "CRC-32/ISCSI"
+                        },
+                        {
+                            "allOf": [
+                                {
+                                    "if": {
+                                        "properties": {
+                                            "width": {
+                                                "const": 8
+                                            }
+                                        },
+                                        "required": [
+                                            "width"
+                                        ]
+                                    },
+                                    "then": {
+                                        "properties": {
+                                            "init": {
+                                                "maximum": 255
+                                            },
+                                            "polynomial": {
+                                                "maximum": 255
+                                            },
+                                            "xorout": {
+                                                "maximum": 255
+                                            }
+                                        }
+                                    }
+                                },
+                                {
+                                    "if": {
+                                        "properties": {
+                                            "width": {
+                                                "const": 16
+                                            }
+                                        },
+                                        "required": [
+                                            "width"
+                                        ]
+                                    },
+                                    "then": {
+                                        "properties": {
+                                            "init": {
+                                                "maximum": 65535
+                                            },
+                                            "polynomial": {
+                                                "maximum": 65535
+                                            },
+                                            "xorout": {
+                                                "maximum": 65535
+                                            }
+                                        }
+                                    }
+                                }
+                            ],
+                            "properties": {
+                                "algorithm": {
+                                    "const": "crc-custom",
+                                    "type": "string"
+                                },
+                                "endianness": {
+                                    "default": "little",
+                                    "description": "Byte order of the checksum field; irrelevant for an 8-bit custom CRC.",
+                                    "enum": [
+                                        "little",
+                                        "big"
+                                    ],
+                                    "title": "Endianness",
+                                    "type": "string",
+                                    "x-group": "checksum",
+                                    "x-order": 2,
+                                    "x-widget-options": {
+                                        "variantTitles": {
+                                            "big": "Big-endian",
+                                            "little": "Little-endian"
+                                        }
+                                    }
+                                },
+                                "init": {
+                                    "default": 65535,
+                                    "description": "Initial normal register value, in hexadecimal; must fit CRC width.",
+                                    "maximum": 4294967295,
+                                    "minimum": 0,
+                                    "title": "Initial register",
+                                    "type": "integer",
+                                    "x-group": "custom",
+                                    "x-order": 2,
+                                    "x-widget": "hexInteger"
+                                },
+                                "polynomial": {
+                                    "default": 32773,
+                                    "description": "Normal unreflected polynomial without its top bit, in hexadecimal. Nonzero; must fit CRC width.",
+                                    "maximum": 4294967295,
+                                    "minimum": 1,
+                                    "title": "Polynomial",
+                                    "type": "integer",
+                                    "x-group": "custom",
+                                    "x-order": 1,
+                                    "x-widget": "hexInteger"
+                                },
+                                "refin": {
+                                    "default": true,
+                                    "title": "Reflect input",
+                                    "type": "boolean",
+                                    "x-group": "custom",
+                                    "x-order": 3
+                                },
+                                "refout": {
+                                    "default": true,
+                                    "title": "Reflect output",
+                                    "type": "boolean",
+                                    "x-group": "custom",
+                                    "x-order": 4
+                                },
+                                "width": {
+                                    "default": 16,
+                                    "enum": [
+                                        8,
+                                        16,
+                                        32
+                                    ],
+                                    "title": "CRC width (bits)",
+                                    "type": "integer",
+                                    "x-group": "custom",
+                                    "x-order": 0
+                                },
+                                "xorout": {
+                                    "default": 0,
+                                    "description": "XOR applied after output reflection, in hexadecimal; must fit CRC width.",
+                                    "maximum": 4294967295,
+                                    "minimum": 0,
+                                    "title": "Final XOR",
+                                    "type": "integer",
+                                    "x-group": "custom",
+                                    "x-order": 5,
+                                    "x-widget": "hexInteger"
+                                }
+                            },
+                            "required": [
+                                "algorithm"
+                            ],
+                            "title": "Custom CRC"
+                        }
+                    ],
+                    "properties": {
+                        "algorithm": {
+                            "default": "crc16-modbus",
+                            "title": "Algorithm",
+                            "type": "string",
+                            "x-group": "checksum",
+                            "x-order": 0
+                        },
+                        "position": {
+                            "default": "suffix",
+                            "description": "Place the checksum before or after the payload; only payload bytes enter the checksum.",
+                            "enum": [
+                                "suffix",
+                                "prefix"
+                            ],
+                            "title": "Position",
+                            "type": "string",
+                            "x-group": "checksum",
+                            "x-order": 1,
+                            "x-widget-options": {
+                                "variantTitles": {
+                                    "prefix": "Prefix",
+                                    "suffix": "Suffix"
+                                }
+                            }
+                        }
+                    },
+                    "type": "object",
+                    "x-groups": [
+                        {
+                            "id": "checksum",
+                            "order": 0,
+                            "title": "Checksum"
+                        },
+                        {
+                            "id": "custom",
+                            "order": 1,
+                            "title": "Custom CRC"
+                        }
+                    ]
+                },
+                "description": "Whole-packet payload checksum settings",
+                "type": "termaster.settings-schema",
+                "version": 1
+            },
+            "title": "Checksum Unwrap",
+            "unavailableReason": ""
+        },
+        {
+            "available": true,
+            "defaults": {
+                "algorithm": "crc16-modbus",
+                "endianness": "little",
+                "position": "suffix"
+            },
+            "definition": {
+            },
+            "editor": {
+            },
+            "effectiveDefaults": {
+                "algorithm": "crc16-modbus",
+                "endianness": "little",
+                "position": "suffix"
+            },
+            "group": "Integrity",
+            "id": "native.checksum-wrap",
+            "inputCount": 1,
+            "inputNames": [
+                "Payload"
+            ],
+            "kind": "native",
+            "outputCount": 1,
+            "outputNames": [
+                "Packet"
+            ],
+            "references": [
+            ],
+            "schema": {
+                "content": {
+                    "oneOf": [
+                        {
+                            "properties": {
+                                "algorithm": {
+                                    "const": "sum8",
+                                    "type": "string"
+                                }
+                            },
+                            "required": [
+                                "algorithm"
+                            ],
+                            "title": "Sum 8"
+                        },
+                        {
+                            "properties": {
+                                "algorithm": {
+                                    "const": "xor8",
+                                    "type": "string"
+                                }
+                            },
+                            "required": [
+                                "algorithm"
+                            ],
+                            "title": "XOR 8"
+                        },
+                        {
+                            "properties": {
+                                "algorithm": {
+                                    "const": "crc8-smbus",
+                                    "type": "string"
+                                }
+                            },
+                            "required": [
+                                "algorithm"
+                            ],
+                            "title": "CRC-8/SMBUS"
+                        },
+                        {
+                            "properties": {
+                                "algorithm": {
+                                    "const": "crc16-modbus",
+                                    "type": "string"
+                                },
+                                "endianness": {
+                                    "default": "little",
+                                    "description": "Byte order of the checksum field; irrelevant for an 8-bit custom CRC.",
+                                    "enum": [
+                                        "little",
+                                        "big"
+                                    ],
+                                    "title": "Endianness",
+                                    "type": "string",
+                                    "x-group": "checksum",
+                                    "x-order": 2,
+                                    "x-widget-options": {
+                                        "variantTitles": {
+                                            "big": "Big-endian",
+                                            "little": "Little-endian"
+                                        }
+                                    }
+                                }
+                            },
+                            "required": [
+                                "algorithm"
+                            ],
+                            "title": "CRC-16/MODBUS"
+                        },
+                        {
+                            "properties": {
+                                "algorithm": {
+                                    "const": "crc16-ibm3740",
+                                    "type": "string"
+                                },
+                                "endianness": {
+                                    "default": "little",
+                                    "description": "Byte order of the checksum field; irrelevant for an 8-bit custom CRC.",
+                                    "enum": [
+                                        "little",
+                                        "big"
+                                    ],
+                                    "title": "Endianness",
+                                    "type": "string",
+                                    "x-group": "checksum",
+                                    "x-order": 2,
+                                    "x-widget-options": {
+                                        "variantTitles": {
+                                            "big": "Big-endian",
+                                            "little": "Little-endian"
+                                        }
+                                    }
+                                }
+                            },
+                            "required": [
+                                "algorithm"
+                            ],
+                            "title": "CRC-16/IBM-3740"
+                        },
+                        {
+                            "properties": {
+                                "algorithm": {
+                                    "const": "crc32-iso-hdlc",
+                                    "type": "string"
+                                },
+                                "endianness": {
+                                    "default": "little",
+                                    "description": "Byte order of the checksum field; irrelevant for an 8-bit custom CRC.",
+                                    "enum": [
+                                        "little",
+                                        "big"
+                                    ],
+                                    "title": "Endianness",
+                                    "type": "string",
+                                    "x-group": "checksum",
+                                    "x-order": 2,
+                                    "x-widget-options": {
+                                        "variantTitles": {
+                                            "big": "Big-endian",
+                                            "little": "Little-endian"
+                                        }
+                                    }
+                                }
+                            },
+                            "required": [
+                                "algorithm"
+                            ],
+                            "title": "CRC-32/ISO-HDLC"
+                        },
+                        {
+                            "properties": {
+                                "algorithm": {
+                                    "const": "crc32-iscsi",
+                                    "type": "string"
+                                },
+                                "endianness": {
+                                    "default": "little",
+                                    "description": "Byte order of the checksum field; irrelevant for an 8-bit custom CRC.",
+                                    "enum": [
+                                        "little",
+                                        "big"
+                                    ],
+                                    "title": "Endianness",
+                                    "type": "string",
+                                    "x-group": "checksum",
+                                    "x-order": 2,
+                                    "x-widget-options": {
+                                        "variantTitles": {
+                                            "big": "Big-endian",
+                                            "little": "Little-endian"
+                                        }
+                                    }
+                                }
+                            },
+                            "required": [
+                                "algorithm"
+                            ],
+                            "title": "CRC-32/ISCSI"
+                        },
+                        {
+                            "allOf": [
+                                {
+                                    "if": {
+                                        "properties": {
+                                            "width": {
+                                                "const": 8
+                                            }
+                                        },
+                                        "required": [
+                                            "width"
+                                        ]
+                                    },
+                                    "then": {
+                                        "properties": {
+                                            "init": {
+                                                "maximum": 255
+                                            },
+                                            "polynomial": {
+                                                "maximum": 255
+                                            },
+                                            "xorout": {
+                                                "maximum": 255
+                                            }
+                                        }
+                                    }
+                                },
+                                {
+                                    "if": {
+                                        "properties": {
+                                            "width": {
+                                                "const": 16
+                                            }
+                                        },
+                                        "required": [
+                                            "width"
+                                        ]
+                                    },
+                                    "then": {
+                                        "properties": {
+                                            "init": {
+                                                "maximum": 65535
+                                            },
+                                            "polynomial": {
+                                                "maximum": 65535
+                                            },
+                                            "xorout": {
+                                                "maximum": 65535
+                                            }
+                                        }
+                                    }
+                                }
+                            ],
+                            "properties": {
+                                "algorithm": {
+                                    "const": "crc-custom",
+                                    "type": "string"
+                                },
+                                "endianness": {
+                                    "default": "little",
+                                    "description": "Byte order of the checksum field; irrelevant for an 8-bit custom CRC.",
+                                    "enum": [
+                                        "little",
+                                        "big"
+                                    ],
+                                    "title": "Endianness",
+                                    "type": "string",
+                                    "x-group": "checksum",
+                                    "x-order": 2,
+                                    "x-widget-options": {
+                                        "variantTitles": {
+                                            "big": "Big-endian",
+                                            "little": "Little-endian"
+                                        }
+                                    }
+                                },
+                                "init": {
+                                    "default": 65535,
+                                    "description": "Initial normal register value, in hexadecimal; must fit CRC width.",
+                                    "maximum": 4294967295,
+                                    "minimum": 0,
+                                    "title": "Initial register",
+                                    "type": "integer",
+                                    "x-group": "custom",
+                                    "x-order": 2,
+                                    "x-widget": "hexInteger"
+                                },
+                                "polynomial": {
+                                    "default": 32773,
+                                    "description": "Normal unreflected polynomial without its top bit, in hexadecimal. Nonzero; must fit CRC width.",
+                                    "maximum": 4294967295,
+                                    "minimum": 1,
+                                    "title": "Polynomial",
+                                    "type": "integer",
+                                    "x-group": "custom",
+                                    "x-order": 1,
+                                    "x-widget": "hexInteger"
+                                },
+                                "refin": {
+                                    "default": true,
+                                    "title": "Reflect input",
+                                    "type": "boolean",
+                                    "x-group": "custom",
+                                    "x-order": 3
+                                },
+                                "refout": {
+                                    "default": true,
+                                    "title": "Reflect output",
+                                    "type": "boolean",
+                                    "x-group": "custom",
+                                    "x-order": 4
+                                },
+                                "width": {
+                                    "default": 16,
+                                    "enum": [
+                                        8,
+                                        16,
+                                        32
+                                    ],
+                                    "title": "CRC width (bits)",
+                                    "type": "integer",
+                                    "x-group": "custom",
+                                    "x-order": 0
+                                },
+                                "xorout": {
+                                    "default": 0,
+                                    "description": "XOR applied after output reflection, in hexadecimal; must fit CRC width.",
+                                    "maximum": 4294967295,
+                                    "minimum": 0,
+                                    "title": "Final XOR",
+                                    "type": "integer",
+                                    "x-group": "custom",
+                                    "x-order": 5,
+                                    "x-widget": "hexInteger"
+                                }
+                            },
+                            "required": [
+                                "algorithm"
+                            ],
+                            "title": "Custom CRC"
+                        }
+                    ],
+                    "properties": {
+                        "algorithm": {
+                            "default": "crc16-modbus",
+                            "title": "Algorithm",
+                            "type": "string",
+                            "x-group": "checksum",
+                            "x-order": 0
+                        },
+                        "position": {
+                            "default": "suffix",
+                            "description": "Place the checksum before or after the payload; only payload bytes enter the checksum.",
+                            "enum": [
+                                "suffix",
+                                "prefix"
+                            ],
+                            "title": "Position",
+                            "type": "string",
+                            "x-group": "checksum",
+                            "x-order": 1,
+                            "x-widget-options": {
+                                "variantTitles": {
+                                    "prefix": "Prefix",
+                                    "suffix": "Suffix"
+                                }
+                            }
+                        }
+                    },
+                    "type": "object",
+                    "x-groups": [
+                        {
+                            "id": "checksum",
+                            "order": 0,
+                            "title": "Checksum"
+                        },
+                        {
+                            "id": "custom",
+                            "order": 1,
+                            "title": "Custom CRC"
+                        }
+                    ]
+                },
+                "description": "Whole-packet payload checksum settings",
+                "type": "termaster.settings-schema",
+                "version": 1
+            },
+            "title": "Checksum Wrap",
+            "unavailableReason": ""
+        },
+        {
+            "available": true,
+            "defaults": {
+                "format": "zlib",
+                "level": -1,
+                "memLevel": 8,
+                "strategy": "default",
+                "windowBits": 15
+            },
+            "definition": {
+            },
+            "editor": {
+            },
+            "effectiveDefaults": {
+                "format": "zlib",
+                "level": -1,
+                "memLevel": 8,
+                "strategy": "default",
+                "windowBits": 15
+            },
+            "group": "Compression",
+            "id": "native.compress",
+            "inputCount": 1,
+            "inputNames": [
+                "Bytes"
+            ],
+            "kind": "native",
+            "outputCount": 1,
+            "outputNames": [
+                "Compressed"
+            ],
+            "references": [
+            ],
+            "schema": {
+                "content": {
+                    "properties": {
+                        "format": {
+                            "default": "zlib",
+                            "description": "Shared DEFLATE wire wrapper; raw requires explicit selection.",
+                            "enum": [
+                                "zlib",
+                                "gzip",
+                                "raw"
+                            ],
+                            "title": "Format",
+                            "type": "string",
+                            "x-group": "format",
+                            "x-widget-options": {
+                                "variantTitles": {
+                                    "gzip": "Gzip",
+                                    "raw": "Raw",
+                                    "zlib": "Zlib"
+                                }
+                            }
+                        },
+                        "level": {
+                            "default": -1,
+                            "description": "-1 selects the zlib default; 0 stores bytes without compression.",
+                            "maximum": 9,
+                            "minimum": -1,
+                            "title": "Compression level",
+                            "type": "integer"
+                        },
+                        "memLevel": {
+                            "default": 8,
+                            "description": "Memory/speed trade-off: 1 uses the least compression memory, 9 the most.",
+                            "maximum": 9,
+                            "minimum": 1,
+                            "title": "Memory level",
+                            "type": "integer"
+                        },
+                        "strategy": {
+                            "default": "default",
+                            "enum": [
+                                "default",
+                                "filtered",
+                                "huffman",
+                                "rle",
+                                "fixed"
+                            ],
+                            "title": "Strategy",
+                            "type": "string",
+                            "x-widget-options": {
+                                "variantTitles": {
+                                    "default": "Default",
+                                    "filtered": "Filtered",
+                                    "fixed": "Fixed",
+                                    "huffman": "Huffman",
+                                    "rle": "RLE"
+                                }
+                            }
+                        },
+                        "windowBits": {
+                            "default": 15,
+                            "description": "Base-two logarithm of the DEFLATE window size.",
+                            "maximum": 15,
+                            "minimum": 9,
+                            "title": "Window bits",
+                            "type": "integer",
+                            "x-group": "format"
+                        }
+                    },
+                    "type": "object",
+                    "x-groups": [
+                        {
+                            "id": "format",
+                            "order": -1,
+                            "title": "Format"
+                        }
+                    ]
+                },
+                "description": "Compression processor settings",
+                "type": "termaster.settings-schema",
+                "version": 1
+            },
+            "title": "Compress",
+            "unavailableReason": ""
+        },
+        {
+            "available": true,
+            "defaults": {
+                "compressLevel": -1,
+                "compressMemLevel": 8,
+                "compressStrategy": "default",
+                "format": "zlib",
+                "uncompressAutoDetect": true,
+                "uncompressConcatenated": false,
+                "uncompressMaxOutputBytes": 1048576,
+                "windowBits": 15
+            },
+            "definition": {
+            },
+            "editor": {
+            },
+            "effectiveDefaults": {
+                "compressLevel": -1,
+                "compressMemLevel": 8,
+                "compressStrategy": "default",
+                "format": "zlib",
+                "uncompressAutoDetect": true,
+                "uncompressConcatenated": false,
+                "uncompressMaxOutputBytes": 1048576,
+                "windowBits": 15
+            },
+            "group": "Compression",
+            "id": "native.compression-codec",
+            "inputCount": 2,
+            "inputNames": [
+                "Compressed",
+                "Bytes"
+            ],
+            "kind": "native",
+            "outputCount": 2,
+            "outputNames": [
+                "Bytes",
+                "Compressed"
+            ],
+            "references": [
+            ],
+            "schema": {
+                "content": {
+                    "properties": {
+                        "compressLevel": {
+                            "default": -1,
+                            "description": "-1 selects the zlib default; 0 stores bytes without compression.",
+                            "maximum": 9,
+                            "minimum": -1,
+                            "title": "Compression level",
+                            "type": "integer",
+                            "x-group": "compress"
+                        },
+                        "compressMemLevel": {
+                            "default": 8,
+                            "description": "Memory/speed trade-off: 1 uses the least compression memory, 9 the most.",
+                            "maximum": 9,
+                            "minimum": 1,
+                            "title": "Memory level",
+                            "type": "integer",
+                            "x-group": "compress"
+                        },
+                        "compressStrategy": {
+                            "default": "default",
+                            "enum": [
+                                "default",
+                                "filtered",
+                                "huffman",
+                                "rle",
+                                "fixed"
+                            ],
+                            "title": "Strategy",
+                            "type": "string",
+                            "x-group": "compress",
+                            "x-widget-options": {
+                                "variantTitles": {
+                                    "default": "Default",
+                                    "filtered": "Filtered",
+                                    "fixed": "Fixed",
+                                    "huffman": "Huffman",
+                                    "rle": "RLE"
+                                }
+                            }
+                        },
+                        "format": {
+                            "default": "zlib",
+                            "description": "Shared DEFLATE wire wrapper; raw requires explicit selection.",
+                            "enum": [
+                                "zlib",
+                                "gzip",
+                                "raw"
+                            ],
+                            "title": "Format",
+                            "type": "string",
+                            "x-group": "format",
+                            "x-widget-options": {
+                                "variantTitles": {
+                                    "gzip": "Gzip",
+                                    "raw": "Raw",
+                                    "zlib": "Zlib"
+                                }
+                            }
+                        },
+                        "uncompressAutoDetect": {
+                            "default": true,
+                            "description": "Accept either zlib or gzip when Format is zlib or gzip; raw always uses explicit raw DEFLATE.",
+                            "title": "Auto-detect wrapper",
+                            "type": "boolean",
+                            "x-group": "uncompress"
+                        },
+                        "uncompressConcatenated": {
+                            "default": false,
+                            "description": "Decode every complete member into one packet. Trailing junk is always rejected.",
+                            "title": "Accept concatenated streams",
+                            "type": "boolean",
+                            "x-group": "uncompress"
+                        },
+                        "uncompressMaxOutputBytes": {
+                            "default": 1048576,
+                            "description": "Per-packet output limit, also bounded by the host byte limit.",
+                            "maximum": 67108864,
+                            "minimum": 1,
+                            "title": "Maximum output bytes",
+                            "type": "integer",
+                            "x-group": "uncompress"
+                        },
+                        "windowBits": {
+                            "default": 15,
+                            "description": "Base-two logarithm of the DEFLATE window size.",
+                            "maximum": 15,
+                            "minimum": 9,
+                            "title": "Window bits",
+                            "type": "integer",
+                            "x-group": "format"
+                        }
+                    },
+                    "type": "object",
+                    "x-groups": [
+                        {
+                            "id": "format",
+                            "order": -1,
+                            "title": "Format"
+                        },
+                        {
+                            "id": "uncompress",
+                            "title": "Uncompress"
+                        },
+                        {
+                            "id": "compress",
+                            "title": "Compress"
+                        }
+                    ]
+                },
+                "description": "Compression processor settings",
+                "type": "termaster.settings-schema",
+                "version": 1
+            },
+            "title": "Compression Codec",
+            "unavailableReason": ""
+        },
+        {
+            "available": true,
+            "defaults": {
+            },
+            "definition": {
+            },
+            "editor": {
+            },
+            "effectiveDefaults": {
+            },
+            "group": "Control",
+            "id": "native.duplex-bypass",
+            "inputCount": 2,
+            "inputNames": [
+                "Wire",
+                "Bytes"
+            ],
+            "kind": "native",
+            "outputCount": 2,
+            "outputNames": [
+                "Bytes",
+                "Wire"
+            ],
+            "references": [
+            ],
+            "schema": {
+                "content": {
+                    "properties": {
+                    },
+                    "type": "object"
+                },
+                "description": "Bypass processor",
+                "type": "termaster.settings-schema",
+                "version": 1
+            },
+            "title": "Bypass (Duplex)",
+            "unavailableReason": ""
+        },
+        {
+            "available": true,
+            "defaults": {
+                "parameters": {
+                },
+                "source": {
+                    "code": "from termaster import Processor, Property, Input, Output, handles\n\n\nclass Codeflow(Processor):\n    prefix = Property(str, default=\"\", title=\"Prefix\")\n    rx_in = Input(bytes, title=\"Wire\", flow=\"rx\")\n    rx_out = Output(bytes, title=\"Data\", flow=\"rx\")\n    tx_in = Input(bytes, title=\"Data\", flow=\"tx\")\n    tx_out = Output(bytes, title=\"Wire\", flow=\"tx\")\n\n    @handles(rx_in, output=rx_out)\n    def receive(self, data: bytes):\n        return self.prefix.encode(\"utf-8\") + data\n\n    @handles(tx_in, output=tx_out)\n    def transmit(self, data: bytes):\n        return data\n"
+                }
+            },
+            "definition": {
+            },
+            "editor": {
+                "channels": 2,
+                "helpTopic": "processing.codeflow",
+                "iconName": "Code",
+                "inlineCode": true,
+                "sourceKind": "codeflow"
+            },
+            "effectiveDefaults": {
+                "parameters": {
+                },
+                "source": {
+                    "code": "from termaster import Processor, Property, Input, Output, handles\n\n\nclass Codeflow(Processor):\n    prefix = Property(str, default=\"\", title=\"Prefix\")\n    rx_in = Input(bytes, title=\"Wire\", flow=\"rx\")\n    rx_out = Output(bytes, title=\"Data\", flow=\"rx\")\n    tx_in = Input(bytes, title=\"Data\", flow=\"tx\")\n    tx_out = Output(bytes, title=\"Wire\", flow=\"tx\")\n\n    @handles(rx_in, output=rx_out)\n    def receive(self, data: bytes):\n        return self.prefix.encode(\"utf-8\") + data\n\n    @handles(tx_in, output=tx_out)\n    def transmit(self, data: bytes):\n        return data\n"
+                }
+            },
+            "group": "General",
+            "id": "native.duplex-python-code",
+            "inputCount": 2,
+            "inputNames": [
+                "Wire",
+                "Data"
+            ],
+            "kind": "native",
+            "outputCount": 2,
+            "outputNames": [
+                "Data",
+                "Wire"
+            ],
+            "references": [
+            ],
+            "schema": {
+                "content": {
+                    "additionalProperties": true,
+                    "properties": {
+                    },
+                    "type": "object"
+                },
+                "description": "Inline Python source and parameters",
+                "type": "termaster.settings-schema",
+                "version": 1
+            },
+            "title": "Python Code (2×2)",
+            "unavailableReason": ""
+        },
+        {
+            "available": true,
+            "defaults": {
+                "emitEmpty": true,
+                "ending": "\\r",
+                "frameSize": 0,
+                "includeEnding": false
+            },
+            "definition": {
+            },
+            "editor": {
+            },
+            "effectiveDefaults": {
+                "emitEmpty": true,
+                "ending": "\\r",
+                "frameSize": 0,
+                "includeEnding": false
+            },
+            "group": "Framing",
+            "id": "native.framer",
+            "inputCount": 1,
+            "inputNames": [
+                "Stream"
+            ],
+            "kind": "native",
+            "outputCount": 1,
+            "outputNames": [
+                "Frames"
+            ],
+            "references": [
+            ],
+            "schema": {
+                "content": {
+                    "properties": {
+                        "emitEmpty": {
+                            "default": true,
+                            "title": "Emit empty frames",
+                            "type": "boolean",
+                            "x-group": "framing",
+                            "x-order": 4
+                        },
+                        "ending": {
+                            "default": "\\r",
+                            "description": "Escapes: \\r, \\n, \\0, \\xHH and \\\\; other text uses UTF-8.",
+                            "maxLength": 1024,
+                            "title": "Ending byte pattern",
+                            "type": "string",
+                            "x-group": "framing",
+                            "x-order": 2
+                        },
+                        "frameSize": {
+                            "default": 0,
+                            "description": "Zero disables size-triggered emission; runtime byte limits remain active.",
+                            "maximum": 2147483647,
+                            "minimum": 0,
+                            "title": "Frame size in bytes",
+                            "type": "integer",
+                            "x-group": "framing",
+                            "x-order": 1
+                        },
+                        "includeEnding": {
+                            "default": false,
+                            "title": "Include matched ending",
+                            "type": "boolean",
+                            "x-group": "framing",
+                            "x-order": 3
+                        }
+                    },
+                    "type": "object",
+                    "x-groups": [
+                        {
+                            "id": "framing",
+                            "order": 0,
+                            "title": "Framing"
+                        }
+                    ]
+                },
+                "description": "Stateful byte framing settings",
+                "type": "termaster.settings-schema",
+                "version": 1
+            },
+            "title": "Delimiter Framer",
+            "unavailableReason": ""
+        },
+        {
+            "available": true,
+            "defaults": {
+                "enabled": true
+            },
+            "definition": {
+            },
+            "editor": {
+            },
+            "effectiveDefaults": {
+                "enabled": true
+            },
+            "group": "Control",
+            "id": "native.gate",
+            "inputCount": 1,
+            "inputNames": [
+                "Data"
+            ],
+            "kind": "native",
+            "outputCount": 1,
+            "outputNames": [
+                "Data"
+            ],
+            "references": [
+            ],
+            "schema": {
+                "content": {
+                    "properties": {
+                        "enabled": {
+                            "default": true,
+                            "description": "Pass bytes unchanged when enabled; discard input when disabled.",
+                            "title": "Enabled",
+                            "type": "boolean",
+                            "x-group": "traffic"
+                        }
+                    },
+                    "type": "object",
+                    "x-groups": [
+                        {
+                            "id": "traffic",
+                            "title": "Traffic"
+                        }
+                    ]
+                },
+                "description": "Traffic gate settings",
+                "type": "termaster.settings-schema",
+                "version": 1
+            },
+            "title": "Gate",
+            "unavailableReason": ""
+        },
+        {
+            "available": true,
+            "defaults": {
+                "decodeAccumulate": false,
+                "decodeIgnoreWhitespace": true,
+                "encodeLetterCase": "upper",
+                "encodeSeparator": " "
+            },
+            "definition": {
+            },
+            "editor": {
+            },
+            "effectiveDefaults": {
+                "decodeAccumulate": false,
+                "decodeIgnoreWhitespace": true,
+                "encodeLetterCase": "upper",
+                "encodeSeparator": " "
+            },
+            "group": "Codecs",
+            "id": "native.hex-codec",
+            "inputCount": 2,
+            "inputNames": [
+                "HEX",
+                "Bytes"
+            ],
+            "kind": "native",
+            "outputCount": 2,
+            "outputNames": [
+                "Bytes",
+                "HEX"
+            ],
+            "references": [
+            ],
+            "schema": {
+                "content": {
+                    "properties": {
+                        "decodeAccumulate": {
+                            "default": false,
+                            "title": "Accumulate incomplete HEX byte",
+                            "type": "boolean",
+                            "x-group": "decode"
+                        },
+                        "decodeIgnoreWhitespace": {
+                            "default": true,
+                            "title": "Ignore ASCII whitespace",
+                            "type": "boolean",
+                            "x-group": "decode"
+                        },
+                        "encodeLetterCase": {
+                            "default": "upper",
+                            "enum": [
+                                "upper",
+                                "lower"
+                            ],
+                            "title": "Letter case",
+                            "type": "string",
+                            "x-group": "encode",
+                            "x-widget-options": {
+                                "variantTitles": {
+                                    "lower": "Lowercase",
+                                    "upper": "Uppercase"
+                                }
+                            }
+                        },
+                        "encodeSeparator": {
+                            "default": " ",
+                            "description": "Literal UTF-8 separator, at most 16 characters.",
+                            "maxLength": 16,
+                            "title": "Byte separator",
+                            "type": "string",
+                            "x-group": "encode"
+                        }
+                    },
+                    "type": "object",
+                    "x-groups": [
+                        {
+                            "id": "decode",
+                            "title": "Decode"
+                        },
+                        {
+                            "id": "encode",
+                            "title": "Encode"
+                        }
+                    ]
+                },
+                "description": "Hex processor settings",
+                "type": "termaster.settings-schema",
+                "version": 1
+            },
+            "title": "HEX Codec",
+            "unavailableReason": ""
+        },
+        {
+            "available": true,
+            "defaults": {
+                "accumulate": false,
+                "ignoreWhitespace": true
+            },
+            "definition": {
+            },
+            "editor": {
+            },
+            "effectiveDefaults": {
+                "accumulate": false,
+                "ignoreWhitespace": true
+            },
+            "group": "Codecs",
+            "id": "native.hex-decoder",
+            "inputCount": 1,
+            "inputNames": [
+                "HEX"
+            ],
+            "kind": "native",
+            "outputCount": 1,
+            "outputNames": [
+                "Bytes"
+            ],
+            "references": [
+            ],
+            "schema": {
+                "content": {
+                    "properties": {
+                        "accumulate": {
+                            "default": false,
+                            "title": "Accumulate incomplete HEX byte",
+                            "type": "boolean"
+                        },
+                        "ignoreWhitespace": {
+                            "default": true,
+                            "title": "Ignore ASCII whitespace",
+                            "type": "boolean"
+                        }
+                    },
+                    "type": "object"
+                },
+                "description": "Hex processor settings",
+                "type": "termaster.settings-schema",
+                "version": 1
+            },
+            "title": "HEX Decoder",
+            "unavailableReason": ""
+        },
+        {
+            "available": true,
+            "defaults": {
+                "letterCase": "upper",
+                "separator": " "
+            },
+            "definition": {
+            },
+            "editor": {
+            },
+            "effectiveDefaults": {
+                "letterCase": "upper",
+                "separator": " "
+            },
+            "group": "Codecs",
+            "id": "native.hex-encoder",
+            "inputCount": 1,
+            "inputNames": [
+                "Bytes"
+            ],
+            "kind": "native",
+            "outputCount": 1,
+            "outputNames": [
+                "HEX"
+            ],
+            "references": [
+            ],
+            "schema": {
+                "content": {
+                    "properties": {
+                        "letterCase": {
+                            "default": "upper",
+                            "enum": [
+                                "upper",
+                                "lower"
+                            ],
+                            "title": "Letter case",
+                            "type": "string",
+                            "x-widget-options": {
+                                "variantTitles": {
+                                    "lower": "Lowercase",
+                                    "upper": "Uppercase"
+                                }
+                            }
+                        },
+                        "separator": {
+                            "default": " ",
+                            "description": "Literal UTF-8 separator, at most 16 characters.",
+                            "maxLength": 16,
+                            "title": "Byte separator",
+                            "type": "string"
+                        }
+                    },
+                    "type": "object"
+                },
+                "description": "Hex processor settings",
+                "type": "termaster.settings-schema",
+                "version": 1
+            },
+            "title": "HEX Encoder",
+            "unavailableReason": ""
+        },
+        {
+            "available": true,
+            "defaults": {
+                "adjustment": 0,
+                "encoding": "fixed",
+                "endianness": "little",
+                "includeField": false,
+                "position": "prefix",
+                "width": 2
+            },
+            "definition": {
+            },
+            "editor": {
+            },
+            "effectiveDefaults": {
+                "adjustment": 0,
+                "encoding": "fixed",
+                "endianness": "little",
+                "includeField": false,
+                "position": "prefix",
+                "width": 2
+            },
+            "group": "Framing",
+            "id": "native.length-codec",
+            "inputCount": 2,
+            "inputNames": [
+                "Packet",
+                "Payload"
+            ],
+            "kind": "native",
+            "outputCount": 2,
+            "outputNames": [
+                "Payload",
+                "Packet"
+            ],
+            "references": [
+            ],
+            "schema": {
+                "content": {
+                    "oneOf": [
+                        {
+                            "properties": {
+                                "encoding": {
+                                    "const": "fixed",
+                                    "type": "string"
+                                },
+                                "endianness": {
+                                    "default": "little",
+                                    "description": "Byte order of the unsigned length field.",
+                                    "enum": [
+                                        "little",
+                                        "big"
+                                    ],
+                                    "title": "Endianness",
+                                    "type": "string",
+                                    "x-group": "length",
+                                    "x-order": 3,
+                                    "x-widget-options": {
+                                        "variantTitles": {
+                                            "big": "Big-endian",
+                                            "little": "Little-endian"
+                                        }
+                                    }
+                                },
+                                "position": {
+                                    "default": "prefix",
+                                    "description": "Place the length field before or after the payload.",
+                                    "enum": [
+                                        "prefix",
+                                        "suffix"
+                                    ],
+                                    "title": "Position",
+                                    "type": "string",
+                                    "x-group": "length",
+                                    "x-order": 1,
+                                    "x-widget-options": {
+                                        "variantTitles": {
+                                            "prefix": "Prefix",
+                                            "suffix": "Suffix"
+                                        }
+                                    }
+                                },
+                                "width": {
+                                    "default": 2,
+                                    "description": "Unsigned binary length field size.",
+                                    "maximum": 8,
+                                    "minimum": 1,
+                                    "title": "Field width (bytes)",
+                                    "type": "integer",
+                                    "x-group": "length",
+                                    "x-order": 2
+                                }
+                            },
+                            "required": [
+                                "encoding"
+                            ],
+                            "title": "Fixed"
+                        },
+                        {
+                            "properties": {
+                                "encoding": {
+                                    "const": "varint",
+                                    "type": "string"
+                                },
+                                "maxBytes": {
+                                    "default": 10,
+                                    "description": "Maximum canonical unsigned ULEB128 prefix width (uint64, Protobuf encoding).",
+                                    "maximum": 10,
+                                    "minimum": 1,
+                                    "title": "Maximum bytes",
+                                    "type": "integer",
+                                    "x-group": "length",
+                                    "x-order": 1
+                                }
+                            },
+                            "required": [
+                                "encoding"
+                            ],
+                            "title": "Varint"
+                        }
+                    ],
+                    "properties": {
+                        "adjustment": {
+                            "default": 0,
+                            "description": "Signed value added after counting payload and optional field bytes.",
+                            "maximum": 2147483647,
+                            "minimum": -2147483647,
+                            "title": "Length adjustment",
+                            "type": "integer",
+                            "x-group": "length",
+                            "x-order": 5
+                        },
+                        "encoding": {
+                            "default": "fixed",
+                            "title": "Encoding",
+                            "type": "string",
+                            "x-group": "length",
+                            "x-order": 0
+                        },
+                        "includeField": {
+                            "default": false,
+                            "description": "Count the length field itself in addition to payload bytes.",
+                            "title": "Include field length",
+                            "type": "boolean",
+                            "x-group": "length",
+                            "x-order": 4
+                        }
+                    },
+                    "type": "object",
+                    "x-groups": [
+                        {
+                            "id": "length",
+                            "title": "Length field"
+                        }
+                    ]
+                },
+                "description": "Whole-packet binary length field settings",
+                "type": "termaster.settings-schema",
+                "version": 1
+            },
+            "title": "Length Codec",
+            "unavailableReason": ""
+        },
+        {
+            "available": true,
+            "defaults": {
+                "adjustment": 0,
+                "encoding": "fixed",
+                "endianness": "little",
+                "includeField": false,
+                "position": "prefix",
+                "width": 2
+            },
+            "definition": {
+            },
+            "editor": {
+            },
+            "effectiveDefaults": {
+                "adjustment": 0,
+                "encoding": "fixed",
+                "endianness": "little",
+                "includeField": false,
+                "position": "prefix",
+                "width": 2
+            },
+            "group": "Framing",
+            "id": "native.length-unwrap",
+            "inputCount": 1,
+            "inputNames": [
+                "Packet"
+            ],
+            "kind": "native",
+            "outputCount": 1,
+            "outputNames": [
+                "Payload"
+            ],
+            "references": [
+            ],
+            "schema": {
+                "content": {
+                    "oneOf": [
+                        {
+                            "properties": {
+                                "encoding": {
+                                    "const": "fixed",
+                                    "type": "string"
+                                },
+                                "endianness": {
+                                    "default": "little",
+                                    "description": "Byte order of the unsigned length field.",
+                                    "enum": [
+                                        "little",
+                                        "big"
+                                    ],
+                                    "title": "Endianness",
+                                    "type": "string",
+                                    "x-group": "length",
+                                    "x-order": 3,
+                                    "x-widget-options": {
+                                        "variantTitles": {
+                                            "big": "Big-endian",
+                                            "little": "Little-endian"
+                                        }
+                                    }
+                                },
+                                "position": {
+                                    "default": "prefix",
+                                    "description": "Place the length field before or after the payload.",
+                                    "enum": [
+                                        "prefix",
+                                        "suffix"
+                                    ],
+                                    "title": "Position",
+                                    "type": "string",
+                                    "x-group": "length",
+                                    "x-order": 1,
+                                    "x-widget-options": {
+                                        "variantTitles": {
+                                            "prefix": "Prefix",
+                                            "suffix": "Suffix"
+                                        }
+                                    }
+                                },
+                                "width": {
+                                    "default": 2,
+                                    "description": "Unsigned binary length field size.",
+                                    "maximum": 8,
+                                    "minimum": 1,
+                                    "title": "Field width (bytes)",
+                                    "type": "integer",
+                                    "x-group": "length",
+                                    "x-order": 2
+                                }
+                            },
+                            "required": [
+                                "encoding"
+                            ],
+                            "title": "Fixed"
+                        },
+                        {
+                            "properties": {
+                                "encoding": {
+                                    "const": "varint",
+                                    "type": "string"
+                                },
+                                "maxBytes": {
+                                    "default": 10,
+                                    "description": "Maximum canonical unsigned ULEB128 prefix width (uint64, Protobuf encoding).",
+                                    "maximum": 10,
+                                    "minimum": 1,
+                                    "title": "Maximum bytes",
+                                    "type": "integer",
+                                    "x-group": "length",
+                                    "x-order": 1
+                                }
+                            },
+                            "required": [
+                                "encoding"
+                            ],
+                            "title": "Varint"
+                        }
+                    ],
+                    "properties": {
+                        "adjustment": {
+                            "default": 0,
+                            "description": "Signed value added after counting payload and optional field bytes.",
+                            "maximum": 2147483647,
+                            "minimum": -2147483647,
+                            "title": "Length adjustment",
+                            "type": "integer",
+                            "x-group": "length",
+                            "x-order": 5
+                        },
+                        "encoding": {
+                            "default": "fixed",
+                            "title": "Encoding",
+                            "type": "string",
+                            "x-group": "length",
+                            "x-order": 0
+                        },
+                        "includeField": {
+                            "default": false,
+                            "description": "Count the length field itself in addition to payload bytes.",
+                            "title": "Include field length",
+                            "type": "boolean",
+                            "x-group": "length",
+                            "x-order": 4
+                        }
+                    },
+                    "type": "object",
+                    "x-groups": [
+                        {
+                            "id": "length",
+                            "title": "Length field"
+                        }
+                    ]
+                },
+                "description": "Whole-packet binary length field settings",
+                "type": "termaster.settings-schema",
+                "version": 1
+            },
+            "title": "Length Unwrap",
+            "unavailableReason": ""
+        },
+        {
+            "available": true,
+            "defaults": {
+                "adjustment": 0,
+                "encoding": "fixed",
+                "endianness": "little",
+                "includeField": false,
+                "position": "prefix",
+                "width": 2
+            },
+            "definition": {
+            },
+            "editor": {
+            },
+            "effectiveDefaults": {
+                "adjustment": 0,
+                "encoding": "fixed",
+                "endianness": "little",
+                "includeField": false,
+                "position": "prefix",
+                "width": 2
+            },
+            "group": "Framing",
+            "id": "native.length-wrap",
+            "inputCount": 1,
+            "inputNames": [
+                "Payload"
+            ],
+            "kind": "native",
+            "outputCount": 1,
+            "outputNames": [
+                "Packet"
+            ],
+            "references": [
+            ],
+            "schema": {
+                "content": {
+                    "oneOf": [
+                        {
+                            "properties": {
+                                "encoding": {
+                                    "const": "fixed",
+                                    "type": "string"
+                                },
+                                "endianness": {
+                                    "default": "little",
+                                    "description": "Byte order of the unsigned length field.",
+                                    "enum": [
+                                        "little",
+                                        "big"
+                                    ],
+                                    "title": "Endianness",
+                                    "type": "string",
+                                    "x-group": "length",
+                                    "x-order": 3,
+                                    "x-widget-options": {
+                                        "variantTitles": {
+                                            "big": "Big-endian",
+                                            "little": "Little-endian"
+                                        }
+                                    }
+                                },
+                                "position": {
+                                    "default": "prefix",
+                                    "description": "Place the length field before or after the payload.",
+                                    "enum": [
+                                        "prefix",
+                                        "suffix"
+                                    ],
+                                    "title": "Position",
+                                    "type": "string",
+                                    "x-group": "length",
+                                    "x-order": 1,
+                                    "x-widget-options": {
+                                        "variantTitles": {
+                                            "prefix": "Prefix",
+                                            "suffix": "Suffix"
+                                        }
+                                    }
+                                },
+                                "width": {
+                                    "default": 2,
+                                    "description": "Unsigned binary length field size.",
+                                    "maximum": 8,
+                                    "minimum": 1,
+                                    "title": "Field width (bytes)",
+                                    "type": "integer",
+                                    "x-group": "length",
+                                    "x-order": 2
+                                }
+                            },
+                            "required": [
+                                "encoding"
+                            ],
+                            "title": "Fixed"
+                        },
+                        {
+                            "properties": {
+                                "encoding": {
+                                    "const": "varint",
+                                    "type": "string"
+                                },
+                                "maxBytes": {
+                                    "default": 10,
+                                    "description": "Maximum canonical unsigned ULEB128 prefix width (uint64, Protobuf encoding).",
+                                    "maximum": 10,
+                                    "minimum": 1,
+                                    "title": "Maximum bytes",
+                                    "type": "integer",
+                                    "x-group": "length",
+                                    "x-order": 1
+                                }
+                            },
+                            "required": [
+                                "encoding"
+                            ],
+                            "title": "Varint"
+                        }
+                    ],
+                    "properties": {
+                        "adjustment": {
+                            "default": 0,
+                            "description": "Signed value added after counting payload and optional field bytes.",
+                            "maximum": 2147483647,
+                            "minimum": -2147483647,
+                            "title": "Length adjustment",
+                            "type": "integer",
+                            "x-group": "length",
+                            "x-order": 5
+                        },
+                        "encoding": {
+                            "default": "fixed",
+                            "title": "Encoding",
+                            "type": "string",
+                            "x-group": "length",
+                            "x-order": 0
+                        },
+                        "includeField": {
+                            "default": false,
+                            "description": "Count the length field itself in addition to payload bytes.",
+                            "title": "Include field length",
+                            "type": "boolean",
+                            "x-group": "length",
+                            "x-order": 4
+                        }
+                    },
+                    "type": "object",
+                    "x-groups": [
+                        {
+                            "id": "length",
+                            "title": "Length field"
+                        }
+                    ]
+                },
+                "description": "Whole-packet binary length field settings",
+                "type": "termaster.settings-schema",
+                "version": 1
+            },
+            "title": "Length Wrap",
+            "unavailableReason": ""
+        },
+        {
+            "available": true,
+            "defaults": {
+                "burstBytes": 64,
+                "byteDelayMs": 0,
+                "bytesPerSecond": 0,
+                "ending": "\\n",
+                "lineDelayMs": 0
+            },
+            "definition": {
+            },
+            "editor": {
+            },
+            "effectiveDefaults": {
+                "burstBytes": 64,
+                "byteDelayMs": 0,
+                "bytesPerSecond": 0,
+                "ending": "\\n",
+                "lineDelayMs": 0
+            },
+            "group": "Timing",
+            "id": "native.pacer",
+            "inputCount": 1,
+            "inputNames": [
+                "Data"
+            ],
+            "kind": "native",
+            "outputCount": 1,
+            "outputNames": [
+                "Data"
+            ],
+            "references": [
+            ],
+            "schema": {
+                "content": {
+                    "properties": {
+                        "burstBytes": {
+                            "default": 64,
+                            "description": "Clamped to the runtime byte limit; larger inputs are split into output packets.",
+                            "maximum": 65536,
+                            "minimum": 1,
+                            "title": "Maximum rate burst (bytes)",
+                            "type": "integer",
+                            "x-group": "timing",
+                            "x-order": 4,
+                            "x-widget": "integer"
+                        },
+                        "byteDelayMs": {
+                            "default": 0,
+                            "description": "Splits input packets into one-byte output packets.",
+                            "maximum": 60000,
+                            "minimum": 0,
+                            "title": "Delay between bytes (ms)",
+                            "type": "integer",
+                            "x-group": "timing",
+                            "x-order": 0,
+                            "x-widget": "integer"
+                        },
+                        "bytesPerSecond": {
+                            "default": 0,
+                            "description": "Zero disables the rate limit; output packets are bounded by the burst.",
+                            "maximum": 1000000000,
+                            "minimum": 0,
+                            "title": "Maximum bytes per second",
+                            "type": "integer",
+                            "x-group": "timing",
+                            "x-order": 3,
+                            "x-widget": "integer"
+                        },
+                        "ending": {
+                            "default": "\\n",
+                            "description": "Escapes: \\r, \\n, \\0, \\xHH and \\\\; other text uses UTF-8.",
+                            "maxLength": 1024,
+                            "title": "Line ending byte pattern",
+                            "type": "string",
+                            "x-group": "timing",
+                            "x-order": 2,
+                            "x-widget": "stringLineEdit"
+                        },
+                        "lineDelayMs": {
+                            "default": 0,
+                            "maximum": 60000,
+                            "minimum": 0,
+                            "title": "Delay after line ending (ms)",
+                            "type": "integer",
+                            "x-group": "timing",
+                            "x-order": 1,
+                            "x-widget": "integer"
+                        }
+                    },
+                    "type": "object",
+                    "x-groups": [
+                        {
+                            "id": "timing",
+                            "order": 0,
+                            "title": "Timing"
+                        }
+                    ]
+                },
+                "description": "Asynchronous byte and packet pacing settings",
+                "type": "termaster.settings-schema",
+                "version": 1
+            },
+            "title": "Pacer",
+            "unavailableReason": ""
+        },
+        {
+            "available": true,
+            "defaults": {
+                "outputTemplate": "",
+                "pattern": "(?<payload>[^\\r\\n]+)\\r?\\n"
+            },
+            "definition": {
+            },
+            "editor": {
+            },
+            "effectiveDefaults": {
+                "outputTemplate": "",
+                "pattern": "(?<payload>[^\\r\\n]+)\\r?\\n"
+            },
+            "group": "Framing",
+            "id": "native.pattern-framer",
+            "inputCount": 1,
+            "inputNames": [
+                "Stream"
+            ],
+            "kind": "native",
+            "outputCount": 1,
+            "outputNames": [
+                "Frames"
+            ],
+            "references": [
+            ],
+            "schema": {
+                "content": {
+                    "properties": {
+                        "outputTemplate": {
+                            "default": "",
+                            "description": "Empty emits the full match. Captures: ${0}, ${1}, ${name}; $$ is a dollar. Escapes: \\\\, \\r, \\n, \\t, \\0, \\xHH.",
+                            "maxLength": 16384,
+                            "title": "Output",
+                            "type": "string",
+                            "x-group": "framing",
+                            "x-order": 2
+                        },
+                        "pattern": {
+                            "default": "(?<payload>[^\\r\\n]+)\\r?\\n",
+                            "description": "Binary PCRE2 pattern; a completed full match consumes the frame and preceding noise.",
+                            "maxLength": 4096,
+                            "minLength": 1,
+                            "title": "Pattern",
+                            "type": "string",
+                            "x-group": "framing",
+                            "x-order": 1
+                        }
+                    },
+                    "type": "object",
+                    "x-groups": [
+                        {
+                            "id": "framing",
+                            "order": 0,
+                            "title": "Framing"
+                        }
+                    ]
+                },
+                "description": "Binary regular expression stream framing settings",
+                "type": "termaster.settings-schema",
+                "version": 1
+            },
+            "title": "Pattern Framer",
+            "unavailableReason": ""
+        },
+        {
+            "available": true,
+            "defaults": {
+                "parameters": {
+                },
+                "source": {
+                    "code": "from termaster import Processor, Property, Input, Output, handles\n\n\nclass Codeflow(Processor):\n    prefix = Property(str, default=\"\", title=\"Prefix\")\n    incoming = Input(bytes, title=\"Data\")\n    outgoing = Output(bytes, title=\"Data\")\n\n    @handles(incoming, output=outgoing)\n    def process(self, data: bytes):\n        return self.prefix.encode(\"utf-8\") + data\n"
+                }
+            },
+            "definition": {
+            },
+            "editor": {
+                "channels": 1,
+                "helpTopic": "processing.codeflow",
+                "iconName": "Code",
+                "inlineCode": true,
+                "sourceKind": "codeflow"
+            },
+            "effectiveDefaults": {
+                "parameters": {
+                },
+                "source": {
+                    "code": "from termaster import Processor, Property, Input, Output, handles\n\n\nclass Codeflow(Processor):\n    prefix = Property(str, default=\"\", title=\"Prefix\")\n    incoming = Input(bytes, title=\"Data\")\n    outgoing = Output(bytes, title=\"Data\")\n\n    @handles(incoming, output=outgoing)\n    def process(self, data: bytes):\n        return self.prefix.encode(\"utf-8\") + data\n"
+                }
+            },
+            "group": "General",
+            "id": "native.python-code",
+            "inputCount": 1,
+            "inputNames": [
+                "Data"
+            ],
+            "kind": "native",
+            "outputCount": 1,
+            "outputNames": [
+                "Data"
+            ],
+            "references": [
+            ],
+            "schema": {
+                "content": {
+                    "additionalProperties": true,
+                    "properties": {
+                    },
+                    "type": "object"
+                },
+                "description": "Inline Python source and parameters",
+                "type": "termaster.settings-schema",
+                "version": 1
+            },
+            "title": "Python Code (1×1)",
+            "unavailableReason": ""
+        },
+        {
+            "available": true,
+            "defaults": {
+            },
+            "definition": {
+            },
+            "editor": {
+            },
+            "effectiveDefaults": {
+            },
+            "group": "Control",
+            "id": "native.stub",
+            "inputCount": 1,
+            "inputNames": [
+                "Data"
+            ],
+            "kind": "native",
+            "outputCount": 1,
+            "outputNames": [
+                "Data"
+            ],
+            "references": [
+            ],
+            "schema": {
+                "content": {
+                    "properties": {
+                    },
+                    "type": "object"
+                },
+                "description": "Stub processor",
+                "type": "termaster.settings-schema",
+                "version": 1
+            },
+            "title": "Stub",
+            "unavailableReason": ""
+        },
+        {
+            "available": true,
+            "defaults": {
+                "boundaryMode": "suffix",
+                "delimiter": 192,
+                "delimiterCode": 220,
+                "escape": 219,
+                "escapeCode": 221,
+                "unwrapFraming": true
+            },
+            "definition": {
+            },
+            "editor": {
+            },
+            "effectiveDefaults": {
+                "boundaryMode": "suffix",
+                "delimiter": 192,
+                "delimiterCode": 220,
+                "escape": 219,
+                "escapeCode": 221,
+                "unwrapFraming": true
+            },
+            "group": "Framing",
+            "id": "native.stuffing-codec",
+            "inputCount": 2,
+            "inputNames": [
+                "Packet",
+                "Payload"
+            ],
+            "kind": "native",
+            "outputCount": 2,
+            "outputNames": [
+                "Payload",
+                "Packet"
+            ],
+            "references": [
+            ],
+            "schema": {
+                "content": {
+                    "properties": {
+                        "boundaryMode": {
+                            "default": "suffix",
+                            "description": "Suffix adds/requires a trailing delimiter; both also adds/requires a leading delimiter. Use none when a Framer has already removed the delimiter.",
+                            "enum": [
+                                "suffix",
+                                "both",
+                                "none"
+                            ],
+                            "title": "Boundary mode",
+                            "type": "string",
+                            "x-group": "stuffing",
+                            "x-order": 0,
+                            "x-widget-options": {
+                                "variantTitles": {
+                                    "both": "Both",
+                                    "none": "None",
+                                    "suffix": "Suffix"
+                                }
+                            }
+                        },
+                        "delimiter": {
+                            "default": 192,
+                            "description": "Reserved boundary byte, in hexadecimal; must differ from escape and both replacement codes.",
+                            "maximum": 255,
+                            "minimum": 0,
+                            "title": "Delimiter",
+                            "type": "integer",
+                            "x-group": "stuffing",
+                            "x-order": 1,
+                            "x-widget": "hexInteger"
+                        },
+                        "delimiterCode": {
+                            "default": 220,
+                            "description": "Code following escape for a payload delimiter, in hexadecimal; must differ from the escape replacement code.",
+                            "maximum": 255,
+                            "minimum": 0,
+                            "title": "Delimiter replacement",
+                            "type": "integer",
+                            "x-group": "stuffing",
+                            "x-order": 3,
+                            "x-widget": "hexInteger"
+                        },
+                        "escape": {
+                            "default": 219,
+                            "description": "Introduces exactly one replacement code, in hexadecimal.",
+                            "maximum": 255,
+                            "minimum": 0,
+                            "title": "Escape",
+                            "type": "integer",
+                            "x-group": "stuffing",
+                            "x-order": 2,
+                            "x-widget": "hexInteger"
+                        },
+                        "escapeCode": {
+                            "default": 221,
+                            "description": "Code following escape for a payload escape byte, in hexadecimal; may equal escape.",
+                            "maximum": 255,
+                            "minimum": 0,
+                            "title": "Escape replacement",
+                            "type": "integer",
+                            "x-group": "stuffing",
+                            "x-order": 4,
+                            "x-widget": "hexInteger"
+                        },
+                        "unwrapFraming": {
+                            "default": true,
+                            "description": "Buffer stream chunks until each delimiter and decode complete frames; cancellation discards an incomplete frame. None and suffix consume the delimiter; both requires paired opening and closing delimiters.",
+                            "title": "Framing",
+                            "type": "boolean",
+                            "x-group": "unwrap",
+                            "x-order": 5
+                        }
+                    },
+                    "type": "object",
+                    "x-groups": [
+                        {
+                            "id": "stuffing",
+                            "order": 0,
+                            "title": "Byte stuffing"
+                        },
+                        {
+                            "id": "unwrap",
+                            "title": "Unwrap"
+                        }
+                    ]
+                },
+                "description": "Whole-packet fixed-pair byte stuffing settings",
+                "type": "termaster.settings-schema",
+                "version": 1
+            },
+            "title": "Stuffing Codec",
+            "unavailableReason": ""
+        },
+        {
+            "available": true,
+            "defaults": {
+                "boundaryMode": "suffix",
+                "delimiter": 192,
+                "delimiterCode": 220,
+                "escape": 219,
+                "escapeCode": 221,
+                "framing": true
+            },
+            "definition": {
+            },
+            "editor": {
+            },
+            "effectiveDefaults": {
+                "boundaryMode": "suffix",
+                "delimiter": 192,
+                "delimiterCode": 220,
+                "escape": 219,
+                "escapeCode": 221,
+                "framing": true
+            },
+            "group": "Framing",
+            "id": "native.stuffing-unwrap",
+            "inputCount": 1,
+            "inputNames": [
+                "Packet"
+            ],
+            "kind": "native",
+            "outputCount": 1,
+            "outputNames": [
+                "Payload"
+            ],
+            "references": [
+            ],
+            "schema": {
+                "content": {
+                    "properties": {
+                        "boundaryMode": {
+                            "default": "suffix",
+                            "description": "Suffix adds/requires a trailing delimiter; both also adds/requires a leading delimiter. Use none when a Framer has already removed the delimiter.",
+                            "enum": [
+                                "suffix",
+                                "both",
+                                "none"
+                            ],
+                            "title": "Boundary mode",
+                            "type": "string",
+                            "x-group": "stuffing",
+                            "x-order": 0,
+                            "x-widget-options": {
+                                "variantTitles": {
+                                    "both": "Both",
+                                    "none": "None",
+                                    "suffix": "Suffix"
+                                }
+                            }
+                        },
+                        "delimiter": {
+                            "default": 192,
+                            "description": "Reserved boundary byte, in hexadecimal; must differ from escape and both replacement codes.",
+                            "maximum": 255,
+                            "minimum": 0,
+                            "title": "Delimiter",
+                            "type": "integer",
+                            "x-group": "stuffing",
+                            "x-order": 1,
+                            "x-widget": "hexInteger"
+                        },
+                        "delimiterCode": {
+                            "default": 220,
+                            "description": "Code following escape for a payload delimiter, in hexadecimal; must differ from the escape replacement code.",
+                            "maximum": 255,
+                            "minimum": 0,
+                            "title": "Delimiter replacement",
+                            "type": "integer",
+                            "x-group": "stuffing",
+                            "x-order": 3,
+                            "x-widget": "hexInteger"
+                        },
+                        "escape": {
+                            "default": 219,
+                            "description": "Introduces exactly one replacement code, in hexadecimal.",
+                            "maximum": 255,
+                            "minimum": 0,
+                            "title": "Escape",
+                            "type": "integer",
+                            "x-group": "stuffing",
+                            "x-order": 2,
+                            "x-widget": "hexInteger"
+                        },
+                        "escapeCode": {
+                            "default": 221,
+                            "description": "Code following escape for a payload escape byte, in hexadecimal; may equal escape.",
+                            "maximum": 255,
+                            "minimum": 0,
+                            "title": "Escape replacement",
+                            "type": "integer",
+                            "x-group": "stuffing",
+                            "x-order": 4,
+                            "x-widget": "hexInteger"
+                        },
+                        "framing": {
+                            "default": true,
+                            "description": "Buffer stream chunks until each delimiter and decode complete frames; cancellation discards an incomplete frame. None and suffix consume the delimiter; both requires paired opening and closing delimiters.",
+                            "title": "Framing",
+                            "type": "boolean",
+                            "x-group": "stuffing",
+                            "x-order": 5
+                        }
+                    },
+                    "type": "object",
+                    "x-groups": [
+                        {
+                            "id": "stuffing",
+                            "order": 0,
+                            "title": "Byte stuffing"
+                        }
+                    ]
+                },
+                "description": "Whole-packet fixed-pair byte stuffing settings",
+                "type": "termaster.settings-schema",
+                "version": 1
+            },
+            "title": "Stuffing Unwrap",
+            "unavailableReason": ""
+        },
+        {
+            "available": true,
+            "defaults": {
+                "boundaryMode": "suffix",
+                "delimiter": 192,
+                "delimiterCode": 220,
+                "escape": 219,
+                "escapeCode": 221
+            },
+            "definition": {
+            },
+            "editor": {
+            },
+            "effectiveDefaults": {
+                "boundaryMode": "suffix",
+                "delimiter": 192,
+                "delimiterCode": 220,
+                "escape": 219,
+                "escapeCode": 221
+            },
+            "group": "Framing",
+            "id": "native.stuffing-wrap",
+            "inputCount": 1,
+            "inputNames": [
+                "Payload"
+            ],
+            "kind": "native",
+            "outputCount": 1,
+            "outputNames": [
+                "Packet"
+            ],
+            "references": [
+            ],
+            "schema": {
+                "content": {
+                    "properties": {
+                        "boundaryMode": {
+                            "default": "suffix",
+                            "description": "Suffix adds/requires a trailing delimiter; both also adds/requires a leading delimiter. Use none when a Framer has already removed the delimiter.",
+                            "enum": [
+                                "suffix",
+                                "both",
+                                "none"
+                            ],
+                            "title": "Boundary mode",
+                            "type": "string",
+                            "x-group": "stuffing",
+                            "x-order": 0,
+                            "x-widget-options": {
+                                "variantTitles": {
+                                    "both": "Both",
+                                    "none": "None",
+                                    "suffix": "Suffix"
+                                }
+                            }
+                        },
+                        "delimiter": {
+                            "default": 192,
+                            "description": "Reserved boundary byte, in hexadecimal; must differ from escape and both replacement codes.",
+                            "maximum": 255,
+                            "minimum": 0,
+                            "title": "Delimiter",
+                            "type": "integer",
+                            "x-group": "stuffing",
+                            "x-order": 1,
+                            "x-widget": "hexInteger"
+                        },
+                        "delimiterCode": {
+                            "default": 220,
+                            "description": "Code following escape for a payload delimiter, in hexadecimal; must differ from the escape replacement code.",
+                            "maximum": 255,
+                            "minimum": 0,
+                            "title": "Delimiter replacement",
+                            "type": "integer",
+                            "x-group": "stuffing",
+                            "x-order": 3,
+                            "x-widget": "hexInteger"
+                        },
+                        "escape": {
+                            "default": 219,
+                            "description": "Introduces exactly one replacement code, in hexadecimal.",
+                            "maximum": 255,
+                            "minimum": 0,
+                            "title": "Escape",
+                            "type": "integer",
+                            "x-group": "stuffing",
+                            "x-order": 2,
+                            "x-widget": "hexInteger"
+                        },
+                        "escapeCode": {
+                            "default": 221,
+                            "description": "Code following escape for a payload escape byte, in hexadecimal; may equal escape.",
+                            "maximum": 255,
+                            "minimum": 0,
+                            "title": "Escape replacement",
+                            "type": "integer",
+                            "x-group": "stuffing",
+                            "x-order": 4,
+                            "x-widget": "hexInteger"
+                        }
+                    },
+                    "type": "object",
+                    "x-groups": [
+                        {
+                            "id": "stuffing",
+                            "order": 0,
+                            "title": "Byte stuffing"
+                        }
+                    ]
+                },
+                "description": "Whole-packet fixed-pair byte stuffing settings",
+                "type": "termaster.settings-schema",
+                "version": 1
+            },
+            "title": "Stuffing Wrap",
+            "unavailableReason": ""
+        },
+        {
+            "available": true,
+            "defaults": {
+            },
+            "definition": {
+                "channels": 1,
+                "nodes": [
+                ]
+            },
+            "editor": {
+                "compositionTemplate": true,
+                "helpTopic": "processing.tap"
+            },
+            "effectiveDefaults": {
+            },
+            "group": "Control",
+            "id": "native.tap",
+            "inputCount": 1,
+            "inputNames": [
+                "Data"
+            ],
+            "kind": "tap",
+            "outputCount": 1,
+            "outputNames": [
+                "Data"
+            ],
+            "references": [
+            ],
+            "schema": {
+                "content": {
+                    "type": "object"
+                },
+                "description": "Tap copy branch configuration",
+                "type": "termaster.settings-schema",
+                "version": 1
+            },
+            "title": "Tap",
+            "unavailableReason": ""
+        },
+        {
+            "available": true,
+            "defaults": {
+                "gapMs": 20
+            },
+            "definition": {
+            },
+            "editor": {
+            },
+            "effectiveDefaults": {
+                "gapMs": 20
+            },
+            "group": "Framing",
+            "id": "native.timed-framer",
+            "inputCount": 1,
+            "inputNames": [
+                "Stream"
+            ],
+            "kind": "native",
+            "outputCount": 1,
+            "outputNames": [
+                "Frames"
+            ],
+            "references": [
+            ],
+            "schema": {
+                "content": {
+                    "properties": {
+                        "gapMs": {
+                            "default": 20,
+                            "description": "Emits buffered bytes after silence. Empty packets do not reset the gap.",
+                            "maximum": 60000,
+                            "minimum": 1,
+                            "title": "Idle gap (ms)",
+                            "type": "integer",
+                            "x-group": "framing",
+                            "x-order": 0,
+                            "x-widget": "integer"
+                        }
+                    },
+                    "type": "object",
+                    "x-groups": [
+                        {
+                            "id": "framing",
+                            "order": 0,
+                            "title": "Framing"
+                        }
+                    ]
+                },
+                "description": "Idle-gap byte framing settings",
+                "type": "termaster.settings-schema",
+                "version": 1
+            },
+            "title": "Timed Framer",
+            "unavailableReason": ""
+        },
+        {
+            "available": true,
+            "defaults": {
+                "format": "yyyy-MM-dd HH:mm:ss.zzz",
+                "template": "[{datetime}] {packet}",
+                "timeZone": "local"
+            },
+            "definition": {
+            },
+            "editor": {
+            },
+            "effectiveDefaults": {
+                "format": "yyyy-MM-dd HH:mm:ss.zzz",
+                "template": "[{datetime}] {packet}",
+                "timeZone": "local"
+            },
+            "group": "Timing",
+            "id": "native.timestamp",
+            "inputCount": 1,
+            "inputNames": [
+                "Data"
+            ],
+            "kind": "native",
+            "outputCount": 1,
+            "outputNames": [
+                "Data"
+            ],
+            "references": [
+            ],
+            "schema": {
+                "content": {
+                    "properties": {
+                        "format": {
+                            "default": "yyyy-MM-dd HH:mm:ss.zzz",
+                            "description": "Qt date/time format for {datetime}: yyyy-MM-dd HH:mm:ss.zzz. Single-quoted words are literal. Unused variables are not evaluated.",
+                            "maxLength": 512,
+                            "title": "Date and time format",
+                            "type": "string",
+                            "x-order": 1
+                        },
+                        "template": {
+                            "default": "[{datetime}] {packet}",
+                            "description": "Fields: {datetime}, {unix:.6f}, {unix_ms}, {unix_us}, {unix_ns}, {steady:.6f}, {steady_ms}, {steady_us}, {steady_ns}, {index:03}, {packet}. steady measures boot-relative time including sleep. Braces: {{ }}. Byte escapes: \\e \\r \\n \\t \\0 \\\\ \\xHH. ANSI example: \\e[90m[{datetime}]\\e[0m {packet}.",
+                            "maxLength": 4096,
+                            "title": "Output template",
+                            "type": "string",
+                            "x-order": 3
+                        },
+                        "timeZone": {
+                            "default": "local",
+                            "description": "Local or UTC for {datetime}. Unix and boot-relative clocks are unaffected.",
+                            "enum": [
+                                "local",
+                                "utc"
+                            ],
+                            "title": "Time zone",
+                            "type": "string",
+                            "x-order": 2,
+                            "x-widget-options": {
+                                "variantTitles": {
+                                    "local": "Local",
+                                    "utc": "UTC"
+                                }
+                            }
+                        }
+                    },
+                    "type": "object",
+                    "x-widget": "timestampPreview"
+                },
+                "description": "Per-packet timestamp settings",
+                "type": "termaster.settings-schema",
+                "version": 1
+            },
+            "title": "Timestamp",
+            "unavailableReason": ""
+        },
+        {
+            "available": true,
+            "defaults": {
+                "autoDetect": true,
+                "concatenated": false,
+                "format": "zlib",
+                "maxOutputBytes": 1048576,
+                "windowBits": 15
+            },
+            "definition": {
+            },
+            "editor": {
+            },
+            "effectiveDefaults": {
+                "autoDetect": true,
+                "concatenated": false,
+                "format": "zlib",
+                "maxOutputBytes": 1048576,
+                "windowBits": 15
+            },
+            "group": "Compression",
+            "id": "native.uncompress",
+            "inputCount": 1,
+            "inputNames": [
+                "Compressed"
+            ],
+            "kind": "native",
+            "outputCount": 1,
+            "outputNames": [
+                "Bytes"
+            ],
+            "references": [
+            ],
+            "schema": {
+                "content": {
+                    "properties": {
+                        "autoDetect": {
+                            "default": true,
+                            "description": "Accept either zlib or gzip when Format is zlib or gzip; raw always uses explicit raw DEFLATE.",
+                            "title": "Auto-detect wrapper",
+                            "type": "boolean"
+                        },
+                        "concatenated": {
+                            "default": false,
+                            "description": "Decode every complete member into one packet. Trailing junk is always rejected.",
+                            "title": "Accept concatenated streams",
+                            "type": "boolean"
+                        },
+                        "format": {
+                            "default": "zlib",
+                            "description": "Shared DEFLATE wire wrapper; raw requires explicit selection.",
+                            "enum": [
+                                "zlib",
+                                "gzip",
+                                "raw"
+                            ],
+                            "title": "Format",
+                            "type": "string",
+                            "x-group": "format",
+                            "x-widget-options": {
+                                "variantTitles": {
+                                    "gzip": "Gzip",
+                                    "raw": "Raw",
+                                    "zlib": "Zlib"
+                                }
+                            }
+                        },
+                        "maxOutputBytes": {
+                            "default": 1048576,
+                            "description": "Per-packet output limit, also bounded by the host byte limit.",
+                            "maximum": 67108864,
+                            "minimum": 1,
+                            "title": "Maximum output bytes",
+                            "type": "integer"
+                        },
+                        "windowBits": {
+                            "default": 15,
+                            "description": "Base-two logarithm of the DEFLATE window size.",
+                            "maximum": 15,
+                            "minimum": 9,
+                            "title": "Window bits",
+                            "type": "integer",
+                            "x-group": "format"
+                        }
+                    },
+                    "type": "object",
+                    "x-groups": [
+                        {
+                            "id": "format",
+                            "order": -1,
+                            "title": "Format"
+                        }
+                    ]
+                },
+                "description": "Compression processor settings",
+                "type": "termaster.settings-schema",
+                "version": 1
+            },
+            "title": "Uncompress",
+            "unavailableReason": ""
+        }
+    ],
+    "version": 1
+}

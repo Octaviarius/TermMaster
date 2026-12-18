@@ -9,7 +9,7 @@
 | paired ports require one rx and one tx | Give each side exactly one rx and one tx |
 | each declared input requires exactly one handler | Add one handles binding per Input; remove duplicates/stale inherited bindings |
 | returned packets require a declared handler output | Set output=declared_output or emit explicitly and return None |
-| handler cannot mix explicit emit and returned packets | Choose one emission mechanism per invocation |
+| handler cannot mix explicit output and returned packets | Choose one emission mechanism per invocation |
 | packet must be bytes, bytearray or memoryview | Encode text; return concrete buffers, not generators/dictionaries |
 | packet output quota exceeded | Reduce expansion/chunk count or configure suitable bounded limits |
 | conditions require one unconditional finite selector | Use one unconditional string-choice/Enum selector |

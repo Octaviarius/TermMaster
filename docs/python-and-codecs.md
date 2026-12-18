@@ -7,6 +7,12 @@ Release acceptance results and measured limits are recorded below and in
 [FLOW-6](roadmap.md#flow-6-python-processors-and-codeflow). General application
 scripting is separate from the processing SDK.
 
+The [paired recipes](../examples/LineflowNodes/README.md) show the same
+four node implementations in Python and C++ with runnable verification.
+Protocol 2 correlates output credit by send ID. For one returned packet
+the native receiver can complete the call when it admits that packet.
+An outstanding send continues to consume capacity until acknowledged.
+
 ## Inline Python Code nodes
 
 The Lineflow palette contains **Native / General / Python Code (1×1)** and
@@ -112,13 +118,21 @@ outside this editor/runtime contract.
 | `b""` | One explicit empty packet. |
 | `None` | No packet. |
 | `list` or `tuple` of byte buffers | Several distinct packets, in order. |
-| `self.outgoing.emit(data)` then `None` | Explicit routing on a declared output. |
+| `self.outgoing(data)` then `None` | Explicit routing on a declared output. |
 
 Sync and async handlers share this contract. Strings, generators and arbitrary
 objects are errors. Mixing returned packets with explicit emission is an error;
-per-invocation outputs are validated before publication. NUL bytes and packet
+returned batches are validated before publication. NUL bytes and packet
 boundaries are preserved. Transport chunks are not automatically whole protocol
 messages: explicit framing or bounded instance state performs accumulation.
+
+The [unified output API](cpp-node-sdk.md#unified-output-call) uses
+`self.output(data)` in handlers, tasks and producer threads. Inspect
+`result.status` or use `await self.output(data)` to wait for capacity.
+An accepted packet survives later handler failure. Discarding a blocked
+result does not schedule another attempt. Use returned bytes for atomic
+validation of a packet batch. The separate process uses protocol 2 with
+a send ID and an admission reply for each packet.
 
 ## Properties and generated settings
 

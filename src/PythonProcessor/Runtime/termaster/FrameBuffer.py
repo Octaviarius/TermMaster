@@ -9,8 +9,8 @@ class BoundedFrameBuffer:
             raise ValueError("max_bytes must be positive")
         if type(max_frames) is not int or max_frames < 1:
             raise ValueError("max_frames must be positive")
-        if delimiter is not None and (type(delimiter) is not bytes or len(delimiter) != 1):
-            raise ValueError("expected one delimiter byte or None for a length prefix")
+        if delimiter is not None and (type(delimiter) is not bytes or not 1 <= len(delimiter) <= max_bytes):
+            raise ValueError("expected a nonempty bounded delimiter or None for a length prefix")
         self._limit = max_bytes
         self._frames = max_frames
         self._delimiter = delimiter
@@ -35,9 +35,10 @@ class BoundedFrameBuffer:
                 if end > len(block):
                     break
             else:
-                end = block.find(self._delimiter, start) + 1
-                if not end:
+                position = block.find(self._delimiter, start)
+                if position < 0:
                     break
+                end = position + len(self._delimiter)
             if len(result) >= self._frames:
                 self.reset()
                 raise ValueError("frame count limit exceeded, buffer reset")

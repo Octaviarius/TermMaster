@@ -1,9 +1,11 @@
 #include "Timestamp.h"
 
 #include <QDateTime>
+#include <QScopeGuard>
 #include <QTimeZone>
 #include <chrono>
 #include <limits>
+#include <stdexcept>
 
 #ifdef Q_OS_WIN
 #ifndef NOMINMAX
@@ -13,12 +15,6 @@
 #elif defined(Q_OS_LINUX)
 #include <time.h>
 #endif
-
-Timestamp::Timestamp(QVariantMap configuration, Limits limits) :
-    SyncProcessorNode(configuration, limits), _format(configuration.value("format").toString()),
-    _utc(configuration.value("timeZone").toString() == "utc")
-{
-}
 
 QByteArray Timestamp::schema()
 {
@@ -55,47 +51,66 @@ content:
 )";
 }
 
-std::unique_ptr<Processor> Timestamp::create(const QVariantMap& input, const Limits& limits, QString* error)
+void Timestamp::describe(termaster::lineflow::NodeType<Timestamp>&              node,
+                         std::function<std::chrono::system_clock::time_point()> clock)
 {
-    if (!_validLimits(limits, error))
-    {
-        return {};
-    }
+    node.id("native.timestamp").name("Timestamp").group("Timing");
+    node.input("input", &Timestamp::_process).title("Data").returns(&Timestamp::_output);
+    node.output("output", &Timestamp::_output).title("Data");
+    node.settingsSchema(schema(),
+                        [clock](Timestamp& object, QVariantMap& configuration, const ::Processor::Limits& limits) {
+                            if (!configuration.contains("timeZone"))
+                            {
+                                configuration.insert("timeZone", "local");
+                            }
+                            if (!configuration.contains("format"))
+                            {
+                                configuration.insert("format", "yyyy-MM-dd HH:mm:ss.zzz");
+                            }
+                            if (!configuration.contains("template"))
+                            {
+                                configuration.insert("template", "[{datetime}] {packet}");
+                            }
+                            const auto zone = configuration.value("timeZone");
+                            if (zone.typeId() != QMetaType::QString || (zone != "local" && zone != "utc"))
+                            {
+                                throw std::invalid_argument("Timestamp requires a local or utc time zone");
+                            }
+                            const auto format = configuration.value("format");
+                            if (format.typeId() != QMetaType::QString || format.toString().size() > 512)
+                            {
+                                throw std::invalid_argument(
+                                    "Datetime format must be a string of at most 512 characters");
+                            }
+                            const auto text = configuration.value("template");
+                            if (text.typeId() != QMetaType::QString || text.toString().size() > 4096)
+                            {
+                                throw std::invalid_argument(
+                                    "Timestamp template must be a string of at most 4096 characters");
+                            }
+                            object._format       = format.toString();
+                            object._utc          = zone == "utc";
+                            object._clock        = clock ? clock :
+                                                           std::function<std::chrono::system_clock::time_point()>(
+                                                               std::chrono::system_clock::now);
+                            object._maximumBytes = limits.maxBytes;
+                            QString error;
+                            object._compiled = CompiledFormat::compile(text.toString(), object._schema, &error);
+                            if (!object._compiled)
+                            {
+                                throw std::invalid_argument(error.toStdString());
+                            }
+                            object._values.emplace(object._schema.createValues());
+                        });
+}
 
-    auto configuration = input;
-    if (!_stringOption(configuration, "timeZone", "local", {"local", "utc"}, error))
-    {
-        return {};
-    }
-    if (!configuration.contains("format"))
-    {
-        configuration.insert("format", QStringLiteral("yyyy-MM-dd HH:mm:ss.zzz"));
-    }
-    const auto format = configuration.value("format");
-    if (format.typeId() != QMetaType::QString || format.toString().size() > 512)
-    {
-        _fail(error, QStringLiteral("Datetime format must be a string of at most 512 characters"));
-        return {};
-    }
-    if (!configuration.contains("template"))
-    {
-        configuration.insert("template", QStringLiteral("[{datetime}] {packet}"));
-    }
-    const auto text = configuration.value("template");
-    if (text.typeId() != QMetaType::QString || text.toString().size() > 4096)
-    {
-        _fail(error, QStringLiteral("Timestamp template must be a string of at most 4096 characters"));
-        return {};
-    }
-
-    auto result       = std::unique_ptr<Timestamp>(new Timestamp(configuration, limits));
-    result->_compiled = CompiledFormat::compile(text.toString(), result->_schema, error);
-    if (!result->_compiled)
-    {
-        return {};
-    }
-    result->_values.emplace(result->_schema.createValues());
-    return result;
+std::unique_ptr<::Processor> Timestamp::create(const QVariantMap&         configuration,
+                                               const ::Processor::Limits& limits,
+                                               QString*                   error)
+{
+    termaster::lineflow::Registry registry;
+    registry.add<Timestamp>();
+    return registry.types().first().create(configuration, limits, error);
 }
 
 qint64 Timestamp::_bootNanoseconds(QString& error)
@@ -119,24 +134,26 @@ qint64 Timestamp::_bootNanoseconds(QString& error)
     return -1;
 }
 
-void Timestamp::_process(const Chunk& input, QByteArray& output, QString& error)
+QByteArray Timestamp::_process(QByteArray input)
 {
+    const auto clear = qScopeGuard([this] { _values->clear(); });
+    QByteArray output;
+    QString    error;
     if (_packetIndex == std::numeric_limits<quint64>::max())
     {
-        error = QStringLiteral("Timestamp packet index exhausted");
-        return;
+        throw std::runtime_error("Timestamp packet index exhausted");
     }
     _values->set(_index, ++_packetIndex);
     if (_compiled->uses(_packet))
     {
-        _values->set(_packet, QByteArrayView(input.bytes));
+        _values->set(_packet, QByteArrayView(input));
     }
 
     using namespace std::chrono;
     if (_compiled->uses(_datetime) || _compiled->uses(_unix) || _compiled->uses(_unixMs) || _compiled->uses(_unixUs)
         || _compiled->uses(_unixNs))
     {
-        const auto wall = system_clock::now().time_since_epoch();
+        const auto wall = _clock().time_since_epoch();
         if (_compiled->uses(_datetime))
         {
             auto date = QDateTime::fromMSecsSinceEpoch(duration_cast<milliseconds>(wall).count(), QTimeZone::UTC);
@@ -169,8 +186,7 @@ void Timestamp::_process(const Chunk& input, QByteArray& output, QString& error)
         const auto ns = _bootNanoseconds(error);
         if (!error.isEmpty())
         {
-            _values->clear();
-            return;
+            throw std::runtime_error(error.toStdString());
         }
         if (_compiled->uses(_steady))
         {
@@ -190,14 +206,10 @@ void Timestamp::_process(const Chunk& input, QByteArray& output, QString& error)
         }
     }
 
-    _compiled->render(*_values, output, _maximumBytes(), &error);
-    _values->clear();
-}
-
-void Timestamp::_reset()
-{
-    if (_values)
+    _compiled->render(*_values, output, _maximumBytes, &error);
+    if (!error.isEmpty())
     {
-        _values->clear();
+        throw std::runtime_error(error.toStdString());
     }
+    return output;
 }

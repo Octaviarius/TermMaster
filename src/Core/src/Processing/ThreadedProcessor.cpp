@@ -14,7 +14,9 @@
 #include <atomic>
 #include <deque>
 #include <exception>
+#include <map>
 #include <mutex>
+#include <set>
 
 namespace
 {
@@ -43,28 +45,32 @@ struct ThreadedProcessor::State : std::enable_shared_from_this<State>
         Chunk   chunk;
     };
 
-    std::shared_ptr<const ProcessorRegistry::Prepared> prepared;
-    std::shared_ptr<const void>                        execution;
-    QVariantMap                                        overrides;
-    Limits                                             limits;
-    QVariantMap                                        configuration;
-    QStringList                                        inputNames;
-    QStringList                                        outputNames;
-    ThreadJoinGuard                                    nativeJoin;
-    QSemaphore                                         started;
-    QString                                            startupError;
-    QObject*                                           ownerContext  = nullptr;
-    QObject*                                           workerContext = nullptr;
-    QThread*                                           worker        = nullptr;
-    QPointer<ThreadedProcessor>                        facade; // Accessed only by the facade thread.
-    std::atomic<bool>                                  stopping = false;
-    std::mutex                                         contextMutex;
-    std::mutex                                         eventsMutex;
-    std::deque<Event>                                  events;
-    qsizetype                                          eventBytes     = 0;
-    qsizetype                                          eventChunks    = 0;
-    bool                                               deliveryQueued = false;
-    bool                                               overflowed     = false;
+    std::shared_ptr<const ProcessorRegistry::Prepared>       prepared;
+    std::shared_ptr<const void>                              execution;
+    QVariantMap                                              overrides;
+    Limits                                                   limits;
+    QVariantMap                                              configuration;
+    QStringList                                              inputNames;
+    QStringList                                              outputNames;
+    ThreadJoinGuard                                          nativeJoin;
+    QSemaphore                                               started;
+    QString                                                  startupError;
+    QObject*                                                 ownerContext  = nullptr;
+    QObject*                                                 workerContext = nullptr;
+    QThread*                                                 worker        = nullptr;
+    QPointer<ThreadedProcessor>                              facade; // Accessed only by the facade thread.
+    std::atomic<bool>                                        stopping = false;
+    std::mutex                                               contextMutex;
+    std::mutex                                               eventsMutex;
+    std::deque<Event>                                        events;
+    qsizetype                                                eventBytes     = 0;
+    qsizetype                                                eventChunks    = 0;
+    bool                                                     deliveryQueued = false;
+    bool                                                     overflowed     = false;
+    std::map<std::pair<quint64, int>, std::function<void()>> admissionWaiters;
+    std::map<int, quint64>                                   blocked;
+    quint64                                                  nextAttempt = 0;
+    bool                                                     draining    = false;
 
     // The following state belongs exclusively to the worker thread.
     std::shared_ptr<Processor> processor;
@@ -74,11 +80,31 @@ struct ThreadedProcessor::State : std::enable_shared_from_this<State>
     bool                       cancellationStarted = false;
     bool                       cleaned             = false;
     bool                       retryQueued         = false;
+    bool                       startupFinished     = false;
 
     bool enqueue(std::function<void()> operation)
     {
         const std::lock_guard lock(contextMutex);
         return workerContext && QMetaObject::invokeMethod(workerContext, std::move(operation), Qt::QueuedConnection);
+    }
+
+    void finishStartup(QString error)
+    {
+        if (startupFinished)
+        {
+            return;
+        }
+        startupFinished = true;
+        startupError    = QString(error.constData(), error.size());
+        if (stopping && startupError.isEmpty())
+        {
+            startupError = QString::fromLatin1("Processor worker startup was cancelled");
+        }
+        started.release();
+        if (!startupError.isEmpty() || stopping)
+        {
+            stopWorker();
+        }
     }
 
     void start()
@@ -96,10 +122,26 @@ struct ThreadedProcessor::State : std::enable_shared_from_this<State>
                     auto self     = shared_from_this();
                     processor->setOutputHandler(
                         [self](Chunk output) { self->post({Event::Kind::Output, 0, std::move(output), {}}); });
+                    processor->setAdmissionHandler([self](const Chunk& output, std::function<void()> wake) {
+                        return self->admit(0, output, std::move(wake));
+                    });
                     processor->setErrorHandler([self](QString error) {
+                        if (!self->startupFinished)
+                        {
+                            self->finishStartup(std::move(error));
+                            return;
+                        }
                         self->post({Event::Kind::Error, 0, {}, std::move(error)});
                         self->stopWorker();
                     });
+                    const std::weak_ptr<State> weak = self;
+                    processor->activate([weak](QString error) {
+                        if (auto state = weak.lock(); state && !state->cleaned && !state->cancellationStarted)
+                        {
+                            state->finishStartup(std::move(error));
+                        }
+                    });
+                    return;
                 }
             }
         }
@@ -116,10 +158,49 @@ struct ThreadedProcessor::State : std::enable_shared_from_this<State>
         {
             startupError = QString::fromLatin1("Processor worker startup was cancelled");
         }
-        started.release();
-        if (!processor || !startupError.isEmpty() || stopping)
+        finishStartup(startupError);
+    }
+
+    Admission admit(quint64 id, const Chunk& output, std::function<void()> wake)
+    {
         {
-            stopWorker();
+            const std::lock_guard lock(eventsMutex);
+            if (stopping || overflowed || output.port < 0 || output.port >= outputNames.size()
+                || output.bytes.size() > limits.maxBytes)
+            {
+                return Admission::Closed;
+            }
+            if (eventChunks >= limits.maxChunks || output.bytes.size() > limits.maxBytes - eventBytes
+                || events.size() >= size_t(limits.maxChunks) + size_t(inputNames.size()))
+            {
+                admissionWaiters[{id, output.port}] = std::move(wake);
+                return Admission::WouldBlock;
+            }
+        }
+        // Admission and publication run exclusively on the worker; only the owner removes events.
+        post({Event::Kind::Output, id, output, {}});
+        return Admission::Accepted;
+    }
+
+    void wakeAdmissions()
+    {
+        std::map<std::pair<quint64, int>, std::function<void()>> callbacks;
+        {
+            const std::lock_guard lock(eventsMutex);
+            callbacks.swap(admissionWaiters);
+        }
+        if (!callbacks.empty())
+        {
+            auto self = shared_from_this();
+            enqueue([self, callbacks = std::move(callbacks)]() mutable {
+                for (auto& entry : callbacks)
+                {
+                    if (!self->stopping && entry.second)
+                    {
+                        entry.second();
+                    }
+                }
+            });
         }
     }
 
@@ -208,6 +289,9 @@ struct ThreadedProcessor::State : std::enable_shared_from_this<State>
                                             },
                                             [self, id](QString error) {
                                                 self->post({Event::Kind::Completed, id, {}, std::move(error)});
+                                            },
+                                            [self, id](const Chunk& output, std::function<void()> wake) {
+                                                return self->admit(id, output, std::move(wake));
                                             }});
             }
             catch (const std::exception& exception)
@@ -260,6 +344,15 @@ struct ThreadedProcessor::State : std::enable_shared_from_this<State>
         }
         qCDebug(workerTrace) << "Processor worker cancellation requested";
         cancellationStarted = true;
+        if (!startupFinished)
+        {
+            startupFinished = true;
+            if (startupError.isEmpty())
+            {
+                startupError = QString::fromLatin1("Processor activation was cancelled");
+            }
+            started.release();
+        }
         inputs.clear();
         auto self    = shared_from_this();
         auto release = [self] {
@@ -495,6 +588,8 @@ void ThreadedProcessor::cancel(std::function<void()> quiescent)
     {
         const std::lock_guard lock(_state->eventsMutex);
         _state->events.clear();
+        _state->admissionWaiters.clear();
+        _state->blocked.clear();
         _state->eventBytes  = 0;
         _state->eventChunks = 0;
     }
@@ -504,51 +599,127 @@ void ThreadedProcessor::cancel(std::function<void()> quiescent)
 
 void ThreadedProcessor::_drain()
 {
+    auto state = _state;
+    if (state->draining || _stopped)
+    {
+        return;
+    }
+    state->draining = true;
     QPointer<ThreadedProcessor> guard(this);
-    for (int count = 0; guard && !_stopped && count < _state->limits.eventBudget; ++count)
+    for (int count = 0; guard && !_stopped && count < state->limits.eventBudget; ++count)
     {
         State::Event event;
         {
-            const std::lock_guard lock(_state->eventsMutex);
-            if (_state->events.empty())
+            const std::lock_guard lock(state->eventsMutex);
+            auto                  selected = state->events.end();
+            std::set<quint64>     held;
+            for (auto it = state->events.begin(); it != state->events.end(); ++it)
             {
-                _state->deliveryQueued = false;
+                const int key = it->output.port;
+                if (it->kind == State::Event::Kind::Error
+                    || (it->kind == State::Event::Kind::Completed && !held.contains(it->id))
+                    || (it->kind == State::Event::Kind::Output && !state->blocked.contains(key)))
+                {
+                    selected = it;
+                    break;
+                }
+                held.insert(it->id);
+            }
+            if (selected == state->events.end())
+            {
+                state->deliveryQueued = false;
+                state->draining       = false;
                 return;
             }
-            event = std::move(_state->events.front());
-            _state->events.pop_front();
-            if (event.kind == State::Event::Kind::Output)
-            {
-                _state->eventBytes -= event.output.bytes.size();
-                --_state->eventChunks;
-            }
+            event = *selected;
         }
         if (event.kind == State::Event::Kind::Error)
         {
+            state->draining = false;
             _fail(std::move(event.error));
             return;
         }
-        if (!event.id)
-        {
-            publishOutput(std::move(event.output));
-            continue;
-        }
-        auto it = std::find_if(_pending.begin(), _pending.end(), [&](const Pending& value) {
-            return value.id == event.id;
+        auto      it     = std::find_if(_pending.begin(), _pending.end(), [&](const Pending& value) {
+            return value.id == event.id && event.id;
         });
-        if (it == _pending.end())
-        {
-            continue;
-        }
+        Admission result = Admission::Accepted;
         if (event.kind == State::Event::Kind::Output)
         {
-            auto callback = it->callbacks.output;
-            if (callback)
+            const int  key      = event.output.port;
+            const auto attempt  = ++state->nextAttempt;
+            state->blocked[key] = attempt;
+            QPointer<QObject> ownerContext(state->ownerContext);
+            auto              wake = [state, key, ownerContext, attempt] {
+                if (!ownerContext || state->stopping)
+                {
+                    return;
+                }
+                QMetaObject::invokeMethod(
+                    ownerContext,
+                    [state, key, attempt] {
+                        auto position = state->blocked.find(key);
+                        if (position == state->blocked.end() || position->second != attempt)
+                        {
+                            return;
+                        }
+                        state->blocked.erase(position);
+                        if (state->facade && !state->stopping)
+                        {
+                            state->facade->_drain();
+                        }
+                    },
+                    Qt::QueuedConnection);
+            };
+            if (!event.id)
             {
-                callback(std::move(event.output));
+                result = admitOutput(event.output, wake);
+            }
+            else if (it != _pending.end())
+            {
+                auto callbacks = it->callbacks;
+                if (callbacks.admit)
+                {
+                    result = callbacks.admit(event.output, wake);
+                }
+                else if (callbacks.output)
+                {
+                    callbacks.output(event.output);
+                }
+            }
+            if (!guard || state->stopping)
+            {
+                state->draining = false;
+                return;
+            }
+            if (result == Admission::WouldBlock)
+            {
+                continue;
+            }
+            state->blocked.erase(key);
+            if (result == Admission::Closed)
+            {
+                state->draining = false;
+                _fail(QStringLiteral("Processor output route closed"));
+                return;
             }
         }
-        else
+        {
+            const std::lock_guard lock(state->eventsMutex);
+            auto selected = std::find_if(state->events.begin(), state->events.end(), [&](const State::Event& value) {
+                return value.kind == event.kind && value.id == event.id && value.output.port == event.output.port;
+            });
+            if (selected != state->events.end())
+            {
+                state->events.erase(selected);
+            }
+            if (event.kind == State::Event::Kind::Output)
+            {
+                state->eventBytes -= event.output.bytes.size();
+                --state->eventChunks;
+            }
+        }
+        state->wakeAdmissions();
+        if (event.kind == State::Event::Kind::Completed && it != _pending.end())
         {
             auto completed  = std::move(it->callbacks.completed);
             _pendingBytes  -= it->bytes;
@@ -560,9 +731,9 @@ void ThreadedProcessor::_drain()
             }
         }
     }
+    state->draining = false;
     if (guard && !_stopped)
     {
-        auto state = _state;
         QMetaObject::invokeMethod(
             state->ownerContext,
             [state] {

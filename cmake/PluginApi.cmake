@@ -9,8 +9,18 @@ foreach(api_header IN ITEMS
     Plugin/TerminalRegistration.h
     Terminal/SerialDevice.h
     Processing/Processor.h
-    Processing/SynchronousProcessor.h
+    Processing/PacketStorage.h
     Processing/ProcessorCatalog.h
+    Processing/Lineflow/NodeType.h
+    Processing/Lineflow/Node.h
+    Processing/Lineflow/BoundedFrameBuffer.h
+    Processing/Lineflow/PacketRunner.h
+    Processing/Lineflow/Runtime.h
+    Processing/Lineflow/Producers.h
+    Processing/Lineflow/OutputQueue.h
+    Processing/Lineflow/Task.h
+    Processing/Lineflow/Properties.h
+    Processing/Lineflow/Property.h
 )
     configure_file(
         "${CMAKE_CURRENT_LIST_DIR}/../src/Core/inc/Termaster/Core/${api_header}"
@@ -18,6 +28,11 @@ foreach(api_header IN ITEMS
         COPYONLY
     )
 endforeach()
+configure_file(
+    "${CMAKE_CURRENT_LIST_DIR}/../src/Core/inc/Termaster/Lineflow.h"
+    "${plugin_api_root}/include/Termaster/Lineflow.h"
+    COPYONLY
+)
 configure_file(
     "${CMAKE_CURRENT_LIST_DIR}/TermasterPlugin.cmake"
     "${plugin_api_package}/TermasterPlugin.cmake"
@@ -43,5 +58,11 @@ include("${CMAKE_CURRENT_LIST_DIR}/TermasterPlugin.cmake")
 configure_file(
     "${CMAKE_CURRENT_LIST_DIR}/Help.cmake"
     "${plugin_api_package}/Help.cmake"
+    COPYONLY
+)
+
+configure_file(
+    "${CMAKE_CURRENT_LIST_DIR}/NodePlugin.cpp"
+    "${plugin_api_package}/NodePlugin.cpp"
     COPYONLY
 )

@@ -1,10 +1,37 @@
+#ifdef TERMASTER_CATALOG_PYTHON
+#include "Codeflow.h"
+#endif
+
+#include <QJsonArray>
+#include <QJsonDocument>
+#include <QJsonObject>
+#include <QSaveFile>
 #include <QtTest>
 #include <Termaster/Core/Processing/NativeProcessors.h>
 #include <Termaster/Core/Processing/ProcessorRegistry.h>
+#include <Termaster/Core/SettingsSchema.h>
+#include <Termaster/Lineflow.h>
 #include <stdexcept>
 
 namespace
 {
+class CatalogSdkPrefix final : public termaster::lineflow::Processor
+{
+public:
+    static void describe(termaster::lineflow::NodeType<CatalogSdkPrefix>& node)
+    {
+        node.id("fixture.sdk-prefix").name("SDK prefix");
+        node.input("incoming", &CatalogSdkPrefix::process).returns(&CatalogSdkPrefix::_output);
+        node.output("outgoing", &CatalogSdkPrefix::_output);
+    }
+
+private:
+    termaster::lineflow::Output _output;
+    QByteArray                  process(QByteArray data)
+    {
+        return QByteArray("P") + data;
+    }
+};
 class FixtureProcessor final : public Processor
 {
 public:
@@ -107,6 +134,146 @@ class ProcessorCatalogTests final : public QObject
 {
     Q_OBJECT
 private slots:
+    void nativeRegistrationRollsBackBeforeLateConflict()
+    {
+        ProcessorRegistry      registry;
+        ProcessorCatalog::Type existing {"native.compression-codec",
+                                         "Existing entry",
+                                         schema(),
+                                         [](const auto& configuration, const auto&, QString*) {
+                                             return std::make_unique<FixtureProcessor>(configuration);
+                                         }};
+        registry.registerType("native-owner", std::move(existing));
+        QVERIFY_THROWS_EXCEPTION(std::invalid_argument, registerNativeProcessors(registry, "native-owner"));
+        QCOMPARE(registry.types().size(), 1);
+        const auto retained = registry.type("native.compression-codec");
+        QVERIFY(retained);
+        QCOMPARE(retained->title, QString("Existing entry"));
+        QVERIFY(!registry.type("native.tap"));
+        QVERIFY(!registry.type("native.bypass"));
+        QVERIFY(!registry.type("native.hex-encoder"));
+        QVERIFY(!registry.type("native.compression-wrap"));
+    }
+
+    void mixedStaticSdkAndNativeGraphPreservesBytes()
+    {
+        ProcessorRegistry registry;
+        registerNativeProcessors(registry, "native");
+        termaster::lineflow::Registry sdk;
+        sdk.add<CatalogSdkPrefix>();
+        for (auto type : sdk.types())
+        {
+            registry.registerType("fixture.sdk", std::move(type));
+        }
+        QString error;
+        QVERIFY2(registry.publishDefinitions("workspace",
+                                             {line("mixed",
+                                                   {leaf("fixture.sdk-prefix", "prefix"),
+                                                    leaf("native.hex-encoder", "encode")})},
+                                             &error),
+                 qPrintable(error));
+        const auto prepared = registry.prepare("mixed", {}, {}, &error);
+        QVERIFY2(prepared, qPrintable(error));
+        auto instance = prepared->instantiate({}, &error);
+        QVERIFY2(instance, qPrintable(error));
+        bool ready = false;
+        instance->activate([&](QString cause) {
+            error = cause;
+            ready = true;
+        });
+        QTRY_VERIFY(ready);
+        QVERIFY2(error.isEmpty(), qPrintable(error));
+        QList<QByteArray> packets;
+        bool              completed = false;
+        QCOMPARE(instance->accept({QByteArray("\0\xff", 2), 0},
+                                  {[&](Processor::Chunk packet) { packets.append(packet.bytes); },
+                                   [&](QString cause) {
+                                       error     = cause;
+                                       completed = true;
+                                   }}),
+                 Processor::AcceptResult::Accepted);
+        QTRY_VERIFY(completed);
+        QVERIFY2(error.isEmpty(), qPrintable(error));
+        QCOMPARE(packets, QList<QByteArray> {QByteArray("50 00 FF")});
+        bool stopped = false;
+        instance->cancel([&] { stopped = true; });
+        QTRY_VERIFY(stopped);
+    }
+
+    void builtinCatalogMatchesBaseline()
+    {
+        ProcessorRegistry registry;
+        registerNativeProcessors(registry, "baseline.native");
+        QCOMPARE(registry.types().size(), 28);
+#ifdef TERMASTER_CATALOG_PYTHON
+        registry.registerType("baseline.python", Codeflow::inlineType(1));
+        registry.registerType("baseline.python", Codeflow::inlineType(2));
+        QCOMPARE(registry.types().size(), 30);
+#endif
+
+        QVariantList entries;
+        for (const auto& type : registry.types())
+        {
+            const SettingsSchema schema(type.settingsSchema);
+            QVariantMap          entry {
+                {               "id",                                         type.id},
+                {            "title",                                      type.title},
+                {             "kind",                                       type.kind},
+                {            "group",                                      type.group},
+                {       "inputCount",                                 type.inputCount},
+                {      "outputCount",                                type.outputCount},
+                {       "inputNames",                                 type.inputNames},
+                {      "outputNames",                                type.outputNames},
+                {         "defaults",                                   type.defaults},
+                {"effectiveDefaults",              schema.withDefaults(type.defaults)},
+                {           "schema", SettingsSchema::parseValue(type.settingsSchema)},
+                {           "editor",                                     type.editor},
+                {       "definition",                                 type.definition},
+                {       "references",                                 type.references},
+                {        "available",                                  type.available},
+                {"unavailableReason",                          type.unavailableReason}
+            };
+            entries.append(entry);
+        }
+        const auto actual = QJsonDocument::fromVariant(QVariantMap {
+                                                           {"version",       1},
+                                                           {"entries", entries}
+        })
+                                .toJson(QJsonDocument::Indented);
+        const auto path   = QFileInfo(QString::fromUtf8(__FILE__)).dir().filePath("ProcessorCatalogBaseline.json");
+#ifdef TERMASTER_CATALOG_PYTHON
+        if (qEnvironmentVariableIntValue("TERMASTER_UPDATE_CATALOG_BASELINE") == 1)
+        {
+            QSaveFile output(path);
+            QVERIFY2(output.open(QIODevice::WriteOnly), qPrintable(output.errorString()));
+            QCOMPARE(output.write(actual), actual.size());
+            QVERIFY2(output.commit(), qPrintable(output.errorString()));
+        }
+#endif
+        QFile baseline(path);
+        QVERIFY2(baseline.open(QIODevice::ReadOnly), qPrintable(baseline.errorString()));
+        QJsonParseError error;
+        auto            expected = QJsonDocument::fromJson(baseline.readAll(), &error);
+        QCOMPARE(error.error, QJsonParseError::NoError);
+#ifndef TERMASTER_CATALOG_PYTHON
+        auto       document = expected.object();
+        QJsonArray native;
+        for (const auto& entry : document.value("entries").toArray())
+        {
+            const auto id = entry.toObject().value("id").toString();
+            if (id != "native.python-code" && id != "native.duplex-python-code")
+            {
+                native.append(entry);
+            }
+        }
+        document.insert("entries", native);
+        expected.setObject(document);
+#endif
+        QVERIFY2(
+            expected == QJsonDocument::fromJson(actual),
+            "Built-in catalog changed: review the metadata/schema/default diff and explicitly regenerate the baseline.");
+    }
+
     void publicationDraftSharesOnlyImmutableSchemaState()
     {
         ProcessorRegistry registry;
