@@ -41,6 +41,13 @@
         "file": "Timestamp.md"
       },
       {
+        "id": "developer.nodesdk",
+        "title": "Build native Lineflow nodes",
+        "parent": "developer.processor",
+        "file": "NodeSdk.md",
+        "category": "Development"
+      },
+      {
         "id": "developer.processor",
         "title": "Create a processor plugin",
         "parent": "index",
@@ -617,6 +624,11 @@
       }
     ],
     "assets": [
+      "Images/LineflowEditor.png",
+      "Images/LineflowPaired.png",
+      "Images/LineflowFlipped.png",
+      "Images/LineflowRecording.png",
+      "Images/NodeProperties.png",
       "Images/WidgetAppearance.png",
       "Images/WidgetPaths.png"
     ],

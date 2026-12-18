@@ -220,3 +220,7 @@ owner. Assemble each unary choice's common and selected-direction schema before
 opening forms; do not instantiate the unused direction or its editors. Codec
 choices include common fields once and both directional groups. This small
 prefix example intentionally exposes only a unary native choice.
+
+## Related topics
+
+- [Build native Lineflow nodes](help:developer.nodesdk)

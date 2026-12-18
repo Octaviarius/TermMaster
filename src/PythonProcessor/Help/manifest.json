@@ -12,6 +12,12 @@
         "file": "Codeflow.md"
       },
       {
+        "id": "processing.codeflow.authoring",
+        "title": "Author a Python processor module",
+        "parent": "processing.codeflow",
+        "file": "Authoring.md"
+      },
+      {
         "id": "processing.codeflow.quickstart",
         "title": "First 1×1 processor",
         "parent": "processing.codeflow",

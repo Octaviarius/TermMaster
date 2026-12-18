@@ -199,7 +199,7 @@ void HelpController::_ensureWindow()
     });
     _dialog->setAttribute(Qt::WA_DeleteOnClose);
     const auto available = _window->screen()->availableGeometry().size() - QSize(40, 80);
-    _dialog->resize(QSize(1100, 760).boundedTo(available));
+    _dialog->resize(QSize(1340, 840).boundedTo(available));
     auto* layout = new QVBoxLayout(_dialog);
     _browser     = new HelpBrowser(_dialog);
     layout->addWidget(_browser, 1);
