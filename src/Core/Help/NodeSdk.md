@@ -319,7 +319,7 @@ process definition; inline and Embedded scripts do not provide child RPC.
 ## Deploy and use the plugin
 
 1. Close active occurrences and release prepared factories before replacing a library.
-2. Copy the library into an isolated application's configured plugin directory.
+2. Deploy the plugin with its adjacent resources into the isolated application's configured plugin directory. For the shipped recipes, place `Help/Prefix.md` in the `Help` subdirectory beside the library. A DLL alone works only for a plugin with no external resources.
 3. Open the plugin manager and enable the package title, such as **Tutorial processors**.
 4. Open Lineflow, add **Text / Add prefix**, and select the occurrence.
 5. Edit Prefix under Format, apply the draft and select the diagram for terminal processing.
@@ -338,6 +338,7 @@ and retirement before unloading.
 | Symptom | Check |
 | --- | --- |
 | Node absent from palette | Package enabled, class listed in `registerNodes`, unique node ID, and compatible topology. |
+| Missing documentation at startup | Check the `DOCUMENTATION` list and deploy the article and images with their original relative paths. |
 | Child unavailable | Referenced plugin/type loaded and registered before preparation. |
 | Wrong direction | Explicit Rx/Tx on every paired port; inspect occurrence flipping. |
 | Delayed or missing output | Local capacity, paused downstream work, packet framing and error diagnostics. |

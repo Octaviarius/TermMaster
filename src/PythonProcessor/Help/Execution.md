@@ -1,7 +1,10 @@
 # Execution modes, environments and imports
 
 Choose Execution in the right inspector. Mode persists with source as process
-(default) or explicit embedded. Check/Test use that mode without silent fallback.
+(default) or explicit embedded. **Check** always imports the module in a separate Python helper and validates
+the descriptor for the selected mode. This also applies to the check during
+**Apply**. **Test** runs a new instance in the selected execution mode.
+A successful Check does not establish that the embedded runtime can start.
 Editing a draft does not replace a running graph until ordinary Apply/restart.
 
 ## Mode capabilities

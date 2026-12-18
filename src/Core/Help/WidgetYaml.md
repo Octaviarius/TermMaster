@@ -10,9 +10,19 @@ A plain-text YAML editor represents the entire object or array as one field. It 
 | --- | --- |
 | `fullWidth` | Set to `true` to span the row and use the field title as the accessible name. |
 
-## Descriptor example
+## Python Property
 
-Save the entire descriptor. The `content` section contains the Draft 7 schema.
+Python Property supports bool/int/float/str/Path/Enum only: dict and list declarations are unsupported. Use a native YAML settings descriptor for structured fields. For a YAML string scalar quote ambiguous text; use multiline for literal string editing.
+
+## Behavior and limits
+
+Use Draft 7 items/properties/additionalProperties to validate the complete value. Object and array fields automatically use YAML when no explicit widget is selected.
+
+**Apply** validates and saves the draft. **Reset** removes the local override and restores the inherited value or default. The schema still applies. Unchanged invalid values remain available for diagnosis.
+
+## Native settings form
+
+The following YAML shows how a native settings form binds the editor. For a Lineflow node, the SDK builds the schema from the class declaration.
 
 ```yaml
 version: 1
@@ -34,16 +44,6 @@ content:
   required:
   - value
 ```
-
-## Python Property
-
-Python Property supports bool/int/float/str/Path/Enum only: dict and list declarations are unsupported. Use a native YAML settings descriptor for structured fields. For a YAML string scalar quote ambiguous text; use multiline for literal string editing.
-
-## Behavior and limits
-
-Use Draft 7 items/properties/additionalProperties to validate the complete value. Object and array fields automatically use YAML when no explicit widget is selected.
-
-**Apply** validates and saves the draft. **Reset** removes the local override and restores the inherited value or default. The schema still applies. Unchanged invalid values remain available for diagnosis.
 
 ## Array example
 

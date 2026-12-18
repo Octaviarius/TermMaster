@@ -190,6 +190,53 @@
         }
       },
       {
+        "id": "widget.integerTags",
+        "title": "Integer tags",
+        "parent": "developer.widgets",
+        "category": "Development",
+        "file": "WidgetIntegerTags.md",
+        "preview": {
+          "schema": {
+            "$schema": "http://json-schema.org/draft-07/schema#",
+            "type": "object",
+            "properties": {
+              "value": {
+                "type": "array",
+                "title": "Custom baud rates",
+                "default": [
+                  250000,
+                  500000
+                ],
+                "x-settings-path": "example/value",
+                "x-widget": "integerTags",
+                "x-widget-options": {
+                  "placeholder": "Add speed",
+                  "fullWidth": true
+                },
+                "items": {
+                  "type": "integer",
+                  "minimum": 1,
+                  "maximum": 2147483647
+                },
+                "uniqueItems": true,
+                "maxItems": 256
+              }
+            },
+            "required": [
+              "value"
+            ]
+          },
+          "values": {
+            "value": [
+              250000,
+              500000
+            ]
+          },
+          "code": "version: 1\ntype: termaster.settings-schema\ndescription: Custom baud rate suggestions\ncontent:\n  $schema: http://json-schema.org/draft-07/schema#\n  type: object\n  properties:\n    value:\n      type: array\n      title: Custom baud rates\n      default: [250000, 500000]\n      x-settings-path: example/value\n      x-widget: integerTags\n      x-widget-options: {placeholder: Add speed, fullWidth: true}\n      items: {type: integer, minimum: 1, maximum: 2147483647}\n      uniqueItems: true\n      maxItems: 256\n  required: [value]\n",
+          "language": "yaml"
+        }
+      },
+      {
         "id": "widget.integer",
         "title": "Decimal integer",
         "parent": "developer.widgets",

@@ -149,7 +149,12 @@ with PacketRunner(Path(__file__).with_name("Prefix.py")) as runner:
 Run the selected interpreter with `-B -P Verify.py` after configuring the SDK
 location. Keep assertions enabled: do not use `-O`. PacketRunner executes trusted
 source in an isolated helper. Its `inject(data, port)` and `receive()` methods
-support duplex checks; `hold(port)` and `release(port)` control output credits.
+support duplex checks. PacketRunner resolves relative imports from the entry
+module's directory. Keep `documentation_file` relative to that directory and
+images relative to the Markdown file. For example, `Prefix.py` can use
+`documentation_file="Help/Prefix.md"` when `Help` is a subdirectory next to `Prefix.py`.
+
+Use `hold(port)` and `release(port)` to control output credits.
 Opt-in `manual_clock=True` and `advance(seconds)` exercise sleeps and timeouts
 without waiting for real time. Explicit child callbacks supplied through
 `children={alias: callback}` are synthetic stand-ins, not native-plugin acceptance.

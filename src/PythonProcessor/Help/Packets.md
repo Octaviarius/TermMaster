@@ -1,7 +1,9 @@
 # Packets, handlers and explicit output
 
-`Input(type=bytes, *, title=None, flow=None)` and Output with the same signature
-accept bytes only. Codeflow supports exactly 1×1 or paired 2×2 shapes.
+`Input(type=bytes, *, title=None, flow=None, description=None)` and
+`Output(type=bytes, *, title=None, flow=None, description=None)` accept bytes only.
+Use `title` for the port label and `description` for the text shown by
+`{{node.inputs}}` and `{{node.outputs}}` in a node article. Codeflow supports exactly 1×1 or paired 2×2 shapes.
 `@handles(input, *, output=None)` binds a sync or async method to a declared Input.
 It receives one owned byte packet, not decoded text or a complete stream message.
 

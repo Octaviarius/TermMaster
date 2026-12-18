@@ -33,7 +33,8 @@ class PacketRunner:
         self._reader.start()
         self.logs = []
         try:
-            self._send("create", testClock=manual_clock, source={"code": source}, parameters=parameters or {},
+            self._send("create", testClock=manual_clock, source={"file": str(path), "code": source},
+                       parameters=parameters or {},
                        directory=str(path.parent), limits={"maxBytes": max_bytes, "maxChunks": max_chunks})
             self._collect("ready")
         except BaseException:

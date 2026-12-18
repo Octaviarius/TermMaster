@@ -22,7 +22,7 @@ A terminal selects Bypass or one paired Lineflow. Bypass retains the diagram and
 4. Set a group to keep related blocks together in the catalog.
 5. Add operations and configure them before choosing **Apply**.
 
-Blocks have unique catalog IDs and mutable names/groups. Nodes have unique names within a block. The first occurrence uses its plain name; later occurrences receive a spaced numeric suffix. Renaming a block does not create another block.
+Blocks have unique catalog IDs and mutable names/groups. Nodes have unique names within a block. Automatic names use the first free positive number, starting with **Gate 1**, then **Gate 2** for a second Gate. A freed number can be reused. Renaming a block does not create another block.
 
 ## Place and configure an operation
 

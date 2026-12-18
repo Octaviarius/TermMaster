@@ -10,9 +10,13 @@ Place `x-widget` beside `properties` at the schema root. The preview has no stor
 
 The built-in preview supplies the caption and sample input. It has no configurable options.
 
-## Descriptor example
+## Python and preview limits
 
-The full versioned envelope includes a flat Draft 7 root schema.
+Python Property cannot attach a root auxiliary widget. Use a native descriptor when this auxiliary is required; ordinary Python string/color/font properties still work independently. The help preview renders declared schema and synthetic values only. It does not load a plugin source, start a processor graph, write settings or connect a terminal.
+
+## Native settings form
+
+The following YAML shows how a native settings form binds the editor. For a Lineflow node, the SDK builds the schema from the class declaration.
 
 ```yaml
 version: 1
@@ -45,10 +49,6 @@ content:
   - timeZone
   - template
 ```
-
-## Python and preview limits
-
-Python Property cannot attach a root auxiliary widget. Use a native descriptor when this auxiliary is required; ordinary Python string/color/font properties still work independently. The help preview renders declared schema and synthetic values only. It does not load a plugin source, start a processor graph, write settings or connect a terminal.
 
 ## Related topics
 
