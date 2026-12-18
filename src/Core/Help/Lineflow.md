@@ -101,8 +101,6 @@ For incoming `41 42` followed by a newline, the decoder should produce the bytes
 
 Select Initial/Device or Final/Terminal boundary controls to choose recording settings without adding palette entries. Device recording helps inspect wire-side bytes; Terminal recording helps inspect processed data.
 
-![Device boundary packet recording settings](Images/LineflowRecording.png)
-
 [Boundary recording](help:processing.boundaries) distinguishes raw bytes from rendered terminal lines. [Tap](help:processing.tap) processes copies in a private single-line branch while forwarding original packets unchanged. Use a Tap when a transformed copy should be recorded without changing the main stream.
 
 ## Edit terminal properties

@@ -165,7 +165,7 @@ correctness. Use `ctx.log` for concise lifecycle/error diagnostics; avoid loggin
 terminal payloads or secrets. In the editor, click traceback locations and inspect
 HEX output, port indices and packet counts.
 
-![Source editor, properties and execution controls](Images/SourceEditor-100.png)
+See the [source editor](help:processing.codeflow.editor) for the controls and test results.
 
 ## Publish and reuse the checked module
 
@@ -178,8 +178,6 @@ catalog entry to Lineflow, configure each occurrence and apply the outer diagram
 For an inline Python Code occurrence, Save/Apply updates only the diagram draft.
 It does not register a reusable workspace definition. Each occurrence has its own
 instance configuration; imported module state can still be shared in Embedded.
-
-![Inline source occurrence](Images/InlineSourceHeader-100.png)
 
 ## Organize and distribute supporting modules
 

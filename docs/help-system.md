@@ -402,3 +402,14 @@ All 264 local links and resource references resolved. The
 in the native Help window. A separate packaged-runner check processed
 binary and empty packets after removing the article from the fixture.
 No external endpoint or serial hardware was used for these checks.
+
+## HELP-11 Article presentation
+
+The Python Codeflow overview demonstrates packet handling with a prefix
+example. The editor and boundary guides own their screenshots. Shipped
+articles reject Mermaid source fences in the help example tests. Standalone
+images use single line spacing so text leading cannot scale with image height.
+
+Release checks covered 77 pages, 262 local references and 11 distinct image
+sources across five packages. The Codeflow and Lineflow windows were inspected
+on Windows. All five affected Help and Codeflow test suites passed.

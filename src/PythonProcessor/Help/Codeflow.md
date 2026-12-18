@@ -5,28 +5,19 @@ Codeflow belongs to the workspace catalog; inline **Python Code** belongs to one
 diagram occurrence. PythonProcessor must be enabled and an existing compatible
 Python installation available. Native processors do not require Python.
 
-## Previews and packet boundaries
+## Try a packet
 
-Help previews show native configuration controls and read-only example source with Copy.
-They do not execute Python. Use the source editor's explicit **Test** action.
+Open the [first processor](help:processing.codeflow.quickstart) and run **Check** in the source editor. Set **Prefix** to `RX:`, choose UTF-8 input and use **Test**.
 
-![Source editor and path inputs](Images/SourceEditor-100.png)
+| Input | Prefix | Output |
+| --- | --- | --- |
+| `hello` | `RX:` | `RX:hello` |
+| `hello` | Empty | `hello` |
+| Empty packet | `RX:` | `RX:` |
 
-![Packet processing boundary](Images/PacketFlow.png)
+The handler receives one byte packet at a time. It can drop it, return one packet or produce several. A prefix applies to every packet. To prefix each complete line, place a [Delimiter Framer](help:processing.framing) before the Python node.
 
-Diagram source (Mermaid):
-
-```mermaid
-flowchart LR
-    A[Owned byte packet] --> B[Input handler]
-    P[Immutable typed properties] --> B
-    B --> C[Zero or more owned output packets]
-```
-
-Transport chunks may split protocol frames and UTF-8 characters. Use explicit
-bounded buffering or framing when completeness matters. There is no implicit
-text decoding, general application scripting API, general N/M typed-port support,
-live mutable configuration or generator streaming.
+Help previews let you edit sample values without running Python. **Check** imports the module, so use trusted source. **Test** runs a separate instance without sending data to the terminal.
 
 ## Related topics
 
