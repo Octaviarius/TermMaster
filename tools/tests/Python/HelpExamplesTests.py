@@ -185,7 +185,9 @@ class HelpExamplesTests(unittest.TestCase):
         baseline = ROOT / "tools/tests/Help/NodeBaseline.json"
         available = set(topics) | {"processor." + key for key in json.loads(baseline.read_text(encoding="utf-8"))}
         for key, path in topics.items():
-            text = re.sub(r"^```.*?^```", "", path.read_text(encoding="utf-8"), flags=re.M | re.S)
+            article = path.read_text(encoding="utf-8")
+            self.assertNotRegex(article, r"(?im)^\s*(?:\x60{3,}|[\x7e]{3,})\s*mermaid\b|^diagram source\s*\(", key)
+            text = re.sub(r"^```.*?^```", "", article, flags=re.M | re.S)
             self.assertNotRegex(text, r"\S +## +\w", key)
             for target in re.findall(r"\]\(help:([^)#]+)", text):
                 self.assertIn(target, available, key)

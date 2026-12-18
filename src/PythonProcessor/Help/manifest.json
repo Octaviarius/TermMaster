@@ -358,8 +358,7 @@
     ],
     "assets": [
       "Images/SourceEditor-100.png",
-      "Images/InlineSourceHeader-100.png",
-      "Images/PacketFlow.png"
+      "Images/InlineSourceHeader-100.png"
     ]
   }
 }

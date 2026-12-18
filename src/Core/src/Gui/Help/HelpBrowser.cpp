@@ -194,6 +194,14 @@ private:
                 {
                     continue;
                 }
+                // Proportional text leading would add 40% of the image height as whitespace.
+                if (block.length() == 2 && block.blockFormat().lineHeightType() != QTextBlockFormat::SingleHeight)
+                {
+                    QTextCursor cursor(block);
+                    auto        layout = block.blockFormat();
+                    layout.setLineHeight(0, QTextBlockFormat::SingleHeight);
+                    cursor.setBlockFormat(layout);
+                }
                 auto       format = fragment.charFormat().toImageFormat();
                 const auto name   = format.name();
                 if (!_imageSizes.contains(name))

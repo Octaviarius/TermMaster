@@ -549,6 +549,7 @@ void HelpBrowserTests::captureReferencePages()
                              "widget.filePath",
                              "widget.terminalPreview",
                              "processing.codeflow.properties",
+                             "processing.codeflow",
                              "processing.codeflow.quickstart"};
     for (const auto& id : pages)
     {
@@ -604,6 +605,13 @@ void HelpBrowserTests::imagesFitArticleWidth()
     };
     QApplication::processEvents();
     QVERIFY(imageWidth() > 0);
+    for (auto block = text->document()->begin(); block.isValid(); block = block.next())
+    {
+        if (block.text() == QString(QChar::ObjectReplacementCharacter))
+        {
+            QCOMPARE(block.blockFormat().lineHeightType(), int(QTextBlockFormat::SingleHeight));
+        }
+    }
     QVERIFY(imageWidth() <= text->viewport()->width() - 2 * text->document()->documentMargin());
     const auto original = imageWidth();
     browser.resize(680, 760);
