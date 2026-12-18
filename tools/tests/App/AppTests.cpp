@@ -26,6 +26,7 @@
 #include <QDialogButtonBox>
 #include <QDir>
 #include <QDockWidget>
+#include <QDoubleSpinBox>
 #include <QDrag>
 #include <QElapsedTimer>
 #include <QFile>
@@ -55,6 +56,7 @@
 #include <QScrollArea>
 #include <QScrollBar>
 #include <QSignalSpy>
+#include <QSlider>
 #include <QSortFilterProxyModel>
 #include <QSpinBox>
 #include <QStatusBar>
@@ -77,7 +79,9 @@
 #include <QToolTip>
 #include <QTreeView>
 #include <QUuid>
+#include <QVBoxLayout>
 #include <QWheelEvent>
+#include <QtTest/qtestwheel.h>
 #include <Termaster/App/App.h>
 #include <Termaster/Core/ApplicationPaths.h>
 #include <Termaster/Core/CommandRegistry.h>
@@ -606,6 +610,56 @@ private:
         {
             QVERIFY2(observed.contains("splitGroupsReady\n"), diagnostic.constData());
         }
+    }
+
+    Q_SLOT void valueControlsIgnoreWheelAndKeepKeyboardEditing()
+    {
+        QScrollArea area;
+        area.resize(350, 220);
+        auto* content = new QWidget;
+        content->setMinimumSize(300, 1000);
+        auto* layout = new QVBoxLayout(content);
+        auto* combo  = new QComboBox(content);
+        combo->addItems({"One", "Two", "Three"});
+        combo->setCurrentIndex(1);
+        auto* spin = new QSpinBox(content);
+        spin->setValue(50);
+        auto* decimal = new QDoubleSpinBox(content);
+        decimal->setValue(50);
+        auto* slider = new QSlider(Qt::Horizontal, content);
+        slider->setValue(50);
+        layout->addWidget(combo);
+        layout->addWidget(spin);
+        layout->addWidget(decimal);
+        layout->addWidget(slider);
+        layout->addStretch();
+        area.setWidget(content);
+        area.show();
+        QCoreApplication::processEvents();
+        for (auto* control : QList<QWidget*> {combo, spin, decimal, slider})
+        {
+            control->setFocus();
+            area.verticalScrollBar()->setValue(0);
+            QTest::wheelEvent(area.windowHandle(), control->mapTo(&area, control->rect().center()), QPoint(0, -120));
+            QVERIFY(area.verticalScrollBar()->value() > 0);
+        }
+        QCOMPARE(combo->currentIndex(), 1);
+        QCOMPARE(spin->value(), 50);
+        QCOMPARE(decimal->value(), 50.0);
+        QCOMPARE(slider->value(), 50);
+        QTest::keyClick(spin, Qt::Key_Up);
+        QCOMPARE(spin->value(), 51);
+        QTest::keyClick(combo, Qt::Key_Down);
+        QCOMPARE(combo->currentIndex(), 2);
+        area.verticalScrollBar()->setValue(0);
+        combo->setFocus();
+        QCoreApplication::processEvents();
+        combo->showPopup();
+        QTRY_VERIFY(combo->view()->isVisible());
+        const auto before = combo->view()->currentIndex();
+        QTest::keyClick(combo->view(), Qt::Key_Up);
+        QVERIFY(combo->view()->currentIndex() != before);
+        combo->hidePopup();
     }
 
     Q_SLOT void shellAndCommands()

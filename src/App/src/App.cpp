@@ -18,8 +18,11 @@
 #include "Gui/Terminal/TerminalProcessingPanel.h"
 #include "Processing/WorkspaceProcessingEdit.h"
 
+#include <QAbstractItemView>
+#include <QAbstractSpinBox>
 #include <QCache>
 #include <QCloseEvent>
+#include <QComboBox>
 #include <QCryptographicHash>
 #include <QDialog>
 #include <QDir>
@@ -38,6 +41,7 @@
 #include <QScopedValueRollback>
 #include <QSet>
 #include <QSignalBlocker>
+#include <QSlider>
 #include <QStyle>
 #include <QTimer>
 #include <QUuid>
@@ -442,7 +446,7 @@ App::App(int& argc, char** argv, const Options& options) : QApplication(argc, ar
             _closeSettings(SettingsContext::Terminal);
         }
     });
-    _data->window->installEventFilter(this);
+    installEventFilter(this);
     connect(_data->window.get(), &MainWindow::openWorkspaceRequested, this, &App::_chooseWorkspace);
     connect(_data->window.get(), &MainWindow::createWorkspaceRequested, this, &App::_chooseNewWorkspace);
     connect(&_data->plugins,
@@ -468,7 +472,7 @@ App::~App()
     _closeSourceEditors();
     delete _data->lineflowWindow.data();
     QObject::disconnect(_data->terminals.get(), nullptr, this, nullptr);
-    _data->window->removeEventFilter(this);
+    removeEventFilter(this);
     // Stop callbacks into Data before its members begin destruction.
     for (auto* sender : _data->window->findChildren<QObject*>())
     {
@@ -783,6 +787,26 @@ bool App::_finishWorkspaceClose(QString* error)
 
 bool App::eventFilter(QObject* watched, QEvent* event)
 {
+    if (event->type() == QEvent::Wheel)
+    {
+        auto* widget  = qobject_cast<QWidget*>(watched);
+        auto* control = widget;
+        // Editable controls may deliver the event to their line edit.
+        if (control && !qobject_cast<QComboBox*>(control) && !qobject_cast<QAbstractSpinBox*>(control)
+            && !qobject_cast<QSlider*>(control))
+        {
+            control = control->parentWidget();
+        }
+        auto* combo = qobject_cast<QComboBox*>(control);
+        if ((combo && !combo->view()->isVisible()) || qobject_cast<QAbstractSpinBox*>(control)
+            || qobject_cast<QSlider*>(control))
+        {
+            // Leave wheel navigation to the enclosing scroll view, including when focused.
+            event->ignore();
+            return true;
+        }
+    }
+
     if (watched == _data->window.get() && event->type() == QEvent::Close)
     {
         if (!_data->closeReady)
