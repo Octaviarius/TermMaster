@@ -17,7 +17,7 @@ import unittest
 ROOT = Path(__file__).resolve().parents[3]
 HELP = ROOT / "src" / "PythonProcessor" / "Help"
 sys.path.insert(0, str(ROOT / "src" / "PythonProcessor" / "Runtime"))
-from termaster import Processor
+from termaster import Input, Processor, Property
 from termaster.Sdk import ChildPacket, Context, Output, describe, descriptors
 
 
@@ -164,6 +164,47 @@ async def exercise(filename, index):
 
 
 class HelpExamplesTests(unittest.TestCase):
+    def test_documented_signatures_match_sdk(self):
+        for cls, page in ((Property, "Properties.md"), (Input, "Packets.md"), (Output, "Packets.md")):
+            with self.subTest(api=cls.__name__):
+                text = (HELP / page).read_text(encoding="utf-8")
+                declaration = re.search(r"\b" + cls.__name__ + r"\([^)]*\)", text)
+                self.assertIsNotNone(declaration)
+                expected = cls.__name__ + str(inspect.signature(cls)).replace("<class 'bytes'>", "bytes")
+                self.assertEqual(" ".join(declaration.group().split()), expected)
+        rows = set(re.findall(r"^\| `(\w+)` \|", (HELP / "Properties.md").read_text(encoding="utf-8"), re.M))
+        self.assertNotIn("help", rows)
+        self.assertTrue({"description", "documentation", "max_length"} <= rows)
+
+    def test_shipped_topics_and_headings(self):
+        topics = {}
+        for manifest in (ROOT / "src").glob("*/Help/manifest.json"):
+            for topic in json.loads(manifest.read_text(encoding="utf-8"))["content"]["topics"]:
+                self.assertNotIn(topic["id"], topics)
+                topics[topic["id"]] = manifest.parent / topic["file"]
+        baseline = ROOT / "tools/tests/Help/NodeBaseline.json"
+        available = set(topics) | {"processor." + key for key in json.loads(baseline.read_text(encoding="utf-8"))}
+        for key, path in topics.items():
+            text = re.sub(r"^```.*?^```", "", path.read_text(encoding="utf-8"), flags=re.M | re.S)
+            self.assertNotRegex(text, r"\S +## +\w", key)
+            for target in re.findall(r"\]\(help:([^)#]+)", text):
+                self.assertIn(target, available, key)
+
+    def test_widget_catalog_covers_settings_descriptors(self):
+        core = ROOT / "src/Core/Help"
+        catalog = (core / "Widgets.md").read_text(encoding="utf-8")
+        editors = (core / "WidgetPlugins.md").read_text(encoding="utf-8")
+        covered = set(re.findall(r"^\| \x60(\w+)\x60 \|", editors, re.M))
+        topics = json.loads((core / "manifest.json").read_text(encoding="utf-8"))["content"]["topics"]
+        for topic in topics:
+            if topic["id"].startswith("widget."):
+                self.assertIn("(help:" + topic["id"] + ")", catalog)
+                covered.add(topic["id"].split(".", 1)[1])
+        for path in (ROOT / "src").glob("*/*/*.yaml"):
+            text = path.read_text(encoding="utf-8")
+            for widget in re.findall(r"\bx-widget:\s*([\w.-]+)", text):
+                self.assertIn(widget, covered, str(path))
+
     def test_all_python_fences_compile_and_run(self):
         count = 0
         for path in sorted(HELP.glob("*.md")):

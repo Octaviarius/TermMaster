@@ -14,11 +14,13 @@ Use the default bindings below or configure your own application shortcuts.
 | Select all / undo / redo | Ctrl+Shift+A / Z / Y |
 | New / open / close workspace | Ctrl+Shift+N / O / W |
 | Save workspace | Ctrl+Shift+F2 |
+| Application settings | Ctrl+Shift+, |
+| Full screen | F11 |
 | Help | F1 |
 
 ## Change a binding
 
-Configure bindings in Application → Keyboard shortcuts. Apply commits changes; Clear disables a binding; Reset restores its default. Explicit saved assignments take priority over implicit defaults. Conflicting explicit assignments must be resolved before Apply.
+Open **Tools / Settings**, then **Environment / Keyboard Shortcuts** to configure bindings. Apply commits changes; Clear disables a binding; Reset restores its default. Explicit saved assignments take priority over implicit defaults. Conflicting explicit assignments must be resolved before Apply.
 
 ## Terminal and editor keys
 

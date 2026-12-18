@@ -8,6 +8,7 @@ Widget names are case-sensitive. Builtins are available from Core; plugin editor
 | [`stringLineEdit`](help:widget.stringLineEdit) | Single-line text | string |
 | [`password`](help:widget.password) | Password text | string |
 | [`multiline`](help:widget.multiline) | Multiline text | string |
+| [`integerTags`](help:widget.integerTags) | Removable integer list | array of integers |
 | [`integer`](help:widget.integer) | Decimal integer | integer |
 | [`hexInteger`](help:widget.hexInteger) | Hexadecimal integer | integer |
 | [`number`](help:widget.number) | Real number | number |
@@ -16,9 +17,21 @@ Widget names are case-sensitive. Builtins are available from Core; plugin editor
 | [`color`](help:widget.color) | Color picker | string |
 | [`filePath`](help:widget.filePath) | File path | string |
 | [`directoryPath`](help:widget.directoryPath) | Directory path | string |
-| [`yaml`](help:widget.yaml) | Structured YAML | object |
+| [`yaml`](help:widget.yaml) | Structured YAML | object, array or scalar |
 | [`terminalPreview`](help:widget.terminalPreview) | Terminal appearance preview | root auxiliary |
 | [`timestampPreview`](help:widget.timestampPreview) | Timestamp output preview | root auxiliary |
+
+## Where the examples belong
+
+For a Lineflow node, declare fields on the class. In [C++](help:developer.nodesdk)
+use `node.property("limit", &Example::_limit).defaultValue(10).widget("integer")`
+inside `describe`. In [Python](help:processing.codeflow.properties) use
+`limit = Property(int, default=10, widget="integer")` in the class body.
+The SDK generates the form. There is no separate node descriptor to save.
+
+The **YAML** tab shows the settings schema used by the preview. Native UI
+developers can use this format in a plugin settings resource. Some editors,
+including integer tags and auxiliary previews, are specific to native forms.
 
 ## Choosing a default
 

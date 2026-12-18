@@ -8,6 +8,7 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parents[3] / "src/PythonProcessor/Runtime"))
 from termaster import Input, Output, Processor, Property, handles, processor
 from termaster.Sdk import describe
+from termaster.PacketRunner import PacketRunner
 
 class DocumentationTests(unittest.TestCase):
     def node(self, **metadata):
@@ -89,6 +90,29 @@ class DocumentationTests(unittest.TestCase):
                 article.write_text(f"![Bad]({path})", encoding="utf-8")
                 with self.assertRaises(ValueError):
                     describe(cls)
+
+    def test_runner_uses_module_directory(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            (root / "helper.py").write_text("prefix = b'>'", encoding="utf-8")
+            article = root / "Help" / "Example.md"
+            article.parent.mkdir()
+            article.write_text("## Usage\n\nMark packets.", encoding="utf-8")
+            module = root / "Example.py"
+            module.write_text("""from termaster import Input, Output, Processor, handles, processor
+from .helper import prefix
+
+@processor(documentation_file="Help/Example.md")
+class Example(Processor):
+    incoming = Input()
+    outgoing = Output()
+
+    @handles(incoming, output=outgoing)
+    def process(self, data):
+        return prefix + data
+""", encoding="utf-8")
+            with PacketRunner(module) as runner:
+                self.assertEqual(runner.packet(b"A\x00"), [(0, b">A\x00")])
 
     def test_removed_alias(self):
         with self.assertRaises(TypeError): processor(help="old")

@@ -10,9 +10,27 @@ A precision-preserving double spinbox accepts C-locale decimal and scientific no
 | --- | --- |
 | `fullWidth` | Set to `true` to span the row and use the field title as the accessible name. |
 
-## Descriptor example
+## Python Property
 
-Save the entire descriptor. The `content` section contains the Draft 7 schema.
+```python
+from pathlib import Path
+from termaster import Property
+
+# Declare inside a Processor subclass.
+value = Property(float, default=0.125, widget="number", minimum=0, maximum=1)
+```
+
+Declare the property inside a `Processor` subclass. Pass widget options as keyword arguments directly to `Property`.
+
+## Behavior and limits
+
+Non-finite numbers are rejected. Integer-valued numbers must remain within the exact-double range. Python step becomes multipleOf; no decimals, suffix or singleStep widget option is consumed.
+
+**Apply** validates and saves the draft. **Reset** removes the local override and restores the inherited value or default. The schema still applies. Unchanged invalid values remain available for diagnosis.
+
+## Native settings form
+
+The following YAML shows how a native settings form binds the editor. For a Lineflow node, the SDK builds the schema from the class declaration.
 
 ```yaml
 version: 1
@@ -33,24 +51,6 @@ content:
   required:
   - value
 ```
-
-## Python Property
-
-```python
-from pathlib import Path
-from termaster import Property
-
-# Declare inside a Processor subclass.
-value = Property(float, default=0.125, widget="number", minimum=0, maximum=1)
-```
-
-Declare the property inside a `Processor` subclass. Pass widget options as keyword arguments directly to `Property`.
-
-## Behavior and limits
-
-Non-finite numbers are rejected. Integer-valued numbers must remain within the exact-double range. Python step becomes multipleOf; no decimals, suffix or singleStep widget option is consumed.
-
-**Apply** validates and saves the draft. **Reset** removes the local override and restores the inherited value or default. The schema still applies. Unchanged invalid values remain available for diagnosis.
 
 ## Related topics
 

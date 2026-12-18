@@ -14,7 +14,7 @@ completion is not implemented.
 
 | Action | Effect |
 | --- | --- |
-| Check | Imports/inspects source, refreshes Properties/Ports; does not publish |
+| Check | Imports source in a separate helper and refreshes Properties and Ports without publishing |
 | Test | Separate synthetic instance with selected mode, parameters and lane |
 | Save / Ctrl+S | Atomic source save with external-change detection; inline updates diagram draft |
 | Apply | Checks, saves and publishes reusable definition; inline updates outer draft |
@@ -49,7 +49,7 @@ digest and checked metadata. Workspace opening does not install packages/environ
 
 ![Inline occurrence header](Images/InlineSourceHeader-100.png)
 
-Open by double-click, the node's editor button or **Edit Python Code…** in its
+Open by double-click, the node's editor button or **Edit source…** in its
 properties. The chosen variant fixes topology; its name is read-only in the source
 header. Save/Apply updates that occurrence in the diagram draft; apply the outer
 diagram to persist. Occurrences remain independent. Declared Node dependencies

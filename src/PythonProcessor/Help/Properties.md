@@ -9,7 +9,7 @@ ordinary mutable instance state in `start()`.
 Property(type, *, default=None, minimum=None, maximum=None, step=None,
          choices=None, title=None, group=None, description=None,
          documentation=None, widget=None,
-         when=None, order=None, read_only=False, **options)
+         when=None, order=None, read_only=False, max_length=None, **options)
 ```
 
 Always supply a typed default. The signature's None is not a nullable-property
@@ -41,7 +41,9 @@ editors do not expand the Python Property type set or add recursive object forms
 | `step` | Positive increment; SDK validates relative to minimum or zero and emits JSON Schema multipleOf |
 | `choices` | Allowed values; dictionaries generate label metadata (see the native editor limitation below) |
 | `title` | Form label; otherwise derived from attribute name |
-| `help` | Field description |
+| `description` | Short hint shown with the field |
+| `documentation` | Markdown notes in the selected parameter's Help details |
+| `max_length` | Maximum number of characters for `str`. Emits `maxLength` in the schema |
 | `group` | Generated `x-group` metadata |
 | `order` | Generated `x-order`; declaration order is the default |
 | `read_only` | `readOnly` editor hint; every running property is immutable |
@@ -50,8 +52,11 @@ editors do not expand the Python Property type set or add recursive object forms
 | `**options` | Flat `x-widget-options`; supported keys depend on editor |
 
 `@processor(title=..., group=..., description=...)` attaches class metadata. The checked
-descriptor uses its title. Decorator group/help are distinct from field layout;
-do not rely on them to create settings groups.
+descriptor uses its title. Use `group=` on each Property to group fields.
+Use a class docstring or `documentation=` on the decorator for the article.
+For file-backed modules, `documentation_file=` can supply the article instead.
+Use `help_topic=` for a separate guide and `related=` for related catalog IDs.
+See [Author a processor module](help:processing.codeflow.authoring).
 
 ## Hierarchical terminal groups
 
@@ -91,7 +96,7 @@ does not configure the native spin-box increment.
 ## Property showcase
 
 This complete showcase passes data when Enabled is true, otherwise suppresses it.
-It performs no file I/O. Its Studio controls use the actual generated descriptor.
+It performs no file I/O. Its Help preview controls use the actual generated descriptor.
 
 ```python
 from enum import Enum

@@ -186,7 +186,8 @@ For interactive use, copy the sample library and its adjacent compiled `help/` d
 into an isolated application's configured plugin directory. Enable **Prefix
 processor tutorial** in the plugin manager. In Lineflow, add **Examples / Prefix
 packet (example)** and edit **Prefix** in its generated settings form. Select the
-node and open contextual Help to see the [packaged example](help:example.prefix).
+node and press **F1**. Open the linked guide to read the packaged example.
+That guide is available only when the tutorial plugin's Help package is installed.
 Avoid changing the normal plugin directory just to run the automatic check.
 
 ## Run the integration check

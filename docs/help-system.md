@@ -379,3 +379,26 @@ shows the default placement and the selected Line length field.
   height at 200%. These are sample visual checks. Packet suites use
   synthetic input. Prose examples are not all executable test vectors.
   No installed user application or workspace was replaced.
+
+## HELP-10 Reference checks
+
+[PythonHelpExamplesTests](../tools/tests/Python/HelpExamplesTests.py) compares
+the published Property, Input and Output signatures with the SDK. It checks
+topic references against the shipped manifests and native catalog fixture,
+detects headings joined to prose and checks widget coverage for settings
+descriptors. Optional tutorial guides are reached through the installed
+plugin. The standard reference must remain usable without those packages.
+
+[PacketRunner](../src/PythonProcessor/Runtime/termaster/PacketRunner.py)
+passes the resolved entry path and the source text to its isolated helper.
+Relative imports use the entry module directory. Markdown is resolved there
+and image paths are relative to the article. The
+[regression test](../tools/tests/Python/DocumentationTests.py) loads a
+temporary module with a sibling import and an article in a subdirectory.
+
+The Windows Release check covered 77 topics across five QCH packages.
+All 264 local links and resource references resolved. The
+[integer tag editor](../src/Core/Help/WidgetIntegerTags.md) was inspected
+in the native Help window. A separate packaged-runner check processed
+binary and empty packets after removing the article from the fixture.
+No external endpoint or serial hardware was used for these checks.

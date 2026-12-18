@@ -7,7 +7,7 @@ Python installation available. Native processors do not require Python.
 
 ## Previews and packet boundaries
 
-Studio previews show native configuration controls and read-only example source with Copy.
+Help previews show native configuration controls and read-only example source with Copy.
 They do not execute Python. Use the source editor's explicit **Test** action.
 
 ![Source editor and path inputs](Images/SourceEditor-100.png)

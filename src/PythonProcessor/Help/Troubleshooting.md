@@ -7,7 +7,7 @@ Identify the failing stage, inspect its diagnostics and correct the concrete cau
 | Message / symptom | Cause and corrective action |
 | --- | --- |
 | Cannot start Python | Choose an existing accessible matching interpreter |
-| select one concrete Processor subclass | Set Class explicitly or retain one discoverable concrete subclass |
+| source must define one concrete Processor or specify className / select one concrete Processor subclass | Set Class explicitly or retain one discoverable concrete subclass |
 | initialize state in start(), not __init__ | Remove custom constructor; initialize fields in start |
 | Codeflow requires 1x1 or paired 2x2 ports | Declare supported shape; preserve inline variant topology |
 | paired ports require one rx and one tx | Give each side exactly one rx and one tx |
