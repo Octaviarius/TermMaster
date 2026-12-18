@@ -24,8 +24,14 @@ Find a task, inspect a setting, or build your own processor. All installed docum
 
 ## Use this reference
 
-Select a topic **once** in Contents, or use Search across installed packages. The Find field searches the current page. Back and Forward retain page history. Press **F1** on a settings field or selected Lineflow node for contextual help.
+- Select a topic in **Contents** or use **Search** across installed packages.
+- Use **Find** to search the current page. **Back** and **Forward** follow your reading history.
+- Press **F1** on a setting or selected Lineflow node to open its reference.
 
-Drag the separators to resize the article and example panes. Example controls are isolated drafts: changing them does not alter application settings, and displayed code is never executed. Use **Ctrl++ / Ctrl+-** to change article text size. Maximize the window using its title bar, or press **F11** for full screen.
+## Adjust the view
 
-Help never starts connections or processing. Installed plugin documentation remains available when its plugin is disabled.
+Drag the separators to resize the article and example panes. Press **Ctrl++** or **Ctrl+-** to change the text size. Maximize the window from the title bar or press **F11** for full screen.
+
+## Try an example
+
+Example controls use isolated drafts. Changes leave your settings untouched. Help never executes example code, starts connections or runs processors. Installed plugin documentation remains available even when the plugin is disabled.

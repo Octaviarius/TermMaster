@@ -5,6 +5,8 @@ Use it only in a **published workspace Codeflow with Separate process execution*
 Inline Python Code rejects declared children; Embedded rejects them during Check
 and provider validation. No dynamic undeclared registry lookup is exposed.
 
+## Dependencies and calls
+
 The referenced catalog definition must exist. Native and saved Lineflow catalog
 entries can be dependencies. Registry preparation retains factories/plugin leases
 for the execution lifetime. Display names are not stable catalog IDs.
@@ -21,6 +23,8 @@ call ordering. Async start() can call children while host control/RPC continues.
 Backpressure is retried fairly within bounded queues; deadlines still apply.
 The queue permits at most 256 pending calls and four packet byte budgets. Do not
 accumulate unbounded intermediate results. Child configuration must match its schema.
+
+## Encoder and pacer recipe
 
 The complete recipe encodes each packet, then invokes a native pacer. Automated
 help tests replace child transport with a bounded synthetic fixture; actual runtime
@@ -42,6 +46,8 @@ class Codeflow(Processor):
             result.extend(await self.pacer.process(encoded))
         return result
 ```
+
+## Paired child routing
 
 For a paired child, select its input lane and route returned ports deliberately:
 

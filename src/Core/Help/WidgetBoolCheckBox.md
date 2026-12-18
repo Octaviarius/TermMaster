@@ -1,16 +1,18 @@
 # Boolean checkbox (`boolCheckBox`)
 
-Supported schema type: `boolean`.
-
 A compact checkbox represents true or false. The form title supplies the label. An unchecked box is a false value, not an absent setting. Use the separate presence/reset control to remove an override.
 
-## Consumed widget options
+**Schema type**  `boolean`.
 
-None. All bound fields also accept `fullWidth: true`, consumed by the form to span the row and use the title as an accessible name. Other options do not configure this builtin.
+## Widget options
+
+| Option | Effect |
+| --- | --- |
+| `fullWidth` | Set to `true` to span the row and use the field title as the accessible name. |
 
 ## Descriptor example
 
-Save the full versioned envelope as a settings descriptor; `content` is the Draft 7 schema.
+Save the entire descriptor. The `content` section contains the Draft 7 schema.
 
 ```yaml
 version: 1
@@ -40,12 +42,13 @@ from termaster import Property
 value = Property(bool, default=True, widget="boolCheckBox")
 ```
 
-The declaration belongs inside a `Processor` subclass; imports and assignment alone are a declaration snippet, not an executable processor. Widget options are keyword arguments, not a `widget_options` dictionary.
+Declare the property inside a `Processor` subclass. Pass widget options as keyword arguments directly to `Property`.
 
 ## Behavior and limits
 
+**Apply** validates and saves the draft. **Reset** removes the local override and restores the inherited value or default. The schema still applies. Unchanged invalid values remain available for diagnosis.
 
+## Related topics
 
-Edits are local drafts. Apply validates and saves through the settings owner; reset removes a local override and reveals the inherited/default value. A widget hint does not relax the schema type or constraints. Untouched invalid loaded values are preserved for diagnosis.
-
-See [Widget catalogue](help:developer.widgets) and [Plugin-owned editors](help:developer.widgets.plugins).
+- [Widget catalogue](help:developer.widgets)
+- [Plugin-owned editors](help:developer.widgets.plugins)
