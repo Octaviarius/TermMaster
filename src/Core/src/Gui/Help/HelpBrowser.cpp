@@ -462,6 +462,7 @@ HelpBrowser::HelpBrowser(QWidget* parent) : QWidget(parent), _data(std::make_uni
     articleLayout->addWidget(_data->text, 1);
     _data->nodeView = new NodeReferenceWidget(article);
     _data->nodeView->setObjectName("helpNodeReference");
+    connect(_data->nodeView, &NodeReferenceWidget::linkRequested, this, &HelpBrowser::_openUrl);
     articleLayout->addWidget(_data->nodeView, 1);
     _data->nodeView->hide();
     _data->guide = new QPushButton(article);
@@ -989,7 +990,17 @@ void HelpBrowser::_updatePreview(const QUrl& source)
     {
         _data->location->setText(tr("Reference"));
     }
-    auto node         = url.scheme() == "help-generated" ? _data->text->generatedNode(url) : topic.node;
+    auto node = url.scheme() == "help-generated" ? _data->text->generatedNode(url) : topic.node;
+    if (node.contains("nodeFile"))
+    {
+        const auto bytes = _data->engine->fileData(url.resolved(QUrl(node.value("nodeFile").toString())));
+        node             = bytes.size() <= generatedLimit ? QJsonDocument::fromJson(bytes).object() : QJsonObject {};
+        if (topic.id != "processor." + node.value("id").toString() || node.value("fields").toArray().size() > 4096
+            || node.value("inputs").toArray().size() > 32 || node.value("outputs").toArray().size() > 32)
+        {
+            node = {};
+        }
+    }
     _data->guideTopic = node.value("guide").toString();
     if (!node.isEmpty() && topic.id.isEmpty())
     {
@@ -1012,6 +1023,21 @@ void HelpBrowser::_updatePreview(const QUrl& source)
     _data->nodeView->setVisible(!node.isEmpty());
     if (!node.isEmpty())
     {
+        QJsonObject labels;
+        for (const auto& id : node.value("related").toArray())
+        {
+            const auto key   = "processor." + id.toString();
+            const auto links = _data->engine->documentsForIdentifier(key);
+            if (!links.isEmpty())
+            {
+                labels.insert(id.toString(), links.first().title);
+            }
+            else if (_data->topics.contains(generatedUrl(key)))
+            {
+                labels.insert(id.toString(), _data->topics.value(generatedUrl(key)).title);
+            }
+        }
+        node.insert("relatedLabels", labels);
         _data->nodeView->setArticleFont(_data->text->font());
         _data->nodeView->setNode(node);
         const auto links = _data->engine->documentsForIdentifier(_data->guideTopic);
@@ -1176,18 +1202,11 @@ void HelpBrowser::_rebuildNavigation()
             {
                 blocks = {};
             }
-            auto node = record.value("node").toObject();
-            if (!node.isEmpty())
+            QJsonObject node;
+            if (id.startsWith("processor.") && record.value("nodeFile").toString() == file + ".json")
             {
-                if (id != "processor." + node.value("id").toString() || node.value("fields").toArray().size() > 4096
-                    || node.value("inputs").toArray().size() > 32 || node.value("outputs").toArray().size() > 32)
-                {
-                    node = {};
-                }
-                else
-                {
-                    compiledNodes.insert(id);
-                }
+                node.insert("nodeFile", file + ".json");
+                compiledNodes.insert(id);
             }
             _data->topics.insert(url,
                                  {id, title, record.value("parent").toString(), category, url, preview, blocks, node});

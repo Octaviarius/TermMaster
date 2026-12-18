@@ -4,6 +4,21 @@
 
 void Bypass::describe(termaster::lineflow::NodeType<Bypass>& node, bool duplex)
 {
+    node.description(QStringLiteral("Pass packets unchanged."))
+        .documentation(QStringLiteral(R"DOC(## Usage
+
+Forward each incoming packet to outgoing. Duplex also forwards transmit to wire independently.
+
+## Example
+
+Input `41 00 FF` produces `41 00 FF`, preserving the packet boundary.
+
+## Limitations and failures
+
+No buffering or encoding conversion is performed; host byte limits still apply.
+)DOC"))
+        .related({QStringLiteral("native.gate")});
+
     using termaster::lineflow::Flow;
     node.id(duplex ? "native.duplex-bypass" : "native.bypass")
         .name(duplex ? "Bypass (Duplex)" : "Bypass")

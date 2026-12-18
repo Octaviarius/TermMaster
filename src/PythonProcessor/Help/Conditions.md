@@ -16,7 +16,7 @@ from termaster import Processor, Property, Input, Output, handles
 
 class Codeflow(Processor):
     mode = Property(str, default="fixed", choices=["fixed", "plain"], variantTitles={"fixed": "Fixed prefix", "plain": "Pass through"})
-    prefix = Property(str, default="RX:", when=mode.is_("fixed"), help="Used only in fixed mode")
+    prefix = Property(str, default="RX:", when=mode.is_("fixed"), description="Used only in fixed mode")
     incoming = Input()
     outgoing = Output()
 

@@ -918,6 +918,20 @@ class Codeflow(Processor):
         QCOMPARE(secondResult->joined(), packet);
     }
 
+    void invalidArticleCannotReplaceCheckedRevision()
+    {
+        QString error;
+        auto    code = Codeflow::templateSource(1);
+        code.replace("## Usage", "{{node.diagram}}\n\n    {{node.diagram}}");
+        const auto description = Codeflow::inspect(
+            {
+                {"code", code}
+        },
+            &error);
+        QVERIFY(description.isEmpty());
+        QVERIFY2(error.contains("repeated node directive"), qPrintable(error));
+    }
+
     void unsupportedEmbeddedConfigurationRejectedBeforePublication()
     {
         QString error;

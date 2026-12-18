@@ -3,6 +3,8 @@ import asyncio
 import contextvars
 import inspect
 import math
+import re
+import base64
 import threading
 import weakref
 from collections import deque
@@ -31,7 +33,7 @@ class Condition:
 
 class Property:
     def __init__(self, type, *, default=None, minimum=None, maximum=None, step=None,
-                 choices=None, title=None, group=None, help=None, widget=None,
+                 choices=None, title=None, group=None, description=None, documentation=None, widget=None,
                  when=None, order=None, read_only=False, max_length=None, **options):
         if type not in (bool, int, float, str, Path) and not (inspect.isclass(type) and issubclass(type, Enum)):
             raise TypeError("Property supports bool, int, float, str, Path and Enum")
@@ -43,7 +45,8 @@ class Property:
         self.choices = choices
         self.title = title
         self.group = group
-        self.help = help
+        self.description = description
+        self.documentation = documentation
         self.widget = widget
         self.when = when
         self.order = order
@@ -52,6 +55,8 @@ class Property:
             raise ValueError("max_length requires a string and a nonnegative exact integer")
         self.max_length = max_length
         self.read_only = read_only
+        if "help" in options:
+            raise TypeError("Property(help=...) was replaced by description=...")
         self.options = options
         self.name = None
 
@@ -122,7 +127,7 @@ class Property:
                   "default": plain(self.default), "x-settings-path": self.name,
                   "x-order": self.order if self.order is not None else order}
         for key, value in (("minimum", self.minimum), ("maximum", self.maximum),
-                           ("multipleOf", self.step), ("maxLength", self.max_length), ("description", self.help),
+                           ("multipleOf", self.step), ("maxLength", self.max_length), ("description", self.description),
                            ("x-group", self.group), ("x-widget", self.widget)):
             if value is not None:
                 result[key] = value
@@ -147,13 +152,14 @@ class Property:
 
 
 class _Port:
-    def __init__(self, type=bytes, *, title=None, flow=None):
+    def __init__(self, type=bytes, *, title=None, flow=None, description=None):
         if type is not bytes:
             raise TypeError("ports carry bytes only")
         if flow not in (None, "rx", "tx"):
             raise ValueError("flow must be rx or tx")
         self.title = title
         self.flow = flow
+        self.description = description
         self.name = None
 
     def __set_name__(self, owner, name):
@@ -243,9 +249,12 @@ def handles(input, *, output=None):
     return decorate
 
 
-def processor(*, title=None, group=None, help=None):
+def processor(*, title=None, group=None, description=None, documentation=None,
+              documentation_file=None, help_topic=None, related=None, author=None, version=None, icon=None):
     def decorate(cls):
-        cls._metadata = {"title": title, "group": group, "help": help}
+        cls._metadata = dict(title=title, group=group, description=description, documentation=documentation,
+                             documentation_file=documentation_file, help_topic=help_topic, related=related,
+                             author=author, version=version, icon=icon)
         return cls
     return decorate
 
@@ -297,7 +306,88 @@ def descriptors(cls, kind):
     return members
 
 
-def describe(cls):
+def validate_directives(name, body):
+    kinds = {"diagram", "parameters", "inputs", "outputs", "configuration", "related"}
+    seen = set()
+    lines = ["", *body.splitlines(), ""]
+    fence = ""
+    for index in range(1, len(lines) - 1):
+        line = lines[index]
+        if fence:
+            token = line.strip()
+            if token.startswith(fence) and not token.strip(fence[0]):
+                fence = ""
+            continue
+        opening = re.match(r"^ {0,3}([~]{3,}|[\x60]{3,})", line)
+        if opening:
+            fence = opening.group(1)
+            continue
+        marker = re.fullmatch(r"\{\{node\.([a-zA-Z0-9_-]+)\}\}\s*", line)
+        if marker and not lines[index - 1].strip() and not lines[index + 1].strip():
+            kind = marker.group(1)
+            if kind not in kinds or kind in seen:
+                raise ValueError(f"{name}: unknown or repeated node directive: {kind}")
+            seen.add(kind)
+
+
+def documentation_record(cls, props):
+    metadata = cls.__dict__.get("_metadata", {})
+    body = metadata.get("documentation")
+    filename = metadata.get("documentation_file")
+    if body is not None and filename is not None:
+        raise ValueError(f"{cls.__name__}: documentation and documentation_file conflict")
+    root = getattr(cls, "_documentation_root", None)
+    article = Path(root) if root else None
+    if filename is not None:
+        if Path(filename).is_absolute() or ".." in Path(filename).parts or ":" in filename or filename.startswith(("/", "\\")):
+            raise ValueError(f"{cls.__name__}: unsafe documentation file")
+        if article is None:
+            raise ValueError(f"{cls.__name__}: inline documentation requires embedded text")
+        path = (article / filename).resolve()
+        if not path.is_relative_to(article.resolve()) or path.stat().st_size > 262144:
+            raise ValueError(f"{cls.__name__}: unsafe or oversized documentation file")
+        body = path.read_text(encoding="utf-8")
+        article = path.parent
+    if body is None:
+        body = cls.__dict__.get("__doc__") or ""
+    if filename is None:
+        body = inspect.cleandoc(body)
+    fields = {name: p.documentation for name, p in props.items() if p.documentation is not None}
+    if len((body + "".join(fields.values())).encode("utf-8")) > 262144:
+        raise ValueError(f"{cls.__name__}: documentation exceeds 256 KiB")
+    validate_directives(cls.__name__, body)
+    links = metadata.get("related") or []
+    if not isinstance(links, (tuple, list)) or len(links) > 256 or not all(isinstance(x, str) for x in links):
+        raise ValueError(f"{cls.__name__}: expected a list of related node IDs")
+    related = list(dict.fromkeys(links))
+    guide = metadata.get("help_topic") or ""
+    if any(not isinstance(x, str) or len(x) > 256 or not re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9_.-]*", x) for x in related + ([guide] if guide else [])):
+        raise ValueError(f"{cls.__name__}: invalid documentation identifier")
+    assets = {}
+    asset_bytes = 0
+    for reference in re.findall(r"!\[[^\]]*\]\(([^)]+)\)", body + "\n" + "\n".join(fields.values())):
+        if reference in assets:
+            continue
+        if len(assets) >= 64 or not re.fullmatch(r"[a-zA-Z0-9_./ -]+", reference):
+            raise ValueError(f"{cls.__name__}: invalid image name or too many images")
+        if article is None or not root:
+            raise ValueError(f"{cls.__name__}: inline images require a module root")
+        if Path(reference).is_absolute() or ".." in Path(reference).parts or ":" in reference or reference.startswith(("/", "\\")):
+            raise ValueError(f"{cls.__name__}: unsafe documentation image")
+        path = (article / reference).resolve()
+        if not path.is_relative_to(Path(root).resolve()) or path.suffix.lower() not in (".png", ".jpg", ".jpeg"):
+            raise ValueError(f"{cls.__name__}: unsafe documentation image {reference}")
+        if path.stat().st_size > 4 * 1024 * 1024:
+            raise ValueError("documentation image exceeds limit")
+        asset_bytes += path.stat().st_size
+        if asset_bytes > 16 * 1024 * 1024 or asset_bytes * 4 // 3 + len(body.encode("utf-8")) > 900000:
+            raise ValueError("documentation assets exceed package or Python transport limit")
+        assets[reference] = base64.b64encode(path.read_bytes()).decode("ascii")
+    return {"version": 1, "type": "termaster.node-documentation", "description": "Node documentation",
+            "content": {"body": body, "fields": fields, "related": related, "guide": guide, "assets": assets}}
+
+
+def describe(cls, *, checked_documentation=None):
     props = descriptors(cls, Property)
     inputs = descriptors(cls, Input)
     outputs = descriptors(cls, Output)
@@ -338,7 +428,16 @@ def describe(cls):
     def ports(items):
         return [{"id": name, "title": p.title or name.replace("_", " ").capitalize(), "flow": p.flow or "rx", "type": "bytes"} for name, p in items.items()]
     title = getattr(cls, "_metadata", {}).get("title") or cls.__name__
+    metadata = {k: v for k, v in cls.__dict__.get("_metadata", {}).items()
+                if k not in ("documentation", "documentation_file", "related") and v is not None}
+    for key, items in (("inputDescriptions", inputs), ("outputDescriptions", outputs)):
+        hints = {p.title or name.replace("_", " ").capitalize(): p.description
+                 for name, p in items.items() if p.description}
+        if hints:
+            metadata[key] = hints
+    documentation = documentation_record(cls, props) if checked_documentation is None else checked_documentation
     return {"className": cls.__name__, "title": title, "inputs": ports(inputs), "outputs": ports(outputs),
+            "documentation": documentation, "metadata": metadata,
             "schema": schema, "defaults": {name: plain(p.default) for name, p in props.items()},
             "schemaDocument": {"version": 1, "type": "termaster.settings-schema", "description": title + " configuration", "content": schema},
             "nodes": {name: {"id": n.id, "configuration": n.configuration} for name, n in descriptors(cls, Node).items()}}

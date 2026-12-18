@@ -189,6 +189,7 @@ content:
     - {id: framing, title: Framing, order: 0}
   properties:
     frameSize:
+      x-documentation: Size and delimiter triggers share the buffer. A zero size leaves delimiter framing active; incomplete bytes remain buffered until a trigger or cancellation.
       type: integer
       minimum: 0
       maximum: 2147483647
@@ -198,6 +199,7 @@ content:
       x-group: framing
       x-order: 1
     ending:
+      x-documentation: Matches may span incoming packet boundaries. This setting specifies bytes rather than a regular expression.
       type: string
       default: '\r'
       maxLength: 1024
@@ -209,12 +211,14 @@ content:
       type: boolean
       default: false
       title: Include matched ending
+      description: Retain delimiter bytes at the end of emitted delimiter-terminated frames.
       x-group: framing
       x-order: 3
     emitEmpty:
       type: boolean
       default: true
       title: Emit empty frames
+      description: Emit an empty packet when a delimiter occurs without preceding payload.
       x-group: framing
       x-order: 4
 )";
@@ -222,6 +226,21 @@ content:
 
 void Framer::describe(termaster::lineflow::NodeType<Framer>& node)
 {
+    node.description(QStringLiteral("Split a stream by delimiters or fixed size."))
+        .documentation(QStringLiteral(R"DOC(## Usage
+
+Accumulate stream chunks and emit complete frames through output. Configure a delimiter or fixed frame size.
+
+## Example
+
+With ending set to \r and includeEnding false, input `41 0D 42 0D` emits `41` and `42`.
+
+## Limitations and failures
+
+Incomplete trailing frames remain buffered. Frame accumulation and output are bounded by runtime limits.
+)DOC"))
+        .related({QStringLiteral("native.timed-framer")});
+
     node.id("native.framer").name("Delimiter Framer").group("Framing").failStop();
     node.input("input", &Framer::_process).title("Stream").returns(&Framer::_output);
     node.output("output", &Framer::_output).title("Frames");

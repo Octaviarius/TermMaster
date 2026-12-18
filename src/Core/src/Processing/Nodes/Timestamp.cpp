@@ -26,6 +26,7 @@ content:
   x-widget: timestampPreview
   properties:
     format:
+      x-documentation: Only variables used by the output template are evaluated. Wall-clock time may move forward or backward independently of steady time.
       type: string
       title: Date and time format
       description: "Qt date/time format for {datetime}: yyyy-MM-dd HH:mm:ss.zzz. Single-quoted words are literal. Unused variables are not evaluated."
@@ -42,6 +43,7 @@ content:
       default: local
       x-order: 2
     template:
+      x-documentation: Payload insertion preserves arbitrary bytes including NUL. The template can omit or repeat payload insertion, so configure it deliberately.
       type: string
       title: Output template
       description: 'Fields: {datetime}, {unix:.6f}, {unix_ms}, {unix_us}, {unix_ns}, {steady:.6f}, {steady_ms}, {steady_us}, {steady_ns}, {index:03}, {packet}. steady measures boot-relative time including sleep. Braces: {{ }}. Byte escapes: \e \r \n \t \0 \\ \xHH. ANSI example: \e[90m[{datetime}]\e[0m {packet}.'
@@ -54,6 +56,21 @@ content:
 void Timestamp::describe(termaster::lineflow::NodeType<Timestamp>&              node,
                          std::function<std::chrono::system_clock::time_point()> clock)
 {
+    node.description(QStringLiteral("Insert a formatted wall-clock timestamp."))
+        .documentation(QStringLiteral(R"DOC(## Usage
+
+Use the template to place datetime text around each packet. Payload bytes remain byte data.
+
+## Example
+
+With template set to {packet}, input `41 00` produces `41 00`.
+
+## Limitations and failures
+
+Wall-clock time can jump. Invalid templates, time zones and oversized output fail validation or processing.
+)DOC"))
+        .related({QStringLiteral("native.pacer")});
+
     node.id("native.timestamp").name("Timestamp").group("Timing");
     node.input("input", &Timestamp::_process).title("Data").returns(&Timestamp::_output);
     node.output("output", &Timestamp::_output).title("Data");

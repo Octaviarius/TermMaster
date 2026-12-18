@@ -7,7 +7,8 @@ ordinary mutable instance state in `start()`.
 
 ```text
 Property(type, *, default=None, minimum=None, maximum=None, step=None,
-         choices=None, title=None, group=None, help=None, widget=None,
+         choices=None, title=None, group=None, description=None,
+         documentation=None, widget=None,
          when=None, order=None, read_only=False, **options)
 ```
 
@@ -48,7 +49,7 @@ editors do not expand the Python Property type set or add recursive object forms
 | `when` | Restricted selector condition; see [conditions](help:processing.codeflow.conditions) |
 | `**options` | Flat `x-widget-options`; supported keys depend on editor |
 
-`@processor(title=..., group=..., help=...)` attaches class metadata. The checked
+`@processor(title=..., group=..., description=...)` attaches class metadata. The checked
 descriptor uses its title. Decorator group/help are distinct from field layout;
 do not rely on them to create settings groups.
 
@@ -101,12 +102,12 @@ class Encoding(Enum):
     HEX = "hex"
     TEXT = "text"
 
-@processor(title="Property showcase", group="Examples", help="Typed declarations")
+@processor(title="Property showcase", group="Examples", description="Typed declarations")
 class Codeflow(Processor):
     enabled = Property(bool, default=True, title="Enabled", group="General", order=0)
     count = Property(int, default=2, minimum=0, maximum=16, step=2, group="General", order=1)
     ratio = Property(float, default=1.5, minimum=0.0, maximum=4.0, step=0.5, group="General", order=2)
-    label = Property(str, default="demo", help="A short label", group="General", order=3)
+    label = Property(str, default="demo", description="A short label", group="General", order=3)
     encoding = Property(Encoding, default=Encoding.HEX, group="General", order=4)
     style = Property(str, default="compact", choices=["compact", "wide"], variantTitles={"compact": "Compact view", "wide": "Wide view"}, group="General", order=5)
     source = Property(Path, default="input.bin", mode="open", filter="Binary (*.bin);;All files (*)", group="Files", order=6)

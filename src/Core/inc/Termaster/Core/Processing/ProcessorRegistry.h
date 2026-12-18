@@ -41,6 +41,7 @@ public:
         QByteArray  settingsSchema;
         QVariantMap inheritedConfiguration;
         QVariantMap configuration;
+        QVariantMap editor;
     };
     struct ExecutionContext
     {

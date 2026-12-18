@@ -6,6 +6,21 @@ namespace lf = termaster::lineflow;
 
 void TimedFramer::describe(lf::NodeType<TimedFramer>& node)
 {
+    node.description(QStringLiteral("Collect stream bytes until an idle gap."))
+        .documentation(QStringLiteral(R"DOC(## Usage
+
+Append incoming stream chunks and emit frames after gapMs of inactivity.
+
+## Example
+
+Receive `41`, then `42` before the gap expires: frames emits `41 42` after the idle gap.
+
+## Limitations and failures
+
+Scheduling is not real-time. Buffered bytes are bounded by host limits; overflow fails processing.
+)DOC"))
+        .related({QStringLiteral("native.framer")});
+
     node.id("native.timed-framer").name("Timed Framer").group("Framing").failStop();
     node.input("incoming", &TimedFramer::_process).title("Stream");
     node.output("frames", &TimedFramer::_frames).title("Frames").independent();
@@ -87,6 +102,7 @@ content:
     - {id: framing, title: Framing, order: 0}
   properties:
     gapMs:
+      x-documentation: Nonempty packets restart the silence interval. Timer scheduling may emit later than the requested threshold; cancellation discards incomplete buffered data.
       type: integer
       minimum: 1
       maximum: 60000

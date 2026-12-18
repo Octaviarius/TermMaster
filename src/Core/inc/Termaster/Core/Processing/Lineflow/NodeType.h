@@ -1,7 +1,11 @@
 #pragma once
 
+#include <QDir>
+#include <QFile>
+#include <QFileInfo>
 #include <QRegularExpression>
 #include <QSet>
+#include <QStringDecoder>
 #include <Termaster/Core/Processing/Lineflow/Properties.h>
 #include <Termaster/Core/Processing/Lineflow/Runtime.h>
 #include <algorithm>
@@ -35,6 +39,7 @@ class NodeType
     {
         QString                                                id;
         QString                                                label;
+        QString                                                description;
         std::optional<Flow>                                    direction;
         Destination                                            target = nullptr;
         Handler                                                invoke;
@@ -56,6 +61,12 @@ public:
         PortBuilder& title(const QString& text)
         {
             _port().label = text;
+            return *this;
+        }
+
+        PortBuilder& description(const QString& text)
+        {
+            _port().description = text;
             return *this;
         }
 
@@ -193,13 +204,37 @@ public:
         }
         _type.kind       = std::move(kind);
         _type.definition = std::move(definition);
-        _type.editor     = std::move(editor);
+        _type.editor.insert(editor);
         return *this;
     }
 
     NodeType& description(const QString& value)
     {
         _type.editor.insert("description", value);
+        return *this;
+    }
+    NodeType& documentation(const QString& text)
+    {
+        if (_bodyDeclared || !_documentationFile.isEmpty())
+        {
+            _invalid({}, "conflicting documentation sources");
+        }
+        _bodyDeclared      = true;
+        _documentationBody = text;
+        return *this;
+    }
+    NodeType& documentationFile(const QString& path)
+    {
+        if (_bodyDeclared || !_documentationFile.isEmpty() || path.isEmpty())
+        {
+            _invalid(path, "conflicting or empty documentation source");
+        }
+        _documentationFile = path;
+        return *this;
+    }
+    NodeType& related(const QStringList& ids)
+    {
+        _related = ids;
         return *this;
     }
     NodeType& icon(const QString& value)
@@ -319,6 +354,11 @@ private:
     QMap<QString, Node T::*>     _children;
     Properties<T>                _properties;
     Configure                    _configure;
+    QString                      _documentationRoot;
+    QString                      _documentationFile;
+    QString                      _documentationBody;
+    QStringList                  _related;
+    bool                         _bodyDeclared = false;
     std::vector<Port>            _inputs;
     std::vector<Port>            _outputs;
 
@@ -459,6 +499,134 @@ private:
         {
             _invalid({}, "expected 1x1 or 2x2 ports");
         }
+        QString articlePath;
+        if (!_documentationFile.isEmpty())
+        {
+            QString path = _documentationFile;
+            if (path.startsWith(":/"))
+            {
+                if (path.contains("..") || path.contains('\\'))
+                {
+                    _invalid(path, "invalid documentation resource");
+                }
+            }
+            else
+            {
+                const QString root = QFileInfo(_documentationRoot).canonicalFilePath();
+                if (_documentationRoot.isEmpty() || root.isEmpty() || path.split('/').contains("..")
+                    || QDir::isAbsolutePath(path) || path.contains(':') || path.contains('\\'))
+                {
+                    _invalid(path, "documentation requires a package-relative path and explicit root");
+                }
+                path = QFileInfo(QDir(root).filePath(path)).canonicalFilePath();
+                if (path.isEmpty() || !path.startsWith(root + '/'))
+                {
+                    _invalid(_documentationFile, "documentation escapes package root or is missing");
+                }
+            }
+            articlePath = path;
+            QFile file(path);
+            if (!file.open(QIODevice::ReadOnly) || file.size() > 262144)
+            {
+                _invalid(_documentationFile, "documentation is unreadable or exceeds 256 KiB");
+            }
+            const auto     bytes = file.read(262145);
+            QStringDecoder decoder(QStringDecoder::Utf8);
+            _documentationBody = decoder(bytes);
+            if (decoder.hasError())
+            {
+                _invalid(_documentationFile, "documentation is not UTF-8");
+            }
+        }
+        auto      notes     = _properties.documentation();
+        qsizetype textBytes = _documentationBody.toUtf8().size();
+        for (auto it = notes.cbegin(); it != notes.cend(); ++it)
+        {
+            textBytes += it.value().toString().toUtf8().size();
+        }
+        if (textBytes > 262144)
+        {
+            _invalid({}, "combined documentation exceeds 256 KiB");
+        }
+        QString imageSources = _documentationBody;
+        for (const auto& note : notes)
+        {
+            imageSources += '\n' + note.toString();
+        }
+        QVariantMap              assets;
+        qsizetype                assetBytes = 0;
+        const QRegularExpression imagePattern(R"(!\[[^\]]*\]\(([^)]+)\))");
+        auto                     images = imagePattern.globalMatch(imageSources);
+        while (images.hasNext())
+        {
+            const QString reference = images.next().captured(1);
+            if (assets.contains(reference))
+            {
+                continue;
+            }
+            if (articlePath.isEmpty() && !_documentationRoot.isEmpty())
+            {
+                articlePath = QDir(_documentationRoot).filePath("inline.md");
+            }
+            if (articlePath.isEmpty() || reference.contains(':') || reference.contains(QChar(92))
+                || QDir::isAbsolutePath(reference) || reference.split('/').contains(".."))
+            {
+                _invalid(reference, "image requires a safe article-relative path");
+            }
+            QString path = QDir(QFileInfo(articlePath).path()).filePath(reference);
+            if (!articlePath.startsWith(":/"))
+            {
+                const QString root = QFileInfo(_documentationRoot).canonicalFilePath();
+                path               = QFileInfo(path).canonicalFilePath();
+                if (path.isEmpty() || !path.startsWith(root + '/'))
+                {
+                    _invalid(reference, "image escapes package root or is missing");
+                }
+            }
+            QFile file(path);
+            if (!file.open(QIODevice::ReadOnly) || file.size() > 4194304 || assetBytes + file.size() > 16777216)
+            {
+                _invalid(reference, "image is unreadable or exceeds asset limits");
+            }
+            const auto bytes = file.read(4194305);
+            if (bytes.size() > 4194304 || assetBytes + bytes.size() > 16777216)
+            {
+                _invalid(reference, "image grew beyond asset limits");
+            }
+            if (!bytes.startsWith(QByteArray::fromHex("89504e470d0a1a0a"))
+                && !bytes.startsWith(QByteArray::fromHex("ffd8ff")))
+            {
+                _invalid(reference, "only PNG and JPEG images are supported");
+            }
+            assetBytes += bytes.size();
+            assets.insert(reference, QString::fromLatin1(bytes.toBase64()));
+        }
+        QStringList related;
+        for (const auto& id : _related)
+        {
+            if (!pattern.match(id).hasMatch())
+            {
+                _invalid(id, "invalid related node ID");
+            }
+            if (id != _type.id && !related.contains(id))
+            {
+                related.append(id);
+            }
+        }
+        QVariantMap content {
+            {   "body",              _documentationBody},
+            { "fields",                           notes},
+            {"related",                         related},
+            {  "guide", _type.editor.value("helpTopic")},
+            { "assets",                          assets}
+        };
+        _type.editor.insert("documentation",
+                            QVariantMap {
+                                {    "version",                              1},
+                                {       "type", "termaster.node-documentation"},
+                                {"description",           "Node documentation"},
+                                {    "content",                        content}
+        });
         auto generated = _properties.schema(_type.title, _type.defaults);
         if (_type.settingsSchema.isEmpty())
         {
@@ -474,6 +642,24 @@ private:
         }
         _type.inputNames  = _normalize(_inputs);
         _type.outputNames = _normalize(_outputs);
+        QVariantMap inputs;
+        QVariantMap outputs;
+        for (const auto& port : _inputs)
+        {
+            if (!port.description.isEmpty())
+            {
+                inputs.insert(port.label, port.description);
+            }
+        }
+        for (const auto& port : _outputs)
+        {
+            if (!port.description.isEmpty())
+            {
+                outputs.insert(port.label, port.description);
+            }
+        }
+        _type.editor.insert("inputDescriptions", inputs);
+        _type.editor.insert("outputDescriptions", outputs);
         _type.inputCount  = int(_inputs.size());
         _type.outputCount = int(_outputs.size());
         for (auto& input : _inputs)
@@ -501,7 +687,8 @@ private:
 class Registry
 {
 public:
-    explicit Registry(std::shared_ptr<ManualClock> clock = {}) : _clock(std::move(clock))
+    explicit Registry(std::shared_ptr<ManualClock> clock = {}, QString documentationRoot = {}) :
+        _clock(std::move(clock)), _documentationRoot(std::move(documentationRoot))
     {
     }
 
@@ -509,7 +696,8 @@ public:
     void add(Args&&... args)
     {
         NodeType<T> node;
-        node._clock = _clock;
+        node._clock             = _clock;
+        node._documentationRoot = _documentationRoot;
         T::describe(node, std::forward<Args>(args)...);
         node._finalize();
         if (std::any_of(_types.cbegin(), _types.cend(), [&node](const auto& entry) {
@@ -562,6 +750,7 @@ public:
 
 private:
     std::shared_ptr<ManualClock>  _clock;
+    QString                       _documentationRoot;
     QList<ProcessorCatalog::Type> _types;
 };
 } // namespace termaster::lineflow

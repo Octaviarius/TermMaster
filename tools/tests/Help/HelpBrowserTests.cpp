@@ -19,6 +19,7 @@
 #include <QLineEdit>
 #include <QPlainTextEdit>
 #include <QPointer>
+#include <QScopeGuard>
 #include <QSet>
 #include <QSignalSpy>
 #include <QTabBar>
@@ -38,6 +39,8 @@
 #include <Termaster/Core/Gui/Settings/SettingsFieldEditor.h>
 #include <Termaster/Core/Gui/Settings/SettingsFormModel.h>
 #include <Termaster/Core/Gui/Settings/SettingsFormWidget.h>
+#include <Termaster/Core/Help/NodeDocumentation.h>
+#include <Termaster/Core/Help/NodeReference.h>
 namespace
 {
 QString mainDocumentation()
@@ -86,6 +89,8 @@ private slots:
     void compiledMetadataAndNativeReference();
     void nativeFullTextSearch();
     void nodeReference();
+    void nodeCatalogCoverage();
+    void authoredNodeSections();
     void fencedCodeExtractionAndLexing();
     void compiledAndExampleCodeFormatting();
     void allCompiledCodeBlocksRetainText();
@@ -506,6 +511,21 @@ void HelpBrowserTests::captureReferencePages()
     }
     const QDir directory(capture.endsWith(".png", Qt::CaseInsensitive) ? QFileInfo(capture).absolutePath() : capture);
     QVERIFY(QDir().mkpath(directory.absolutePath()));
+    const auto original = QApplication::palette();
+    const auto restore  = qScopeGuard([&] { QApplication::setPalette(original); });
+    if (qEnvironmentVariableIsSet("TERMASTER_HELP_DARK"))
+    {
+        auto palette = original;
+        for (auto role : {QPalette::Base, QPalette::Window, QPalette::Button, QPalette::AlternateBase})
+        {
+            palette.setColor(role, QColor("#24282e"));
+        }
+        for (auto role : {QPalette::Text, QPalette::WindowText, QPalette::ButtonText})
+        {
+            palette.setColor(role, QColor("#eeeeee"));
+        }
+        QApplication::setPalette(palette);
+    }
     HelpBrowser browser;
     QVERIFY(browser.addDocumentation(mainDocumentation()));
 #ifdef HELP_PYTHON_QCH
@@ -514,7 +534,7 @@ void HelpBrowserTests::captureReferencePages()
         QVERIFY(browser.addDocumentation(QString::fromUtf8(HELP_PYTHON_QCH)));
     }
 #endif
-    browser.resize(1440, 900);
+    browser.resize(qEnvironmentVariableIsSet("TERMASTER_HELP_NARROW") ? 750 : 1440, 900);
     browser.show();
     const QStringList pages {"processor.native.base64-codec",
                              "processor.native.timestamp",
@@ -588,6 +608,127 @@ void HelpBrowserTests::imagesFitArticleWidth()
     QApplication::processEvents();
     QVERIFY(imageWidth() <= original);
     QVERIFY(imageWidth() <= text->viewport()->width() - 2 * text->document()->documentMargin());
+}
+
+void HelpBrowserTests::nodeCatalogCoverage()
+{
+    QFile fixture(QFINDTESTDATA("NodeBaseline.json"));
+    QVERIFY(fixture.open(QIODevice::ReadOnly));
+    auto baseline = QJsonDocument::fromJson(fixture.readAll()).object();
+    QCOMPARE(baseline.size(), 28);
+    HelpBrowser browser;
+    QVERIFY(browser.addDocumentation(mainDocumentation()));
+    QUrl       index("qthelp://" + QHelpEngine::namespaceName(mainDocumentation()) + "/doc/navigation.json");
+    const auto topics = QJsonDocument::fromJson(browser.engine().fileData(index))
+                            .object()
+                            .value("content")
+                            .toObject()
+                            .value("topics")
+                            .toArray();
+    for (const auto& item : topics)
+    {
+        const auto topic = item.toObject();
+        if (!topic.value("id").toString().startsWith("processor.native."))
+        {
+            continue;
+        }
+        const auto node = QJsonDocument::fromJson(
+                              browser.engine().fileData(index.resolved(QUrl(topic.value("nodeFile").toString()))))
+                              .object();
+        const auto id   = node.value("id").toString();
+        QVERIFY2(baseline.contains(id), qPrintable(id));
+        QVERIFY2(!node.value("description").toString().isEmpty(), qPrintable(id));
+        QVERIFY2(node.value("body").toString().contains("## Example"), qPrintable(id));
+        QVERIFY2(!node.contains("documentationError"), qPrintable(id));
+        QJsonArray fields;
+        for (const auto& value : node.value("fields").toArray())
+        {
+            const auto field = value.toObject();
+            QVERIFY2(!field.value("description").toString().isEmpty(),
+                     qPrintable(id + "." + field.value("key").toString()));
+            fields.append(
+                QJsonArray {field.value("key"), field.value("path"), field.value("type"), field.value("default")});
+        }
+        const QJsonArray actual {node.value("inputs"), node.value("outputs"), fields};
+        QCOMPARE(actual, baseline.take(id).toArray());
+        for (const auto& related : node.value("related").toArray())
+        {
+            QVERIFY2(!browser.engine().documentsForIdentifier("processor." + related.toString()).isEmpty(),
+                     qPrintable(id));
+        }
+    }
+    QVERIFY(baseline.isEmpty());
+}
+
+void HelpBrowserTests::authoredNodeSections()
+{
+    QString    diagnostic;
+    const auto parts = NodeDocumentation::
+        sections("## Usage\n\nIntro\n\n~~~text\n{{node.inputs}}\n~~~\n\n## Example\n\n{{node.outputs}}", &diagnostic);
+    QVERIFY(diagnostic.isEmpty());
+    QStringList kinds;
+    for (const auto& section : parts)
+    {
+        kinds.append(section.toObject().value("kind").toString());
+    }
+    QCOMPARE(kinds, QStringList({"diagram", "markdown", "parameters", "markdown", "outputs", "related"}));
+    NodeDocumentation::sections("{{node.inputs}}\n\n{{node.inputs}}", &diagnostic);
+    QVERIFY(!diagnostic.isEmpty());
+
+    QJsonObject content {
+        {   "body", "## Usage\n\n**Example body**\n\n{{node.configuration}}\n\n{{node.inputs}}\n\n{{node.outputs}}"},
+        { "fields",                                             QJsonObject {{"prefix", "**Long property notes**"}}},
+        { "assets",                                                                                  QJsonObject {}},
+        {"related",                                     QJsonArray {"example.prefix", "native.gate", "native.gate"}}
+    };
+    QJsonObject record {
+        {       "type", "termaster.node-documentation"},
+        {    "version",                              1},
+        {"description",           "Node documentation"},
+        {    "content",                        content}
+    };
+    QJsonObject node {
+        {     "id",                                                        "example.prefix"                   },
+        {  "title",                                                                                   "Prefix"},
+        { "inputs",                                                                    QJsonArray {"incoming"}},
+        {"outputs",                                                                    QJsonArray {"outgoing"}},
+        { "fields",
+         QJsonArray {
+         QJsonObject {{"title", "Prefix"}, {"key", "prefix"}, {"active", true}, {"yaml", "prefix: test"}}}    }
+    };
+    NodeDocumentation::attach(node, record);
+    QCOMPARE(node.value("related").toArray().size(), 1);
+    HelpBrowser browser;
+    browser.resize(750, 680);
+    browser.show();
+    browser.openGenerated("inline.test", "Prefix", "", node);
+    auto* details = browser.findChild<QTextBrowser*>("helpNodeDetails");
+    QVERIFY(details->toPlainText().contains("Long property notes"));
+    QString prose;
+    for (auto* section : browser.findChildren<QTextBrowser*>("helpNodeProse"))
+    {
+        prose += section->toPlainText();
+    }
+    QVERIFY(prose.contains("Example body"));
+    QVERIFY(prose.contains("prefix: test"));
+    QVERIFY(prose.contains("incoming"));
+    QVERIFY(prose.contains("outgoing"));
+    content.insert("assets",
+                   QJsonObject {
+                       {"../img.png", "invalid"}
+    });
+    record.insert("content", content);
+    NodeDocumentation::attach(node, record);
+    QVERIFY(node.contains("documentationError"));
+    content.insert("assets", QJsonObject {});
+    content.insert("fields",
+                   QJsonObject {
+                       {"unknown", "notes"}
+    });
+    record.insert("content", content);
+    node.remove("documentationError");
+    NodeDocumentation::attach(node, record);
+    QVERIFY(node.contains("documentationError"));
 }
 
 void HelpBrowserTests::nodeReference()

@@ -14,10 +14,12 @@ content:
     encoding:
       type: string
       title: Encoding
+      description: Choose a fixed-width field or a canonical unsigned ULEB128 prefix.
       default: fixed
       x-group: length
       x-order: 0
     includeField:
+      x-documentation: For variable-width encoding the field width participates in the encoded value. Use the same convention at both ends.
       type: boolean
       title: Include field length
       description: Count the length field itself in addition to payload bytes.
@@ -25,6 +27,7 @@ content:
       x-group: length
       x-order: 4
     adjustment:
+      x-documentation: Wrapping adds this signed value to the counted length. Unwrapping validates the corresponding whole packet; this node does not accumulate a byte stream.
       type: integer
       title: Length adjustment
       description: Signed value added after counting payload and optional field bytes.

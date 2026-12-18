@@ -907,6 +907,12 @@ bool PluginManager::_startRecord(Record& record)
                 else if ([&] {
                              if (auto* hosted = qobject_cast<HostedPlugin*>(root))
                              {
+                                 // Resolve SDK documentation next to the loaded library without extending the host ABI.
+                                 if (root->metaObject()->indexOfProperty("termasterDocumentationRoot") >= 0)
+                                 {
+                                     root->setProperty("termasterDocumentationRoot",
+                                                       QFileInfo(entry.path).absolutePath());
+                                 }
                                  hosted->setHost(_host);
                              }
                              const auto clearSettings = qScopeGuard([this] {

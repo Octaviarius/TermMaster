@@ -2079,7 +2079,8 @@ std::optional<QList<ProcessorRegistry::PropertyNode>> ProcessorRegistry::propert
                                         + errors.first().message);
                     }
                 }
-                auto descriptor = node.entry->type.settingsSchema;
+                auto        descriptor = node.entry->type.settingsSchema;
+                QVariantMap editor;
                 if (!node.entry->saved && node.entry->type.editor.value("inlineCode").toBool())
                 {
                     const auto tools = sourceTools(sourceKind(node.entry->type.id));
@@ -2103,6 +2104,7 @@ std::optional<QList<ProcessorRegistry::PropertyNode>> ProcessorRegistry::propert
                                 throw std::invalid_argument(
                                     "Inline source property schema must be text and defaults a mapping");
                             }
+                            editor                           = copyValue(definition.value("editor")).toMap();
                             const auto           schemaBytes = definition.value("settingsSchema").toString().toUtf8();
                             const SettingsSchema schema(schemaBytes);
                             auto                 envelope = SettingsSchema::parseValue(schemaBytes).toMap();
@@ -2189,7 +2191,8 @@ std::optional<QList<ProcessorRegistry::PropertyNode>> ProcessorRegistry::propert
                         descriptor = materialize(effective);
                     }
                 }
-                bytes += descriptor.size() + QJsonDocument::fromVariant(inherited).toJson(QJsonDocument::Compact).size()
+                bytes += descriptor.size() + QJsonDocument::fromVariant(editor).toJson(QJsonDocument::Compact).size()
+                       + QJsonDocument::fromVariant(inherited).toJson(QJsonDocument::Compact).size()
                        + QJsonDocument::fromVariant(effective).toJson(QJsonDocument::Compact).size()
                        + path.size() * qsizetype(sizeof(QChar));
                 if (bytes > 4 * 1024 * 1024)
@@ -2201,7 +2204,8 @@ std::optional<QList<ProcessorRegistry::PropertyNode>> ProcessorRegistry::propert
                                owned(node.entry->type.title),
                                QByteArray(descriptor.constData(), descriptor.size()),
                                inherited,
-                               effective});
+                               effective,
+                               editor});
                 for (const auto& child : node.children)
                 {
                     const auto childPath = (path.isEmpty() ? QString {} : path + '/') + "children/" + child.name;

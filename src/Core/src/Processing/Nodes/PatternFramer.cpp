@@ -319,6 +319,21 @@ PatternFramer::~PatternFramer() = default;
 
 void PatternFramer::describe(termaster::lineflow::NodeType<PatternFramer>& node)
 {
+    node.description(QStringLiteral("Extract frames using a bounded text pattern."))
+        .documentation(QStringLiteral(R"DOC(## Usage
+
+Match the configured regular expression against accumulated stream data and emit complete matches or configured capture substitutions.
+
+## Example
+
+With the default pattern, input `41 0A` emits `41 0A` (the complete match). Set outputTemplate to ${payload} to emit only `41`. A split `41` then `0A` completes the same frame.
+
+## Limitations and failures
+
+This is pattern framing, not arbitrary binary protocol parsing. Invalid patterns and buffer limits fail processing.
+)DOC"))
+        .related({QStringLiteral("native.framer")});
+
     node.id("native.pattern-framer").name("Pattern Framer").group("Framing").failStop();
     node.input("input", &PatternFramer::_process).title("Stream").returns(&PatternFramer::_output);
     node.output("output", &PatternFramer::_output).title("Frames");
@@ -653,6 +668,7 @@ content:
     - {id: framing, title: Framing, order: 0}
   properties:
     pattern:
+      x-documentation: The pattern operates on binary bytes, not Unicode characters. Full matches consume preceding noise. Buffer and matching work are bounded.
       type: string
       minLength: 1
       maxLength: 4096
@@ -662,6 +678,7 @@ content:
       x-group: framing
       x-order: 1
     outputTemplate:
+      x-documentation: Capture substitutions refer to the current match. An empty template emits the full match including matched delimiters.
       type: string
       maxLength: 16384
       default: ''

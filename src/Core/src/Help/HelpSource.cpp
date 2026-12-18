@@ -405,7 +405,7 @@ QString HelpSource::schemaReference(const SettingsSchema& schema)
         {
             markdown += QStringLiteral("- Read only: yes\n");
         }
-        if (field.hasDefault)
+        if (field.hasDefault && field.widget != "password" && !field.definition.value("writeOnly").toBool())
         {
             markdown += QStringLiteral("- Default: %1\n").arg(literal(field.defaultValue));
         }

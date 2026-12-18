@@ -1142,11 +1142,12 @@ std::unique_ptr<Processor> createScript(const std::shared_ptr<EmbeddedService>& 
 QVariantMap templateDescription(int channels)
 {
     const QVariantMap property {
-        {           "type", "string"},
-        {          "title", "Prefix"},
-        {        "default",       ""},
-        {"x-settings-path", "prefix"},
-        {        "x-order",        0}
+        {           "type",                               "string"},
+        {          "title",                               "Prefix"},
+        {        "default",                                     ""},
+        {"x-settings-path",                               "prefix"},
+        {    "description", "UTF-8 text prepended to each packet."},
+        {        "x-order",                                      0}
     };
     const QVariantMap schema {
         {   "$schema", "http://json-schema.org/draft-07/schema#"},
@@ -1240,6 +1241,11 @@ ProcessorCatalog::Type Codeflow::inlineType(int channels, std::shared_ptr<Embedd
     node.id(channels == 1 ? "native.python-code" : "native.duplex-python-code")
         .name(channels == 1 ? QStringLiteral("Python Code (1\u00d71)") : QStringLiteral("Python Code (2\u00d72)"))
         .group("General")
+        .description(channels == 1 ? "Run Python on incoming packets." : "Process Rx and Tx independently with Python.")
+        .documentation(
+            channels == 1 ?
+                "## Usage\n\nEdit the Python handler and run Check before applying changes.\n\n## Example\n\nThe template adds a UTF-8 prefix. With A as prefix, 00 FF becomes 41 00 FF. Packet boundaries are preserved." :
+                "## Usage\n\nEdit the Rx and Tx handlers and run Check before applying changes.\n\n## Example\n\nWith A as prefix, Rx 00 FF becomes 41 00 FF. The template passes Tx unchanged.")
         .help("processing.codeflow");
     const QVariantMap editor {
         {"inlineCode",       true},
@@ -1384,13 +1390,17 @@ QString Codeflow::templateSource(int channels)
     {
         return QStringLiteral(
             "from termaster import Processor, Property, Input, Output, handles\n\n\nclass Codeflow(Processor):\n"
-            "    prefix = Property(str, default=\"\", title=\"Prefix\")\n"
+            "    \"\"\"## Usage\n\n    Prepend UTF-8 text to each packet.\n\n"
+            "    ## Example\n\n    Empty prefix preserves input 00 FF. Payload bytes are unchanged.\n    \"\"\"\n"
+            "    prefix = Property(str, default=\"\", title=\"Prefix\", description=\"UTF-8 text prepended to each packet.\")\n"
             "    incoming = Input(bytes, title=\"Data\")\n    outgoing = Output(bytes, title=\"Data\")\n\n"
             "    @handles(incoming, output=outgoing)\n    def process(self, data: bytes):\n        return self.prefix.encode(\"utf-8\") + data\n");
     }
     return QStringLiteral(
         "from termaster import Processor, Property, Input, Output, handles\n\n\nclass Codeflow(Processor):\n"
-        "    prefix = Property(str, default=\"\", title=\"Prefix\")\n"
+        "    \"\"\"## Usage\n\n    Prepend UTF-8 text on Rx; preserve Tx packets.\n\n"
+        "    ## Example\n\n    Empty prefix preserves input 00 FF. Payload bytes are unchanged.\n    \"\"\"\n"
+        "    prefix = Property(str, default=\"\", title=\"Prefix\", description=\"UTF-8 text prepended to each packet.\")\n"
         "    rx_in = Input(bytes, title=\"Wire\", flow=\"rx\")\n    rx_out = Output(bytes, title=\"Data\", flow=\"rx\")\n"
         "    tx_in = Input(bytes, title=\"Data\", flow=\"tx\")\n    tx_out = Output(bytes, title=\"Wire\", flow=\"tx\")\n\n"
         "    @handles(rx_in, output=rx_out)\n    def receive(self, data: bytes):\n        return self.prefix.encode(\"utf-8\") + data\n\n"
@@ -1475,8 +1485,15 @@ QVariantMap Codeflow::definition(const QString&     id,
         references.append(child.toMap().value("id").toString());
     }
     references.removeDuplicates();
+    auto editor = description.value("metadata").toMap();
+    editor.insert("documentation", description.value("documentation"));
+    const auto guide = editor.take("help_topic").toString();
+    editor.insert("helpTopic", guide.isEmpty() ? QStringLiteral("processing.codeflow") : guide);
+    editor.remove("documentation_file");
+    editor.insert("sourceKind", "codeflow");
+    editor.insert("iconName", "Code");
     return {
-        {            "id",                                                           id                          },
+        {            "id",                                                                                     id},
         {          "name",                                                                                  title},
         {          "kind",                                                                             "codeflow"},
         {         "group",                                                                               "Python"},
@@ -1488,8 +1505,7 @@ QVariantMap Codeflow::definition(const QString&     id,
         {    "inputNames",                                                                                 inputs},
         {   "outputNames",                                                                                outputs},
         {    "references",                                                          QVariant(references).toList()},
-        {        "editor",
-         QVariantMap {{"helpTopic", "processing.codeflow"}, {"sourceKind", "codeflow"}, {"iconName", "Code"}}    }
+        {        "editor",                                                                                 editor}
     };
 }
 

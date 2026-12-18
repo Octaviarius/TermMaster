@@ -72,3 +72,11 @@ privileges. A process boundary provides no security sandbox.
 
 The [verification record](../../docs/cpp-node-sdk.md#implementation-evidence)
 includes the shared packet matrix and repeatable performance exceptions.
+
+## Deploy the node article
+
+The Prefix declaration uses [Help/Prefix.md](Help/Prefix.md). The CMake
+`DOCUMENTATION` list copies it into the plugin tree. Deploy the whole tree
+including Help and bin. Select Add prefix and press F1 to see the usage
+example beside the generated ports and settings. The Python recipes use
+class docstrings captured during Check.

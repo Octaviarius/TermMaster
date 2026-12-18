@@ -19,7 +19,7 @@ decoder/error policy before treating a byte stream as text.
 from termaster import Processor, Property, Input, Output, handles
 
 class Codeflow(Processor):
-    limit = Property(int, default=4096, minimum=1, maximum=65536, help="Maximum buffered line bytes")
+    limit = Property(int, default=4096, minimum=1, maximum=65536, description="Maximum buffered line bytes")
     incoming = Input()
     outgoing = Output()
 

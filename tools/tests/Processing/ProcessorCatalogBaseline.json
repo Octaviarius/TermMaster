@@ -13,6 +13,28 @@
             "definition": {
             },
             "editor": {
+                "description": "Decodes incoming Base64 to Bytes and encodes outgoing Bytes to Base64.",
+                "documentation": {
+                    "content": {
+                        "assets": {
+                        },
+                        "body": "## Usage\n\nOn Rx, convert Base64 to Bytes. On Tx, convert Bytes back to Base64. Use matching settings at both ends.\n\n## Example\n\nDefault standard alphabet and padding. Rx converts `51 51 3D 3D (ASCII QQ==)` to `41`. Tx converts `41` to `51 51 3D 3D (ASCII QQ==)`. All values are hexadecimal bytes unless explicitly marked ASCII.\n\n## Limitations and failures\n\nSupply a complete Base64 packet. Invalid alphabet characters, misplaced padding and nonzero unused bits fail decoding. requirePadding controls incomplete final groups, not streaming accumulation. Wrapped encoder lines use the configured line ending; decoder whitespace acceptance is independent. Input and output remain bounded by runtime byte limits; a processing error stops this node instance.",
+                        "fields": {
+                        },
+                        "guide": null,
+                        "related": [
+                            "native.base64-encoder",
+                            "native.base64-decoder"
+                        ]
+                    },
+                    "description": "Node documentation",
+                    "type": "termaster.node-documentation",
+                    "version": 1
+                },
+                "inputDescriptions": {
+                },
+                "outputDescriptions": {
+                }
             },
             "effectiveDefaults": {
                 "alphabet": "standard",
@@ -42,6 +64,7 @@
                     "properties": {
                         "alphabet": {
                             "default": "standard",
+                            "description": "Choose Standard for + and / or URL for - and _.",
                             "enum": [
                                 "standard",
                                 "url"
@@ -58,18 +81,21 @@
                         },
                         "decodeIgnoreWhitespace": {
                             "default": true,
+                            "description": "Skip spaces and ASCII line breaks in received text.",
                             "title": "Ignore ASCII whitespace",
                             "type": "boolean",
                             "x-group": "decode"
                         },
                         "decodeRequirePadding": {
                             "default": true,
+                            "description": "Require trailing = characters when the final group is incomplete.",
                             "title": "Require padding",
                             "type": "boolean",
                             "x-group": "decode"
                         },
                         "encodeLineEnding": {
                             "default": "lf",
+                            "description": "Separate wrapped lines with LF or CRLF. Used only when line length is greater than zero.",
                             "enum": [
                                 "lf",
                                 "crlf"
@@ -86,6 +112,7 @@
                         },
                         "encodeLineLength": {
                             "default": 0,
+                            "description": "Wrap encoded text after this many characters. Zero disables wrapping. Use a multiple of four.",
                             "maximum": 4096,
                             "minimum": 0,
                             "multipleOf": 4,
@@ -95,6 +122,7 @@
                         },
                         "encodePadding": {
                             "default": true,
+                            "description": "Append = characters to complete the final group of four.",
                             "title": "Emit padding",
                             "type": "boolean",
                             "x-group": "encode"
@@ -134,6 +162,28 @@
             "definition": {
             },
             "editor": {
+                "description": "Base64 Decoder conversion between Bytes and Base64.",
+                "documentation": {
+                    "content": {
+                        "assets": {
+                        },
+                        "body": "## Usage\n\nConvert each complete Base64 packet to Bytes. Use matching settings at both ends.\n\n## Example\n\nDefault standard alphabet and padding. Input `51 51 3D 3D (ASCII QQ==)` produces output `41`. All values are hexadecimal bytes unless explicitly marked ASCII.\n\n## Limitations and failures\n\nSupply a complete Base64 packet. Invalid alphabet characters, misplaced padding and nonzero unused bits fail decoding. requirePadding controls incomplete final groups, not streaming accumulation. Wrapped encoder lines use the configured line ending; decoder whitespace acceptance is independent. Input and output remain bounded by runtime byte limits; a processing error stops this node instance.",
+                        "fields": {
+                        },
+                        "guide": null,
+                        "related": [
+                            "native.base64-encoder",
+                            "native.base64-codec"
+                        ]
+                    },
+                    "description": "Node documentation",
+                    "type": "termaster.node-documentation",
+                    "version": 1
+                },
+                "inputDescriptions": {
+                },
+                "outputDescriptions": {
+                }
             },
             "effectiveDefaults": {
                 "alphabet": "standard",
@@ -158,6 +208,7 @@
                     "properties": {
                         "alphabet": {
                             "default": "standard",
+                            "description": "Choose Standard for + and / or URL for - and _.",
                             "enum": [
                                 "standard",
                                 "url"
@@ -174,11 +225,13 @@
                         },
                         "ignoreWhitespace": {
                             "default": true,
+                            "description": "Skip spaces and ASCII line breaks in received text.",
                             "title": "Ignore ASCII whitespace",
                             "type": "boolean"
                         },
                         "requirePadding": {
                             "default": true,
+                            "description": "Require trailing = characters when the final group is incomplete.",
                             "title": "Require padding",
                             "type": "boolean"
                         }
@@ -210,6 +263,28 @@
             "definition": {
             },
             "editor": {
+                "description": "Base64 Encoder conversion between Bytes and Base64.",
+                "documentation": {
+                    "content": {
+                        "assets": {
+                        },
+                        "body": "## Usage\n\nConvert each complete Bytes packet to Base64. Use matching settings at both ends.\n\n## Example\n\nDefault standard alphabet and padding. Input `41` produces output `51 51 3D 3D (ASCII QQ==)`. All values are hexadecimal bytes unless explicitly marked ASCII.\n\n## Limitations and failures\n\nSupply a complete Base64 packet. Invalid alphabet characters, misplaced padding and nonzero unused bits fail decoding. requirePadding controls incomplete final groups, not streaming accumulation. Wrapped encoder lines use the configured line ending; decoder whitespace acceptance is independent. Input and output remain bounded by runtime byte limits; a processing error stops this node instance.",
+                        "fields": {
+                        },
+                        "guide": null,
+                        "related": [
+                            "native.base64-decoder",
+                            "native.base64-codec"
+                        ]
+                    },
+                    "description": "Node documentation",
+                    "type": "termaster.node-documentation",
+                    "version": 1
+                },
+                "inputDescriptions": {
+                },
+                "outputDescriptions": {
+                }
             },
             "effectiveDefaults": {
                 "alphabet": "standard",
@@ -235,6 +310,7 @@
                     "properties": {
                         "alphabet": {
                             "default": "standard",
+                            "description": "Choose Standard for + and / or URL for - and _.",
                             "enum": [
                                 "standard",
                                 "url"
@@ -251,6 +327,7 @@
                         },
                         "lineEnding": {
                             "default": "lf",
+                            "description": "Separate wrapped lines with LF or CRLF. Used only when line length is greater than zero.",
                             "enum": [
                                 "lf",
                                 "crlf"
@@ -266,6 +343,7 @@
                         },
                         "lineLength": {
                             "default": 0,
+                            "description": "Wrap encoded text after this many characters. Zero disables wrapping. Use a multiple of four.",
                             "maximum": 4096,
                             "minimum": 0,
                             "multipleOf": 4,
@@ -274,6 +352,7 @@
                         },
                         "padding": {
                             "default": true,
+                            "description": "Append = characters to complete the final group of four.",
                             "title": "Emit padding",
                             "type": "boolean"
                         }
@@ -301,6 +380,27 @@
             "definition": {
             },
             "editor": {
+                "description": "Pass packets unchanged.",
+                "documentation": {
+                    "content": {
+                        "assets": {
+                        },
+                        "body": "## Usage\n\nForward each incoming packet to outgoing. Duplex also forwards transmit to wire independently.\n\n## Example\n\nInput `41 00 FF` produces `41 00 FF`, preserving the packet boundary.\n\n## Limitations and failures\n\nNo buffering or encoding conversion is performed; host byte limits still apply.\n",
+                        "fields": {
+                        },
+                        "guide": null,
+                        "related": [
+                            "native.gate"
+                        ]
+                    },
+                    "description": "Node documentation",
+                    "type": "termaster.node-documentation",
+                    "version": 1
+                },
+                "inputDescriptions": {
+                },
+                "outputDescriptions": {
+                }
             },
             "effectiveDefaults": {
             },
@@ -340,6 +440,28 @@
             "definition": {
             },
             "editor": {
+                "description": "Decodes incoming Packet to Payload and encodes outgoing Payload to Packet.",
+                "documentation": {
+                    "content": {
+                        "assets": {
+                        },
+                        "body": "## Usage\n\nOn Rx, convert Packet to Payload. On Tx, convert Payload back to Packet. Use matching settings at both ends.\n\n## Example\n\nSet algorithm to sum8 and position to suffix (the default algorithm is crc16-modbus). Rx converts `01 02 03` to `01 02`. Tx converts `01 02` to `01 02 03`. All values are hexadecimal bytes unless explicitly marked ASCII.\n\n## Limitations and failures\n\nOnly payload bytes enter the checksum. Supply the entire payload and checksum in one packet. Unwrap rejects a missing or mismatched checksum. A checksum detects accidental corruption and provides no authentication. Custom CRC parameters and byte order must match the peer. Input and output remain bounded by runtime byte limits; a processing error stops this node instance.",
+                        "fields": {
+                        },
+                        "guide": null,
+                        "related": [
+                            "native.checksum-wrap",
+                            "native.checksum-unwrap"
+                        ]
+                    },
+                    "description": "Node documentation",
+                    "type": "termaster.node-documentation",
+                    "version": 1
+                },
+                "inputDescriptions": {
+                },
+                "outputDescriptions": {
+                }
             },
             "effectiveDefaults": {
                 "algorithm": "crc16-modbus",
@@ -620,6 +742,7 @@
                                 },
                                 "refin": {
                                     "default": true,
+                                    "description": "Reflect each payload byte before updating the CRC register.",
                                     "title": "Reflect input",
                                     "type": "boolean",
                                     "x-group": "custom",
@@ -627,6 +750,7 @@
                                 },
                                 "refout": {
                                     "default": true,
+                                    "description": "Reflect the final CRC register before applying the final XOR.",
                                     "title": "Reflect output",
                                     "type": "boolean",
                                     "x-group": "custom",
@@ -634,6 +758,7 @@
                                 },
                                 "width": {
                                     "default": 16,
+                                    "description": "Number of bits in the custom CRC register and checksum result.",
                                     "enum": [
                                         8,
                                         16,
@@ -665,6 +790,7 @@
                     "properties": {
                         "algorithm": {
                             "default": "crc16-modbus",
+                            "description": "Choose the checksum algorithm applied to payload bytes.",
                             "title": "Algorithm",
                             "type": "string",
                             "x-group": "checksum",
@@ -720,6 +846,28 @@
             "definition": {
             },
             "editor": {
+                "description": "Checksum Unwrap conversion between Payload and Packet.",
+                "documentation": {
+                    "content": {
+                        "assets": {
+                        },
+                        "body": "## Usage\n\nConvert each complete Packet packet to Payload. Use matching settings at both ends.\n\n## Example\n\nSet algorithm to sum8 and position to suffix (the default algorithm is crc16-modbus). Input `01 02 03` produces output `01 02`. All values are hexadecimal bytes unless explicitly marked ASCII.\n\n## Limitations and failures\n\nOnly payload bytes enter the checksum. Supply the entire payload and checksum in one packet. Unwrap rejects a missing or mismatched checksum. A checksum detects accidental corruption and provides no authentication. Custom CRC parameters and byte order must match the peer. Input and output remain bounded by runtime byte limits; a processing error stops this node instance.",
+                        "fields": {
+                        },
+                        "guide": null,
+                        "related": [
+                            "native.checksum-wrap",
+                            "native.checksum-codec"
+                        ]
+                    },
+                    "description": "Node documentation",
+                    "type": "termaster.node-documentation",
+                    "version": 1
+                },
+                "inputDescriptions": {
+                },
+                "outputDescriptions": {
+                }
             },
             "effectiveDefaults": {
                 "algorithm": "crc16-modbus",
@@ -998,6 +1146,7 @@
                                 },
                                 "refin": {
                                     "default": true,
+                                    "description": "Reflect each payload byte before updating the CRC register.",
                                     "title": "Reflect input",
                                     "type": "boolean",
                                     "x-group": "custom",
@@ -1005,6 +1154,7 @@
                                 },
                                 "refout": {
                                     "default": true,
+                                    "description": "Reflect the final CRC register before applying the final XOR.",
                                     "title": "Reflect output",
                                     "type": "boolean",
                                     "x-group": "custom",
@@ -1012,6 +1162,7 @@
                                 },
                                 "width": {
                                     "default": 16,
+                                    "description": "Number of bits in the custom CRC register and checksum result.",
                                     "enum": [
                                         8,
                                         16,
@@ -1043,6 +1194,7 @@
                     "properties": {
                         "algorithm": {
                             "default": "crc16-modbus",
+                            "description": "Choose the checksum algorithm applied to payload bytes.",
                             "title": "Algorithm",
                             "type": "string",
                             "x-group": "checksum",
@@ -1098,6 +1250,28 @@
             "definition": {
             },
             "editor": {
+                "description": "Checksum Wrap conversion between Payload and Packet.",
+                "documentation": {
+                    "content": {
+                        "assets": {
+                        },
+                        "body": "## Usage\n\nConvert each complete Payload packet to Packet. Use matching settings at both ends.\n\n## Example\n\nSet algorithm to sum8 and position to suffix (the default algorithm is crc16-modbus). Input `01 02` produces output `01 02 03`. All values are hexadecimal bytes unless explicitly marked ASCII.\n\n## Limitations and failures\n\nOnly payload bytes enter the checksum. Supply the entire payload and checksum in one packet. Unwrap rejects a missing or mismatched checksum. A checksum detects accidental corruption and provides no authentication. Custom CRC parameters and byte order must match the peer. Input and output remain bounded by runtime byte limits; a processing error stops this node instance.",
+                        "fields": {
+                        },
+                        "guide": null,
+                        "related": [
+                            "native.checksum-unwrap",
+                            "native.checksum-codec"
+                        ]
+                    },
+                    "description": "Node documentation",
+                    "type": "termaster.node-documentation",
+                    "version": 1
+                },
+                "inputDescriptions": {
+                },
+                "outputDescriptions": {
+                }
             },
             "effectiveDefaults": {
                 "algorithm": "crc16-modbus",
@@ -1376,6 +1550,7 @@
                                 },
                                 "refin": {
                                     "default": true,
+                                    "description": "Reflect each payload byte before updating the CRC register.",
                                     "title": "Reflect input",
                                     "type": "boolean",
                                     "x-group": "custom",
@@ -1383,6 +1558,7 @@
                                 },
                                 "refout": {
                                     "default": true,
+                                    "description": "Reflect the final CRC register before applying the final XOR.",
                                     "title": "Reflect output",
                                     "type": "boolean",
                                     "x-group": "custom",
@@ -1390,6 +1566,7 @@
                                 },
                                 "width": {
                                     "default": 16,
+                                    "description": "Number of bits in the custom CRC register and checksum result.",
                                     "enum": [
                                         8,
                                         16,
@@ -1421,6 +1598,7 @@
                     "properties": {
                         "algorithm": {
                             "default": "crc16-modbus",
+                            "description": "Choose the checksum algorithm applied to payload bytes.",
                             "title": "Algorithm",
                             "type": "string",
                             "x-group": "checksum",
@@ -1478,6 +1656,28 @@
             "definition": {
             },
             "editor": {
+                "description": "Compress conversion between Bytes and Compressed.",
+                "documentation": {
+                    "content": {
+                        "assets": {
+                        },
+                        "body": "## Usage\n\nConvert each complete Bytes packet to Compressed. Use matching settings at both ends.\n\n## Example\n\nDefault zlib wrapper and default compression level. Input `41 00` produces output `78 9C 73 64 00 00 00 84 00 42`. All values are hexadecimal bytes unless explicitly marked ASCII.\n\n## Limitations and failures\n\nEach packet contains a complete independent DEFLATE stream. Wire bytes can vary with compressor versions or settings; the example is one valid zlib stream. Uncompress rejects truncation and trailing junk. Concatenated complete members require explicit acceptance. Expanded output is limited by maxOutputBytes and the host limit. Raw streams require explicit raw format selection. Input and output remain bounded by runtime byte limits; a processing error stops this node instance.",
+                        "fields": {
+                        },
+                        "guide": null,
+                        "related": [
+                            "native.uncompress",
+                            "native.compression-codec"
+                        ]
+                    },
+                    "description": "Node documentation",
+                    "type": "termaster.node-documentation",
+                    "version": 1
+                },
+                "inputDescriptions": {
+                },
+                "outputDescriptions": {
+                }
             },
             "effectiveDefaults": {
                 "format": "zlib",
@@ -1539,6 +1739,7 @@
                         },
                         "strategy": {
                             "default": "default",
+                            "description": "Choose the zlib compression strategy for the expected payload distribution.",
                             "enum": [
                                 "default",
                                 "filtered",
@@ -1599,6 +1800,28 @@
             "definition": {
             },
             "editor": {
+                "description": "Decodes incoming Compressed to Bytes and encodes outgoing Bytes to Compressed.",
+                "documentation": {
+                    "content": {
+                        "assets": {
+                        },
+                        "body": "## Usage\n\nOn Rx, convert Compressed to Bytes. On Tx, convert Bytes back to Compressed. Use matching settings at both ends.\n\n## Example\n\nDefault zlib wrapper and default compression level. Rx converts `78 9C 73 64 00 00 00 84 00 42` to `41 00`. Tx converts `41 00` to `78 9C 73 64 00 00 00 84 00 42`. All values are hexadecimal bytes unless explicitly marked ASCII.\n\n## Limitations and failures\n\nEach packet contains a complete independent DEFLATE stream. Wire bytes can vary with compressor versions or settings; the example is one valid zlib stream. Uncompress rejects truncation and trailing junk. Concatenated complete members require explicit acceptance. Expanded output is limited by maxOutputBytes and the host limit. Raw streams require explicit raw format selection. Input and output remain bounded by runtime byte limits; a processing error stops this node instance.",
+                        "fields": {
+                        },
+                        "guide": null,
+                        "related": [
+                            "native.compress",
+                            "native.uncompress"
+                        ]
+                    },
+                    "description": "Node documentation",
+                    "type": "termaster.node-documentation",
+                    "version": 1
+                },
+                "inputDescriptions": {
+                },
+                "outputDescriptions": {
+                }
             },
             "effectiveDefaults": {
                 "compressLevel": -1,
@@ -1648,6 +1871,7 @@
                         },
                         "compressStrategy": {
                             "default": "default",
+                            "description": "Choose the zlib compression strategy for the expected payload distribution.",
                             "enum": [
                                 "default",
                                 "filtered",
@@ -1699,6 +1923,7 @@
                             "description": "Decode every complete member into one packet. Trailing junk is always rejected.",
                             "title": "Accept concatenated streams",
                             "type": "boolean",
+                            "x-documentation": "Each member must be complete. This option does not accept trailing junk or incomplete stream fragments.",
                             "x-group": "uncompress"
                         },
                         "uncompressMaxOutputBytes": {
@@ -1708,6 +1933,7 @@
                             "minimum": 1,
                             "title": "Maximum output bytes",
                             "type": "integer",
+                            "x-documentation": "Limits expanded bytes per input packet and protects against excessive expansion. The host byte limit can impose a smaller bound.",
                             "x-group": "uncompress"
                         },
                         "windowBits": {
@@ -1751,6 +1977,27 @@
             "definition": {
             },
             "editor": {
+                "description": "Pass packets unchanged.",
+                "documentation": {
+                    "content": {
+                        "assets": {
+                        },
+                        "body": "## Usage\n\nForward each incoming packet to outgoing. Duplex also forwards transmit to wire independently.\n\n## Example\n\nInput `41 00 FF` produces `41 00 FF`, preserving the packet boundary.\n\n## Limitations and failures\n\nNo buffering or encoding conversion is performed; host byte limits still apply.\n",
+                        "fields": {
+                        },
+                        "guide": null,
+                        "related": [
+                            "native.gate"
+                        ]
+                    },
+                    "description": "Node documentation",
+                    "type": "termaster.node-documentation",
+                    "version": 1
+                },
+                "inputDescriptions": {
+                },
+                "outputDescriptions": {
+                }
             },
             "effectiveDefaults": {
             },
@@ -1788,23 +2035,43 @@
                 "parameters": {
                 },
                 "source": {
-                    "code": "from termaster import Processor, Property, Input, Output, handles\n\n\nclass Codeflow(Processor):\n    prefix = Property(str, default=\"\", title=\"Prefix\")\n    rx_in = Input(bytes, title=\"Wire\", flow=\"rx\")\n    rx_out = Output(bytes, title=\"Data\", flow=\"rx\")\n    tx_in = Input(bytes, title=\"Data\", flow=\"tx\")\n    tx_out = Output(bytes, title=\"Wire\", flow=\"tx\")\n\n    @handles(rx_in, output=rx_out)\n    def receive(self, data: bytes):\n        return self.prefix.encode(\"utf-8\") + data\n\n    @handles(tx_in, output=tx_out)\n    def transmit(self, data: bytes):\n        return data\n"
+                    "code": "from termaster import Processor, Property, Input, Output, handles\n\n\nclass Codeflow(Processor):\n    \"\"\"## Usage\n\n    Prepend UTF-8 text on Rx; preserve Tx packets.\n\n    ## Example\n\n    Empty prefix preserves input 00 FF. Payload bytes are unchanged.\n    \"\"\"\n    prefix = Property(str, default=\"\", title=\"Prefix\", description=\"UTF-8 text prepended to each packet.\")\n    rx_in = Input(bytes, title=\"Wire\", flow=\"rx\")\n    rx_out = Output(bytes, title=\"Data\", flow=\"rx\")\n    tx_in = Input(bytes, title=\"Data\", flow=\"tx\")\n    tx_out = Output(bytes, title=\"Wire\", flow=\"tx\")\n\n    @handles(rx_in, output=rx_out)\n    def receive(self, data: bytes):\n        return self.prefix.encode(\"utf-8\") + data\n\n    @handles(tx_in, output=tx_out)\n    def transmit(self, data: bytes):\n        return data\n"
                 }
             },
             "definition": {
             },
             "editor": {
                 "channels": 2,
+                "description": "Process Rx and Tx independently with Python.",
+                "documentation": {
+                    "content": {
+                        "assets": {
+                        },
+                        "body": "## Usage\n\nEdit the Rx and Tx handlers and run Check before applying changes.\n\n## Example\n\nWith A as prefix, Rx 00 FF becomes 41 00 FF. The template passes Tx unchanged.",
+                        "fields": {
+                        },
+                        "guide": "processing.codeflow",
+                        "related": [
+                        ]
+                    },
+                    "description": "Node documentation",
+                    "type": "termaster.node-documentation",
+                    "version": 1
+                },
                 "helpTopic": "processing.codeflow",
                 "iconName": "Code",
                 "inlineCode": true,
+                "inputDescriptions": {
+                },
+                "outputDescriptions": {
+                },
                 "sourceKind": "codeflow"
             },
             "effectiveDefaults": {
                 "parameters": {
                 },
                 "source": {
-                    "code": "from termaster import Processor, Property, Input, Output, handles\n\n\nclass Codeflow(Processor):\n    prefix = Property(str, default=\"\", title=\"Prefix\")\n    rx_in = Input(bytes, title=\"Wire\", flow=\"rx\")\n    rx_out = Output(bytes, title=\"Data\", flow=\"rx\")\n    tx_in = Input(bytes, title=\"Data\", flow=\"tx\")\n    tx_out = Output(bytes, title=\"Wire\", flow=\"tx\")\n\n    @handles(rx_in, output=rx_out)\n    def receive(self, data: bytes):\n        return self.prefix.encode(\"utf-8\") + data\n\n    @handles(tx_in, output=tx_out)\n    def transmit(self, data: bytes):\n        return data\n"
+                    "code": "from termaster import Processor, Property, Input, Output, handles\n\n\nclass Codeflow(Processor):\n    \"\"\"## Usage\n\n    Prepend UTF-8 text on Rx; preserve Tx packets.\n\n    ## Example\n\n    Empty prefix preserves input 00 FF. Payload bytes are unchanged.\n    \"\"\"\n    prefix = Property(str, default=\"\", title=\"Prefix\", description=\"UTF-8 text prepended to each packet.\")\n    rx_in = Input(bytes, title=\"Wire\", flow=\"rx\")\n    rx_out = Output(bytes, title=\"Data\", flow=\"rx\")\n    tx_in = Input(bytes, title=\"Data\", flow=\"tx\")\n    tx_out = Output(bytes, title=\"Wire\", flow=\"tx\")\n\n    @handles(rx_in, output=rx_out)\n    def receive(self, data: bytes):\n        return self.prefix.encode(\"utf-8\") + data\n\n    @handles(tx_in, output=tx_out)\n    def transmit(self, data: bytes):\n        return data\n"
                 }
             },
             "group": "General",
@@ -1847,6 +2114,27 @@
             "definition": {
             },
             "editor": {
+                "description": "Split a stream by delimiters or fixed size.",
+                "documentation": {
+                    "content": {
+                        "assets": {
+                        },
+                        "body": "## Usage\n\nAccumulate stream chunks and emit complete frames through output. Configure a delimiter or fixed frame size.\n\n## Example\n\nWith ending set to \\r and includeEnding false, input `41 0D 42 0D` emits `41` and `42`.\n\n## Limitations and failures\n\nIncomplete trailing frames remain buffered. Frame accumulation and output are bounded by runtime limits.\n",
+                        "fields": {
+                        },
+                        "guide": null,
+                        "related": [
+                            "native.timed-framer"
+                        ]
+                    },
+                    "description": "Node documentation",
+                    "type": "termaster.node-documentation",
+                    "version": 1
+                },
+                "inputDescriptions": {
+                },
+                "outputDescriptions": {
+                }
             },
             "effectiveDefaults": {
                 "emitEmpty": true,
@@ -1872,6 +2160,7 @@
                     "properties": {
                         "emitEmpty": {
                             "default": true,
+                            "description": "Emit an empty packet when a delimiter occurs without preceding payload.",
                             "title": "Emit empty frames",
                             "type": "boolean",
                             "x-group": "framing",
@@ -1883,6 +2172,7 @@
                             "maxLength": 1024,
                             "title": "Ending byte pattern",
                             "type": "string",
+                            "x-documentation": "Matches may span incoming packet boundaries. This setting specifies bytes rather than a regular expression.",
                             "x-group": "framing",
                             "x-order": 2
                         },
@@ -1893,11 +2183,13 @@
                             "minimum": 0,
                             "title": "Frame size in bytes",
                             "type": "integer",
+                            "x-documentation": "Size and delimiter triggers share the buffer. A zero size leaves delimiter framing active; incomplete bytes remain buffered until a trigger or cancellation.",
                             "x-group": "framing",
                             "x-order": 1
                         },
                         "includeEnding": {
                             "default": false,
+                            "description": "Retain delimiter bytes at the end of emitted delimiter-terminated frames.",
                             "title": "Include matched ending",
                             "type": "boolean",
                             "x-group": "framing",
@@ -1928,6 +2220,27 @@
             "definition": {
             },
             "editor": {
+                "description": "Enable or discard packet traffic.",
+                "documentation": {
+                    "content": {
+                        "assets": {
+                        },
+                        "body": "## Usage\n\nEnable the gate to forward input to output; disable it to discard packets.\n\n## Example\n\nWith enabled true, `41 00` produces `41 00`; with false it produces no packet.\n\n## Limitations and failures\n\nDiscarded packets cannot be recovered. The enabled setting must be boolean.\n",
+                        "fields": {
+                        },
+                        "guide": null,
+                        "related": [
+                            "native.bypass"
+                        ]
+                    },
+                    "description": "Node documentation",
+                    "type": "termaster.node-documentation",
+                    "version": 1
+                },
+                "inputDescriptions": {
+                },
+                "outputDescriptions": {
+                }
             },
             "effectiveDefaults": {
                 "enabled": true
@@ -1982,6 +2295,28 @@
             "definition": {
             },
             "editor": {
+                "description": "Decodes incoming HEX to Bytes and encodes outgoing Bytes to HEX.",
+                "documentation": {
+                    "content": {
+                        "assets": {
+                        },
+                        "body": "## Usage\n\nOn Rx, convert HEX to Bytes. On Tx, convert Bytes back to HEX. Use matching settings at both ends.\n\n## Example\n\nDefault settings. Rx converts `34 31 20 30 30 (ASCII 41 00)` to `41 00`. Tx converts `41 00` to `34 31 20 30 30 (ASCII 41 00)`. All values are hexadecimal bytes unless explicitly marked ASCII.\n\n## Limitations and failures\n\nThe encoder inserts its literal separator between bytes. Only hexadecimal digits and optionally ASCII whitespace are accepted by the decoder; arbitrary separators are not decoded. With accumulate disabled, an odd digit count fails the packet; enabling it retains an unmatched digit across packets. Input and output remain bounded by runtime byte limits; a processing error stops this node instance.",
+                        "fields": {
+                        },
+                        "guide": null,
+                        "related": [
+                            "native.hex-encoder",
+                            "native.hex-decoder"
+                        ]
+                    },
+                    "description": "Node documentation",
+                    "type": "termaster.node-documentation",
+                    "version": 1
+                },
+                "inputDescriptions": {
+                },
+                "outputDescriptions": {
+                }
             },
             "effectiveDefaults": {
                 "decodeAccumulate": false,
@@ -2009,18 +2344,22 @@
                     "properties": {
                         "decodeAccumulate": {
                             "default": false,
+                            "description": "Retain a final unmatched digit until the next incoming packet.",
                             "title": "Accumulate incomplete HEX byte",
                             "type": "boolean",
+                            "x-documentation": "When enabled, decoder state spans packets and an odd final digit can delay output. Disabled mode rejects incomplete bytes.",
                             "x-group": "decode"
                         },
                         "decodeIgnoreWhitespace": {
                             "default": true,
+                            "description": "Skip ASCII whitespace before parsing hexadecimal digits.",
                             "title": "Ignore ASCII whitespace",
                             "type": "boolean",
                             "x-group": "decode"
                         },
                         "encodeLetterCase": {
                             "default": "upper",
+                            "description": "Choose uppercase or lowercase hexadecimal digits.",
                             "enum": [
                                 "upper",
                                 "lower"
@@ -2041,6 +2380,7 @@
                             "maxLength": 16,
                             "title": "Byte separator",
                             "type": "string",
+                            "x-documentation": "Decoder whitespace skipping does not make arbitrary separators valid hexadecimal input.",
                             "x-group": "encode"
                         }
                     },
@@ -2072,6 +2412,28 @@
             "definition": {
             },
             "editor": {
+                "description": "HEX Decoder conversion between Bytes and HEX.",
+                "documentation": {
+                    "content": {
+                        "assets": {
+                        },
+                        "body": "## Usage\n\nConvert each complete HEX packet to Bytes. Use matching settings at both ends.\n\n## Example\n\nDefault settings. Input `34 31 20 30 30 (ASCII 41 00)` produces output `41 00`. All values are hexadecimal bytes unless explicitly marked ASCII.\n\n## Limitations and failures\n\nThe encoder inserts its literal separator between bytes. Only hexadecimal digits and optionally ASCII whitespace are accepted by the decoder; arbitrary separators are not decoded. With accumulate disabled, an odd digit count fails the packet; enabling it retains an unmatched digit across packets. Input and output remain bounded by runtime byte limits; a processing error stops this node instance.",
+                        "fields": {
+                        },
+                        "guide": null,
+                        "related": [
+                            "native.hex-encoder",
+                            "native.hex-codec"
+                        ]
+                    },
+                    "description": "Node documentation",
+                    "type": "termaster.node-documentation",
+                    "version": 1
+                },
+                "inputDescriptions": {
+                },
+                "outputDescriptions": {
+                }
             },
             "effectiveDefaults": {
                 "accumulate": false,
@@ -2095,11 +2457,14 @@
                     "properties": {
                         "accumulate": {
                             "default": false,
+                            "description": "Retain a final unmatched digit until the next incoming packet.",
                             "title": "Accumulate incomplete HEX byte",
-                            "type": "boolean"
+                            "type": "boolean",
+                            "x-documentation": "When enabled, decoder state spans packets and an odd final digit can delay output. Disabled mode rejects incomplete bytes."
                         },
                         "ignoreWhitespace": {
                             "default": true,
+                            "description": "Skip ASCII whitespace before parsing hexadecimal digits.",
                             "title": "Ignore ASCII whitespace",
                             "type": "boolean"
                         }
@@ -2122,6 +2487,28 @@
             "definition": {
             },
             "editor": {
+                "description": "HEX Encoder conversion between Bytes and HEX.",
+                "documentation": {
+                    "content": {
+                        "assets": {
+                        },
+                        "body": "## Usage\n\nConvert each complete Bytes packet to HEX. Use matching settings at both ends.\n\n## Example\n\nDefault settings. Input `41 00` produces output `34 31 20 30 30 (ASCII 41 00)`. All values are hexadecimal bytes unless explicitly marked ASCII.\n\n## Limitations and failures\n\nThe encoder inserts its literal separator between bytes. Only hexadecimal digits and optionally ASCII whitespace are accepted by the decoder; arbitrary separators are not decoded. With accumulate disabled, an odd digit count fails the packet; enabling it retains an unmatched digit across packets. Input and output remain bounded by runtime byte limits; a processing error stops this node instance.",
+                        "fields": {
+                        },
+                        "guide": null,
+                        "related": [
+                            "native.hex-decoder",
+                            "native.hex-codec"
+                        ]
+                    },
+                    "description": "Node documentation",
+                    "type": "termaster.node-documentation",
+                    "version": 1
+                },
+                "inputDescriptions": {
+                },
+                "outputDescriptions": {
+                }
             },
             "effectiveDefaults": {
                 "letterCase": "upper",
@@ -2145,6 +2532,7 @@
                     "properties": {
                         "letterCase": {
                             "default": "upper",
+                            "description": "Choose uppercase or lowercase hexadecimal digits.",
                             "enum": [
                                 "upper",
                                 "lower"
@@ -2163,7 +2551,8 @@
                             "description": "Literal UTF-8 separator, at most 16 characters.",
                             "maxLength": 16,
                             "title": "Byte separator",
-                            "type": "string"
+                            "type": "string",
+                            "x-documentation": "Decoder whitespace skipping does not make arbitrary separators valid hexadecimal input."
                         }
                     },
                     "type": "object"
@@ -2188,6 +2577,28 @@
             "definition": {
             },
             "editor": {
+                "description": "Decodes incoming Packet to Payload and encodes outgoing Payload to Packet.",
+                "documentation": {
+                    "content": {
+                        "assets": {
+                        },
+                        "body": "## Usage\n\nOn Rx, convert Packet to Payload. On Tx, convert Payload back to Packet. Use matching settings at both ends.\n\n## Example\n\nDefault fixed two-byte little-endian prefix, excluding field size with zero adjustment. Rx converts `02 00 41 42` to `41 42`. Tx converts `41 42` to `02 00 41 42`. All values are hexadecimal bytes unless explicitly marked ASCII.\n\n## Limitations and failures\n\nThe length field describes one whole packet, not a byte-stream accumulator. Unwrap rejects a field inconsistent with the supplied packet. Fixed-width overflow, noncanonical or oversized ULEB128 and invalid length arithmetic fail processing. Both peers must agree on field inclusion and adjustment. Input and output remain bounded by runtime byte limits; a processing error stops this node instance.",
+                        "fields": {
+                        },
+                        "guide": null,
+                        "related": [
+                            "native.length-wrap",
+                            "native.length-unwrap"
+                        ]
+                    },
+                    "description": "Node documentation",
+                    "type": "termaster.node-documentation",
+                    "version": 1
+                },
+                "inputDescriptions": {
+                },
+                "outputDescriptions": {
+                }
             },
             "effectiveDefaults": {
                 "adjustment": 0,
@@ -2304,11 +2715,13 @@
                             "minimum": -2147483647,
                             "title": "Length adjustment",
                             "type": "integer",
+                            "x-documentation": "Wrapping adds this signed value to the counted length. Unwrapping validates the corresponding whole packet; this node does not accumulate a byte stream.",
                             "x-group": "length",
                             "x-order": 5
                         },
                         "encoding": {
                             "default": "fixed",
+                            "description": "Choose a fixed-width field or a canonical unsigned ULEB128 prefix.",
                             "title": "Encoding",
                             "type": "string",
                             "x-group": "length",
@@ -2319,6 +2732,7 @@
                             "description": "Count the length field itself in addition to payload bytes.",
                             "title": "Include field length",
                             "type": "boolean",
+                            "x-documentation": "For variable-width encoding the field width participates in the encoded value. Use the same convention at both ends.",
                             "x-group": "length",
                             "x-order": 4
                         }
@@ -2351,6 +2765,28 @@
             "definition": {
             },
             "editor": {
+                "description": "Length Unwrap conversion between Payload and Packet.",
+                "documentation": {
+                    "content": {
+                        "assets": {
+                        },
+                        "body": "## Usage\n\nConvert each complete Packet packet to Payload. Use matching settings at both ends.\n\n## Example\n\nDefault fixed two-byte little-endian prefix, excluding field size with zero adjustment. Input `02 00 41 42` produces output `41 42`. All values are hexadecimal bytes unless explicitly marked ASCII.\n\n## Limitations and failures\n\nThe length field describes one whole packet, not a byte-stream accumulator. Unwrap rejects a field inconsistent with the supplied packet. Fixed-width overflow, noncanonical or oversized ULEB128 and invalid length arithmetic fail processing. Both peers must agree on field inclusion and adjustment. Input and output remain bounded by runtime byte limits; a processing error stops this node instance.",
+                        "fields": {
+                        },
+                        "guide": null,
+                        "related": [
+                            "native.length-wrap",
+                            "native.length-codec"
+                        ]
+                    },
+                    "description": "Node documentation",
+                    "type": "termaster.node-documentation",
+                    "version": 1
+                },
+                "inputDescriptions": {
+                },
+                "outputDescriptions": {
+                }
             },
             "effectiveDefaults": {
                 "adjustment": 0,
@@ -2465,11 +2901,13 @@
                             "minimum": -2147483647,
                             "title": "Length adjustment",
                             "type": "integer",
+                            "x-documentation": "Wrapping adds this signed value to the counted length. Unwrapping validates the corresponding whole packet; this node does not accumulate a byte stream.",
                             "x-group": "length",
                             "x-order": 5
                         },
                         "encoding": {
                             "default": "fixed",
+                            "description": "Choose a fixed-width field or a canonical unsigned ULEB128 prefix.",
                             "title": "Encoding",
                             "type": "string",
                             "x-group": "length",
@@ -2480,6 +2918,7 @@
                             "description": "Count the length field itself in addition to payload bytes.",
                             "title": "Include field length",
                             "type": "boolean",
+                            "x-documentation": "For variable-width encoding the field width participates in the encoded value. Use the same convention at both ends.",
                             "x-group": "length",
                             "x-order": 4
                         }
@@ -2512,6 +2951,28 @@
             "definition": {
             },
             "editor": {
+                "description": "Length Wrap conversion between Payload and Packet.",
+                "documentation": {
+                    "content": {
+                        "assets": {
+                        },
+                        "body": "## Usage\n\nConvert each complete Payload packet to Packet. Use matching settings at both ends.\n\n## Example\n\nDefault fixed two-byte little-endian prefix, excluding field size with zero adjustment. Input `41 42` produces output `02 00 41 42`. All values are hexadecimal bytes unless explicitly marked ASCII.\n\n## Limitations and failures\n\nThe length field describes one whole packet, not a byte-stream accumulator. Unwrap rejects a field inconsistent with the supplied packet. Fixed-width overflow, noncanonical or oversized ULEB128 and invalid length arithmetic fail processing. Both peers must agree on field inclusion and adjustment. Input and output remain bounded by runtime byte limits; a processing error stops this node instance.",
+                        "fields": {
+                        },
+                        "guide": null,
+                        "related": [
+                            "native.length-unwrap",
+                            "native.length-codec"
+                        ]
+                    },
+                    "description": "Node documentation",
+                    "type": "termaster.node-documentation",
+                    "version": 1
+                },
+                "inputDescriptions": {
+                },
+                "outputDescriptions": {
+                }
             },
             "effectiveDefaults": {
                 "adjustment": 0,
@@ -2626,11 +3087,13 @@
                             "minimum": -2147483647,
                             "title": "Length adjustment",
                             "type": "integer",
+                            "x-documentation": "Wrapping adds this signed value to the counted length. Unwrapping validates the corresponding whole packet; this node does not accumulate a byte stream.",
                             "x-group": "length",
                             "x-order": 5
                         },
                         "encoding": {
                             "default": "fixed",
+                            "description": "Choose a fixed-width field or a canonical unsigned ULEB128 prefix.",
                             "title": "Encoding",
                             "type": "string",
                             "x-group": "length",
@@ -2641,6 +3104,7 @@
                             "description": "Count the length field itself in addition to payload bytes.",
                             "title": "Include field length",
                             "type": "boolean",
+                            "x-documentation": "For variable-width encoding the field width participates in the encoded value. Use the same convention at both ends.",
                             "x-group": "length",
                             "x-order": 4
                         }
@@ -2672,6 +3136,27 @@
             "definition": {
             },
             "editor": {
+                "description": "Schedule outgoing byte traffic.",
+                "documentation": {
+                    "content": {
+                        "assets": {
+                        },
+                        "body": "## Usage\n\nConfigure delays and throughput limits before forwarding input to output.\n\n## Example\n\nWith all delay and rate controls disabled, input `41 42` is forwarded without a configured wait.\n\n## Limitations and failures\n\nTimers are approximate; pacing is not evidence of physical device delivery. Queued work is bounded.\n",
+                        "fields": {
+                        },
+                        "guide": null,
+                        "related": [
+                            "native.timestamp"
+                        ]
+                    },
+                    "description": "Node documentation",
+                    "type": "termaster.node-documentation",
+                    "version": 1
+                },
+                "inputDescriptions": {
+                },
+                "outputDescriptions": {
+                }
             },
             "effectiveDefaults": {
                 "burstBytes": 64,
@@ -2703,6 +3188,7 @@
                             "minimum": 1,
                             "title": "Maximum rate burst (bytes)",
                             "type": "integer",
+                            "x-documentation": "Controls chunk size under rate limiting rather than physical device buffering. Runtime byte limits may reduce the effective burst.",
                             "x-group": "timing",
                             "x-order": 4,
                             "x-widget": "integer"
@@ -2714,6 +3200,7 @@
                             "minimum": 0,
                             "title": "Delay between bytes (ms)",
                             "type": "integer",
+                            "x-documentation": "A positive delay changes packet boundaries by emitting single-byte packets. Downstream packet-based codecs must account for this.",
                             "x-group": "timing",
                             "x-order": 0,
                             "x-widget": "integer"
@@ -2725,6 +3212,7 @@
                             "minimum": 0,
                             "title": "Maximum bytes per second",
                             "type": "integer",
+                            "x-documentation": "Zero disables throughput control. Positive rates work with burstBytes and can split an incoming packet.",
                             "x-group": "timing",
                             "x-order": 3,
                             "x-widget": "integer"
@@ -2741,6 +3229,7 @@
                         },
                         "lineDelayMs": {
                             "default": 0,
+                            "description": "Pause after each configured line-ending byte pattern.",
                             "maximum": 60000,
                             "minimum": 0,
                             "title": "Delay after line ending (ms)",
@@ -2775,6 +3264,27 @@
             "definition": {
             },
             "editor": {
+                "description": "Extract frames using a bounded text pattern.",
+                "documentation": {
+                    "content": {
+                        "assets": {
+                        },
+                        "body": "## Usage\n\nMatch the configured regular expression against accumulated stream data and emit complete matches or configured capture substitutions.\n\n## Example\n\nWith the default pattern, input `41 0A` emits `41 0A` (the complete match). Set outputTemplate to ${payload} to emit only `41`. A split `41` then `0A` completes the same frame.\n\n## Limitations and failures\n\nThis is pattern framing, not arbitrary binary protocol parsing. Invalid patterns and buffer limits fail processing.\n",
+                        "fields": {
+                        },
+                        "guide": null,
+                        "related": [
+                            "native.framer"
+                        ]
+                    },
+                    "description": "Node documentation",
+                    "type": "termaster.node-documentation",
+                    "version": 1
+                },
+                "inputDescriptions": {
+                },
+                "outputDescriptions": {
+                }
             },
             "effectiveDefaults": {
                 "outputTemplate": "",
@@ -2802,6 +3312,7 @@
                             "maxLength": 16384,
                             "title": "Output",
                             "type": "string",
+                            "x-documentation": "Capture substitutions refer to the current match. An empty template emits the full match including matched delimiters.",
                             "x-group": "framing",
                             "x-order": 2
                         },
@@ -2812,6 +3323,7 @@
                             "minLength": 1,
                             "title": "Pattern",
                             "type": "string",
+                            "x-documentation": "The pattern operates on binary bytes, not Unicode characters. Full matches consume preceding noise. Buffer and matching work are bounded.",
                             "x-group": "framing",
                             "x-order": 1
                         }
@@ -2838,23 +3350,43 @@
                 "parameters": {
                 },
                 "source": {
-                    "code": "from termaster import Processor, Property, Input, Output, handles\n\n\nclass Codeflow(Processor):\n    prefix = Property(str, default=\"\", title=\"Prefix\")\n    incoming = Input(bytes, title=\"Data\")\n    outgoing = Output(bytes, title=\"Data\")\n\n    @handles(incoming, output=outgoing)\n    def process(self, data: bytes):\n        return self.prefix.encode(\"utf-8\") + data\n"
+                    "code": "from termaster import Processor, Property, Input, Output, handles\n\n\nclass Codeflow(Processor):\n    \"\"\"## Usage\n\n    Prepend UTF-8 text to each packet.\n\n    ## Example\n\n    Empty prefix preserves input 00 FF. Payload bytes are unchanged.\n    \"\"\"\n    prefix = Property(str, default=\"\", title=\"Prefix\", description=\"UTF-8 text prepended to each packet.\")\n    incoming = Input(bytes, title=\"Data\")\n    outgoing = Output(bytes, title=\"Data\")\n\n    @handles(incoming, output=outgoing)\n    def process(self, data: bytes):\n        return self.prefix.encode(\"utf-8\") + data\n"
                 }
             },
             "definition": {
             },
             "editor": {
                 "channels": 1,
+                "description": "Run Python on incoming packets.",
+                "documentation": {
+                    "content": {
+                        "assets": {
+                        },
+                        "body": "## Usage\n\nEdit the Python handler and run Check before applying changes.\n\n## Example\n\nThe template adds a UTF-8 prefix. With A as prefix, 00 FF becomes 41 00 FF. Packet boundaries are preserved.",
+                        "fields": {
+                        },
+                        "guide": "processing.codeflow",
+                        "related": [
+                        ]
+                    },
+                    "description": "Node documentation",
+                    "type": "termaster.node-documentation",
+                    "version": 1
+                },
                 "helpTopic": "processing.codeflow",
                 "iconName": "Code",
                 "inlineCode": true,
+                "inputDescriptions": {
+                },
+                "outputDescriptions": {
+                },
                 "sourceKind": "codeflow"
             },
             "effectiveDefaults": {
                 "parameters": {
                 },
                 "source": {
-                    "code": "from termaster import Processor, Property, Input, Output, handles\n\n\nclass Codeflow(Processor):\n    prefix = Property(str, default=\"\", title=\"Prefix\")\n    incoming = Input(bytes, title=\"Data\")\n    outgoing = Output(bytes, title=\"Data\")\n\n    @handles(incoming, output=outgoing)\n    def process(self, data: bytes):\n        return self.prefix.encode(\"utf-8\") + data\n"
+                    "code": "from termaster import Processor, Property, Input, Output, handles\n\n\nclass Codeflow(Processor):\n    \"\"\"## Usage\n\n    Prepend UTF-8 text to each packet.\n\n    ## Example\n\n    Empty prefix preserves input 00 FF. Payload bytes are unchanged.\n    \"\"\"\n    prefix = Property(str, default=\"\", title=\"Prefix\", description=\"UTF-8 text prepended to each packet.\")\n    incoming = Input(bytes, title=\"Data\")\n    outgoing = Output(bytes, title=\"Data\")\n\n    @handles(incoming, output=outgoing)\n    def process(self, data: bytes):\n        return self.prefix.encode(\"utf-8\") + data\n"
                 }
             },
             "group": "General",
@@ -2891,6 +3423,27 @@
             "definition": {
             },
             "editor": {
+                "description": "Terminate a processing lane without output.",
+                "documentation": {
+                    "content": {
+                        "assets": {
+                        },
+                        "body": "## Usage\n\nConnect a lane that should intentionally discard all incoming data.\n\n## Example\n\nInput `41 00` produces no output packet.\n\n## Limitations and failures\n\nThis is a sink, with no transport delivery or storage.\n",
+                        "fields": {
+                        },
+                        "guide": null,
+                        "related": [
+                            "native.gate"
+                        ]
+                    },
+                    "description": "Node documentation",
+                    "type": "termaster.node-documentation",
+                    "version": 1
+                },
+                "inputDescriptions": {
+                },
+                "outputDescriptions": {
+                }
             },
             "effectiveDefaults": {
             },
@@ -2933,6 +3486,28 @@
             "definition": {
             },
             "editor": {
+                "description": "Decodes incoming Packet to Payload and encodes outgoing Payload to Packet.",
+                "documentation": {
+                    "content": {
+                        "assets": {
+                        },
+                        "body": "## Usage\n\nOn Rx, convert Packet to Payload. On Tx, convert Payload back to Packet. Use matching settings at both ends.\n\n## Example\n\nDefault suffix boundary and byte replacement settings. Rx converts `41 C0` to `41`. Tx converts `41` to `41 C0`. All values are hexadecimal bytes unless explicitly marked ASCII.\n\n## Limitations and failures\n\nReserved delimiter and escape bytes are replaced by configured byte pairs. Invalid escapes or missing required boundaries fail decoding. With framing disabled supply a complete packet; enabling framing buffers chunks until delimiters and cancellation discards an incomplete frame. This is fixed-pair stuffing, not every SLIP variant. Input and output remain bounded by runtime byte limits; a processing error stops this node instance.",
+                        "fields": {
+                        },
+                        "guide": null,
+                        "related": [
+                            "native.stuffing-wrap",
+                            "native.stuffing-unwrap"
+                        ]
+                    },
+                    "description": "Node documentation",
+                    "type": "termaster.node-documentation",
+                    "version": 1
+                },
+                "inputDescriptions": {
+                },
+                "outputDescriptions": {
+                }
             },
             "effectiveDefaults": {
                 "boundaryMode": "suffix",
@@ -3066,6 +3641,28 @@
             "definition": {
             },
             "editor": {
+                "description": "Stuffing Unwrap conversion between Payload and Packet.",
+                "documentation": {
+                    "content": {
+                        "assets": {
+                        },
+                        "body": "## Usage\n\nConvert each complete Packet packet to Payload. Use matching settings at both ends.\n\n## Example\n\nDefault suffix boundary and byte replacement settings. Input `41 C0` produces output `41`. All values are hexadecimal bytes unless explicitly marked ASCII.\n\n## Limitations and failures\n\nReserved delimiter and escape bytes are replaced by configured byte pairs. Invalid escapes or missing required boundaries fail decoding. With framing disabled supply a complete packet; enabling framing buffers chunks until delimiters and cancellation discards an incomplete frame. This is fixed-pair stuffing, not every SLIP variant. Input and output remain bounded by runtime byte limits; a processing error stops this node instance.",
+                        "fields": {
+                        },
+                        "guide": null,
+                        "related": [
+                            "native.stuffing-wrap",
+                            "native.stuffing-codec"
+                        ]
+                    },
+                    "description": "Node documentation",
+                    "type": "termaster.node-documentation",
+                    "version": 1
+                },
+                "inputDescriptions": {
+                },
+                "outputDescriptions": {
+                }
             },
             "effectiveDefaults": {
                 "boundaryMode": "suffix",
@@ -3192,6 +3789,28 @@
             "definition": {
             },
             "editor": {
+                "description": "Stuffing Wrap conversion between Payload and Packet.",
+                "documentation": {
+                    "content": {
+                        "assets": {
+                        },
+                        "body": "## Usage\n\nConvert each complete Payload packet to Packet. Use matching settings at both ends.\n\n## Example\n\nDefault suffix boundary and byte replacement settings. Input `41` produces output `41 C0`. All values are hexadecimal bytes unless explicitly marked ASCII.\n\n## Limitations and failures\n\nReserved delimiter and escape bytes are replaced by configured byte pairs. Invalid escapes or missing required boundaries fail decoding. With framing disabled supply a complete packet; enabling framing buffers chunks until delimiters and cancellation discards an incomplete frame. This is fixed-pair stuffing, not every SLIP variant. Input and output remain bounded by runtime byte limits; a processing error stops this node instance.",
+                        "fields": {
+                        },
+                        "guide": null,
+                        "related": [
+                            "native.stuffing-unwrap",
+                            "native.stuffing-codec"
+                        ]
+                    },
+                    "description": "Node documentation",
+                    "type": "termaster.node-documentation",
+                    "version": 1
+                },
+                "inputDescriptions": {
+                },
+                "outputDescriptions": {
+                }
             },
             "effectiveDefaults": {
                 "boundaryMode": "suffix",
@@ -3308,7 +3927,28 @@
             },
             "editor": {
                 "compositionTemplate": true,
-                "helpTopic": "processing.tap"
+                "description": "Observe packets through a separate branch.",
+                "documentation": {
+                    "content": {
+                        "assets": {
+                        },
+                        "body": "## Usage\n\nSend a copy through the configured 1x1 branch while retaining the main packet. Branch output is discarded.\n\n## Example\n\nMain input `41 00` remains `41 00` regardless of branch transformations.\n\n## Limitations and failures\n\nThe branch must be 1x1. Branch errors stop processing; this is not durable recording.\n",
+                        "fields": {
+                        },
+                        "guide": "processing.tap",
+                        "related": [
+                            "native.bypass"
+                        ]
+                    },
+                    "description": "Node documentation",
+                    "type": "termaster.node-documentation",
+                    "version": 1
+                },
+                "helpTopic": "processing.tap",
+                "inputDescriptions": {
+                },
+                "outputDescriptions": {
+                }
             },
             "effectiveDefaults": {
             },
@@ -3344,6 +3984,27 @@
             "definition": {
             },
             "editor": {
+                "description": "Collect stream bytes until an idle gap.",
+                "documentation": {
+                    "content": {
+                        "assets": {
+                        },
+                        "body": "## Usage\n\nAppend incoming stream chunks and emit frames after gapMs of inactivity.\n\n## Example\n\nReceive `41`, then `42` before the gap expires: frames emits `41 42` after the idle gap.\n\n## Limitations and failures\n\nScheduling is not real-time. Buffered bytes are bounded by host limits; overflow fails processing.\n",
+                        "fields": {
+                        },
+                        "guide": null,
+                        "related": [
+                            "native.framer"
+                        ]
+                    },
+                    "description": "Node documentation",
+                    "type": "termaster.node-documentation",
+                    "version": 1
+                },
+                "inputDescriptions": {
+                },
+                "outputDescriptions": {
+                }
             },
             "effectiveDefaults": {
                 "gapMs": 20
@@ -3371,6 +4032,7 @@
                             "minimum": 1,
                             "title": "Idle gap (ms)",
                             "type": "integer",
+                            "x-documentation": "Nonempty packets restart the silence interval. Timer scheduling may emit later than the requested threshold; cancellation discards incomplete buffered data.",
                             "x-group": "framing",
                             "x-order": 0,
                             "x-widget": "integer"
@@ -3402,6 +4064,27 @@
             "definition": {
             },
             "editor": {
+                "description": "Insert a formatted wall-clock timestamp.",
+                "documentation": {
+                    "content": {
+                        "assets": {
+                        },
+                        "body": "## Usage\n\nUse the template to place datetime text around each packet. Payload bytes remain byte data.\n\n## Example\n\nWith template set to {packet}, input `41 00` produces `41 00`.\n\n## Limitations and failures\n\nWall-clock time can jump. Invalid templates, time zones and oversized output fail validation or processing.\n",
+                        "fields": {
+                        },
+                        "guide": null,
+                        "related": [
+                            "native.pacer"
+                        ]
+                    },
+                    "description": "Node documentation",
+                    "type": "termaster.node-documentation",
+                    "version": 1
+                },
+                "inputDescriptions": {
+                },
+                "outputDescriptions": {
+                }
             },
             "effectiveDefaults": {
                 "format": "yyyy-MM-dd HH:mm:ss.zzz",
@@ -3430,6 +4113,7 @@
                             "maxLength": 512,
                             "title": "Date and time format",
                             "type": "string",
+                            "x-documentation": "Only variables used by the output template are evaluated. Wall-clock time may move forward or backward independently of steady time.",
                             "x-order": 1
                         },
                         "template": {
@@ -3438,6 +4122,7 @@
                             "maxLength": 4096,
                             "title": "Output template",
                             "type": "string",
+                            "x-documentation": "Payload insertion preserves arbitrary bytes including NUL. The template can omit or repeat payload insertion, so configure it deliberately.",
                             "x-order": 3
                         },
                         "timeZone": {
@@ -3480,6 +4165,28 @@
             "definition": {
             },
             "editor": {
+                "description": "Uncompress conversion between Bytes and Compressed.",
+                "documentation": {
+                    "content": {
+                        "assets": {
+                        },
+                        "body": "## Usage\n\nConvert each complete Compressed packet to Bytes. Use matching settings at both ends.\n\n## Example\n\nDefault zlib wrapper and default compression level. Input `78 9C 73 64 00 00 00 84 00 42` produces output `41 00`. All values are hexadecimal bytes unless explicitly marked ASCII.\n\n## Limitations and failures\n\nEach packet contains a complete independent DEFLATE stream. Wire bytes can vary with compressor versions or settings; the example is one valid zlib stream. Uncompress rejects truncation and trailing junk. Concatenated complete members require explicit acceptance. Expanded output is limited by maxOutputBytes and the host limit. Raw streams require explicit raw format selection. Input and output remain bounded by runtime byte limits; a processing error stops this node instance.",
+                        "fields": {
+                        },
+                        "guide": null,
+                        "related": [
+                            "native.compress",
+                            "native.compression-codec"
+                        ]
+                    },
+                    "description": "Node documentation",
+                    "type": "termaster.node-documentation",
+                    "version": 1
+                },
+                "inputDescriptions": {
+                },
+                "outputDescriptions": {
+                }
             },
             "effectiveDefaults": {
                 "autoDetect": true,
@@ -3514,7 +4221,8 @@
                             "default": false,
                             "description": "Decode every complete member into one packet. Trailing junk is always rejected.",
                             "title": "Accept concatenated streams",
-                            "type": "boolean"
+                            "type": "boolean",
+                            "x-documentation": "Each member must be complete. This option does not accept trailing junk or incomplete stream fragments."
                         },
                         "format": {
                             "default": "zlib",
@@ -3541,7 +4249,8 @@
                             "maximum": 67108864,
                             "minimum": 1,
                             "title": "Maximum output bytes",
-                            "type": "integer"
+                            "type": "integer",
+                            "x-documentation": "Limits expanded bytes per input packet and protects against excessive expansion. The host byte limit can impose a smaller bound."
                         },
                         "windowBits": {
                             "default": 15,

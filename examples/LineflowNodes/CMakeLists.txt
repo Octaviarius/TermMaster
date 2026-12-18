@@ -11,6 +11,8 @@ termaster_add_nodes(LineflowNodes
     ID "sample.processors"
     TITLE "Example processors"
     VERSION "1.0.0"
+    DOCUMENTATION
+        Help/Prefix.md
     SOURCES
         Nodes.cpp
 )
