@@ -1141,19 +1141,11 @@ std::unique_ptr<Processor> createScript(const std::shared_ptr<EmbeddedService>& 
 
 QVariantMap templateDescription(int channels)
 {
-    const QVariantMap property {
-        {           "type",                               "string"},
-        {          "title",                               "Prefix"},
-        {        "default",                                     ""},
-        {"x-settings-path",                               "prefix"},
-        {    "description", "UTF-8 text prepended to each packet."},
-        {        "x-order",                                      0}
-    };
     const QVariantMap schema {
         {   "$schema", "http://json-schema.org/draft-07/schema#"},
         {      "type",                                  "object"},
-        {"properties",        QVariantMap {{"prefix", property}}},
-        {  "required",                   QVariantList {"prefix"}}
+        {"properties",                            QVariantMap {}},
+        {  "required",                           QVariantList {}}
     };
     const auto port = [](const QString& id, const QString& title, const QString& flow) {
         return QVariantMap {
@@ -1171,13 +1163,13 @@ QVariantMap templateDescription(int channels)
         outputs = {port("rx_out", "Data", "rx"), port("tx_out", "Wire", "tx")};
     }
     return {
-        {"className",                   "Codeflow"},
-        {    "title",                   "Codeflow"},
-        {   "inputs",                       inputs},
-        {  "outputs",                      outputs},
-        {   "schema",                       schema},
-        { "defaults", QVariantMap {{"prefix", ""}}},
-        {    "nodes",               QVariantMap {}}
+        {"className",     "Codeflow"},
+        {    "title",     "Codeflow"},
+        {   "inputs",         inputs},
+        {  "outputs",        outputs},
+        {   "schema",         schema},
+        { "defaults", QVariantMap {}},
+        {    "nodes", QVariantMap {}}
     };
 }
 } // namespace
@@ -1244,8 +1236,8 @@ ProcessorCatalog::Type Codeflow::inlineType(int channels, std::shared_ptr<Embedd
         .description(channels == 1 ? "Run Python on incoming packets." : "Process Rx and Tx independently with Python.")
         .documentation(
             channels == 1 ?
-                "## Usage\n\nEdit the Python handler and run Check before applying changes.\n\n## Example\n\nThe template adds a UTF-8 prefix. With A as prefix, 00 FF becomes 41 00 FF. Packet boundaries are preserved." :
-                "## Usage\n\nEdit the Rx and Tx handlers and run Check before applying changes.\n\n## Example\n\nWith A as prefix, Rx 00 FF becomes 41 00 FF. The template passes Tx unchanged.")
+                "## Usage\n\nEdit the Python handler and run Check before applying changes.\n\n## Example\n\nThe synchronous handler returns each packet unchanged. Input 00 FF produces one output packet 00 FF." :
+                "## Usage\n\nEdit the Rx and Tx handlers and run Check before applying changes.\n\n## Example\n\nThe synchronous handlers return each packet unchanged in its own direction. Rx 00 FF produces Rx 00 FF. Tx 41 produces Tx 41.")
         .help("processing.codeflow");
     const QVariantMap editor {
         {"inlineCode",       true},
@@ -1389,21 +1381,15 @@ QString Codeflow::templateSource(int channels)
     if (channels == 1)
     {
         return QStringLiteral(
-            "from termaster import Processor, Property, Input, Output, handles\n\n\nclass Codeflow(Processor):\n"
-            "    \"\"\"## Usage\n\n    Prepend UTF-8 text to each packet.\n\n"
-            "    ## Example\n\n    Empty prefix preserves input 00 FF. Payload bytes are unchanged.\n    \"\"\"\n"
-            "    prefix = Property(str, default=\"\", title=\"Prefix\", description=\"UTF-8 text prepended to each packet.\")\n"
+            "from termaster import Processor, Input, Output, handles\n\n\nclass Codeflow(Processor):\n"
             "    incoming = Input(bytes, title=\"Data\")\n    outgoing = Output(bytes, title=\"Data\")\n\n"
-            "    @handles(incoming, output=outgoing)\n    def process(self, data: bytes):\n        return self.prefix.encode(\"utf-8\") + data\n");
+            "    @handles(incoming, output=outgoing)\n    def process(self, data: bytes):\n        return data\n");
     }
     return QStringLiteral(
-        "from termaster import Processor, Property, Input, Output, handles\n\n\nclass Codeflow(Processor):\n"
-        "    \"\"\"## Usage\n\n    Prepend UTF-8 text on Rx; preserve Tx packets.\n\n"
-        "    ## Example\n\n    Empty prefix preserves input 00 FF. Payload bytes are unchanged.\n    \"\"\"\n"
-        "    prefix = Property(str, default=\"\", title=\"Prefix\", description=\"UTF-8 text prepended to each packet.\")\n"
+        "from termaster import Processor, Input, Output, handles\n\n\nclass Codeflow(Processor):\n"
         "    rx_in = Input(bytes, title=\"Wire\", flow=\"rx\")\n    rx_out = Output(bytes, title=\"Data\", flow=\"rx\")\n"
         "    tx_in = Input(bytes, title=\"Data\", flow=\"tx\")\n    tx_out = Output(bytes, title=\"Wire\", flow=\"tx\")\n\n"
-        "    @handles(rx_in, output=rx_out)\n    def receive(self, data: bytes):\n        return self.prefix.encode(\"utf-8\") + data\n\n"
+        "    @handles(rx_in, output=rx_out)\n    def receive(self, data: bytes):\n        return data\n\n"
         "    @handles(tx_in, output=tx_out)\n    def transmit(self, data: bytes):\n        return data\n");
 }
 

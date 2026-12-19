@@ -188,8 +188,10 @@ private:
             auto* source = dialog->findChild<QPlainTextEdit*>("sourceSource");
             QVERIFY(source);
             auto code = source->toPlainText();
-            code.replace("    prefix =",
-                         "    count = Property(int, default=7, group=\"CustomProto/MoreData\")\n    prefix =");
+            code.prepend("from termaster import Property\n");
+            code.replace(
+                "class Codeflow(Processor):",
+                "class Codeflow(Processor):\n    count = Property(int, default=7, group=\"CustomProto/MoreData\")");
             source->setPlainText(code);
             source->appendPlainText("# terminal occurrence draft");
             QAction* apply = nullptr;

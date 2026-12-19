@@ -1,3 +1,4 @@
+#include "../Processing/CodeflowFixture.h"
 #include "Codeflow.h"
 #include "Gui/Processing/SourceEditorDialog.h"
 #include "Gui/Terminal/TerminalController.h"
@@ -131,7 +132,7 @@ private:
             }
         }
         QVERIFY(apply);
-        const auto initialCode = Codeflow::templateSource(2);
+        const auto initialCode = prefixProcessorSource(2);
         source->setPlainText(initialCode);
         name->setText("Published from workspace action");
         const auto managedPath = QDir::fromNativeSeparators(file->text());
@@ -154,7 +155,7 @@ private:
         QVERIFY(!parameters->findItems("Prefix", Qt::MatchExactly | Qt::MatchRecursive).isEmpty());
         QVERIFY(help->findChild<QWidget*>("helpNodeBlock")->accessibleDescription().contains("Wire"));
         QVERIFY(help->openTopic("processor.native.duplex-python-code"));
-        QVERIFY(!parameters->findItems("Prefix", Qt::MatchExactly | Qt::MatchRecursive).isEmpty());
+        QVERIFY(parameters->findItems("Prefix", Qt::MatchExactly | Qt::MatchRecursive).isEmpty());
         const auto initialDefinition = definitions.value(id).toMap();
         QCOMPARE(initialDefinition.value("name").toString(), QString("Published from workspace action"));
         QCOMPARE(editor->definition(), initialDefinition);
@@ -233,7 +234,7 @@ private:
                  qPrintable(error));
         QVERIFY2(_app.createSession("Codeflow acceptance", &error), qPrintable(error));
 
-        auto code = Codeflow::templateSource(2);
+        auto code = prefixProcessorSource(2);
         code.replace(
             "return self.prefix.encode(\"utf-8\") + data",
             "if data == b'FAULT':\n            raise RuntimeError('Synthetic Codeflow failure')\n        return self.prefix.encode('utf-8') + data.hex().encode('ascii')");

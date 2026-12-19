@@ -1,3 +1,4 @@
+#include "../Processing/CodeflowFixture.h"
 #include "Codeflow.h"
 #include "Gui/Processing/LineflowCanvas.h"
 #include "Gui/Processing/LineflowEditorDialog.h"
@@ -152,7 +153,24 @@ private slots:
         QVERIFY(!editor->findChild<QLineEdit*>("sourceFile")->isVisible());
         QCOMPARE(openEditor(dialog, 0), editor);
         QCOMPARE(dialog.findChildren<SourceEditorDialog*>("inlineSourceEditor").size(), 1);
-        auto code = Codeflow::templateSource(channels);
+        QCOMPARE(editor->findChild<QPlainTextEdit*>("sourceSource")->toPlainText(), Codeflow::templateSource(channels));
+        action(*editor, "Check")->trigger();
+        QTRY_VERIFY_WITH_TIMEOUT(editor->findChild<QLabel*>("sourceStatus")->text().startsWith("Checked inline draft"),
+                                 10000);
+        auto* initialForm = editor->findChild<SettingsFormModel*>();
+        QVERIFY(initialForm);
+        QVERIFY(initialForm->schema().fields().isEmpty());
+        const auto capture = qEnvironmentVariable("TERMASTER_INLINE_PYTHON_CAPTURE");
+        if (channels == 2 && commitParent && !capture.isEmpty())
+        {
+            QVERIFY(QDir().mkpath(capture));
+            editor->raise();
+            editor->activateWindow();
+            QTest::qWait(100);
+            QVERIFY(editor->grab().save(QDir(capture).filePath("InlinePythonCodeEditor.png")));
+        }
+
+        auto code = prefixProcessorSource(channels);
         code.replace(
             "    prefix =",
             "    count = Property(int, default=7, group=\"CustomProto/MoreData\", title=\"Block 69\")\n    prefix =");
@@ -177,8 +195,8 @@ private slots:
         QVERIFY(editor->actions().contains(action(*editor, "Apply")));
         action(*editor, "Check")->trigger();
         QCOMPARE(buttons(), QStringList({"Save", "Check", "Stop"}));
-        QTRY_VERIFY_WITH_TIMEOUT(editor->findChild<SettingsFormModel*>(), 10000);
-        QCOMPARE(buttons(), idle);
+        QTRY_COMPARE_WITH_TIMEOUT(buttons(), idle, 10000);
+        QVERIFY(editor->findChild<SettingsFormModel*>());
         auto* form = editor->findChild<SettingsFormModel*>();
         form->setValue("prefix", "inline-prefix");
         form->setValue("count", 13);
@@ -286,7 +304,6 @@ private slots:
         form = editor->findChild<SettingsFormModel*>();
         QCOMPARE(form->value("prefix").toString(), QString("inline-prefix"));
         QCOMPARE(form->value("count").toInt(), 13);
-        const auto capture = qEnvironmentVariable("TERMASTER_INLINE_PYTHON_CAPTURE");
         if (channels == 2 && commitParent && !capture.isEmpty())
         {
             QVERIFY(QDir().mkpath(capture));
@@ -307,10 +324,6 @@ private slots:
             dialog.activateWindow();
             QTest::qWait(100);
             QVERIFY(dialog.grab().save(QDir(capture).filePath("InlinePythonCodeDiagram.png")));
-            editor->raise();
-            editor->activateWindow();
-            QTest::qWait(100);
-            QVERIFY(editor->grab().save(QDir(capture).filePath("InlinePythonCodeEditor.png")));
         }
         if (commitParent)
         {
