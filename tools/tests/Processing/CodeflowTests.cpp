@@ -1,4 +1,5 @@
 #include "Codeflow.h"
+#include "CodeflowFixture.h"
 
 #include <QElapsedTimer>
 #include <QFile>
@@ -738,7 +739,7 @@ class Codeflow(Processor):
         QFETCH(int, channels);
         QFETCH(bool, inlineCode);
         Fixture fixture;
-        auto    code = Codeflow::templateSource(channels);
+        auto    code = prefixProcessorSource(channels);
         code.prepend("import os\n");
         code.replace("return self.prefix.encode(\"utf-8\") + data", "return str(os.getpid()).encode() + b'|' + data");
         const auto checked = fixture.definition(code,
@@ -921,7 +922,7 @@ class Codeflow(Processor):
     void invalidArticleCannotReplaceCheckedRevision()
     {
         QString error;
-        auto    code = Codeflow::templateSource(1);
+        auto    code = prefixProcessorSource(1);
         code.replace("## Usage", "{{node.diagram}}\n\n    {{node.diagram}}");
         const auto description = Codeflow::inspect(
             {
@@ -1035,8 +1036,7 @@ class Codeflow(Processor):
         const auto prepared = fixture.registry.prepare(channels == 1 ? "native.python-code" :
                                                                        "native.duplex-python-code",
                                                        {
-                                                           {    "source", QVariantMap {{"executionMode", mode}}},
-                                                           {"parameters",         QVariantMap {{"prefix", "P"}}}
+                                                           {"source", QVariantMap {{"executionMode", mode}}}
         },
                                                        {},
                                                        &fixture.error);
@@ -1053,7 +1053,7 @@ class Codeflow(Processor):
             QVERIFY2(rx->completed && rx->error.isEmpty(), qPrintable(rx->error));
             QCOMPARE(rx->outputs.size(), 1);
             QCOMPARE(rx->outputs.first().port, 0);
-            QCOMPARE(rx->joined(), QByteArray("P") + bytes);
+            QCOMPARE(rx->joined(), bytes);
             if (channels == 2)
             {
                 const auto tx = invoke(*processor, bytes, 1);
@@ -1074,18 +1074,13 @@ class Codeflow(Processor):
         Fixture fixture;
         for (const auto& id : QStringList {"native.python-code", "native.duplex-python-code"})
         {
-            const auto prepared = fixture.registry.prepare(id,
-                                                           {
-                                                               {"parameters", QVariantMap {{"prefix", "P"}}}
-            },
-                                                           {},
-                                                           &fixture.error);
+            const auto prepared = fixture.registry.prepare(id, {}, {}, &fixture.error);
             QVERIFY2(prepared, qPrintable(fixture.error));
             const auto processor = fixture.instantiate(prepared);
             QVERIFY2(processor, qPrintable(fixture.error));
             const auto rx = invoke(*processor, QByteArray("\0x", 2));
             QVERIFY2(rx->completed && rx->error.isEmpty(), qPrintable(rx->error));
-            QCOMPARE(rx->joined(), QByteArray("P\0x", 3));
+            QCOMPARE(rx->joined(), QByteArray("\0x", 2));
             QCOMPARE(rx->outputs.first().port, 0);
             if (processor->inputCount() == 2)
             {

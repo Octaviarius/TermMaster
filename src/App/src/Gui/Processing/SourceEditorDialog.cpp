@@ -1150,10 +1150,17 @@ void SourceEditorDialog::_preview(const QVariantMap& description)
         values.insert(it.key(), it.value());
     }
     d.settings->setValue("configuration", values);
-    d.schema     = std::move(schema);
-    d.form       = new SettingsFormModel(d.schema, d.settings->node("configuration"), this);
-    d.formWidget = new SettingsFormWidget(*d.form, d.widgets, this);
-    d.properties->addWidget(d.formWidget);
+    d.schema = std::move(schema);
+    d.form   = new SettingsFormModel(d.schema, d.settings->node("configuration"), this);
+    if (d.schema->fields().isEmpty())
+    {
+        d.properties->addWidget(new QLabel(tr("No properties declared."), this));
+    }
+    else
+    {
+        d.formWidget = new SettingsFormWidget(*d.form, d.widgets, this);
+        d.properties->addWidget(d.formWidget);
+    }
     if (!d.parametersInitialized)
     {
         d.cleanParameters       = d.parameters();

@@ -1,3 +1,4 @@
+#include "../Processing/CodeflowFixture.h"
 #include "Codeflow.h"
 #include "Gui/Processing/SourceEditorDialog.h"
 
@@ -32,7 +33,7 @@
 
 namespace
 {
-QVariantMap fixture(const QString& code = Codeflow::templateSource(1))
+QVariantMap fixture(const QString& code = prefixProcessorSource(1))
 {
     return {
         {    "id","fixture-codeflow"                  },
@@ -564,7 +565,7 @@ private slots:
         ProcessorRegistry      registry;
         registerNativeProcessors(registry, "native");
         Codeflow::registerProvider(registry);
-        SourceEditorDialog dialog(fixture("import time\ntime.sleep(0.7)\n" + Codeflow::templateSource(1)),
+        SourceEditorDialog dialog(fixture("import time\ntime.sleep(0.7)\n" + prefixProcessorSource(1)),
                                   registry.sourceTools("codeflow"),
                                   registry,
                                   widgets,

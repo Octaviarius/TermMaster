@@ -2,6 +2,10 @@
 
 Create a reusable or inline processor, then check and test it before applying.
 
+New Python Code nodes have no properties. Each synchronous handler returns
+`data` unchanged, including empty packets. In a duplex node, Rx and Tx stay
+separate. The example below adds a configurable prefix.
+
 1. Open **Tools / New Codeflow…** for a reusable workspace definition, or drag
    **Native / General / Python Code (1×1)** into Lineflow for an inline occurrence.
 2. For reusable source, select a source file and an existing Python executable.
