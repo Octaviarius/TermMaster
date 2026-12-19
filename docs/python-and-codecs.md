@@ -24,7 +24,9 @@ use its small editor button, or select **Edit source…** in its properties.
 The editor stores checked source and typed parameters in that occurrence's
 configuration, without creating a workspace catalog definition or a `.py` file.
 
-Save/Ctrl+S and Apply in the inline editor update only the diagram draft. Apply
+The inline toolbar shows Save, Check and Test. Stop replaces Test while a job
+runs. F1 opens contextual help. Save (Ctrl+S or Ctrl+Shift+Enter) validates
+the source and updates only the diagram draft. Apply
 the outer Lineflow editor to persist the complete diagram. Other occurrences
 retain their own code, parameters and instance state. Port count is fixed by the
 selected node variant; the paired variant requires Rx/Tx inputs and outputs.

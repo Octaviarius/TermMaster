@@ -12,7 +12,7 @@ Create a reusable or inline processor, then check and test it before applying.
 5. Set Prefix to `RX:`, choose UTF-8 input `hello`, then **Test**. Expect one
    packet containing `RX:hello`. With an empty prefix, HEX `00 FF` remains `00 FF`.
 6. For reusable Codeflow, **Apply** checks, saves and publishes a catalog revision.
-   For inline code, Save/Ctrl+S or Apply updates the diagram draft; apply that
+   For inline code, **Save** (Ctrl+S) updates the diagram draft; apply that
    outer diagram to persist the occurrence.
 
 The prefix is added to every packet, including an empty input packet. This does

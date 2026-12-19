@@ -17,7 +17,7 @@ completion is not implemented.
 | Check | Imports source in a separate helper and refreshes Properties and Ports without publishing |
 | Test | Separate synthetic instance with selected mode, parameters and lane |
 | Save / Ctrl+S | Atomic source save with external-change detection; inline updates diagram draft |
-| Apply | Checks, saves and publishes reusable definition; inline updates outer draft |
+| Apply | Checks, saves and publishes a reusable workspace definition |
 | Stop | Cancels active editor check/test and controls affected processing through App |
 | Restart | Restarts affected processing through App without owning terminal transport |
 
@@ -51,6 +51,13 @@ digest and checked metadata. Workspace opening does not install packages/environ
 
 Open by double-click, the node's editor button or **Edit source…** in its
 properties. The chosen variant fixes topology; its name is read-only in the source
-header. Save/Apply updates that occurrence in the diagram draft; apply the outer
-diagram to persist. Occurrences remain independent. Declared Node dependencies
+header.
+
+The inline toolbar has three buttons. **Save** (Ctrl+S) checks the source and
+updates the diagram draft. **Check** (Ctrl+Enter) refreshes properties and ports.
+**Test** (Ctrl+T) runs a sample packet. During a check or test, **Stop** replaces
+**Test**. Press F1 for help. Ctrl+Shift+Enter also saves to the draft.
+
+Apply the outer diagram to persist changes. Occurrences remain independent.
+Declared Node dependencies
 require a published workspace Codeflow.
