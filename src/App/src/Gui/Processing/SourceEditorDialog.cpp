@@ -278,6 +278,14 @@ struct SourceEditorDialog::Data
     QSyntaxHighlighter*                                  highlighter    = nullptr;
     int                                                  inlineChannels = 0;
     QFormLayout*                                         fields         = nullptr;
+    QToolBar*                                            toolbar        = nullptr;
+    QAction*                                             save           = nullptr;
+    QAction*                                             check          = nullptr;
+    QAction*                                             test           = nullptr;
+    QAction*                                             applySource    = nullptr;
+    QAction*                                             stop           = nullptr;
+    QAction*                                             help           = nullptr;
+    QAction*                                             separator      = nullptr;
     QAction*                                             restart        = nullptr;
     QVariantMap                                          baseline;
     QVariantMap                                          cleanMetadata;
@@ -323,7 +331,19 @@ struct SourceEditorDialog::Data
     std::shared_ptr<std::atomic_bool>                    cancelled;
     bool                                                 busy     = false;
     bool                                                 released = false;
-    QVariantMap                                          source() const
+    void                                                 setBusy(bool running)
+    {
+        busy = running;
+        if (inlineChannels)
+        {
+            save->setEnabled(!running);
+            check->setEnabled(!running);
+            test->setVisible(!running);
+            stop->setVisible(running);
+        }
+    }
+
+    QVariantMap source() const
     {
         QVariantMap result = originalSource;
         result.remove("description");
@@ -446,6 +466,7 @@ SourceEditorDialog::SourceEditorDialog(QVariantMap                              
     resize(1180, 800);
     auto* layout  = new QVBoxLayout(this);
     auto* toolbar = new QToolBar(this);
+    d.toolbar     = toolbar;
     toolbar->setToolButtonStyle(Qt::ToolButtonIconOnly);
     layout->setSpacing(6);
     layout->setContentsMargins(10, 10, 10, 10);
@@ -473,7 +494,7 @@ SourceEditorDialog::SourceEditorDialog(QVariantMap                              
         connect(item, &QAction::triggered, this, std::move(callback));
         return item;
     };
-    action(tr("Save"), "save", QKeySequence::Save, [this] {
+    d.save        = action(tr("Save"), "save", QKeySequence::Save, [this] {
         if (_data->inlineChannels)
         {
             _check(true);
@@ -483,14 +504,13 @@ SourceEditorDialog::SourceEditorDialog(QVariantMap                              
             _save();
         }
     });
-    action(tr("Check"), "Check", QKeySequence("Ctrl+Return"), [this] { _check(); });
-    action(tr("Test"), "play", QKeySequence("Ctrl+T"), [this] { _test(); });
-    auto* applySource = action(tr("Apply"), "arrow-right", QKeySequence("Ctrl+Shift+Return"), [this] { _check(true); });
-    applySource->setToolTip(d.inlineChannels ? tr("Validate and apply source to the diagram draft") :
-                                               tr("Validate and publish this workspace processor"));
-    toolbar->addSeparator();
-    d.restart = action(tr("Restart"), "rotate-cw", {}, [this] { emit restartRequested(_data->id); });
-    action(tr("Stop"), "square", {}, [this] {
+    d.check       = action(tr("Check"), "Check", QKeySequence("Ctrl+Return"), [this] { _check(); });
+    d.test        = action(tr("Test"), "play", QKeySequence("Ctrl+T"), [this] { _test(); });
+    d.applySource = action(tr("Apply"), "arrow-right", QKeySequence("Ctrl+Shift+Return"), [this] { _check(true); });
+    d.applySource->setToolTip(tr("Validate and publish this workspace processor"));
+    d.separator           = toolbar->addSeparator();
+    d.restart             = action(tr("Restart"), "rotate-cw", {}, [this] { emit restartRequested(_data->id); });
+    d.stop                = action(tr("Stop"), "square", {}, [this] {
         if (_data->cancelled)
         {
             _data->cancelled->store(true);
@@ -500,7 +520,7 @@ SourceEditorDialog::SourceEditorDialog(QVariantMap                              
             emit stopRequested(_data->id);
         }
     });
-    action(tr("Help"), "Help", QKeySequence::HelpContents, [this] { emit helpRequested(); });
+    d.help                = action(tr("Help"), "Help", QKeySequence::HelpContents, [this] { emit helpRequested(); });
     auto* executionHost   = new QWidget(this);
     auto* executionLayout = new QVBoxLayout(executionHost);
     executionLayout->setContentsMargins(8, 8, 8, 8);
@@ -862,6 +882,16 @@ void SourceEditorDialog::setInlineMode(int channels)
     d.name->setReadOnly(true);
     d.name->setFrame(false);
     d.restart->setVisible(false);
+    d.separator->setVisible(false);
+    d.save->setToolTip(tr("Check and save to the diagram draft (Ctrl+S)"));
+    d.toolbar->removeAction(d.applySource);
+    d.toolbar->removeAction(d.help);
+    // Keep shortcuts active while the source editor has focus.
+    for (auto* item : {d.save, d.check, d.test, d.applySource, d.help})
+    {
+        addAction(item);
+    }
+    d.setBusy(d.busy);
     d.checkedDigest.clear();
     d.status->setText(tr("Inline %1 — changes apply to the diagram draft.").arg(d.tools->inlineTitle));
     if (clean)
@@ -1013,7 +1043,7 @@ void SourceEditorDialog::_check(bool applyAfter)
         d.message(tr("Source exceeds 2 MiB."));
         return;
     }
-    d.busy      = true;
+    d.setBusy(true);
     d.cancelled = std::make_shared<std::atomic_bool>(false);
     d.status->setText(tr("Checking source…"));
     const QVariantMap source    = d.source();
@@ -1039,7 +1069,7 @@ void SourceEditorDialog::_check(bool applyAfter)
     connect(thread, &QThread::finished, thread, &QObject::deleteLater);
     connect(thread, &QThread::finished, this, [this, result, error, revision, applyAfter, cancelled] {
         auto& state = *_data;
-        state.busy  = false;
+        state.setBusy(false);
         if (state.released)
         {
             return;
@@ -1333,7 +1363,7 @@ void SourceEditorDialog::_test()
         d.message(prepareError);
         return;
     }
-    d.busy               = true;
+    d.setBusy(true);
     d.cancelled          = std::make_shared<std::atomic_bool>(false);
     const auto cancelled = d.cancelled;
     const int  port      = d.port->currentData().toInt();
@@ -1361,7 +1391,7 @@ void SourceEditorDialog::_test()
     connect(thread, &QThread::finished, thread, &QObject::deleteLater);
     connect(thread, &QThread::finished, this, [this, result, error, cancelled] {
         auto& state = *_data;
-        state.busy  = false;
+        state.setBusy(false);
         if (state.released)
         {
             return;

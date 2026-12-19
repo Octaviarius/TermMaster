@@ -175,7 +175,7 @@ instance. **Apply** checks, saves and publishes the reusable workspace definitio
 its catalog ID is assigned independently of the mutable display name. Add that
 catalog entry to Lineflow, configure each occurrence and apply the outer diagram.
 
-For an inline Python Code occurrence, Save/Apply updates only the diagram draft.
+For an inline Python Code occurrence, **Save** updates only the diagram draft.
 It does not register a reusable workspace definition. Each occurrence has its own
 instance configuration; imported module state can still be shared in Embedded.
 

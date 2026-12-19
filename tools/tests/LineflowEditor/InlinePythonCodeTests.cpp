@@ -18,6 +18,7 @@
 #include <QTemporaryDir>
 #include <QTest>
 #include <QTextEdit>
+#include <QToolBar>
 #include <QToolButton>
 #include <QTreeWidget>
 #include <QTreeWidgetItemIterator>
@@ -157,8 +158,27 @@ private slots:
             "    count = Property(int, default=7, group=\"CustomProto/MoreData\", title=\"Block 69\")\n    prefix =");
         editor->findChild<QPlainTextEdit*>("sourceSource")->setPlainText(code);
         QVERIFY(action(*editor, "Check"));
+        auto* toolbar = editor->findChild<QToolBar*>(QString(), Qt::FindDirectChildrenOnly);
+        QVERIFY(toolbar);
+        const auto buttons = [toolbar] {
+            QStringList result;
+            for (auto* item : toolbar->actions())
+            {
+                if (item->isVisible())
+                {
+                    result.append(item->text());
+                }
+            }
+            return result;
+        };
+        const QStringList idle {"Save", "Check", "Test"};
+        QCOMPARE(buttons(), idle);
+        QVERIFY(editor->actions().contains(action(*editor, "Help")));
+        QVERIFY(editor->actions().contains(action(*editor, "Apply")));
         action(*editor, "Check")->trigger();
+        QCOMPARE(buttons(), QStringList({"Save", "Check", "Stop"}));
         QTRY_VERIFY_WITH_TIMEOUT(editor->findChild<SettingsFormModel*>(), 10000);
+        QCOMPARE(buttons(), idle);
         auto* form = editor->findChild<SettingsFormModel*>();
         form->setValue("prefix", "inline-prefix");
         form->setValue("count", 13);
