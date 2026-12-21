@@ -2,6 +2,7 @@
 
 #include <QHBoxLayout>
 #include <QHeaderView>
+#include <QLabel>
 #include <QToolButton>
 #include <algorithm>
 #include <stdexcept>
@@ -26,7 +27,11 @@ ProcessingPropertyTable::~ProcessingPropertyTable()
     clearRows();
 }
 
-int ProcessingPropertyTable::addSection(int parent, const QString& stableKey, const QString& title, bool expanded)
+int ProcessingPropertyTable::addSection(int            parent,
+                                        const QString& stableKey,
+                                        const QString& title,
+                                        bool           collapsible,
+                                        bool           expanded)
 {
     _checkBuilding();
     _checkParent(parent);
@@ -41,7 +46,7 @@ int ProcessingPropertyTable::addSection(int parent, const QString& stableKey, co
     Entry entry;
     entry.parent   = parent;
     entry.section  = true;
-    entry.expanded = expanded;
+    entry.expanded = !collapsible || expanded;
     entry.key      = stableKey;
     entry.title    = title;
     entry.caption  = parent == NoSection ? title : _entries[parent].caption + QStringLiteral(" / ") + title;
@@ -51,42 +56,35 @@ int ProcessingPropertyTable::addSection(int parent, const QString& stableKey, co
     {
         ++depth;
     }
-    auto* cell    = new QWidget(this);
-    auto  palette = cell->palette();
-    palette.setBrush(QPalette::Window, depth ? this->palette().base() : this->palette().alternateBase());
-    cell->setPalette(palette);
-    cell->setBackgroundRole(QPalette::Window);
-    cell->setAutoFillBackground(true);
-    auto* layout = new QHBoxLayout(cell);
-    layout->setContentsMargins(std::min(depth, 5) * 10, 0, 6, 0);
-    auto* button = new QToolButton(cell);
-    button->setAutoRaise(true);
-    button->setToolButtonStyle(Qt::ToolButtonTextBesideIcon);
-    button->setSizePolicy(QSizePolicy::Maximum, QSizePolicy::Fixed);
-    button->setText(title);
-    button->setToolTip(entry.caption);
-    auto font = button->font();
-    font.setBold(!depth);
-    button->setFont(font);
-    layout->addWidget(button, 0, Qt::AlignLeft);
-    if (depth)
+    if (!collapsible)
     {
-        auto* divider = new QWidget(cell);
-        divider->setFixedHeight(1);
-        auto accent = palette.color(QPalette::Highlight);
-        accent.setAlpha(96);
-        auto dividerPalette = divider->palette();
-        dividerPalette.setColor(QPalette::Window, accent);
-        divider->setPalette(dividerPalette);
-        divider->setAutoFillBackground(true);
-        layout->addWidget(divider, 1);
+        auto* label = new QLabel(title, this);
+        label->setTextFormat(Qt::PlainText);
+        label->setAccessibleName(entry.caption);
+        label->setToolTip(entry.caption);
+        label->setContentsMargins(8 + std::clamp(depth - 1, 0, 5) * 10, 3, 6, 3);
+        label->setStyleSheet("background-color: #0067c0; color: white; border: none;");
+        entry.widgets[0] = label;
     }
     else
     {
+        auto* cell   = new QWidget(this);
+        auto* layout = new QHBoxLayout(cell);
+        layout->setContentsMargins(std::min(depth, 5) * 10, 0, 6, 0);
+        auto* button = new QToolButton(cell);
+        button->setAutoRaise(true);
+        button->setToolButtonStyle(Qt::ToolButtonTextBesideIcon);
+        button->setSizePolicy(QSizePolicy::Maximum, QSizePolicy::Fixed);
+        button->setText(title);
+        button->setToolTip(entry.caption);
+        auto font = button->font();
+        font.setBold(!depth);
+        button->setFont(font);
+        layout->addWidget(button, 0, Qt::AlignLeft);
         layout->addStretch();
+        entry.widgets[0] = cell;
+        entry.button     = button;
     }
-    entry.widgets[0] = cell;
-    entry.button     = button;
 
     const int id = _entries.size();
     _entries.push_back(std::move(entry));
@@ -98,12 +96,15 @@ int ProcessingPropertyTable::addSection(int parent, const QString& stableKey, co
     {
         _entries[parent].children.push_back(id);
     }
-    connect(button, &QToolButton::clicked, this, [this, id] {
-        auto& section    = _entry(id);
-        section.expanded = !section.expanded;
-        _refreshSections();
-        _refreshVisibility();
-    });
+    if (auto* toggle = _entries[id].button.data())
+    {
+        connect(toggle, &QToolButton::clicked, this, [this, id] {
+            auto& section    = _entry(id);
+            section.expanded = !section.expanded;
+            _refreshSections();
+            _refreshVisibility();
+        });
+    }
     _refreshSections();
     return id;
 }
@@ -223,7 +224,7 @@ void ProcessingPropertyTable::setSectionsExpanded(bool expanded)
 {
     for (auto& entry : _entries)
     {
-        if (entry.section)
+        if (entry.button)
         {
             entry.expanded = expanded;
         }
@@ -261,7 +262,7 @@ QHash<QString, bool> ProcessingPropertyTable::sectionStates() const
     QHash<QString, bool> states;
     for (const auto& entry : _entries)
     {
-        if (entry.section)
+        if (entry.button)
         {
             states.insert(entry.key, entry.expanded);
         }

@@ -909,13 +909,11 @@ content:
         paintProperties(panel.propertiesWidget());
         QVERIFY(!tree->isRowHidden(primary));
         QCOMPARE(panel.propertiesWidget()->findChild<SettingsFieldEditor*>("/first"), editor.data());
-        auto* nestedButton = sectionButton(panel.propertiesWidget(), nestedCaption);
-        QVERIFY(nestedButton);
-        QCOMPARE(nestedButton->text(), QString("Nested"));
-        QCOMPARE(nestedButton->toolTip(), nestedCaption);
-        nestedButton->click();
-        paintProperties(panel.propertiesWidget());
-        QVERIFY(tree->isRowHidden(details));
+        QVERIFY(!sectionButton(panel.propertiesWidget(), nestedCaption));
+        auto* label = qobject_cast<QLabel*>(tree->cellWidget(nested, 0));
+        QVERIFY(label);
+        QCOMPARE(label->text(), QString("Nested"));
+        QCOMPARE(label->toolTip(), nestedCaption);
         auto* rootButton = sectionButton(panel.propertiesWidget(), "CustomProto");
         QVERIFY(rootButton);
         rootButton->click();
@@ -923,21 +921,21 @@ content:
         rootButton->click();
         paintProperties(panel.propertiesWidget());
         QVERIFY(!tree->isRowHidden(nested));
-        QVERIFY(tree->isRowHidden(details));
+        QVERIFY(!tree->isRowHidden(details));
         QCOMPARE(editor->value().toString(), QString("draft"));
         QString error;
         QVERIFY2(panel.applyDraft(&error), qPrintable(error));
         QCOMPARE(applied.value("lineflow").toMap().value("overrides").toMap().value("first").toString(),
                  QString("draft"));
         QVERIFY(editor.isNull());
-        QVERIFY(tree->isRowHidden(sectionRow(tree, detailsCaption)));
+        QVERIFY(!tree->isRowHidden(sectionRow(tree, detailsCaption)));
         auto* reset = panel.propertiesWidget()->findChild<QToolButton*>("reset_/first");
         QVERIFY(reset);
         reset->click();
         QVERIFY2(panel.applyDraft(&error), qPrintable(error));
         QVERIFY(!applied.value("lineflow").toMap().value("overrides").toMap().contains("first"));
         panel.propertiesWidget()->findChild<QPushButton*>("revertProcessing")->click();
-        QVERIFY(tree->isRowHidden(sectionRow(tree, detailsCaption)));
+        QVERIFY(!tree->isRowHidden(sectionRow(tree, detailsCaption)));
     }
 
     Q_SLOT void editorsAreReleasedSynchronously()
