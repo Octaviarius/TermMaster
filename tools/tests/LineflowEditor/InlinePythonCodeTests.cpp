@@ -251,7 +251,7 @@ private slots:
             QVERIFY(countItem);
             QVERIFY(countItem->row() > 0);
             const auto caption = tree->item(countItem->row() - 1, 0)->data(Qt::AccessibleTextRole).toString();
-            QVERIFY2(caption.endsWith(" / CustomProto / MoreData"), qPrintable(caption));
+            QVERIFY2(caption.endsWith(" / CustomProto/MoreData"), qPrintable(caption));
             auto* count = panel.propertiesWidget()->findChild<SettingsFieldEditor*>(first + "/count");
             QVERIFY(count);
             QCOMPARE(count->value().toInt(), 13);

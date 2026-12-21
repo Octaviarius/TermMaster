@@ -54,16 +54,14 @@ state. Native editor size hints are
 resolved after polish/layout, before installing a cell into the view, so opening
 properties in an already visible terminal does not compress controls.
 
-Group and field-title presentation accepts `/`-separated hierarchy labels.
-Python `Property(..., group="CustomProto/MoreData")` and native settings-schema
-`x-group: CustomProto/MoreData` create the same nested group presentation. A
-field's declared title supplies its display label; slash-separated title parts
-can introduce further presentation sections. These labels do not rename field
-keys, `x-settings-path` bindings, occurrence paths or stored overrides.
+Each node has one level of parameter groups. Only groups referenced by fields
+receive a header. Group identifiers, group titles and field labels treat slashes
+as literal text. Ungrouped fields belong directly to the node. These labels
+do not rename field keys, bindings, occurrence paths or stored overrides.
 
 ```python
 payload_size = Property(int, default=16, title="Payload size",
-                        group="CustomProto/MoreData")
+                        group="Format")
 ```
 
 Native C++ providers declare the corresponding metadata in their registered
@@ -75,11 +73,11 @@ properties:
     type: integer
     default: 16
     title: Payload size
-    x-group: CustomProto/MoreData
+    x-group: Format
     x-settings-path: payloadSize
 ```
 
-Groups and occurrences can be collapsed and expanded. Their controls retain
+Only occurrences can be collapsed and expanded. Their controls retain
 unapplied drafts and per-field reset state while hidden. Reset restores inherited
 values through the existing draft/apply flow. Apply and Revert retain their
 existing atomic persistence and runtime replacement behavior.

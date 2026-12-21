@@ -112,12 +112,10 @@ settings. Expand or collapse sections without losing drafts or reset state.
 Per-field Reset restores the inherited value in the draft; Apply commits changes
 and Revert discards unapplied edits.
 
-Section headers span the full table width; rows stay aligned without tree indentation.
-Nested headers show slash-separated paths. Click a header once to toggle its fields,
-or use Collapse all / Expand all.
-
-Slash-separated group labels and field titles form presentation sections beneath
-the occurrence. Python Property groups and native C++ settings-schema `x-group`
+Click a node header to toggle its fields or use Collapse all / Expand all.
+Each node has one level of parameter groups. Blue group headers stay open
+while the node is expanded. Slashes in names and titles are literal text.
+Python Property groups and native C++ settings-schema `x-group`
 annotations share this layout. Grouping does not change configuration keys,
 settings paths or occurrence addresses. Complex object/array values keep their
 YAML or custom editor.

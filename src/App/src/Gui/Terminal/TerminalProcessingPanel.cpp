@@ -810,47 +810,32 @@ void TerminalProcessingPanel::_showProperties()
             }
             QHash<QString, int> groups;
             groups.insert({}, header);
-            auto groupBranch = [&](const QString& id, const QString& title) {
-                int        parent   = header;
-                const auto ids      = id.split('/', Qt::SkipEmptyParts);
-                auto       captions = title.split('/', Qt::SkipEmptyParts);
-                if (captions.size() <= 1)
-                {
-                    captions = ids;
-                    if (!captions.isEmpty() && !title.isEmpty())
-                    {
-                        captions.last() = title;
-                    }
-                }
-                QString groupPath;
-                for (qsizetype index = 0; index < captions.size(); ++index)
-                {
-                    const auto segment = ids.size() == captions.size() ? ids[index] : captions[index];
-                    groupPath          = groupPath.isEmpty() ? segment : groupPath + "/" + segment;
-                    parent             = branch(parent, "group:" + property.path + ":" + groupPath, captions[index]);
-                }
-                groups.insert(id, parent);
-                return parent;
+            const auto addGroup = [&](const QString& id, const QString& title) {
+                const int row = branch(header, "group:" + property.path + ":" + id, title.isEmpty() ? id : title);
+                groups.insert(id, row);
+                return row;
             };
+            QSet<QString> usedGroups;
+            for (const auto& field : schema->fields())
+            {
+                if (!field.group.isEmpty())
+                {
+                    usedGroups.insert(field.group);
+                }
+            }
             for (const auto& group : schema->groups())
             {
-                groupBranch(group.id, group.title);
+                if (usedGroups.contains(group.id))
+                {
+                    addGroup(group.id, group.title);
+                }
             }
             for (const auto& field : schema->fields())
             {
-                int        parent   = groups.contains(field.group) ? groups.value(field.group) :
-                                                                     groupBranch(field.group, field.group);
-                const auto captions = (field.title.isEmpty() ? field.key : field.title).split('/', Qt::SkipEmptyParts);
-                QString    captionPath;
-                for (qsizetype index = 0; index + 1 < captions.size(); ++index)
-                {
-                    captionPath += "/" + captions[index];
-                    parent       = branch(parent,
-                                          "caption:" + property.path + ":" + field.group + ":" + captionPath,
-                                          captions[index]);
-                }
+                const int parent   = groups.contains(field.group) ? groups.value(field.group) :
+                                                                    addGroup(field.group, field.group);
                 const int fieldRow = _table->addField(parent,
-                                                      captions.isEmpty() ? field.key : captions.last(),
+                                                      field.title.isEmpty() ? field.key : field.title,
                                                       field.description);
                 auto*     cell     = new QWidget(_table);
                 auto*     layout   = new QHBoxLayout(cell);

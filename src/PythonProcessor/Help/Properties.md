@@ -60,15 +60,13 @@ See [Author a processor module](help:processing.codeflow.authoring).
 
 ## Hierarchical terminal groups
 
-In terminal Lineflow properties, `/` separates nested presentation sections.
-For example, this declaration places Payload size under CustomProto, then MoreData:
+Terminal Lineflow properties show one level of groups under each node.
+A slash in a group name or field title is literal text. For example,
+`payload_size = Property(int, default=16, title="Payload size", group="Format")`
+places Payload size directly under Format.
 
-As a class attribute: `payload_size = Property(int, default=16,
-title="Payload size", group="CustomProto/MoreData")`.
-
-A slash-separated field title can add presentation sections beneath its group.
-The attribute name remains the configuration key. Collapsing occurrence/group
-sections preserves unapplied values and reset state. Reset restores an inherited
+The attribute name remains the configuration key. Collapsing a node
+preserves unapplied values and reset state. Reset restores an inherited
 value through the normal draft and Apply flow.
 
 Inline Python Code controls use the last Check/Apply descriptor, or the initial

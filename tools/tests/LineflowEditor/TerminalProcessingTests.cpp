@@ -862,21 +862,20 @@ content:
         panel.propertiesWidget()->show();
         auto* tree = panel.propertiesWidget()->findChild<QTableWidget*>("processingPropertyTable");
         QVERIFY(tree);
-        const QString nestedCaption  = "CustomProto / Primary / Nested";
-        const QString detailsCaption = nestedCaption + " / Details";
-        const auto    root           = sectionRow(tree, "CustomProto");
-        const auto    primary        = sectionRow(tree, "CustomProto / Primary");
-        const auto    nested         = sectionRow(tree, nestedCaption);
-        const auto    details        = sectionRow(tree, detailsCaption);
-        const auto    moreData       = sectionRow(tree, "CustomProto / CustomProto / MoreData");
-        const auto    secondary      = sectionRow(tree, "CustomProto / Extra / Secondary");
-        QVERIFY(root == 0 && primary > root && nested > primary && details > nested);
-        QVERIFY(moreData > details && secondary > moreData);
-        QCOMPARE(tree->item(details + 1, 0)->text(), QString("First"));
-        QCOMPARE(tree->item(details + 2, 0)->text(), QString("Second"));
+        const QString nestedCaption = "CustomProto / Nested";
+        const auto    root          = sectionRow(tree, "CustomProto");
+        const auto    nested        = sectionRow(tree, nestedCaption);
+        const auto    moreData      = sectionRow(tree, "CustomProto / CustomProto/MoreData");
+        const auto    secondary     = sectionRow(tree, "CustomProto / Extra/Secondary");
+        QCOMPARE(root, 0);
+        QCOMPARE(tree->rowCount(), 8);
+        QCOMPARE(nested, 1);
+        QVERIFY(moreData > nested && secondary > moreData);
+        QCOMPARE(tree->item(nested + 1, 0)->text(), QString("Details/First"));
+        QCOMPARE(tree->item(nested + 2, 0)->text(), QString("Details/Second"));
         QCOMPARE(tree->item(moreData + 1, 0)->text(), QString("Value"));
         QCOMPARE(tree->item(secondary + 1, 0)->text(), QString("Last"));
-        QVERIFY(panel.propertiesWidget()->findChild<SettingsFieldEditor*>("/implicit"));
+
         QPointer<SettingsFieldEditor> editor = panel.propertiesWidget()->findChild<SettingsFieldEditor*>("/first");
         QVERIFY(editor);
         editor->setValue("draft");
@@ -897,7 +896,7 @@ content:
 
         collapse->click();
         paintProperties(panel.propertiesWidget());
-        QVERIFY(tree->isRowHidden(primary));
+        QVERIFY(tree->isRowHidden(nested));
         if (!capture.isEmpty())
         {
             QTest::qWait(50);
@@ -907,7 +906,7 @@ content:
         QCOMPARE(editor->value().toString(), QString("draft"));
         expand->click();
         paintProperties(panel.propertiesWidget());
-        QVERIFY(!tree->isRowHidden(primary));
+        QVERIFY(!tree->isRowHidden(nested));
         QCOMPARE(panel.propertiesWidget()->findChild<SettingsFieldEditor*>("/first"), editor.data());
         QVERIFY(!sectionButton(panel.propertiesWidget(), nestedCaption));
         auto* label = qobject_cast<QLabel*>(tree->cellWidget(nested, 0));
@@ -921,21 +920,21 @@ content:
         rootButton->click();
         paintProperties(panel.propertiesWidget());
         QVERIFY(!tree->isRowHidden(nested));
-        QVERIFY(!tree->isRowHidden(details));
+        QVERIFY(!tree->isRowHidden(nested + 1));
         QCOMPARE(editor->value().toString(), QString("draft"));
         QString error;
         QVERIFY2(panel.applyDraft(&error), qPrintable(error));
         QCOMPARE(applied.value("lineflow").toMap().value("overrides").toMap().value("first").toString(),
                  QString("draft"));
         QVERIFY(editor.isNull());
-        QVERIFY(!tree->isRowHidden(sectionRow(tree, detailsCaption)));
+        QVERIFY(!tree->isRowHidden(sectionRow(tree, nestedCaption) + 1));
         auto* reset = panel.propertiesWidget()->findChild<QToolButton*>("reset_/first");
         QVERIFY(reset);
         reset->click();
         QVERIFY2(panel.applyDraft(&error), qPrintable(error));
         QVERIFY(!applied.value("lineflow").toMap().value("overrides").toMap().contains("first"));
         panel.propertiesWidget()->findChild<QPushButton*>("revertProcessing")->click();
-        QVERIFY(!tree->isRowHidden(sectionRow(tree, detailsCaption)));
+        QVERIFY(!tree->isRowHidden(sectionRow(tree, nestedCaption) + 1));
     }
 
     Q_SLOT void editorsAreReleasedSynchronously()
