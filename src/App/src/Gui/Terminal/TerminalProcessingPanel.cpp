@@ -168,12 +168,15 @@ TerminalProcessingPanel::TerminalProcessingPanel(ProcessorRegistry&      registr
     layout->setContentsMargins(6, 4, 6, 4);
     _table = new ProcessingPropertyTable(_properties);
     _table->setObjectName("processingPropertyTable");
-    auto* folds = new QHBoxLayout;
-    folds->addWidget(new QLabel(tr("Draft properties"), _properties));
+    auto* folds   = new QHBoxLayout;
+    auto* heading = new QLabel(tr("Draft properties"), _properties);
+    heading->setStyleSheet("font-weight: 600; padding-left: 6px;");
+    folds->addWidget(heading);
     folds->addStretch();
     for (const bool expand : {false, true})
     {
         auto* button = new QToolButton(_properties);
+        button->setAutoRaise(true);
         button->setObjectName(expand ? "processingExpandAll" : "processingCollapseAll");
         button->setIcon(Icons::icon(expand ? "chevron-down" : "chevron-up"));
         button->setToolButtonStyle(Qt::ToolButtonIconOnly);
@@ -198,6 +201,8 @@ TerminalProcessingPanel::TerminalProcessingPanel(ProcessorRegistry&      registr
     revert->setObjectName("revertProcessing");
     _applyButton = new QPushButton(tr("Apply"), _properties);
     _applyButton->setObjectName("applyProcessing");
+    _applyButton->setStyleSheet(
+        "QPushButton:enabled { background: #066bb9; color: white; border-radius: 4px; padding: 5px 16px; } QPushButton:hover:enabled { background: #005ba4; } QPushButton:pressed:enabled { background: #004a87; }");
     buttons->addStretch();
     buttons->addWidget(revert);
     buttons->addWidget(_applyButton);
@@ -839,7 +844,7 @@ void TerminalProcessingPanel::_showProperties()
                                                       field.description);
                 auto*     cell     = new QWidget(_table);
                 auto*     layout   = new QHBoxLayout(cell);
-                layout->setContentsMargins(2, 1, 2, 1);
+                layout->setContentsMargins(6, 3, 6, 3);
                 auto* editor = _editors.create(field, cell);
                 editor->setObjectName(property.path + "/" + field.key);
                 editor->setValue(model->value(field.key));
@@ -1051,13 +1056,19 @@ void TerminalProcessingPanel::_diagnostics()
 {
     QStringList text;
     QStringList detail;
+    QString     failedNode;
+    QString     firstFailure;
+    bool        failed        = false;
+    bool        sharedFailure = false;
     for (int index = 0; index < 2; ++index)
     {
-        const auto value   = _router.diagnostics(index == 0 ? ProcessingRouter::Direction::Rx :
-                                                              ProcessingRouter::Direction::Tx);
-        const auto title   = index == 0 ? tr("Rx") : tr("Tx");
-        const bool stopped = value.state == ProcessingRouter::State::Failed
-                          && value.cause == ProcessingRouter::FailureCause::EditorStop;
+        const auto value    = _router.diagnostics(index == 0 ? ProcessingRouter::Direction::Rx :
+                                                               ProcessingRouter::Direction::Tx);
+        const auto title    = index == 0 ? tr("Rx") : tr("Tx");
+        const bool stopped  = value.state == ProcessingRouter::State::Failed
+                           && value.cause == ProcessingRouter::FailureCause::EditorStop;
+        const bool fault    = value.state == ProcessingRouter::State::Failed && !stopped;
+        failed             |= fault;
         text.append(tr("%1: %2").arg(title, stopped ? tr("Stopped") : stateName(value.state)));
         if (stopped)
         {
@@ -1075,12 +1086,27 @@ void TerminalProcessingPanel::_diagnostics()
             {
                 if (!node->path.isEmpty() && value.lastError.startsWith("Processing node [" + node->path + "]: "))
                 {
+                    if (fault && index == 0)
+                    {
+                        failedNode   = node->path;
+                        firstFailure = value.lastError;
+                    }
+                    else if (fault && failedNode == node->path && firstFailure == value.lastError)
+                    {
+                        sharedFailure = true;
+                    }
                     text.last() += " (" + node->path + ")";
                     break;
                 }
             }
         }
     }
-    _status->setText(text.join(QStringLiteral("  \u00b7  ")));
+    if (_status->property("fault").toBool() != failed)
+    {
+        _status->setProperty("fault", failed);
+        _status->setStyleSheet(failed ? "background: #fff2ef; color: #a52e28; padding: 6px; border-radius: 4px;" : "");
+    }
+    _status->setText(sharedFailure ? tr("%1 · Rx and Tx failed").arg(failedNode) :
+                                     text.join(QStringLiteral("  \u00b7  ")));
     _status->setToolTip(detail.join('\n'));
 }

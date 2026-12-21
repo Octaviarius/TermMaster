@@ -17,11 +17,13 @@
 #include <QDir>
 #include <QFile>
 #include <QFileInfo>
+#include <QHeaderView>
 #include <QLabel>
 #include <QLineEdit>
 #include <QMenu>
 #include <QPlainTextEdit>
 #include <QPushButton>
+#include <QScrollBar>
 #include <QSignalSpy>
 #include <QSplitter>
 #include <QTableWidget>
@@ -782,6 +784,8 @@ private:
         panel.findChild<QToolButton*>("processingPropertiesToggle")->setChecked(true);
         auto* table = panel.propertiesWidget()->findChild<QTableWidget*>("processingPropertyTable");
         QVERIFY(table);
+        QVERIFY(!table->showGrid());
+        QVERIFY(table->horizontalHeader()->isHidden());
         QCOMPARE(table->item(0, 0)->data(Qt::AccessibleTextRole).toString(), QString("Device"));
         QCOMPARE(table->columnSpan(0, 0), 2);
         auto* section = sectionButton(panel.propertiesWidget(), "Device");
@@ -815,6 +819,39 @@ private:
         panel.findChild<QToolButton*>("processingPropertiesToggle")->setChecked(false);
         panel.findChild<QToolButton*>("processingPropertiesToggle")->setChecked(true);
         QTRY_VERIFY(control->height() >= control->minimumSizeHint().height());
+    }
+
+    Q_SLOT void compactCodecProperties()
+    {
+        ProcessorRegistry registry;
+        registerNativeProcessors(registry, "native");
+        SettingsWidgetRegistry  editors;
+        ProcessingRouter        router;
+        TerminalProcessingPanel panel(registry,
+                                      editors,
+                                      router,
+                                      {
+                                          {    "mode",                                    "lineflow"},
+                                          {"lineflow", QVariantMap {{"type", "native.base64-codec"}}}
+        },
+                                      [](const QVariantMap&, const QVariantMap&, QString*) { return true; });
+        auto*                   properties = panel.propertiesWidget();
+        const int               labelWidth = properties->fontMetrics().horizontalAdvance("Ignore ASCII whitespace");
+        properties->resize(qMax(306, labelWidth + 160), 540);
+        properties->show();
+        paintProperties(properties);
+        auto* table = properties->findChild<QTableWidget*>("processingPropertyTable");
+        QVERIFY(table);
+        QVERIFY(!table->showGrid());
+        QVERIFY(table->horizontalHeader()->isHidden());
+        QVERIFY(table->rowCount() >= 10);
+        QVERIFY(!table->horizontalScrollBar()->isVisible());
+        const auto capture = qEnvironmentVariable("TERMASTER_PROPERTY_TREE_CAPTURE");
+        if (!capture.isEmpty())
+        {
+            QVERIFY(QDir().mkpath(capture));
+            QVERIFY(properties->grab().save(QDir(capture).filePath("Codec.png")));
+        }
     }
 
     Q_SLOT void propertyTreePreservesHierarchyDraftsAndExpansion()
@@ -888,7 +925,7 @@ content:
         if (!capture.isEmpty())
         {
             QVERIFY(QDir().mkpath(capture));
-            panel.propertiesWidget()->resize(600, 650);
+            panel.propertiesWidget()->resize(306, 540);
             panel.propertiesWidget()->raise();
             QTest::qWait(100);
             QVERIFY(panel.propertiesWidget()->grab().save(QDir(capture).filePath("HierarchyExpanded.png")));

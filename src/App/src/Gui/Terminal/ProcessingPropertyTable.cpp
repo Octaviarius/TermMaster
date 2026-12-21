@@ -11,9 +11,9 @@ ProcessingPropertyTable::ProcessingPropertyTable(QWidget* parent) : QTableWidget
 {
     setColumnCount(2);
     setHorizontalHeaderLabels({tr("Parameter"), tr("Value")});
-    horizontalHeader()->setStyleSheet(
-        "QHeaderView::section { background-color: palette(highlight); color: palette(highlighted-text); "
-        "border: none; border-right: 1px solid palette(highlighted-text); border-bottom: 1px solid palette(highlighted-text); padding: 1px 6px; font-weight: bold; }");
+    horizontalHeader()->hide();
+    setShowGrid(false);
+    setFrameShape(QFrame::NoFrame);
     horizontalHeader()->setSectionResizeMode(0, QHeaderView::ResizeToContents);
     horizontalHeader()->setSectionResizeMode(1, QHeaderView::Stretch);
     verticalHeader()->hide();
@@ -62,17 +62,19 @@ int ProcessingPropertyTable::addSection(int            parent,
         label->setTextFormat(Qt::PlainText);
         label->setAccessibleName(entry.caption);
         label->setToolTip(entry.caption);
-        label->setContentsMargins(8 + std::clamp(depth - 1, 0, 5) * 10, 3, 6, 3);
-        label->setStyleSheet("background-color: #0067c0; color: white; border: none;");
+        label->setContentsMargins(12, 3, 6, 3);
+        label->setStyleSheet("background-color: #e8f2fc; color: #175582; font-weight: 600; border: none;");
         entry.widgets[0] = label;
     }
     else
     {
         auto* cell   = new QWidget(this);
         auto* layout = new QHBoxLayout(cell);
-        layout->setContentsMargins(std::min(depth, 5) * 10, 0, 6, 0);
+        layout->setContentsMargins(5 + std::min(depth, 5) * 10, 3, 6, 3);
         auto* button = new QToolButton(cell);
         button->setAutoRaise(true);
+        button->setStyleSheet(
+            "QToolButton { color: #1e2938; background: transparent; border: none; padding: 2px; } QToolButton:hover { background: #c9d7e7; }");
         button->setToolButtonStyle(Qt::ToolButtonTextBesideIcon);
         button->setSizePolicy(QSizePolicy::Maximum, QSizePolicy::Fixed);
         button->setText(title);
@@ -178,7 +180,7 @@ void ProcessingPropertyTable::populate()
         }
         if (entry.section)
         {
-            label->setBackground(entry.parent == NoSection ? palette().alternateBase() : palette().base());
+            label->setBackground(entry.button ? QColor("#dce3eb") : QColor("#e8f2fc"));
             label->setData(Qt::AccessibleTextRole, entry.caption);
             label->setData(Qt::UserRole, entry.key);
         }
@@ -211,7 +213,7 @@ void ProcessingPropertyTable::populate()
         }
         if (!fullWidth)
         {
-            label->setSizeHint(QSize(fontMetrics().horizontalAdvance(entry.title) + 8, height));
+            label->setSizeHint(QSize(fontMetrics().horizontalAdvance(entry.title) + 12, height));
         }
         setRowHeight(row, height);
     }

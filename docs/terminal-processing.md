@@ -134,7 +134,7 @@ structure-change delivery, with `qwindows`, `UIAutomationCore`,
 not establish a particular Qt internal defect or a cyclic accessible parent.
 
 The view now uses real flat table rows rather than a visually flattened tree.
-The private helper owns only presentation and section ancestry. Top-level sections use full-width headers. Parameter groups remain open within each node and show white titles on solid blue bars. Tooltips and accessible names retain the full
+The private helper owns only presentation and section ancestry. Top-level sections use full-width headers. Parameter groups remain open within each node and show dark blue titles on pale blue bars. The grid and column headings are hidden. Matching failures of both directions at the same node share one message. Tooltips and accessible names retain the full
 path. The table preserves nested expansion, typed conditional fields,
 drafts and reset controls. Folding keeps editor instances alive. Clearing rows
 synchronously destroys all editor widgets before the caller releases their draft
