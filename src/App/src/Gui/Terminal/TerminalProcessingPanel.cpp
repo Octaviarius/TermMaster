@@ -711,7 +711,11 @@ void TerminalProcessingPanel::_showProperties()
                 return branches.value(key);
             }
             const auto stableKey = selectionKey + "/" + key;
-            const int  entry     = _table->addSection(parent, stableKey, title, _expansion.value(stableKey, true));
+            const int  entry     = _table->addSection(parent,
+                                                      stableKey,
+                                                      title,
+                                                      key.startsWith("block:"),
+                                                      _expansion.value(stableKey, true));
             branches.insert(key, entry);
             return entry;
         };

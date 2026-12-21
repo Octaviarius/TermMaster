@@ -16,13 +16,13 @@ public:
     explicit ProcessingPropertyTable(QWidget* parent = nullptr);
     ~ProcessingPropertyTable() override;
 
-    int                  addSection(int parent, const QString& stableKey, const QString& title, bool expanded = true);
-    int                  addField(int parent, const QString& title, const QString& description = {});
-    void                 setRowWidget(int entry, int column, QWidget* widget);
-    void                 setFieldActive(int entry, bool active);
-    void                 populate();
-    bool                 revealSection(const QString& key);
-    void                 setSectionsExpanded(bool expanded);
+    int  addSection(int parent, const QString& stableKey, const QString& title, bool collapsible, bool expanded);
+    int  addField(int parent, const QString& title, const QString& description = {});
+    void setRowWidget(int entry, int column, QWidget* widget);
+    void setFieldActive(int entry, bool active);
+    void populate();
+    bool revealSection(const QString& key);
+    void setSectionsExpanded(bool expanded);
     QHash<QString, bool> sectionStates() const;
     void                 clearRows();
 
