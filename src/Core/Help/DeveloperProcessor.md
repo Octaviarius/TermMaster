@@ -75,7 +75,7 @@ content:
 ```
 
 Terminal Lineflow properties display schema fields below their occurrence.
-Use slash-separated `x-group` labels for nested presentation groups:
+Use `x-group` to place a field in a single group under the node.
 
 ```yaml
 properties:
@@ -83,14 +83,14 @@ properties:
     type: integer
     default: 16
     title: Payload size
-    x-group: CustomProto/MoreData
+    x-group: Format
     x-settings-path: payloadSize
 ```
 
-Slash-separated field titles can add further presentation sections. Grouping and
+Slashes in group names and field titles are literal text. Grouping and
 labels leave field keys and `x-settings-path` bindings unchanged. The host reads
 registered schema metadata, without constructing a processor or inspecting its
-private C++ fields. Collapsing sections retains drafts and reset state; object
+private C++ fields. Collapsing nodes retains drafts and reset state; object
 and array fields retain their YAML/custom editors.
 
 The host validates the descriptor. The example also validates direct factory
