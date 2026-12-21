@@ -136,8 +136,9 @@ structure-change delivery, with `qwindows`, `UIAutomationCore`,
 not establish a particular Qt internal defect or a cyclic accessible parent.
 
 The view now uses real flat table rows rather than a visually flattened tree.
-The private helper owns only presentation and section ancestry. It retains neutral
-full-width headers, slash captions, nested expansion, typed conditional fields,
+The private helper owns only presentation and section ancestry. Top-level sections use full-width headers. Nested groups show an indented local
+title and a thin accent divider. Tooltips and accessible names retain the full
+path. The table preserves nested expansion, typed conditional fields,
 drafts and reset controls. Folding keeps editor instances alive. Clearing rows
 synchronously destroys all editor widgets before the caller releases their draft
 models. Standard Qt accessibility remains enabled.

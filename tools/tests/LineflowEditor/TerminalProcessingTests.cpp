@@ -84,7 +84,7 @@ QToolButton* sectionButton(QWidget* widget, const QString& caption)
 {
     for (auto* button : widget->findChildren<QToolButton*>())
     {
-        if (button->text() == caption)
+        if (button->accessibleName() == caption)
         {
             return button;
         }
@@ -911,6 +911,8 @@ content:
         QCOMPARE(panel.propertiesWidget()->findChild<SettingsFieldEditor*>("/first"), editor.data());
         auto* nestedButton = sectionButton(panel.propertiesWidget(), nestedCaption);
         QVERIFY(nestedButton);
+        QCOMPARE(nestedButton->text(), QString("Nested"));
+        QCOMPARE(nestedButton->toolTip(), nestedCaption);
         nestedButton->click();
         paintProperties(panel.propertiesWidget());
         QVERIFY(tree->isRowHidden(details));

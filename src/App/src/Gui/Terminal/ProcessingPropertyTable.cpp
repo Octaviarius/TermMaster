@@ -46,25 +46,45 @@ int ProcessingPropertyTable::addSection(int parent, const QString& stableKey, co
     entry.title    = title;
     entry.caption  = parent == NoSection ? title : _entries[parent].caption + QStringLiteral(" / ") + title;
 
+    int depth = 0;
+    for (int ancestor = parent; ancestor != NoSection; ancestor = _entries[ancestor].parent)
+    {
+        ++depth;
+    }
     auto* cell    = new QWidget(this);
     auto  palette = cell->palette();
-    palette.setBrush(QPalette::Window, this->palette().alternateBase());
+    palette.setBrush(QPalette::Window, depth ? this->palette().base() : this->palette().alternateBase());
     cell->setPalette(palette);
     cell->setBackgroundRole(QPalette::Window);
     cell->setAutoFillBackground(true);
     auto* layout = new QHBoxLayout(cell);
-    layout->setContentsMargins(0, 0, 0, 0);
+    layout->setContentsMargins(std::min(depth, 5) * 10, 0, 6, 0);
     auto* button = new QToolButton(cell);
     button->setAutoRaise(true);
     button->setToolButtonStyle(Qt::ToolButtonTextBesideIcon);
     button->setSizePolicy(QSizePolicy::Maximum, QSizePolicy::Fixed);
-    button->setText(entry.caption);
+    button->setText(title);
     button->setToolTip(entry.caption);
     auto font = button->font();
-    font.setBold(true);
+    font.setBold(!depth);
     button->setFont(font);
     layout->addWidget(button, 0, Qt::AlignLeft);
-    layout->addStretch();
+    if (depth)
+    {
+        auto* divider = new QWidget(cell);
+        divider->setFixedHeight(1);
+        auto accent = palette.color(QPalette::Highlight);
+        accent.setAlpha(96);
+        auto dividerPalette = divider->palette();
+        dividerPalette.setColor(QPalette::Window, accent);
+        divider->setPalette(dividerPalette);
+        divider->setAutoFillBackground(true);
+        layout->addWidget(divider, 1);
+    }
+    else
+    {
+        layout->addStretch();
+    }
     entry.widgets[0] = cell;
     entry.button     = button;
 
@@ -157,7 +177,7 @@ void ProcessingPropertyTable::populate()
         }
         if (entry.section)
         {
-            label->setBackground(palette().alternateBase());
+            label->setBackground(entry.parent == NoSection ? palette().alternateBase() : palette().base());
             label->setData(Qt::AccessibleTextRole, entry.caption);
             label->setData(Qt::UserRole, entry.key);
         }
