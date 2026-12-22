@@ -6,6 +6,7 @@
 #include "Gui/Processing/ProcessorCatalogTree.h"
 #include "Gui/Session/SessionPicker.h"
 #include "Gui/Settings/ActionLayoutEditor.h"
+#include "Gui/Settings/ActionLayoutPage.h"
 #include "Gui/Settings/FavoritesEditor.h"
 #include "Gui/Settings/LoggingTagsEditor.h"
 #include "Gui/Settings/SettingsDialog.h"
@@ -59,6 +60,7 @@
 #include <QSlider>
 #include <QSortFilterProxyModel>
 #include <QSpinBox>
+#include <QStackedWidget>
 #include <QStatusBar>
 #include <QStatusTipEvent>
 #include <QStyle>
@@ -78,6 +80,7 @@
 #include <QToolButton>
 #include <QToolTip>
 #include <QTreeView>
+#include <QTreeWidget>
 #include <QUuid>
 #include <QVBoxLayout>
 #include <QWheelEvent>
@@ -1314,18 +1317,18 @@ private:
         QVERIFY(_app.settings().setValue("settings/ui/toolbarVisible", true));
         QVERIFY(_app.settings().setValue("settings/ui/statusBarVisible", true));
         action("View.Toolbar")->trigger();
-        QVERIFY(_app.toolbar().toolbar()->isHidden());
+        QVERIFY(!_app.toolbar().toolbar()->isHidden());
         QVERIFY(!_app.workspace()->settings().containsOverride("ui/toolbarVisible"));
         QCOMPARE(_app.settings().value("settings/ui/toolbarVisible").toBool(), true);
         QVERIFY(!action("View.StatusBar")->isEnabled());
         QVERIFY(_app.mainWindow().findChildren<QStatusBar*>(QString(), Qt::FindDirectChildrenOnly).isEmpty());
         QVERIFY(_app.closeWorkspace(&error));
-        QVERIFY(_app.toolbar().toolbar()->isHidden());
+        QVERIFY(!_app.toolbar().toolbar()->isHidden());
         action("View.Toolbar")->trigger();
         QVERIFY(_app.toolbar().toolbar()->isHidden());
         QVERIFY(!action("View.Toolbar")->isChecked());
-        QVERIFY(!action("View.Toolbar")->isVisible());
-        QVERIFY(!action("View.Toolbar")->isEnabled());
+        QVERIFY(action("View.Toolbar")->isVisible());
+        QVERIFY(action("View.Toolbar")->isEnabled());
         QVERIFY(!action("View.StatusBar")->isEnabled());
     }
 
@@ -3377,6 +3380,55 @@ content:
         QCOMPARE(child.exitCode(), 0);
     }
 
+    Q_SLOT void pluginLayoutLifecycle()
+    {
+        auto&         host     = _app.pluginHost();
+        const QString provider = "LayoutProvider";
+        const QString id       = "Fixture.LayoutCommand";
+        host.setProcessorCatalog(nullptr, provider);
+        QPointer<SettingsDialog> dialog;
+        int                      calls   = 0;
+        const auto               cleanup = qScopeGuard([&] {
+            delete dialog.data();
+            host.revokeContributions(provider);
+            host.unregisterAction(id);
+            host.setProcessorCatalog(nullptr);
+        });
+        PluginHost::Action       action;
+        action.id       = id;
+        action.title    = "Fixture command";
+        action.iconName = "plus";
+        action.trigger  = [&calls] { ++calls; };
+        host.registerAction(std::move(action));
+        auto* menu       = _app.mainMenu().findMenu("/terminal");
+        auto* registered = _app.commands().find(id)->actions().first();
+        QVERIFY(!menu->actions("settings").contains(registered));
+        QVERIFY_THROWS_EXCEPTION(std::invalid_argument,
+                                 host.contribute("menu/terminal", "settings", QStringList {id, "Terminal.Start"}));
+        host.contribute("menu/terminal", "settings", id);
+        host.contribute("toolbar/terminal", "settings", id);
+        QTRY_VERIFY(menu->actions("settings").contains(registered));
+        _app.commands().find("Application.Settings")->actions().first()->trigger();
+        dialog = _app.mainWindow().findChild<SettingsDialog*>("settingsDialog");
+        QVERIFY(dialog && dialog->selectPage("interface.toolbars"));
+        auto* page = dialog->findChild<ActionLayoutPage*>();
+        QVERIFY(page && page->selectTarget("toolbar/terminal"));
+        auto* stack = page->findChild<QStackedWidget*>("actionLayoutTargets");
+        QVERIFY(stack);
+        auto* tree = stack->currentWidget()->findChild<QTreeWidget*>("actionLayoutTree");
+        QVERIFY(tree);
+        auto* settings = tree->topLevelItem(3);
+        QCOMPARE(settings->childCount(), 2);
+        QCOMPARE(settings->child(1)->data(0, Qt::UserRole).toString(), id);
+        tree->setCurrentItem(settings->child(1));
+        stack->currentWidget()->findChild<QPushButton*>("actionLayoutUp")->click();
+        host.revokeContributions(provider);
+        QTRY_VERIFY(!menu->actions("settings").contains(registered));
+        host.unregisterAction(id);
+        QTRY_VERIFY(tree->topLevelItem(3)->child(0)->text(0).contains("unavailable"));
+        QCOMPARE(calls, 0);
+    }
+
     Q_SLOT void actionLayoutSettingsDrafts()
     {
         const auto original = _app.settings().value("settings/ui/terminalGroups");
@@ -3405,45 +3457,106 @@ content:
         };
         QPointer<SettingsDialog> dialog(open());
         QVERIFY(dialog);
-        auto*      model   = dialog->pageModel("interface.toolbars");
-        const auto editors = dialog->findChildren<ActionLayoutEditor*>();
-        QCOMPARE(editors.size(), 2);
-        auto*              editor = editors.first();
-        const QVariantList selectors {"command:Unavailable.Plugin", "group:connection"};
-        model->setValue("embeddedToolbar", selectors);
-        QCOMPARE(editor->value().toList(), selectors);
-        auto* list = editor->findChild<QListView*>("actionLayoutList");
-        list->setCurrentIndex(list->model()->index(1, 0));
-        editor->findChild<QPushButton*>("actionLayoutUp")->click();
-        const QVariantList reordered {"group:connection", "command:Unavailable.Plugin"};
-        QCOMPARE(model->value("embeddedToolbar").toList(), reordered);
-        QVERIFY(model->isValid());
+        auto* model = dialog->pageModel("interface.toolbars");
+        auto* page  = dialog->findChild<ActionLayoutPage*>();
+        QVERIFY(page);
+        QVERIFY(page->selectTarget("toolbar/terminal"));
+        auto* stack = page->findChild<QStackedWidget*>("actionLayoutTargets");
+        QVERIFY(stack);
+        QCOMPARE(stack->count(), 3);
+        auto* editor = qobject_cast<ActionLayoutEditor*>(stack->currentWidget());
+        QVERIFY(editor);
+        auto* tree = editor->findChild<QTreeWidget*>("actionLayoutTree");
+        QVERIFY(tree);
+        QCOMPARE(tree->topLevelItemCount(), 4);
+        QCOMPARE(tree->topLevelItem(0)->childCount(), 3);
+        QCoreApplication::processEvents();
+        const auto capture = qEnvironmentVariable("TERMASTER_INTERFACE_CAPTURE");
+        if (!capture.isEmpty())
+        {
+            QVERIFY(dialog->grab().save(capture + ".png"));
+            const auto oldPalette = dialog->palette();
+            const auto oldSize    = dialog->size();
+            auto       dark       = oldPalette;
+            for (const auto role : {QPalette::Window, QPalette::Button, QPalette::AlternateBase})
+            {
+                dark.setColor(role, QColor("#292d32"));
+            }
+            dark.setColor(QPalette::Base, QColor("#16191c"));
+            for (const auto role : {QPalette::Text, QPalette::WindowText, QPalette::ButtonText})
+            {
+                dark.setColor(role, QColor("#efefef"));
+            }
+            dialog->setPalette(dark);
+            dialog->resize(860, 610);
+            QCoreApplication::processEvents();
+            QVERIFY(dialog->grab().save(capture + "-narrow.png"));
+            dialog->resize(oldSize);
+            dialog->setPalette(oldPalette);
+        }
+        auto* preview = editor->findChild<QToolBar*>("actionLayoutPreview");
+        QVERIFY(preview);
+        auto*      actual = _app.commands().find("Terminal.Start")->actions().first();
+        QSignalSpy dispatch(actual, &QAction::triggered);
+        for (auto* sample : preview->actions())
+        {
+            QVERIFY(sample != actual);
+            QVERIFY(sample->shortcut().isEmpty());
+            sample->trigger();
+        }
+        QCOMPARE(dispatch.size(), 0);
+        tree->setCurrentItem(tree->topLevelItem(0)->child(0));
+        editor->findChild<QPushButton*>("actionLayoutRemove")->click();
+        QCOMPARE(tree->topLevelItem(0)->childCount(), 2);
+        tree->setFocus();
+        QTest::keyClick(tree, Qt::Key_Z, Qt::ControlModifier);
+        QCOMPARE(tree->topLevelItem(0)->childCount(), 3);
+        QTest::keyClick(tree, Qt::Key_Y, Qt::ControlModifier);
+        QCOMPARE(tree->topLevelItem(0)->childCount(), 2);
+        tree->setCurrentItem(tree->topLevelItem(1));
+        QTest::keyClick(tree, Qt::Key_H, Qt::AltModifier);
+        QVERIFY(model->value("embeddedToolbar").toMap().value("groups").toList()[1].toMap().value("hidden").toBool());
+        auto draft = model->value("embeddedToolbar").toMap();
+        QVERIFY(!draft.value("groups").toList().first().toMap().contains("title"));
+        QCOMPARE(draft.value("groups").toList().size(), 4);
+        QVERIFY(page->selectTarget("toolbar/main"));
+        QVERIFY(page->selectTarget("toolbar/terminal"));
+        QCOMPARE(model->value("embeddedToolbar").toMap(), draft);
+        QVERIFY(model->value("mainToolbar").toMap().isEmpty());
         dialog->reject();
         QTRY_VERIFY(dialog.isNull());
         QCOMPARE(_app.settings().value("settings/ui/terminalGroups"), original);
-
         dialog = open();
         QVERIFY(dialog);
-        model  = dialog->pageModel("interface.toolbars");
-        editor = dialog->findChildren<ActionLayoutEditor*>().first();
-        model->setValue("embeddedToolbar", selectors);
-        auto* selector = editor->findChild<QComboBox*>("actionLayoutSelector");
-        selector->setEditText("command:Future.Node");
-        editor->findChild<QPushButton*>("actionLayoutAdd")->click();
-        auto expected = selectors;
-        expected.append("command:Future.Node");
-        QCOMPARE(model->value("embeddedToolbar").toList(), expected);
+        model = dialog->pageModel("interface.toolbars");
+        model->setValue("embeddedToolbar", draft);
         dialog->findChild<QDialogButtonBox*>()->button(QDialogButtonBox::Apply)->click();
-        QCOMPARE(_app.settings().value("settings/ui/terminalGroups/embedded/toolbar").toList(), expected);
-        list = editor->findChild<QListView*>("actionLayoutList");
-        while (list->model()->rowCount())
+        QCOMPARE(_app.settings().value("settings/ui/terminalGroups/embedded/toolbar").toMap(), draft);
+        for (const auto& id : {"interface.menus", "interface.statusBars"})
         {
-            list->setCurrentIndex(list->model()->index(0, 0));
-            editor->findChild<QPushButton*>("actionLayoutRemove")->click();
+            QVERIFY(dialog->selectPage(id));
+            QCoreApplication::processEvents();
+            if (!capture.isEmpty())
+            {
+                QVERIFY(dialog->grab().save(capture + id + ".png"));
+            }
         }
-        QVERIFY(model->value("embeddedToolbar").toList().isEmpty());
+        QVERIFY(dialog->selectPage("interface.menus"));
+        auto*             menus = dialog->pageModel("interface.menus");
+        const QVariantMap empty {
+            {"groups", QVariantList {}}
+        };
+        menus->setValue("toolsMenu", empty);
         dialog->findChild<QDialogButtonBox*>()->button(QDialogButtonBox::Apply)->click();
-        QVERIFY(_app.settings().value("settings/ui/terminalGroups/embedded/toolbar").toList().isEmpty());
+        auto* tools = _app.mainMenu().findMenu("/tools");
+        QVERIFY(tools->actions("management").isEmpty());
+        QVERIFY(tools->actions("recovery").contains(_app.commands().find("Application.Settings")->actions().first()));
+        menus->restoreDefaults();
+        model->restoreDefaults();
+        dialog->findChild<QDialogButtonBox*>()->button(QDialogButtonBox::Apply)->click();
+        QVERIFY(tools->actions("management").contains(_app.commands().find("Application.Settings")->actions().first()));
+        QVERIFY(!_app.settings().contains("settings/ui/menus/main/tools"));
+        QVERIFY(!_app.settings().contains("settings/ui/terminalGroups/embedded/toolbar"));
         dialog->reject();
         QTRY_VERIFY(dialog.isNull());
     }
@@ -4107,9 +4220,9 @@ content:
                 }
             }
         }
-        QCOMPARE(fields, 48);
+        QCOMPARE(fields, 59);
         for (const auto& [command, count] : QList<QPair<QString, int>> {
-                 {"Application.Settings", 13},
+                 {"Application.Settings", 14},
                  {  "Workspace.Settings", 10},
                  {    "Session.Settings",  8}
         })

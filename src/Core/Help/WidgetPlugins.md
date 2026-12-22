@@ -12,11 +12,11 @@ These names are not Core builtins. They require the appropriate factory in the f
 | `processorFavorites` | App | Choose up to 128 shared processor IDs for Lineflow and terminal selectors in Workspace settings. |
 | `lineflowSettings` | Terminal controller | Edit the selected terminal's Bypass mode, paired Lineflow selection and local Inplace diagram. |
 | `commandShortcuts` | App | Object keyed by stable command ID; searches commands and edits portable shortcuts with Clear, Reset and conflict validation. Empty string disables a binding; absent key uses its default. |
-| `actionLayout` | App | Array of ordered group:ID and command:ID selectors for embedded/secondary terminal-group toolbar and status-bar placement. An empty array hides the actions. |
+| `actionLayoutPage` | App | Page editor for grouped toolbar, menu and status bar layouts. Each target stores ordered groups of command IDs. |
 | `commandFavorites` | App | Array of favorite-command objects with name, text, terminator and optional customTerminator fields. The current schema permits up to 100 entries. |
 | `loggingTags` | App | Object mapping tag names to trace/debug/info/warning/error/critical minimum levels. The most-specific colon-delimited tag wins. |
 
-`serialPortSelector` consumes `refreshIntervalMs` (default 1000, clamped to 500–60000 ms) for inventory refresh. `serialBaudRateSelector` and `consoleEnvironment` consume no widget-specific options. The App registrations listed above ignore widget-specific options. Bound fields still support form-level `fullWidth`. Workspace baud-rate suggestions use the [integerTags](help:widget.integerTags) editor. These editors are intended for their real settings pages and are not generic Python processor parameter dependencies.
+`serialPortSelector` consumes `refreshIntervalMs` (default 1000, clamped to 500–60000 ms) for inventory refresh. `serialBaudRateSelector` and `consoleEnvironment` consume no widget-specific options. The interface editor reads the page target kind from its presentation options. Bound fields still support form-level `fullWidth`. Workspace baud-rate suggestions use the [integerTags](help:widget.integerTags) editor. These editors are intended for their real settings pages and are not generic Python processor parameter dependencies.
 
 ## Descriptor fragments
 

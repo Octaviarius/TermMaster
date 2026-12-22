@@ -172,7 +172,7 @@ SettingsFormWidget::SettingsFormWidget(SettingsFormModel&            model,
             registry.checkWidget(field.widget);
         }
     }
-    if (!shared)
+    if (!shared && !_customBody)
     {
         _body->addStretch();
     }

@@ -1,8 +1,6 @@
 # Grouped interface layout editor
 
-Proposed contract. Delivery is tracked in the [roadmap](roadmap.md#interface-designer).
-The current [selector editor](terminal-windows.md#shortcut-and-action-layout-usability-app-29)
-and [command routing](contextual-actions.md) are the implementation baseline.
+See the [roadmap](roadmap.md#interface-designer), [terminal controls](terminal-windows.md#configurable-action-placement) and [command routing](contextual-actions.md).
 
 ## Scope and entry points
 
@@ -31,10 +29,31 @@ Settings and reset must remain reachable even with empty layouts.
 
 ## Editing contract
 
-![Reference for the grouped toolbar editor](images/proposals/ToolbarGroups.png)
+![Application toolbars and action groups](images/preferences/InterfaceToolbars.png)
 
-The reference defines the arrangement and interaction model. Its sample commands
-illustrate an edited toolbar. Factory defaults preserve the shipped commands.
+The editor operates on a target selected within the current page. The following
+system IDs are stable even after caption edits.
+
+| Target | System groups in factory sequence |
+| --- | --- |
+| Embedded and detached toolbars | connection, input, output, settings |
+| Embedded and detached status bars | input, processing |
+| Main toolbar | terminalCreation |
+| File | workspace, settings, recent, application |
+| Edit | history, clipboard, selection |
+| View | panels, terminal, window |
+| Session | session, recent, settings |
+| Terminal | create, connection, management, output, settings, allConnections |
+| Tools | management |
+| Help | documentation, about |
+| Tab popup | connection, management, output, settings, processing, view, close |
+| Display popup | clipboard, output, settings |
+
+The Terminal controller declares the strip and context defaults. MenuLayouts
+captures the existing menu groups and their registered actions. The submenu
+objects for recent workspaces and sessions remain attached to their groups.
+The Tools menu keeps Settings reachable. The context popups keep Customize
+reachable even when every editable group is hidden.
 
 - **Available actions** on the left shows searchable categories, real icons and
   labels. Search by label, command ID or shortcut. Check and dim actions already
@@ -65,6 +84,13 @@ illustrate an edited toolbar. Factory defaults preserve the shipped commands.
   high DPI and narrow windows. Switching pages, filtering and changing targets
   preserve drafts. Undo and redo operate on completed edits and restore selection.
 
+![Menu command catalog and popup preview control](images/preferences/InterfaceMenus.png)
+
+Use Shift+F10 on a selected item for group operations. Alt+Up and Alt+Down
+change the position among peers. F2 edits the group caption and Alt+H toggles
+the group. Delete removes a placement or a custom group. Undo and redo use
+the platform bindings.
+
 ## Groups and separators
 
 A system group has a stable, container-local ID and a translated default caption.
@@ -89,12 +115,15 @@ spacers or arbitrary dropdown construction are required.
 
 ## Plugin default placement
 
-Proposed C++ calls on the existing plugin host
+Register each action during plugin startup. Leave its `group` empty for
+catalog-only registration. Providing a menu group on the action already places
+it in Terminal. Use separate calls for additional targets. The two examples
+below assume the named commands belong to the calling console plugin.
 
 ```cpp
 host->contribute("toolbar/terminal", "settings", "Console.Environment.Refresh");
 
-host->contribute("menu/terminal", "settings", {
+host->contribute("context/terminal-tab", "settings", QStringList{
     "Console.Environment.Refresh",
     "Console.Environment.RefreshRestart"
 });
@@ -183,11 +212,29 @@ unrelated settings. Apply resets the undo baseline. OK closes only on success.
 
 ## Acceptance
 
-Verify the reference workflow with keyboard and mouse, group reordering,
+Verify the editing workflow with keyboard and mouse, group reordering,
 renaming and hiding, moving actions, duplicate prevention, automatic separators,
 explicitly empty targets, missing providers, batch rollback, unload and reload,
 late registration and page reset. Compare preview and runtime at 100%, 150%
 and 200% Windows scaling, light and dark palettes, narrow widths and long Unicode
 labels. Exercise split and detached windows, stale targets, failed writes,
-single shortcut activation and zero command dispatch from preview. Record
-evidence and limitations here when implementation is complete.
+single shortcut activation and zero command dispatch from preview.
+
+
+### Windows verification
+
+- Qt 6.12.0 and MSVC 2022 built the application in Debug and Release. Debug
+  command, container, layout draft, provider lifecycle and terminal control
+  tests passed. Release CTest covered all 92 configured suites.
+- Native Windows tests exercised the editor and terminal controls with Qt scale
+  factors 1, 1.5 and 2. Captures use the running Widgets application. Preview
+  actions were triggered under a signal spy to check for accidental dispatch.
+- The integration fixture adds a plugin-owned command without an implicit menu
+  group, rejects a mixed-owner batch, places it in a menu and toolbar, edits its
+  position and removes the provider with the page open. The draft retains its ID.
+- Native exit tests passed for nine cases including extra windows, split groups,
+  save failure, local console and nested processing. These checks use isolated
+  data. They do not establish the cause of an earlier long-lived process.
+- The fixtures use synthetic commands and data. A real external plugin unloading
+  during an interactive mouse drag and a full system dark-theme switch were
+  not exercised.

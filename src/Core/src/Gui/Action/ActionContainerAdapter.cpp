@@ -138,6 +138,7 @@ void ActionContainerAdapter::_synchronize()
         {
             if (action && !desired.contains(action))
             {
+                disconnect(action, &QAction::visibleChanged, this, &ActionContainerAdapter::_updateSeparators);
                 target->removeAction(action);
             }
             if (!self)
@@ -190,6 +191,22 @@ void ActionContainerAdapter::_synchronize()
             before = action;
         }
         _rendered = desired;
+        for (const auto& item : desired)
+        {
+            if (item && !item->isSeparator())
+            {
+                connect(item,
+                        &QAction::visibleChanged,
+                        this,
+                        &ActionContainerAdapter::_updateSeparators,
+                        Qt::UniqueConnection);
+            }
+        }
+        _updateSeparators();
+        if (!self)
+        {
+            return;
+        }
         if (!_dirty)
         {
             break;
@@ -199,6 +216,41 @@ void ActionContainerAdapter::_synchronize()
     if (_dirty)
     {
         QTimer::singleShot(0, this, &ActionContainerAdapter::_synchronize);
+    }
+}
+
+void ActionContainerAdapter::_updateSeparators()
+{
+    bool              preceding = false;
+    QPointer<QAction> pending;
+    const auto        rendered = _rendered;
+    for (const auto& action : rendered)
+    {
+        if (!action)
+        {
+            continue;
+        }
+        if (action->isSeparator())
+        {
+            if (pending)
+            {
+                pending->setVisible(false);
+            }
+            pending = action;
+        }
+        else if (action->isVisible())
+        {
+            if (pending)
+            {
+                pending->setVisible(preceding);
+            }
+            pending.clear();
+            preceding = true;
+        }
+    }
+    if (pending)
+    {
+        pending->setVisible(false);
     }
 }
 

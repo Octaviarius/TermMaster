@@ -41,7 +41,7 @@ MainWindow::MainWindow(QWidget* parent) :
     _toolbar.toolbar()->setIconSize(QSize(24, 24));
     _toolbar.toolbar()->setToolButtonStyle(Qt::ToolButtonIconOnly);
     addToolBar(_toolbar.toolbar());
-    _toolbar.toolbar()->setVisible(MainToolbarEnabled);
+    _toolbar.toolbar()->setVisible(false);
     _toolbar.toolbar()->toggleViewAction()->setVisible(MainToolbarEnabled);
     _toolbar.toolbar()->toggleViewAction()->setEnabled(MainToolbarEnabled);
 }

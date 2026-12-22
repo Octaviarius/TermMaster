@@ -18,6 +18,8 @@
 
 #include <QAction>
 #include <QApplication>
+#include <QClipboard>
+#include <QContextMenuEvent>
 #include <QDesktopServices>
 #include <QDir>
 #include <QElapsedTimer>
@@ -47,6 +49,7 @@
 #include <QUuid>
 #include <QVBoxLayout>
 #include <Termaster/Core/CommandRegistry.h>
+#include <Termaster/Core/Gui/Action/MenuActionContainer.h>
 #include <Termaster/Core/Gui/Action/ToolbarActionContainer.h>
 #include <Termaster/Core/Gui/Icons.h>
 #include <Termaster/Core/Gui/Settings/SettingsFieldEditor.h>
@@ -172,15 +175,18 @@ struct TerminalController::Runtime
     }
 };
 
-TerminalController::TerminalController(MainWindow&                 window,
-                                       CommandRegistry&            commands,
-                                       SettingsWidgetRegistry&     editors,
-                                       std::function<Workspace*()> workspace,
-                                       std::function<void()>       closeSettings,
-                                       std::function<void()>       showSettings,
-                                       QObject*                    parent) :
-    QObject(parent), _window(window), _commands(commands), _editors(editors), _workspace(std::move(workspace)),
-    _closeSettings(std::move(closeSettings)), _showSettings(std::move(showSettings))
+TerminalController::TerminalController(MainWindow&                             window,
+                                       CommandRegistry&                        commands,
+                                       ActionLayouts&                          layouts,
+                                       std::function<QVariant(const QString&)> layoutValue,
+                                       SettingsWidgetRegistry&                 editors,
+                                       std::function<Workspace*()>             workspace,
+                                       std::function<void()>                   closeSettings,
+                                       std::function<void()>                   showSettings,
+                                       QObject*                                parent) :
+    QObject(parent), _window(window), _commands(commands), _layouts(layouts), _layoutValue(std::move(layoutValue)),
+    _editors(editors), _workspace(std::move(workspace)), _closeSettings(std::move(closeSettings)),
+    _showSettings(std::move(showSettings))
 {
     qApp->installEventFilter(this);
     _wireWorkspace(_window.terminalWorkspace());
@@ -441,6 +447,7 @@ TerminalController::TerminalController(MainWindow&                 window,
     addSelected(Role::Close, "Terminal.CloseView", tr("Close view"), "x", "management", [this] {
         closeSelectedTerminal();
     });
+    _setupLayouts();
 }
 void TerminalController::setSaveQueue(SaveQueue& queue)
 {
@@ -691,6 +698,33 @@ void TerminalController::_focusChanged()
 
 bool TerminalController::eventFilter(QObject* watched, QEvent* event)
 {
+    if (event->type() == QEvent::ContextMenu)
+    {
+        auto* display = qobject_cast<TerminalDisplay*>(watched);
+        if (!display)
+        {
+            auto* widget = qobject_cast<QWidget*>(watched);
+            display      = widget ? qobject_cast<TerminalDisplay*>(widget->parentWidget()) : nullptr;
+        }
+        if (display)
+        {
+            auto* context = static_cast<QContextMenuEvent*>(event);
+            if (display->screen().mouseTracking() && !(context->modifiers() & Qt::ShiftModifier))
+            {
+                return true;
+            }
+            const auto id       = display->property("terminalId").toString();
+            const auto terminal = _terminals.find(id);
+            if (terminal != _terminals.end() && terminal->second->display == display
+                && display->window() == QApplication::activeWindow())
+            {
+                display->setFocus();
+                _showGroupMenu(id, context->globalPos(), QStringLiteral("context/terminal-display"));
+                return true;
+            }
+        }
+    }
+
     if (event->type() == QEvent::Shortcut && qobject_cast<QAction*>(watched) && _shortcutCandidate)
     {
         // Qt resolves keyboard layouts and multi-key sequences. Suppress a release
@@ -882,7 +916,7 @@ void TerminalController::_registerAction(Action action, ActionContainer* menu)
     {
         throw std::invalid_argument("Invalid terminal action registration");
     }
-    if (menu && !menu->groups().contains(action.group))
+    if (menu && !action.group.isEmpty() && !menu->groups().contains(action.group))
     {
         throw std::invalid_argument("Unknown action group");
     }
@@ -900,27 +934,27 @@ void TerminalController::_registerAction(Action action, ActionContainer* menu)
             action.role == Action::Role::Close ?
                 tr("Close view and disconnect. The terminal reopens disconnected with the session.") :
                 action.title);
-        if (menu)
+        if (menu && !action.group.isEmpty())
         {
             menu->addAction(presentation, action.group);
         }
-        if (action.role == Action::Role::Create)
+        if (!registrationOwner().isEmpty())
         {
-            const auto group = "terminalCreation";
-            qsizetype  index = 0;
-            for (const auto* existing : _window.toolbar().actions(group))
+            _layouts.claim(id, registrationOwner());
+            _layouts.allow("toolbar/main", id);
+            _layouts.allow("menu/terminal", id);
+            if (action.role != Action::Role::Create)
             {
-                const auto it = std::find_if(_actions.cbegin(), _actions.cend(), [existing](const auto& item) {
-                    return item.second.action == existing;
-                });
-                if (it != _actions.cend()
-                    && (it->second.registration.role < action.role
-                        || (it->second.registration.role == action.role && it->first < id)))
+                for (const auto* target : {"toolbar/terminal",
+                                           "toolbar/detached",
+                                           "status/terminal",
+                                           "status/detached",
+                                           "context/terminal-tab",
+                                           "context/terminal-display"})
                 {
-                    ++index;
+                    _layouts.allow(target, id);
                 }
             }
-            _window.toolbar().insertAction(presentation, group, index);
         }
         _actions.emplace(id, RegisteredAction {std::move(action), presentation, menu});
     }
@@ -942,6 +976,10 @@ void TerminalController::_registerAction(Action action, ActionContainer* menu)
     presentation->setShortcutContext(Qt::WindowShortcut);
     _window.addAction(presentation);
     connect(presentation, &QAction::triggered, this, [this, id] { _triggerAction(id, _mainTerminalId(), &_window); });
+    if (_actions.at(id).registration.role == Action::Role::Create)
+    {
+        refreshMainToolbar();
+    }
     refreshTerminalActions();
 }
 void TerminalController::unregisterAction(const QString& id)
@@ -2163,7 +2201,10 @@ void TerminalController::_wireWorkspace(TerminalWorkspace& workspace)
         _focusChanged();
     });
     connect(&workspace, &TerminalWorkspace::closeRequested, this, [this](const QString& id) { _close(id); });
-    connect(&workspace, &TerminalWorkspace::contextMenuRequested, this, &TerminalController::_showGroupMenu);
+    connect(&workspace,
+            &TerminalWorkspace::contextMenuRequested,
+            this,
+            [this](const QString& id, const QPoint& position) { _showGroupMenu(id, position); });
     connect(&workspace,
             &TerminalWorkspace::transferRequested,
             this,
@@ -2244,6 +2285,7 @@ DetachedTerminalWindow* TerminalController::_createWindow(const QString& request
     window->setProperty("windowId",
                         requestedId.isEmpty() ? QUuid::createUuid().toString(QUuid::WithoutBraces) : requestedId);
     _windows.append(window);
+    emit secondaryMenuCreated(window->menuRoot());
     _wireWorkspace(window->terminalWorkspace());
     connect(window,
             &DetachedTerminalWindow::returnRequested,
@@ -3169,66 +3211,161 @@ bool TerminalController::capturePresentation(QString* error)
     return _session->presentation().setValue("terminalLayout", value, error);
 }
 
-QStringList TerminalController::_surfaceCommands(const QString& surface, bool secondary) const
+std::shared_ptr<void> TerminalController::_placeActions(const QString&     owner,
+                                                        const QString&     target,
+                                                        const QString&     group,
+                                                        const QStringList& ids)
 {
-    const QString  path    = "ui/terminalGroups/" + QString(secondary ? "secondary/" : "embedded/") + surface;
-    const QVariant setting = _workspace() ? _workspace()->settings().value(path) : QVariant();
-    QStringList    rules;
-    if (setting.isValid())
+    for (const auto& id : ids)
     {
-        for (const auto& value : setting.toList())
+        if (_layouts.owner(id) != owner)
         {
-            if (value.typeId() == QMetaType::QString && value.toString().size() < 128 && rules.size() < 64)
-            {
-                rules.append(value.toString());
-            }
+            throw std::invalid_argument(("Contribution is not owned by " + owner + ": " + id).toStdString());
         }
     }
-    else if (surface == "toolbar")
-    {
-        rules = {"group:connection", "command:Terminal.LocalEcho", "command:View.WrapLines", "group:settings"};
-    }
-    else
-    {
-        rules = {"command:Terminal.BufferedInput", "command:Terminal.SendFile", "command:Terminal.Processing"};
-    }
-    QStringList commandIds;
-    for (const auto& [id, action] : _actions)
-    {
-        commandIds.append(id);
-    }
-    std::stable_sort(commandIds.begin(), commandIds.end(), [this](const auto& left, const auto& right) {
-        const auto leftRole  = _actions.at(left).registration.role;
-        const auto rightRole = _actions.at(right).registration.role;
-        return leftRole != rightRole ? leftRole < rightRole : left < right;
-    });
+    return _layouts.contribute(target, group, ids);
+}
 
-    QStringList result;
-    for (const auto& rule : rules)
+void TerminalController::_setupLayouts()
+{
+    const auto group = [](const QString& id, const QString& title, const QVariantList& actions) {
+        return QVariantMap {
+            {     "id",      id},
+            {  "title",   title},
+            {"actions", actions}
+        };
+    };
+    const auto connection = group("connection",
+                                  tr("Connection"),
+                                  {"Terminal.Start", "Terminal.Stop", "Terminal.Restart"});
+    const auto settings   = group("settings", tr("Settings"), {"Terminal.Settings"});
+    for (const QString suffix : {QString("/terminal"), QString("/detached")})
     {
-        for (const auto& id : commandIds)
+        _layouts.define("toolbar" + suffix,
+                        {connection,
+                         group("input", tr("Input"), {"Terminal.LocalEcho"}),
+                         group("output", tr("Output"), {"View.WrapLines"}),
+                         settings});
+        _layouts.define("status" + suffix,
+                        {group("input", tr("Input"), {"Terminal.BufferedInput", "Terminal.SendFile"}),
+                         group("processing", tr("Processing"), {"Terminal.Processing"})});
+    }
+    _layouts
+        .define("context/terminal-tab",
+                {connection,
+                 group("management", tr("Window"), {"Terminal.Detach", "Terminal.Attach"}),
+                 group("output",
+                       tr("Output"),
+                       {"Terminal.ClearScreen", "Terminal.LocalEcho", "Terminal.BufferedInput", "Terminal.SendFile"}),
+                 settings,
+                 group("processing", tr("Processing"), {"Terminal.Processing"}),
+                 group("view", tr("View"), {"View.WrapLines", "View.StatusBar"}),
+                 group("close", tr("Close"), {"Terminal.CloseView"})});
+    _layouts.define("context/terminal-display",
+                    {group("clipboard", tr("Clipboard"), {"Edit.Copy", "Edit.Paste", "Edit.SelectAll"}),
+                     group("output", tr("Output"), {"Terminal.ClearScreen", "View.WrapLines"}),
+                     settings});
+    _layouts.define("toolbar/main",
+                    {group("terminalCreation", tr("New terminal"), {"Console.New", "Serial.New", "Socket.New"})});
+    for (auto* command : _commands.commands())
+    {
+        if (!command->icon().isNull())
         {
-            const auto& action = _actions.at(id);
-            if (action.registration.role == Action::Role::Create || action.registration.group == "allConnections")
+            _layouts.allow("toolbar/main", command->name());
+        }
+    }
+    for (const auto& [id, item] : _actions)
+    {
+        if (item.registration.group == "allConnections")
+        {
+            continue;
+        }
+        for (const auto* target : {"toolbar/terminal",
+                                   "toolbar/detached",
+                                   "status/terminal",
+                                   "status/detached",
+                                   "context/terminal-tab",
+                                   "context/terminal-display"})
+        {
+            _layouts.allow(target, id);
+        }
+    }
+    _customizeOn(_window.toolbar().toolbar(), "toolbar/main");
+    connect(&_layouts, &ActionLayouts::changed, this, [this] {
+        _resolvedLayouts.clear();
+        if (_layoutRefreshPending)
+        {
+            return;
+        }
+        _layoutRefreshPending = true;
+        QMetaObject::invokeMethod(
+            this,
+            [this] {
+                _layoutRefreshPending = false;
+                refreshMainToolbar();
+                refreshTerminalActions();
+            },
+            Qt::QueuedConnection);
+    });
+}
+
+void TerminalController::_customizeOn(QWidget* widget, const QString& target)
+{
+    if (!widget->property("customizeTarget").isValid())
+    {
+        widget->setContextMenuPolicy(Qt::CustomContextMenu);
+        connect(widget, &QWidget::customContextMenuRequested, this, [this, widget](const QPoint& point) {
+            auto* popup = new QMenu(widget);
+            popup->setAttribute(Qt::WA_DeleteOnClose);
+            popup->addAction(tr("Customize…"), this, [this, widget] {
+                emit customizeRequested(widget->property("customizeTarget").toString());
+            });
+            popup->popup(widget->mapToGlobal(point));
+        });
+    }
+    widget->setProperty("customizeTarget", target);
+}
+
+QVariantList TerminalController::_surfaceGroups(const QString& target) const
+{
+    if (_resolvedLayouts.contains(target))
+    {
+        return _resolvedLayouts.value(target);
+    }
+    auto groups = _layouts.resolve(target, _layoutValue(target));
+    groups.removeIf([](const QVariant& group) { return group.toMap().value("hidden").toBool(); });
+    _resolvedLayouts.insert(target, groups);
+    return groups;
+}
+
+void TerminalController::refreshMainToolbar()
+{
+    _resolvedLayouts.clear();
+    auto&      bar    = _window.toolbar();
+    const auto groups = _surfaceGroups("toolbar/main");
+    bar.clear();
+    const auto allowed = _layouts.commands("toolbar/main");
+    for (const auto& value : groups)
+    {
+        const auto group = value.toMap();
+        const auto id    = group.value("id").toString();
+        bar.addGroup(id);
+        for (const auto& name : group.value("actions").toStringList())
+        {
+            if (!allowed.contains(name))
             {
                 continue;
             }
-            const bool explicitCommand = rule == "command:" + id;
-            if (!explicitCommand && rule != "group:" + action.registration.group)
+            if (auto* command = _commands.find(name))
             {
-                continue;
-            }
-            if (!explicitCommand && action.registration.role == Action::Role::Additional)
-            {
-                continue;
-            }
-            if (!result.contains(id))
-            {
-                result.append(id);
+                const auto actions = command->actions();
+                if (!actions.isEmpty())
+                {
+                    bar.addAction(actions.first(), id);
+                }
             }
         }
     }
-    return result;
 }
 
 void TerminalController::_refreshHostActions(const QString& id)
@@ -3433,11 +3570,12 @@ void TerminalController::_refreshGroupControls(TerminalTabGroup* group)
                                               tr("Tx fault · Details"));
     }
 
-    const bool secondary = group->window() != &_window;
-    const auto toolbar   = _surfaceCommands("toolbar", secondary);
-    const auto status    = _surfaceCommands("status", secondary);
-    const auto signature = QString(secondary ? "secondary" : "embedded") + toolbar.join('|') + "/" + status.join('|');
-    if (group->property("actionLayout").toString() == signature)
+    const bool     secondary = group->window() != &_window;
+    const QString  suffix    = secondary ? "/detached" : "/terminal";
+    const auto     toolbar   = _surfaceGroups("toolbar" + suffix);
+    const auto     status    = _surfaceGroups("status" + suffix);
+    const QVariant signature = QVariantList {secondary, toolbar, status, qlonglong(_actions.size())};
+    if (group->property("actionLayout") == signature)
     {
         return;
     }
@@ -3462,28 +3600,37 @@ void TerminalController::_refreshGroupControls(TerminalTabGroup* group)
         auto* container = new ToolbarActionContainer(bar, bar);
         container->setObjectName("groupActionContainer");
         const auto commands = surface == "toolbar" ? toolbar : status;
-        container->addGroup("actions");
-        for (const auto& command : commands)
+        _customizeOn(bar, surface + suffix);
+        if (surface == "status")
         {
-            if (auto* action = group->action(command))
+            _customizeOn(&group->statusBar(), surface + suffix);
+        }
+        for (const auto& entry : commands)
+        {
+            const auto definition = entry.toMap();
+            const auto id         = definition.value("id").toString();
+            container->addGroup(id);
+            for (const auto& command : definition.value("actions").toStringList())
             {
-                container->addAction(action, "actions");
-                if (surface == "status")
+                if (auto* action = group->action(command))
                 {
-                    const QString name = command == "Terminal.BufferedInput" ? "statusBufferedInput" :
-                                         command == "Terminal.SendFile"      ? "statusSendFile" :
-                                         command == "Terminal.Processing"    ? "statusProcessing" :
-                                                                               QString();
-                    if (!name.isEmpty() && bar->widgetForAction(action))
+                    container->addAction(action, id);
+                    if (surface == "status")
                     {
-                        bar->widgetForAction(action)->setObjectName(name);
+                        const QString name = command == "Terminal.BufferedInput" ? "statusBufferedInput" :
+                                             command == "Terminal.SendFile"      ? "statusSendFile" :
+                                             command == "Terminal.Processing"    ? "statusProcessing" :
+                                                                                   QString();
+                        if (!name.isEmpty() && bar->widgetForAction(action))
+                        {
+                            bar->widgetForAction(action)->setObjectName(name);
+                        }
                     }
                 }
             }
         }
     }
 }
-
 void TerminalController::_refreshWindowActions(DetachedTerminalWindow* window)
 {
     if (!window)
@@ -3541,7 +3688,7 @@ void TerminalController::_refreshWindowActions(DetachedTerminalWindow* window)
             action->setObjectName(id);
             action->setShortcutContext(Qt::WindowShortcut);
             host->addAction(action);
-            if (item.menu)
+            if (item.menu && !item.registration.group.isEmpty())
             {
                 auto&      menu     = id == "View.WrapLines" ? host->viewMenu() : host->terminalMenu();
                 const auto section  = menu.groups().contains(item.registration.group) ? item.registration.group :
@@ -3614,7 +3761,7 @@ void TerminalController::_refreshWindowActions(DetachedTerminalWindow* window)
     }
 }
 
-void TerminalController::_showGroupMenu(const QString& id, const QPoint& position)
+void TerminalController::_showGroupMenu(const QString& id, const QPoint& position, const QString& target)
 {
     const auto it = _terminals.find(id);
     if (it == _terminals.end() || !it->second->group)
@@ -3631,9 +3778,11 @@ void TerminalController::_showGroupMenu(const QString& id, const QPoint& positio
     {
         return;
     }
-    auto* menu = new QMenu(group);
-    menu->setAttribute(Qt::WA_DeleteOnClose);
-    menu->setObjectName("terminalTabMenu");
+    auto* container = new MenuActionContainer(target, {}, group);
+    auto* menu      = container->menu();
+    menu->setParent(group, Qt::Popup);
+    connect(menu, &QMenu::aboutToHide, container, &QObject::deleteLater);
+    menu->setObjectName(target == "context/terminal-tab" ? "terminalTabMenu" : "terminalDisplayMenu");
     menu->setToolTipsVisible(true);
     const auto validTarget = [self, group, panel, id] {
         if (!self || !group || !panel || group->tabs().currentWidget() != panel)
@@ -3657,25 +3806,62 @@ void TerminalController::_showGroupMenu(const QString& id, const QPoint& positio
     // Check focus after the move. Tab changes and dispatch still validate synchronously.
     connect(this, &TerminalController::selectionChanged, menu, invalidate, Qt::QueuedConnection);
     connect(&group->tabs(), &QTabWidget::currentChanged, menu, invalidate);
-    QStringList ordered;
-    for (const auto& path : {"/terminal", "/view"})
+    QStringList             ordered;
+    QHash<QString, QString> sections;
+    for (const auto& groupValue : _surfaceGroups(target))
     {
-        auto* container = _window.mainMenu().findMenu(path);
-        for (const auto& section : container->groups())
+        const auto definition = groupValue.toMap();
+        const auto section    = definition.value("id").toString();
+        container->addGroup(section);
+        for (const auto& command : definition.value("actions").toList())
         {
-            for (const auto* action : container->actions(section))
-            {
-                ordered.append(action->objectName());
-            }
+            ordered.append(command.toString());
+            sections.insert(command.toString(), section);
         }
     }
-    if (ordered.removeAll("Terminal.CloseView"))
-    {
-        ordered.append("Terminal.CloseView");
-    }
-    QString lastSection;
     for (const auto& command : ordered)
     {
+        if (target == QStringLiteral("context/terminal-display")
+            && (command == "Edit.Copy" || command == "Edit.Paste" || command == "Edit.SelectAll"))
+        {
+            const auto section = sections.value(command);
+            auto*      entry   = _commands.find(command);
+            if (!entry)
+            {
+                continue;
+            }
+            const auto shortcut = entry->shortcut().toString(QKeySequence::NativeText);
+            auto*      proxy    = new QAction(entry->icon(),
+                                              entry->text() + (shortcut.isEmpty() ? QString() : "\t" + shortcut),
+                                              menu);
+            proxy->setObjectName(command);
+            container->addAction(proxy, section);
+            const auto current = _terminals.find(id);
+            auto*      display = current == _terminals.end() ? nullptr : current->second->display.data();
+            proxy->setEnabled(display && (command != "Edit.Copy" || display->hasSelection())
+                              && (command != "Edit.Paste" || !QApplication::clipboard()->text().isEmpty()));
+            connect(proxy, &QAction::triggered, this, [this, id, command, validTarget] {
+                const auto current = _terminals.find(id);
+                if (!validTarget() || current == _terminals.end() || !current->second->display)
+                {
+                    return;
+                }
+                auto* display = current->second->display.data();
+                if (command == "Edit.Copy")
+                {
+                    display->copy();
+                }
+                else if (command == "Edit.Paste")
+                {
+                    display->paste();
+                }
+                else
+                {
+                    display->selectAll();
+                }
+            });
+            continue;
+        }
         const auto item = _actions.find(command);
         if (item == _actions.end() || !item->second.menu)
         {
@@ -3686,17 +3872,13 @@ void TerminalController::_showGroupMenu(const QString& id, const QPoint& positio
         {
             continue;
         }
-        const auto section = item->second.registration.group;
-        if (!lastSection.isEmpty() && lastSection != section)
-        {
-            menu->addSeparator();
-        }
-        lastSection      = section;
+        const auto section = sections.value(command);
         // A context proxy displays the window binding without registering a second shortcut.
-        const auto label = source->shortcut().isEmpty() ?
-                               source->text() :
-                               source->text() + '\t' + source->shortcut().toString(QKeySequence::NativeText);
-        auto*      proxy = menu->addAction(source->icon(), label);
+        const auto label   = source->shortcut().isEmpty() ?
+                                 source->text() :
+                                 source->text() + '\t' + source->shortcut().toString(QKeySequence::NativeText);
+        auto*      proxy   = new QAction(source->icon(), label, menu);
+        container->addAction(proxy, section);
         proxy->setObjectName(command);
         proxy->setToolTip(source->toolTip());
         proxy->setEnabled(source->isEnabled());
@@ -3718,6 +3900,10 @@ void TerminalController::_showGroupMenu(const QString& id, const QPoint& positio
             }
         });
     }
+    container->addGroup("customize");
+    auto* customize = new QAction(tr("Customize…"), menu);
+    container->addAction(customize, "customize");
+    connect(customize, &QAction::triggered, this, [this, target] { emit customizeRequested(target); });
     menu->popup(position);
 }
 

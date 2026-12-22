@@ -27,6 +27,7 @@ public:
     explicit SettingsWidgetRegistry(QObject* parent = nullptr);
     void                 checkWidget(const QString& name) const;
     void                 registerWidget(const QString& name, Factory factory);
+    void                 registerPageBody(const QString& name, Factory factory);
     void                 registerPluginWidget(const QString&             name,
                                               PluginHost::EditorFactory  factory,
                                               PluginHost::SettingsWidget kind = PluginHost::SettingsWidget::Editor);

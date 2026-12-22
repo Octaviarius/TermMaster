@@ -102,29 +102,12 @@ are unchanged and remain available in tooltips and accessible descriptions.
 
 ## Configurable action placement
 
-The existing interface settings page exposes four flat YAML-list fields:
-
-| Setting path under ui/terminalGroups | Surface |
-| --- | --- |
-| embedded/toolbar | Main-window group toolbar |
-| embedded/status | Main-window group status controls |
-| secondary/toolbar | Secondary-window group toolbar |
-| secondary/status | Secondary-window group status controls |
-
-Lists contain ordered `group:connection` or `command:Terminal.LocalEcho` selectors.
-Group selectors collect primary registered terminal actions in semantic role order;
-command selectors select one registered command, including auxiliary commands.
-Duplicate matches are shown once. Explicit empty lists
-hide the corresponding controls. Unknown selectors remain in settings for late
-plugin registration. Each list is bounded to 64 strings of at most 128 characters.
-ToolbarActionContainer borrows the actual QToolBar, including the small toolbar
-inside the native QStatusBar. Placement does not grant command eligibility.
-
-Default toolbars include connection commands, Local echo, Wrap lines and settings.
-Default status controls include Buffered input, Send file and Processing.
-Auxiliary commands, including environment refresh and those three status commands, require explicit command selectors instead of broad groups,
-keeping the two surfaces compact. Application settings provide defaults and workspace
-overlays may override the lists. Changes apply through the existing settings owner.
+Application Settings → Interface contains Toolbars, Menus and Status Bars.
+The [layout editor](interface-designer.md) stores per-target ordered groups and
+command IDs. Embedded and detached terminal groups have independent defaults.
+The default toolbar includes connection commands, Local echo, Wrap lines and
+Settings. Status controls include Buffered input, Send file and Processing.
+Connection messages, retry and processing fault details have reserved space.
 
 ## Session presentation
 
@@ -188,8 +171,7 @@ an accent outline; selected tabs retain their normal selection presentation.
 Terminal controls use a separate compact row above the tabs, with 16-pixel icons.
 Only applicable commands target that group's selected terminal. The main toolbar
 contains terminal creation commands; terminal menus and shortcuts remain available
-without repeating terminal controls in the common toolbar. Existing workspace
-surface selectors continue to configure local commands and visibility.
+without repeating terminal controls in the common toolbar. Application layouts control placement. Session presentation retains local visibility.
 
 The tab strip has a drop-down for direct selection of fully or partly obscured
 tabs. Entries include the terminal name and endpoint. Selection resolves the
@@ -279,12 +261,9 @@ outside these checks.
 
 ## Main toolbar availability
 
-The common creation toolbar is temporarily disabled by
-`MainWindow::MainToolbarEnabled = false`. Its View command and native toggle are
-unavailable; applying stored visibility settings does not restore it or rewrite
-those preferences. Terminal creation remains available from the menu. Group-local
-ToolbarActionContainers and status controls remain active.
-
+The main toolbar starts hidden. View → Toolbar and the Toolbars page share
+the application preference `ui/toolbarVisible`. Moving or removing a creation
+command leaves its menu entry and shortcut available.
 
 ## Default connection shortcuts (APP-28)
 
@@ -335,21 +314,9 @@ Open and close workspace use Ctrl+Shift+O/W. Save uses Ctrl+Shift+F2. The save k
 the active-terminal start and session-wide start-all bindings. Exit uses Ctrl+Shift+Q;
 application settings use Ctrl+Shift+Comma. Explicit saved assignments remain unchanged.
 
-The Interface page selects `actionLayout` editors through schema descriptors.
-Each embedded/secondary toolbar/status list shows readable labels and supports
-adding, removing and moving selectors. Unknown plugin selectors retain their
-original IDs; an explicit empty list remains empty. Editors only change form drafts;
-Cancel discards them and Apply uses the existing atomic settings owner. YAML syntax
-and explicit scalar tags are not exposed by these list controls.
-
-The disabled common toolbar has no Interface toggle; its stored visibility preference
-is retained for future use. View menu mnemonics avoid Alt+V so paste is unambiguous.
-Qt 6.12/MSVC 2022 native acceptance covers displayed menu shortcuts, Alt copy/paste,
-ordinary Ctrl bytes, action-layout reorder/add/remove, unknown selectors, explicit
-empty lists, Cancel and Apply. The affected menus and Interface page were visually
-inspected. Debug and Release AppTests, CommandTests, TerminalDisplayTests, TerminalInputTests
-and CodecProcessorTests suites pass; device traffic is synthetic.
-
+The schema selects the `actionLayoutPage` editor. Each target has its own draft
+and undo history. Unknown provider commands remain editable placeholders.
+View menu mnemonics avoid Alt+V so paste is unambiguous.
 
 ## Input toggle shortcuts (APP-31)
 

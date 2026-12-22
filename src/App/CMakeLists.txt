@@ -51,6 +51,10 @@ qt_add_library(App STATIC
     src/Gui/Settings/SettingsDialog.cpp
     src/Gui/Settings/LoggingTagsEditor.h
     src/Gui/Settings/LoggingTagsEditor.cpp
+    src/Gui/Main/MenuLayouts.h
+    src/Gui/Main/MenuLayouts.cpp
+    src/Gui/Settings/ActionLayoutPage.h
+    src/Gui/Settings/ActionLayoutPage.cpp
     src/Gui/Settings/ActionLayoutEditor.h
     src/Gui/Settings/ActionLayoutEditor.cpp
     src/Gui/Settings/FavoritesEditor.h

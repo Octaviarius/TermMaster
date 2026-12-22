@@ -85,10 +85,21 @@ void section(SettingsRegistry&   registry,
                     {"icon", icon},
                     {"order", order}
     });
+    if (id.startsWith("interface."))
+    {
+        root.insert("x-widget", "actionLayoutPage");
+        root.insert("x-widget-options",
+                    QVariantMap {
+                        {"targetKind",
+                         id == "interface.toolbars" ? "toolbar" :
+                         id == "interface.menus"    ? "menu" :
+                                                      "status"}
+        });
+    }
     envelope.insert("content", root);
     registry.registerSchema("@app",
                             std::make_shared<const SettingsSchema>(SettingsSchema::serializeValue(envelope)),
-                            {"@app", "settings"});
+                            {"@app", id.startsWith("interface.") ? "interfaceDraft" : "settings"});
 }
 } // namespace
 
@@ -238,14 +249,32 @@ void SettingsPages::install(SettingsRegistry& registry)
             "panel-top",
             10,
             {
-                {"groups", "Terminal groups", {"embeddedToolbar", "secondaryToolbar"}}
+                {"groups", "Toolbars", {"embeddedToolbar", "secondaryToolbar", "mainToolbar", "mainToolbarVisible"}}
+    });
+    section(registry,
+            ui,
+            "interface.menus",
+            "Menus",
+            "sliders-horizontal",
+            20,
+            {
+                {"groups",
+                 "Menus", {"fileMenu",
+                  "editMenu",
+                  "viewMenu",
+                  "sessionMenu",
+                  "terminalMenu",
+                  "toolsMenu",
+                  "helpMenu",
+                  "terminalTabMenu",
+                  "terminalDisplayMenu"}}
     });
     section(registry,
             ui,
             "interface.statusBars",
             "Status Bars",
             "panel-bottom",
-            20,
+            30,
             {
                 {"groups", "Terminal groups", {"embeddedStatus", "secondaryStatus"}}
     });

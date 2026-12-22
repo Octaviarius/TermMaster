@@ -52,6 +52,8 @@ qt_add_library(${PROJECT_NAME} STATIC
     src/Path.cpp
     inc/Termaster/Core/CommandRegistry.h
     src/CommandRegistry.cpp
+    inc/Termaster/Core/ActionLayouts.h
+    src/ActionLayouts.cpp
     inc/Termaster/Core/CommandShortcuts.h
     src/CommandShortcuts.cpp
     inc/Termaster/Core/Command.h

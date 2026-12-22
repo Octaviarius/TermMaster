@@ -3,11 +3,12 @@
 #include "Gui/Help/ThirdPartyDialog.h"
 #include "Gui/Main/EditActions.h"
 #include "Gui/Main/MainWindow.h"
+#include "Gui/Main/MenuLayouts.h"
 #include "Gui/Processing/LineflowEditorDialog.h"
 #include "Gui/Processing/ProcessorFavorites.h"
 #include "Gui/Processing/SourceEditorDialog.h"
 #include "Gui/Session/SessionPicker.h"
-#include "Gui/Settings/ActionLayoutEditor.h"
+#include "Gui/Settings/ActionLayoutPage.h"
 #include "Gui/Settings/FavoritesEditor.h"
 #include "Gui/Settings/LoggingTagsEditor.h"
 #include "Gui/Settings/ProcessorFavoritesEditor.h"
@@ -46,6 +47,7 @@
 #include <QTimer>
 #include <QUuid>
 #include <Termaster/App/App.h>
+#include <Termaster/Core/ActionLayouts.h>
 #include <Termaster/Core/ApplicationPaths.h>
 #include <Termaster/Core/CommandRegistry.h>
 #include <Termaster/Core/CommandShortcuts.h>
@@ -151,6 +153,122 @@ std::optional<QString> nextSessionName(Workspace& workspace, SessionLabels& cach
     return numberedName("Session", occupied);
 }
 
+/** Keep page writes private until all layout targets validate and the settings file commits. */
+class InterfaceDraft
+{
+public:
+    InterfaceDraft(Settings& settings, ActionLayouts& layouts) : _settings(settings), _layouts(layouts)
+    {
+        auto paths = ActionLayoutPage::targets();
+        for (const auto& target : paths)
+        {
+            _targets.insert(ActionLayoutPage::path(target), target);
+        }
+        _targets.insert("ui/toolbarVisible", {});
+        for (auto it = _targets.cbegin(); it != _targets.cend(); ++it)
+        {
+            const auto value = _settings.node("settings").value(it.key());
+            if (!value.isValid())
+            {
+                continue;
+            }
+            _original.insert(it.key(), value);
+            _draft.setValue(it.key(), value);
+        }
+    }
+
+    Settings::Node node()
+    {
+        return _draft.node("");
+    }
+
+    bool persist(SaveQueue& saves, QString* error)
+    {
+        auto        live = _settings.node("settings");
+        QVariantMap edits;
+        QVariantMap restore;
+        QStringList removed;
+        QStringList newlyAdded;
+        for (auto it = _targets.cbegin(); it != _targets.cend(); ++it)
+        {
+            const auto key  = it.key();
+            const auto next = _draft.value(key);
+            const auto old  = _original.value(key);
+            if (old == next)
+            {
+                continue;
+            }
+            if (live.value(key) != old)
+            {
+                if (error)
+                {
+                    *error = QObject::tr("Layout changed outside this window. Reopen settings for %1.").arg(key);
+                }
+                return false;
+            }
+            if (!it.value().isEmpty())
+            {
+                const auto cause = _layouts.validate(it.value(), next);
+                if (!cause.isEmpty())
+                {
+                    if (error)
+                    {
+                        *error = it.value() + ": " + cause;
+                    }
+                    return false;
+                }
+            }
+            if (old.isValid())
+            {
+                restore.insert(key, old);
+            }
+            else
+            {
+                newlyAdded.append(key);
+            }
+            if (!next.isValid() || (!it.value().isEmpty() && next.toMap().isEmpty()))
+            {
+                removed.append(key);
+            }
+            else
+            {
+                edits.insert(key, next);
+            }
+        }
+        if (edits.isEmpty() && removed.isEmpty())
+        {
+            return _settings.syncAsync(saves, error);
+        }
+        if (!live.applyValues(edits, removed, error))
+        {
+            return false;
+        }
+        if (!_settings.sync(error))
+        {
+            QString reason;
+            if (!live.applyValues(restore, newlyAdded, &reason) && error)
+            {
+                *error += " " + reason;
+            }
+            return false;
+        }
+        for (const auto& key : removed)
+        {
+            _original.remove(key);
+            _draft.remove(key);
+        }
+        _original.insert(edits);
+        return true;
+    }
+
+private:
+    Settings&              _settings;
+    ActionLayouts&         _layouts;
+    Settings               _draft {QString {}};
+    QMap<QString, QString> _targets;
+    QVariantMap            _original;
+};
+
 Q_LOGGING_CATEGORY(appLifecycleLog, "termaster.app")
 Q_LOGGING_CATEGORY(appWorkspaceLog, "termaster.app.workspace")
 Q_LOGGING_CATEGORY(appSessionLog, "termaster.app.session")
@@ -172,6 +290,9 @@ struct App::Data
     std::unique_ptr<Workspace>                            workspace;
     std::unique_ptr<Session>                              session;
     CommandRegistry                                       commands;
+    ActionLayouts                                         layouts {commands};
+    QVariantMap                                           committedLayouts;
+    std::unique_ptr<MenuLayouts>                          menuLayouts;
     CommandShortcuts                                      shortcuts {&commands};
     SettingsWidgetRegistry                                settingsWidgets;
     QHash<QString, std::shared_ptr<const SettingsSchema>> schemas;
@@ -226,7 +347,7 @@ struct App::Data
                 {"appearance/scrollbackLines",                                                        10000},
                 {      "appearance/wrapLines",                                                         true},
                 {           "input/localEcho",                                                        false},
-                {         "ui/toolbarVisible",                                                         true}
+                {         "ui/toolbarVisible",                                                        false}
         },
             {});
     }
@@ -303,9 +424,10 @@ App::App(int& argc, char** argv, const Options& options) : QApplication(argc, ar
     _data->settingsWidgets.registerWidget("commandShortcuts", [this](const SettingsSchema::Field&, QWidget* parent) {
         return new ShortcutEditor(_data->commands, _data->shortcuts, parent);
     });
-    _data->settingsWidgets.registerWidget("actionLayout", [](const SettingsSchema::Field&, QWidget* parent) {
-        return new ActionLayoutEditor(parent);
-    });
+    _data->settingsWidgets.registerPageBody("actionLayoutPage",
+                                            [this](const SettingsSchema::Field& field, QWidget* parent) {
+                                                return new ActionLayoutPage(commands(), _data->layouts, field, parent);
+                                            });
     _data->settingsWidgets.registerWidget("commandFavorites", [](const SettingsSchema::Field&, QWidget* parent) {
         return new FavoritesEditor(parent);
     });
@@ -316,9 +438,12 @@ App::App(int& argc, char** argv, const Options& options) : QApplication(argc, ar
         _data->window->showMessage(error);
     });
     _setupActions();
-    _data->terminals = std::make_unique<TerminalController>(
+    const auto layoutValue = [this](const QString& target) { return _data->committedLayouts.value(target); };
+    _data->terminals       = std::make_unique<TerminalController>(
         *_data->window,
         commands(),
+        _data->layouts,
+        layoutValue,
         settingsWidgets(),
         [this] { return _data->workspace.get(); },
         [this] {
@@ -346,6 +471,31 @@ App::App(int& argc, char** argv, const Options& options) : QApplication(argc, ar
         },
         [this] { _showSettings(SettingsContext::Terminal); },
         this);
+    const auto customize = [this](const QString& target) {
+        _showSettings();
+        if (auto* dialog = _data->settingsWindow.data())
+        {
+            if (auto* search = dialog->findChild<QLineEdit*>("settingsSearch"))
+            {
+                search->clear();
+            }
+            dialog->selectPage(target.startsWith("toolbar/") ? "interface.toolbars" :
+                               target.startsWith("status/")  ? "interface.statusBars" :
+                                                               "interface.menus");
+            for (auto* page : dialog->findChildren<ActionLayoutPage*>())
+            {
+                page->selectTarget(target);
+            }
+        }
+    };
+    connect(_data->terminals.get(), &TerminalController::customizeRequested, this, customize);
+    _data->menuLayouts = std::make_unique<MenuLayouts>(_data->layouts, commands());
+    _data->menuLayouts->setCustomize(customize);
+    _data->menuLayouts->bind(mainMenu(), layoutValue);
+    connect(_data->terminals.get(),
+            &TerminalController::secondaryMenuCreated,
+            _data->menuLayouts.get(),
+            &MenuLayouts::bindSecondary);
     _data->terminals->setAdministratorLaunch([this](const QString& id, QString* error) {
         auto* session   = _data->session.get();
         auto* workspace = _data->workspace.get();
@@ -1099,7 +1249,7 @@ void App::_setupActions()
     _data->editing       = std::make_unique<EditActions>(*_data->window, commands(), *mainMenu().findMenu("/edit"));
     _data->toolbarAction = _addAction("View.Toolbar", tr("&Toolbar"), Icons::icon("panel-top"), {}, "view", "panels");
     _data->toolbarAction->setCheckable(true);
-    _data->toolbarAction->setChecked(MainWindow::MainToolbarEnabled);
+    _data->toolbarAction->setChecked(false);
     _data->toolbarAction->setVisible(MainWindow::MainToolbarEnabled);
     _data->toolbarAction->setEnabled(MainWindow::MainToolbarEnabled);
     connect(_data->toolbarAction, &QAction::toggled, this, [this](bool visible) {
@@ -1727,8 +1877,26 @@ void App::_applyConfiguration()
     qCDebug(appSettingsTrace) << "Applying application configuration";
     _configureLogging();
     const QScopedValueRollback guard(_data->applyingConfiguration, true);
-    const bool                 toolbarVisible = MainWindow::MainToolbarEnabled
-                                             && _data->applicationSettings().value("ui/toolbarVisible", true).toBool();
+    for (const auto& target : ActionLayoutPage::targets())
+    {
+        const auto value = _data->applicationSettings().value(ActionLayoutPage::path(target));
+        const auto cause = _data->layouts.validate(target, value);
+        if (!cause.isEmpty())
+        {
+            qCWarning(appLifecycleLog) << "Using default layout for" << target << cause;
+        }
+        _data->committedLayouts.insert(target, value);
+    }
+    if (_data->menuLayouts)
+    {
+        _data->menuLayouts->refresh();
+    }
+    if (_data->terminals)
+    {
+        _data->terminals->refreshMainToolbar();
+    }
+    const bool toolbarVisible = MainWindow::MainToolbarEnabled
+                             && _data->applicationSettings().value("ui/toolbarVisible", false).toBool();
     if (_data->toolbarAction)
     {
         _data->toolbarAction->setChecked(toolbarVisible);
@@ -1873,6 +2041,7 @@ QAction* App::_addAction(const QString&      id,
 {
     auto* command = commands().create(id, text, icon, shortcut);
     auto* action  = command->newAction(_data->window.get());
+    _data->window->addAction(action);
     mainMenu().findMenu('/' + menu)->addAction(action, group);
     return action;
 }
@@ -2250,14 +2419,17 @@ void App::_showSettings(SettingsContext context)
     _data->settingsWindow = _data->settingsWindows.value(context);
     if (!_data->settingsWindow)
     {
-        auto* workspace = _data->workspace.get();
-        auto* session   = _data->session.get();
-        auto  favorites = context == SettingsContext::Workspace ?
-                              std::make_shared<ProcessorFavoritesDraft>(*_data->processorFavorites) :
-                              nullptr;
-        auto* dialog    = new SettingsDialog(
+        auto* workspace      = _data->workspace.get();
+        auto* session        = _data->session.get();
+        auto  favorites      = context == SettingsContext::Workspace ?
+                                   std::make_shared<ProcessorFavoritesDraft>(*_data->processorFavorites) :
+                                   nullptr;
+        auto  interfaceDraft = context == SettingsContext::Application ?
+                                   std::make_shared<InterfaceDraft>(_data->settings, _data->layouts) :
+                                   nullptr;
+        auto* dialog         = new SettingsDialog(
             settingsWidgets(),
-            [this, context, favorites](QString* error) {
+            [this, context, favorites, interfaceDraft](QString* error) {
                 if (context == SettingsContext::Application)
                 {
                     const auto assignments = _data->settings.value("settings/shortcuts", QVariantMap {}).toMap();
@@ -2270,7 +2442,7 @@ void App::_showSettings(SettingsContext context)
                         }
                         return false;
                     }
-                    if (!_data->settings.syncAsync(_data->saves, error))
+                    if (!interfaceDraft->persist(_data->saves, error))
                     {
                         return false;
                     }
@@ -2347,7 +2519,12 @@ void App::_showSettings(SettingsContext context)
             dialog->observe(
                 _data->plugins,
                 [scope](const SettingsRegistry& registry) { return registry.resolve().project({scope}); },
-                [target, actions, favorites](const SettingsRegistry::Binding& b) -> SettingsDialog::Target {
+                [target, actions, favorites, interfaceDraft](
+                    const SettingsRegistry::Binding& b) -> SettingsDialog::Target {
+                    if (b.node == "interfaceDraft" && interfaceDraft)
+                    {
+                        return interfaceDraft->node();
+                    }
                     if (b.node == "actions")
                     {
                         return actions->node("");
@@ -2369,6 +2546,10 @@ void App::_showSettings(SettingsContext context)
         }
         connect(dialog, &SettingsDialog::applied, this, &App::_applyConfiguration);
         connect(dialog, &SettingsDialog::applied, this, [this, dialog] {
+            for (auto* page : dialog->findChildren<ActionLayoutPage*>())
+            {
+                page->commitBaseline();
+            }
             for (const auto& other : _data->settingsWindows)
             {
                 if (other && other != dialog)

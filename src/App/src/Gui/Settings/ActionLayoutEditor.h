@@ -1,33 +1,49 @@
 #pragma once
-
 #include <Termaster/Core/Gui/Settings/SettingsFieldEditor.h>
-
-class QComboBox;
-class QListView;
+#include <functional>
+class CommandRegistry;
+class ActionLayouts;
+class QTreeWidget;
+class QLineEdit;
+class QToolBar;
+class ToolbarActionContainer;
+class MenuActionContainer;
 class QPushButton;
-class QStandardItemModel;
-
-/** Ordered action selector draft; settings persistence remains with the form owner. */
+class QUndoStack;
+class QTreeWidgetItem;
+/** Isolated grouped presentation draft. Preview actions never borrow command callbacks. */
 class ActionLayoutEditor final : public SettingsFieldEditor
 {
     Q_OBJECT
 public:
-    explicit ActionLayoutEditor(QWidget* parent = nullptr);
-    QVariant value() const override;
-    void     setValue(const QVariant& value) override;
+    ActionLayoutEditor(CommandRegistry& commands,
+                       ActionLayouts&   layouts,
+                       const QString&   target,
+                       QWidget*         parent = nullptr);
+    QVariant    value() const override;
+    void        setValue(const QVariant& value) override;
+    Q_SLOT void commitBaseline();
 
 private:
-    QStandardItemModel* _model;
-    QListView*          _list;
-    QComboBox*          _selector;
-    QPushButton*        _add;
-    QPushButton*        _remove;
-    QPushButton*        _up;
-    QPushButton*        _down;
-
-    QString _pendingSelector() const;
-    QString _title(const QString& selector) const;
-    void    _append(const QVariant& selector);
-    void    _move(int offset);
-    void    _refresh();
+    CommandRegistry&        _commands;
+    ActionLayouts&          _layouts;
+    QString                 _target;
+    QVariant                _value;
+    QTreeWidget*            _catalog;
+    QTreeWidget*            _tree;
+    QLineEdit*              _search;
+    QToolBar*               _preview;
+    ToolbarActionContainer* _adapter;
+    QUndoStack*             _undo;
+    MenuActionContainer*    _menuPreview = nullptr;
+    QPushButton*            _menuButton  = nullptr;
+    QString                 _selection;
+    QVariantList            _groups() const;
+    void                    _refresh();
+    void                    _controls();
+    void                    _edit(const std::function<void(QVariantList&)>& edit);
+    void                    _add();
+    void                    _remove();
+    void                    _move(int offset);
+    void                    _group(bool rename);
 };
