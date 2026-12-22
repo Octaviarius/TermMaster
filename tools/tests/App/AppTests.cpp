@@ -4492,6 +4492,37 @@ content:
             QCOMPARE(palette.color(QPalette::Accent), QColor(colors.value("accent").toString()));
             if (id == "solarized-light" || id == "nord")
             {
+                auto* group = static_cast<TerminalController&>(host).terminalGroup(_app.selectedTerminal());
+                QVERIFY(group);
+                auto* wrap = group->action("View.WrapLines");
+                QVERIFY(wrap);
+                auto* button = qobject_cast<QToolButton*>(group->toolbar().widgetForAction(wrap));
+                QVERIFY(button);
+                if (!wrap->isChecked())
+                {
+                    wrap->trigger();
+                }
+                QTRY_VERIFY(button->isChecked());
+                const auto checked     = button->grab().toImage();
+                int        fillPixels  = 0;
+                int        glyphPixels = 0;
+                for (int y = 0; y < checked.height(); ++y)
+                {
+                    for (int x = 0; x < checked.width(); ++x)
+                    {
+                        const auto pixel = checked.pixelColor(x, y);
+                        if (pixel == palette.color(QPalette::Highlight))
+                        {
+                            ++fillPixels;
+                        }
+                        if (pixel == palette.color(QPalette::ButtonText))
+                        {
+                            ++glyphPixels;
+                        }
+                    }
+                }
+                QVERIFY(fillPixels > checked.width() * checked.height() / 4);
+                QVERIFY(glyphPixels > 0);
                 auto*      bar = static_cast<MainWindow&>(_app.mainWindow()).terminalTabs().tabBar();
                 const auto tab = bar->tabRect(bar->currentIndex());
                 QVERIFY(tab.isValid());
@@ -4501,6 +4532,7 @@ content:
                 if (!path.isEmpty())
                 {
                     QVERIFY(image.save(path + "-" + id + "-tab.png"));
+                    QVERIFY(group->toolbar().grab().save(path + "-" + id + "-toolbar.png"));
                 }
             }
             if (id == "kimbie-dark" || id == "dark-modern")

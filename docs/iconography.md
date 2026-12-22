@@ -7,6 +7,10 @@ during CMake configuration. Qt Svg renders the vectors.
 
 ## Presentation
 
+Terminal toolbar toggles retain ButtonText on a checked fill of 76% Base
+and 24% Accent, with a one-pixel Accent outline. This keeps the glyph
+independent of the saturation of the native checked background.
+
 Core's `Icons::icon()` creates a palette-aware QIcon engine. It resolves color at
 paint time from the current QApplication palette: active ButtonText for normal, hover and Selected icon modes. Disabled icons retain the normal glyph and active color
 with 40% painter opacity (60% fading), without an added background or frame. Native menu styles choose their own icon mode. Existing icon instances follow palette changes without
