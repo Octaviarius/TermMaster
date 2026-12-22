@@ -3,8 +3,8 @@
 ## Application icon
 
 The [vector mark](Logo.svg) depicts a jellyfish wearing a tilted sombrero.
-The rounded bell has a scalloped edge above three identical, widely spaced
-tentacles. Gaps separate the brim, bell and tentacles at small sizes.
+The compact bell and three identical tentacles form one continuous silhouette.
+Rounded gaps between the tentacles keep them distinct at small sizes.
 The mark fills 95% of the tile width.
 
 The [Qt icon](ApplicationIcon.png) uses the white mark on a charcoal rounded square.
