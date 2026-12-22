@@ -1395,7 +1395,7 @@ void SettingsWidgetRegistry::registerIcon(const QString& owner, const QString& n
     {
         for (const auto mode : {QIcon::Normal, QIcon::Selected, QIcon::Disabled})
         {
-            const auto pixmap = icon.pixmap(QSize(size, size), 1.0, mode);
+            const auto pixmap = icon.pixmap(QSize(size, size), 1.0, mode == QIcon::Selected ? QIcon::Normal : mode);
             if (!pixmap.isNull())
             {
                 copy.addPixmap(pixmap.copy(), mode);
@@ -1424,7 +1424,7 @@ QIcon SettingsWidgetRegistry::navigationIcon(const QString& owner,
         auto result = _icons.value(owner).value(name);
         if (result.isNull() && !name.contains('/') && !name.contains('\\'))
         {
-            result = Icons::navigationIcon(name);
+            result = Icons::icon(name);
         }
         if (!result.isNull())
         {
@@ -1432,7 +1432,7 @@ QIcon SettingsWidgetRegistry::navigationIcon(const QString& owner,
         }
         qWarning().noquote() << "Unknown settings icon" << owner << id << name;
     }
-    return Icons::navigationIcon(role == IconRole::Category ? "app-window" : "sliders-horizontal");
+    return Icons::icon(role == IconRole::Category ? "app-window" : "sliders-horizontal");
 }
 
 void SettingsWidgetRegistry::registerWidget(const QString& name, Factory factory)
