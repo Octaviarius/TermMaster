@@ -3,7 +3,7 @@
 ## Application icon
 
 The [vector mark](Logo.svg) depicts a jellyfish wearing a tilted sombrero.
-The compact bell sits just below the brim. A narrow gap separates its
+The bell is scaled to 85% about (217, 150). A narrow gap separates its
 scalloped edge from three identical tentacles. The outer two rotate outward
 by 10 degrees to keep the tips separated at small sizes.
 The mark fills 95% of the tile width.
