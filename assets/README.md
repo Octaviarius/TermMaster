@@ -4,7 +4,8 @@
 
 The [vector mark](Logo.svg) depicts a jellyfish wearing a tilted sombrero.
 The compact bell sits just below the brim. A narrow gap separates its
-scalloped edge from the three identical tentacles.
+scalloped edge from three identical tentacles. The outer two rotate outward
+by 10 degrees to keep the tips separated at small sizes.
 The mark fills 95% of the tile width.
 
 The [Qt icon](ApplicationIcon.png) uses the white mark on a charcoal rounded square.
