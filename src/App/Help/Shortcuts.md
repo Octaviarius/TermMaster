@@ -6,7 +6,8 @@ The same terminal shortcuts work in serial, socket and local console tabs,
 including detached windows. Start and Stop connect and disconnect a device or
 launch and stop a shell. Search for `Terminal.` to assign a shortcut to Clear
 screen, Close view or Terminal settings. Creation commands are specific to
-the terminal type.
+the terminal type. For two-step shortcuts, hold Ctrl+Shift and press the two
+letters in order.
 
 ## Default shortcuts
 
@@ -18,7 +19,11 @@ the terminal type.
 | Local echo | Ctrl+Shift+E |
 | Copy / paste / cut | Alt+C / V / X |
 | Select all / undo / redo | Ctrl+Shift+A / Z / Y |
-| New / open / close workspace | Ctrl+Shift+N / O / W |
+| New serial terminal | Ctrl+Shift+N, Ctrl+Shift+S |
+| New local console | Ctrl+Shift+N, Ctrl+Shift+C |
+| New socket terminal (TCP/UDP) | Ctrl+Shift+N, Ctrl+Shift+T |
+| New workspace | Ctrl+Shift+N, Ctrl+Shift+W |
+| Open / close workspace | Ctrl+Shift+O / W |
 | Save workspace | Ctrl+Shift+F2 |
 | Application settings | Ctrl+Shift+, |
 | Full screen | F11 |

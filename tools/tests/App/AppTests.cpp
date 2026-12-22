@@ -4938,6 +4938,28 @@ content:
         _app.mainWindow().resize(1280, 800);
         _app.mainWindow().activateWindow();
         QTRY_COMPARE(QApplication::activeWindow(), &_app.mainWindow());
+        const QMap<QString, Qt::Key> creationKeys {
+            {"Console.New", Qt::Key_C},
+            { "Serial.New", Qt::Key_S},
+            { "Socket.New", Qt::Key_T}
+        };
+        for (auto it = creationKeys.cbegin(); it != creationKeys.cend(); ++it)
+        {
+            const auto* command = _app.commands().find(it.key());
+            QVERIFY(command);
+            QSignalSpy triggered(command->actions().first(), &QAction::triggered);
+            const auto modifiers = Qt::ControlModifier | Qt::ShiftModifier;
+            QTest::keyClick(&_app.mainWindow(), Qt::Key_N, modifiers);
+            QCOMPARE(triggered.size(), 0);
+            QTest::keyClick(&_app.mainWindow(), it.value(), modifiers);
+            QTRY_COMPARE(triggered.size(), 1);
+            QPointer<SettingsDialog> dialog = _app.mainWindow().findChild<SettingsDialog*>("settingsDialog");
+            QVERIFY(dialog && dialog->isVisible());
+            dialog->reject();
+            QTRY_VERIFY(dialog.isNull());
+            _app.mainWindow().activateWindow();
+            QTRY_COMPARE(QApplication::activeWindow(), &_app.mainWindow());
+        }
         QStringList terminalIds;
         for (const auto* type : {"serial", "socket", "console"})
         {
@@ -7465,18 +7487,18 @@ content:
             QCOMPARE(command->actions().first()->shortcut(), command->defaultShortcut());
         }
         const QVariantMap editingDefaults {
-            {    "Terminal.LocalEcho",  "Ctrl+Shift+E"},
-            {"Terminal.BufferedInput",  "Ctrl+Shift+B"},
-            {             "Edit.Copy",         "Alt+C"},
-            {            "Edit.Paste",         "Alt+V"},
-            {              "Edit.Cut",         "Alt+X"},
-            {        "Edit.SelectAll",  "Ctrl+Shift+A"},
-            {             "Edit.Undo",  "Ctrl+Shift+Z"},
-            {             "Edit.Redo",  "Ctrl+Shift+Y"},
-            {         "Workspace.New",  "Ctrl+Shift+N"},
-            {        "Workspace.Open",  "Ctrl+Shift+O"},
-            {        "Workspace.Save", "Ctrl+Shift+F2"},
-            {       "Workspace.Close",  "Ctrl+Shift+W"}
+            {    "Terminal.LocalEcho",               "Ctrl+Shift+E"},
+            {"Terminal.BufferedInput",               "Ctrl+Shift+B"},
+            {             "Edit.Copy",                      "Alt+C"},
+            {            "Edit.Paste",                      "Alt+V"},
+            {              "Edit.Cut",                      "Alt+X"},
+            {        "Edit.SelectAll",               "Ctrl+Shift+A"},
+            {             "Edit.Undo",               "Ctrl+Shift+Z"},
+            {             "Edit.Redo",               "Ctrl+Shift+Y"},
+            {         "Workspace.New", "Ctrl+Shift+N, Ctrl+Shift+W"},
+            {        "Workspace.Open",               "Ctrl+Shift+O"},
+            {        "Workspace.Save",              "Ctrl+Shift+F2"},
+            {       "Workspace.Close",               "Ctrl+Shift+W"}
         };
         for (auto it = editingDefaults.cbegin(); it != editingDefaults.cend(); ++it)
         {

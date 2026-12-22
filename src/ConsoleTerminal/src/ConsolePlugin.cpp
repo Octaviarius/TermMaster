@@ -229,7 +229,11 @@ void ConsolePlugin::_registerActions()
         action.title        = item.title;
         action.group        = item.group;
         action.iconName     = item.icon;
-        action.visible      = [this, id = item.id] {
+        if (item.role == Role::Create)
+        {
+            action.shortcut = QKeySequence("Ctrl+Shift+N, Ctrl+Shift+C");
+        }
+        action.visible = [this, id = item.id] {
             return _host
                 && (id == "Console.New" || id == "Console.Environment.Refresh"
                     || _host->hasSelectedTerminal("console"));

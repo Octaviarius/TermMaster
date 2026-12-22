@@ -119,6 +119,7 @@ void SocketPlugin::_registerActions()
     action.iconName     = "network";
     action.group        = "create";
     action.role         = PluginHost::Action::Role::Create;
+    action.shortcut     = QKeySequence("Ctrl+Shift+N, Ctrl+Shift+T");
     action.visible      = [this] { return _host != nullptr; };
     action.enabled      = [this] { return _host && _state == State::Running && _host->canCreateTerminal(); };
     action.trigger      = [this] {
