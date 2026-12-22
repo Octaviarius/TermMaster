@@ -1,0 +1,14 @@
+version: 1
+type: termaster.theme
+description: Light Modern interface palette
+content:
+  name: Light Modern
+  scheme: light
+  colors:
+    window: "#f8f8f8"
+    base: "#ffffff"
+    button: "#ececec"
+    text: "#3b3b3b"
+    link: "#005fb8"
+    accent: "#005fb8"
+    border: "#c6c6c6"

@@ -1,5 +1,7 @@
 #include "InterfaceTheme.h"
 
+#include <QCoreApplication>
+#include <QDebug>
 #include <QDir>
 #include <QFile>
 #include <Termaster/Core/SettingsSchema.h>
@@ -14,12 +16,18 @@ InterfaceTheme loadTheme(const QString& path)
     {
         throw std::runtime_error(file.errorString().toStdString());
     }
-    const auto document = SettingsSchema::parseValue(file.readAll()).toMap();
+    constexpr int maxBytes = 64 * 1024;
+    const auto    bytes    = file.read(maxBytes + 1);
+    if (bytes.size() > maxBytes || file.error() != QFileDevice::NoError)
+    {
+        throw std::runtime_error("Unreadable theme or file exceeds 64 KiB");
+    }
+    const auto document = SettingsSchema::parseValue(bytes).toMap();
     const auto content  = document.value("content").toMap();
     const auto name     = content.value("name").toString();
     const auto scheme   = content.value("scheme").toString();
-    if (document.value("version").toInt() != 1 || document.value("type") != "termaster.theme" || name.isEmpty()
-        || (scheme != "light" && scheme != "dark"))
+    if (document.value("version").toInt() != 1 || document.value("type") != "termaster.theme"
+        || name.trimmed().isEmpty() || name.size() > 100 || (scheme != "light" && scheme != "dark"))
     {
         throw std::runtime_error(("Invalid interface theme: " + path).toStdString());
     }
@@ -72,16 +80,32 @@ InterfaceTheme loadTheme(const QString& path)
 }
 } // namespace
 
+QMap<QString, InterfaceTheme> InterfaceTheme::loadDirectory(const QString& path)
+{
+    QMap<QString, InterfaceTheme> result;
+    const QDir                    directory(path);
+    for (const auto& file : directory.entryInfoList({"*.yaml"}, QDir::Files | QDir::NoSymLinks))
+    {
+        const auto id = file.completeBaseName();
+        if (id.isEmpty() || id == "system" || id == "light" || id == "dark")
+        {
+            qWarning() << "Reserved or empty theme ID:" << file.fileName();
+            continue;
+        }
+        try
+        {
+            result.insert(id, loadTheme(file.filePath()));
+        }
+        catch (const std::exception& error)
+        {
+            qWarning() << "Skipping interface theme" << file.fileName() << error.what();
+        }
+    }
+    return result;
+}
+
 const QMap<QString, InterfaceTheme>& InterfaceTheme::catalog()
 {
-    static const auto themes = [] {
-        QMap<QString, InterfaceTheme> result;
-        const QDir                    directory(":/Termaster/App/Themes");
-        for (const auto& file : directory.entryInfoList({"*.yaml"}, QDir::Files))
-        {
-            result.insert(file.completeBaseName(), loadTheme(file.filePath()));
-        }
-        return result;
-    }();
+    static const auto themes = loadDirectory(QCoreApplication::applicationDirPath() + "/themes");
     return themes;
 }

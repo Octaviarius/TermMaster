@@ -1,0 +1,14 @@
+version: 1
+type: termaster.theme
+description: Dark High Contrast interface palette
+content:
+  name: Dark High Contrast
+  scheme: dark
+  colors:
+    window: "#000000"
+    base: "#000000"
+    button: "#101010"
+    text: "#ffffff"
+    link: "#75eaff"
+    accent: "#f7ff00"
+    border: "#ffffff"

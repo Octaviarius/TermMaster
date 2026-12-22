@@ -1,0 +1,14 @@
+version: 1
+type: termaster.theme
+description: Light+ interface palette
+content:
+  name: Light+
+  scheme: light
+  colors:
+    window: "#f3f3f3"
+    base: "#ffffff"
+    button: "#e7e7e7"
+    text: "#333333"
+    link: "#006ab1"
+    accent: "#007acc"
+    border: "#b8b8b8"

@@ -1,0 +1,14 @@
+version: 1
+type: termaster.theme
+description: Red interface palette
+content:
+  name: Red
+  scheme: dark
+  colors:
+    window: "#330000"
+    base: "#390000"
+    button: "#580000"
+    text: "#f8f8f8"
+    link: "#ffc6a5"
+    accent: "#ff6666"
+    border: "#973333"

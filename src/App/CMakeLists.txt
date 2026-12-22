@@ -111,6 +111,15 @@ qt_add_resources(App "appIcons"
         "${CMAKE_CURRENT_SOURCE_DIR}/../../assets/IconOrange.png"
 )
 
+add_custom_target(termasterThemes
+    COMMAND "${CMAKE_COMMAND}" -E copy_directory
+        "${CMAKE_CURRENT_SOURCE_DIR}/Res/Themes"
+        "$<TARGET_FILE_DIR:Termaster>/themes"
+    COMMENT "Copying external interface themes"
+    VERBATIM
+)
+add_dependencies(App termasterThemes)
+
 qt_add_resources(App "appSettingsSchema"
     PREFIX "/Termaster/App"
     BASE "${CMAKE_CURRENT_SOURCE_DIR}/Res"
@@ -118,26 +127,6 @@ qt_add_resources(App "appSettingsSchema"
         "${CMAKE_CURRENT_SOURCE_DIR}/Res/SettingsSchema.yaml"
         "${CMAKE_CURRENT_SOURCE_DIR}/Res/SettingsLayout.yaml"
         "${CMAKE_CURRENT_SOURCE_DIR}/Res/InterfaceAppearance.yaml"
-        "${CMAKE_CURRENT_SOURCE_DIR}/Res/Themes/ayu-dark.yaml"
-        "${CMAKE_CURRENT_SOURCE_DIR}/Res/Themes/ayu-light.yaml"
-        "${CMAKE_CURRENT_SOURCE_DIR}/Res/Themes/ayu-mirage.yaml"
-        "${CMAKE_CURRENT_SOURCE_DIR}/Res/Themes/catppuccin-latte.yaml"
-        "${CMAKE_CURRENT_SOURCE_DIR}/Res/Themes/catppuccin-mocha.yaml"
-        "${CMAKE_CURRENT_SOURCE_DIR}/Res/Themes/dracula.yaml"
-        "${CMAKE_CURRENT_SOURCE_DIR}/Res/Themes/github-dark.yaml"
-        "${CMAKE_CURRENT_SOURCE_DIR}/Res/Themes/github-light.yaml"
-        "${CMAKE_CURRENT_SOURCE_DIR}/Res/Themes/gruvbox-dark.yaml"
-        "${CMAKE_CURRENT_SOURCE_DIR}/Res/Themes/gruvbox-light.yaml"
-        "${CMAKE_CURRENT_SOURCE_DIR}/Res/Themes/nord.yaml"
-        "${CMAKE_CURRENT_SOURCE_DIR}/Res/Themes/one-dark.yaml"
-        "${CMAKE_CURRENT_SOURCE_DIR}/Res/Themes/one-light.yaml"
-        "${CMAKE_CURRENT_SOURCE_DIR}/Res/Themes/rose-pine.yaml"
-        "${CMAKE_CURRENT_SOURCE_DIR}/Res/Themes/rose-pine-dawn.yaml"
-        "${CMAKE_CURRENT_SOURCE_DIR}/Res/Themes/rose-pine-moon.yaml"
-        "${CMAKE_CURRENT_SOURCE_DIR}/Res/Themes/solarized-dark.yaml"
-        "${CMAKE_CURRENT_SOURCE_DIR}/Res/Themes/solarized-light.yaml"
-        "${CMAKE_CURRENT_SOURCE_DIR}/Res/Themes/tokyo-night.yaml"
-        "${CMAKE_CURRENT_SOURCE_DIR}/Res/Themes/tokyo-night-storm.yaml"
         "${CMAKE_CURRENT_SOURCE_DIR}/Res/Lineflow.yaml"
         "${CMAKE_CURRENT_SOURCE_DIR}/Res/Processors.yaml"
         "${CMAKE_CURRENT_SOURCE_DIR}/Res/ProcessorFavorites.yaml"

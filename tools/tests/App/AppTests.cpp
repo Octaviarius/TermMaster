@@ -8,6 +8,7 @@
 #include "Gui/Settings/ActionLayoutEditor.h"
 #include "Gui/Settings/ActionLayoutPage.h"
 #include "Gui/Settings/FavoritesEditor.h"
+#include "Gui/Settings/InterfaceTheme.h"
 #include "Gui/Settings/LoggingTagsEditor.h"
 #include "Gui/Settings/SettingsDialog.h"
 #include "Gui/Terminal/CommandEditor.h"
@@ -4360,6 +4361,24 @@ content:
         }
     }
 
+    Q_SLOT void externalInterfaceThemes()
+    {
+        QTemporaryDir directory;
+        QVERIFY(directory.isValid());
+        QVERIFY(InterfaceTheme::loadDirectory(directory.filePath("missing")).isEmpty());
+        const auto source = QCoreApplication::applicationDirPath() + "/themes/monokai.yaml";
+        QVERIFY(QFile::copy(source, directory.filePath("example.yaml")));
+        QVERIFY(QFile::copy(source, directory.filePath("system.yaml")));
+        QFile broken(directory.filePath("broken.yaml"));
+        QVERIFY(broken.open(QIODevice::WriteOnly));
+        broken.write("content: [");
+        broken.close();
+
+        const auto themes = InterfaceTheme::loadDirectory(directory.path());
+        QCOMPARE(themes.size(), 1);
+        QCOMPARE(themes.value("example").name, "Monokai");
+    }
+
     Q_SLOT void interfaceTheme()
     {
         QTemporaryDir directory;
@@ -4418,8 +4437,9 @@ content:
             }
         }
         QVERIFY(themes);
-        const auto lightPalette = QApplication::palette();
-        QSet<QRgb> backgrounds;
+        const auto    lightPalette = QApplication::palette();
+        QSet<QString> presets;
+        const QDir    themeDir(QCoreApplication::applicationDirPath() + "/themes");
         for (int i = 0; i < themes->count(); ++i)
         {
             const auto id = themes->itemData(i).toString();
@@ -4427,25 +4447,36 @@ content:
             {
                 continue;
             }
-            const auto previous = QApplication::palette().color(QPalette::Window);
+            QFile source(themeDir.filePath(id + ".yaml"));
+            QVERIFY(source.open(QIODevice::ReadOnly));
+            const auto content = SettingsSchema::parseValue(source.readAll()).toMap().value("content").toMap();
+            QCOMPARE(themes->itemText(i), content.value("name").toString());
+            const auto colors = content.value("colors").toMap();
             themes->setCurrentIndex(i);
-            QTRY_VERIFY(QApplication::palette().color(QPalette::Window) != previous);
+            QTRY_COMPARE(QApplication::palette().color(QPalette::Window), QColor(colors.value("window").toString()));
             QCoreApplication::processEvents();
             const auto palette = QApplication::palette();
-            backgrounds.insert(palette.color(QPalette::Window).rgb());
+            QCOMPARE(palette.color(QPalette::Base), QColor(colors.value("base").toString()));
+            QCOMPARE(palette.color(QPalette::Accent), QColor(colors.value("accent").toString()));
+            QVERIFY(!presets.contains(id));
+            presets.insert(id);
             QVERIFY(local->isValid());
             QVERIFY(!_app.workspace()->settings().containsOverride("ui/theme"));
             QVERIFY(qAbs(palette.color(QPalette::Text).lightness() - palette.color(QPalette::Base).lightness()) > 75);
-            if (id == "tokyo-night" || id == "catppuccin-latte")
+            if (id == "tokyo-night" || id == "catppuccin-latte" || id.endsWith("-high-contrast") || id.endsWith("-2026")
+                || id == "monokai")
             {
-                QTRY_COMPARE(treeDark(workspace), id == "tokyo-night");
+                QTRY_COMPARE(treeDark(workspace), content.value("scheme") == "dark");
                 if (const auto path = qEnvironmentVariable("TERMASTER_THEME_CAPTURE"); !path.isEmpty())
                 {
                     QVERIFY(workspace->grab().save(path + "-" + id + ".png"));
                 }
             }
         }
-        QVERIFY(backgrounds.size() >= 20);
+        QCOMPARE(presets.size(), themeDir.entryList({"*.yaml"}, QDir::Files).size());
+        QVERIFY(presets.size() >= 37);
+        themes->setCurrentIndex(themes->findData("tokyo-night-storm"));
+        QTRY_COMPARE(QApplication::palette().color(QPalette::Window), QColor("#24283b"));
         QVERIFY(workspace->selectPage("terminal.screen"));
         QTRY_COMPARE(QApplication::palette().color(QPalette::Window), lightPalette.color(QPalette::Window));
         QTRY_COMPARE(QApplication::palette().color(QPalette::Highlight), lightPalette.color(QPalette::Highlight));

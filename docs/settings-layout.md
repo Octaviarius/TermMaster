@@ -585,11 +585,14 @@ workspace on open, switch and close. Session and terminal settings never overrid
 window colors. Terminal foreground and background remain independent.
 
 Each named palette is a version 1 `termaster.theme` document in
-`src/App/Res/Themes`, listed in the appSettingsSchema resource collection.
+`src/App/Res/Themes`, copied by CMake to `themes/` beside the executable.
+The application discovers files in that directory at startup. Invalid files,
+symlinks, files over 64 KiB and reserved IDs (`light`, `dark`, `system`) are skipped.
+Missing presets fall back to the system palette without rewriting the saved ID.
 The filename stem is the persisted theme ID. The catalog reads the display
 name, light or dark scheme and seven opaque colors. It derives selection,
 placeholder and disabled colors from the same palette. Returning to a Qt
-scheme releases the custom palette. No external files or editor are needed.
+scheme releases the custom palette.
 
 The palettes adapt the colors of [Ayu](https://github.com/ayu-theme/vscode-ayu),
 [Catppuccin](https://catppuccin.com/palette/), [Dracula](https://draculatheme.com/contribute),
@@ -598,6 +601,11 @@ The palettes adapt the colors of [Ayu](https://github.com/ayu-theme/vscode-ayu),
 [One Light](https://github.com/akamud/vscode-theme-onelight), [Rosé Pine](https://rosepinetheme.com/palette/),
 [Solarized](https://ethanschoonover.com/solarized/) and [Tokyo Night](https://github.com/tokyo-night/tokyo-night-vscode-theme)
 to Qt widget roles.
+
+The [VS Code collection](https://github.com/microsoft/vscode/tree/main/extensions)
+covers the 19 built-in color themes in VS Code 1.151.1. The two existing Solarized
+presets are shared. The other 17 adapt workbench and editor colors to Qt surfaces
+with adjustments for text contrast. Syntax highlighting and file icons are independent.
 
 The independent `ui/style` field stores a lowercase Qt style key or default.
 SettingsPages enumerates QStyleFactory keys during registration. Default restores

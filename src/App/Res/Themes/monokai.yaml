@@ -1,0 +1,14 @@
+version: 1
+type: termaster.theme
+description: Monokai interface palette
+content:
+  name: Monokai
+  scheme: dark
+  colors:
+    window: "#1e1f1c"
+    base: "#272822"
+    button: "#414339"
+    text: "#f8f8f2"
+    link: "#66d9ef"
+    accent: "#a6e22e"
+    border: "#686955"

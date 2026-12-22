@@ -36,7 +36,9 @@ The label beside a field identifies the source of its value. Editing creates an 
 
 Open **Interface → Appearance** in Application or Workspace settings. Choose **Follow system**, **Light**, **Dark** or a named palette under **Theme**. The workspace inherits the application theme until you override it. Use the reset arrow beside **Theme** to resume inheritance. **Follow system** explicitly tracks the operating system even when the application uses a fixed theme.
 
-Try **Tokyo Night** for blue tones, **Nord** for a cool gray background, **Gruvbox Light** for warm paper tones or **Catppuccin Latte** for a pastel interface. Named palettes change window, panel, text, link, accent and selection colors. They keep your fonts and terminal colors.
+Try **Tokyo Night** for blue tones, **Nord** for a cool gray background, **Gruvbox Light** for warm paper tones or **Catppuccin Latte** for a pastel interface. The VS Code collection includes **Dark 2026**, **Light 2026**, **Monokai**, **Quiet Light**, **Abyss** and both **High Contrast** variants. Named palettes change window, panel, text, link, accent and selection colors. They keep your fonts and terminal colors.
+
+To add a palette, copy an existing YAML file in **themes** beside **Termaster.exe**. Give the copy a unique filename, change its name and colors, then restart Termaster. Keep the filename stable once selected. The **styles** directory is for Qt plugins.
 
 **Widget style** controls the shape and spacing of buttons, tabs and other controls. Select **Platform default** or an available Qt style such as **Fusion**. The workspace inherits each choice independently, so changing only the theme keeps the application style.
 

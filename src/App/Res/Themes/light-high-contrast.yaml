@@ -1,0 +1,14 @@
+version: 1
+type: termaster.theme
+description: Light High Contrast interface palette
+content:
+  name: Light High Contrast
+  scheme: light
+  colors:
+    window: "#ffffff"
+    base: "#ffffff"
+    button: "#f5f5f5"
+    text: "#000000"
+    link: "#000080"
+    accent: "#0f4a85"
+    border: "#000000"

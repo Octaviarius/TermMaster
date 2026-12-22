@@ -1,0 +1,14 @@
+version: 1
+type: termaster.theme
+description: Abyss interface palette
+content:
+  name: Abyss
+  scheme: dark
+  colors:
+    window: "#060621"
+    base: "#000c18"
+    button: "#181f2f"
+    text: "#93b3eb"
+    link: "#84b7ff"
+    accent: "#6688cc"
+    border: "#42486a"

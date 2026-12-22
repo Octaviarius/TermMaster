@@ -1,0 +1,14 @@
+version: 1
+type: termaster.theme
+description: Dark Modern interface palette
+content:
+  name: Dark Modern
+  scheme: dark
+  colors:
+    window: "#181818"
+    base: "#1f1f1f"
+    button: "#313131"
+    text: "#cccccc"
+    link: "#4daafc"
+    accent: "#0078d4"
+    border: "#484848"
