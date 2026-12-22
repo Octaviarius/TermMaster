@@ -157,18 +157,7 @@ bool ConsolePlugin::_actionEnabled(const QString& id) const
         return false;
     }
     auto* device = _host->selectedDevice("console");
-    if (id == "Console.Start")
-    {
-        return device && !_host->connectionRequested("console")
-            && (device->state() == SerialDevice::State::Closed || device->state() == SerialDevice::State::Failed);
-    }
-    if (id == "Console.Stop")
-    {
-        return device
-            && (_host->connectionRequested("console") || device->state() == SerialDevice::State::Open
-                || device->state() == SerialDevice::State::Opening);
-    }
-    if (id == "Console.Restart" || id == "Console.Environment.RefreshRestart")
+    if (id == "Console.Environment.RefreshRestart")
     {
         return device && device->state() != SerialDevice::State::Closing;
     }
@@ -222,19 +211,13 @@ void ConsolePlugin::_registerActions()
         Role    role;
     };
     const QList<Description> descriptions {
-        Description {                       "Console.New","New console",     "create","square-terminal",     Role::Create                                                                                        },
-        Description {                     "Console.Start",        "Start", "connection",               "play",    Role::Connect},
-        Description {                      "Console.Stop",         "Stop", "connection",             "square", Role::Disconnect},
-        Description {                   "Console.Restart",      "Restart", "connection",          "rotate-cw",    Role::Restart},
-        Description {                     "Console.Close",   "Close view", "management",                  "x",      Role::Close},
-        Description {                     "Console.Clear", "Clear screen",     "output",             "eraser",      Role::Clear},
-        Description {                  "Console.Settings",  "Settings...",   "settings", "sliders-horizontal",   Role::Settings},
+        Description {                       "Console.New","New local console...",   "create","square-terminal",     Role::Create               },
         Description {       "Console.Environment.Refresh",
-                     "Refresh user environment for next launch",   "settings",
-                     "refresh-cw", Role::Additional                                                                            },
+                     "Refresh user environment for next launch", "settings",
+                     "refresh-cw", Role::Additional},
         Description {"Console.Environment.RefreshRestart",
-                     "Refresh user environment and restart",   "settings",
-                     "rotate-cw", Role::Additional                                                                             }
+                     "Refresh user environment and restart", "settings",
+                     "rotate-cw", Role::Additional }
     };
 
     for (const auto& item : descriptions)
@@ -260,31 +243,6 @@ void ConsolePlugin::_registerActions()
             if (id == "Console.New")
             {
                 _host->showCreateTerminal("console");
-            }
-            else if (id == "Console.Start")
-            {
-                _host->connectSelectedTerminal();
-            }
-            else if (id == "Console.Stop")
-            {
-                _host->disconnectSelectedTerminal();
-            }
-            else if (id == "Console.Restart")
-            {
-                _host->disconnectSelectedTerminal();
-                _host->connectSelectedTerminal();
-            }
-            else if (id == "Console.Close")
-            {
-                _host->closeSelectedTerminal();
-            }
-            else if (id == "Console.Clear")
-            {
-                _host->clearSelectedTerminal();
-            }
-            else if (id == "Console.Settings")
-            {
-                _host->showSelectedTerminalSettings();
             }
             else if (id == "Console.Environment.Refresh")
             {

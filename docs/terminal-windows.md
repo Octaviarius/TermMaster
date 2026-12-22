@@ -296,12 +296,11 @@ ToolbarActionContainers and status controls remain active.
 | `Terminal.StartAll` | Ctrl+Alt+Shift+S | All session terminals |
 | `Terminal.StopAll` | Ctrl+Alt+Shift+X | All session terminals |
 
-The three active-terminal commands resolve the current backend's registered Connect,
-Disconnect or Restart action by semantic role. They revalidate its visibility,
-eligibility and exact terminal/window identity before execution. These commands are
-the menu presentations, so their active shortcuts are displayed by Qt. Backend
-role actions remain the local toolbar controls. Bulk actions are also available in
-secondary windows' Terminal menu.
+The controller registers the active-terminal commands once. The menu, tab
+toolbar and shortcut editor share the same command IDs. Dispatch revalidates
+the selected terminal, window and device state. Restart can also launch a
+stopped local console. Serial and socket restart require an active or requested
+connection. Bulk commands also appear in secondary windows.
 
 App's terminal controller lets Qt resolve application shortcuts before terminal byte
 encoding. Plain Ctrl+C/S/X/R retain terminal control-byte behavior. An unbound key still

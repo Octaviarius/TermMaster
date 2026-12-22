@@ -134,38 +134,6 @@ public:
         }
     }
 };
-class StateDevice final : public SerialDevice
-{
-public:
-    State    current = State::Closed;
-    QObject* object() override
-    {
-        return nullptr;
-    }
-    State state() const override
-    {
-        return current;
-    }
-    void setCallbacks(Callbacks) override
-    {
-    }
-    bool open(const QVariantMap&, QString*) override
-    {
-        return false;
-    }
-    void close() override
-    {
-    }
-    qint64 write(const QByteArray&, QString*) override
-    {
-        return -1;
-    }
-    qint64 pendingBytes() const override
-    {
-        return 0;
-    }
-};
-
 class SerialPluginTests final : public QObject
 {
     Q_OBJECT
@@ -175,55 +143,6 @@ private slots:
         checkTransportRegistration<SerialPlugin, FakeHost>();
     }
 
-    void reconnectRevalidatesStateAndDispatchesInOrder()
-    {
-        FakeHost     host;
-        SerialPlugin plugin;
-        plugin.setHost(&host);
-        QVERIFY(plugin.startup());
-        StateDevice device;
-        host.device          = &device;
-        host.selected        = true;
-        const auto reconnect = host.actions.value("Serial.Reconnect");
-        QCOMPARE(reconnect.role, PluginHost::Action::Role::Restart);
-        for (const bool wanted : {false, true})
-        {
-            host.wanted = wanted;
-            for (const auto state : {SerialDevice::State::Closed,
-                                     SerialDevice::State::Opening,
-                                     SerialDevice::State::Open,
-                                     SerialDevice::State::Closing,
-                                     SerialDevice::State::Failed})
-            {
-                device.current     = state;
-                const bool allowed = state != SerialDevice::State::Closing
-                                  && (wanted || state == SerialDevice::State::Open
-                                      || state == SerialDevice::State::Opening);
-                QCOMPARE(reconnect.enabled(), allowed);
-                host.events.clear();
-                reconnect.trigger();
-                QCOMPARE(host.events, allowed ? QStringList({"disconnect", "connect"}) : QStringList());
-            }
-        }
-        device.current = SerialDevice::State::Open;
-        QVERIFY(reconnect.enabled());
-        host.selected = false;
-        QVERIFY(!reconnect.enabled());
-        host.events.clear();
-        reconnect.trigger();
-        QVERIFY(host.events.isEmpty());
-        host.selected = true;
-        host.device   = nullptr;
-        QVERIFY(!reconnect.enabled());
-        reconnect.trigger();
-        QVERIFY(host.events.isEmpty());
-        QVERIFY(plugin.shutdown());
-        host.device = &device;
-        host.events.clear();
-        QVERIFY(!reconnect.enabled());
-        reconnect.trigger();
-        QVERIFY(host.events.isEmpty());
-    }
     void lifecycleAndRetainedRegistrations()
     {
         FakeHost     host;
@@ -234,7 +153,7 @@ private slots:
         QCOMPARE(host.type.id, "serial");
         QCOMPARE(host.type.plugin, "SerialTerminal");
         QVERIFY(host.type.settingsSchema.contains("x-widget: serialPortSelector"));
-        QCOMPARE(host.actions.size(), 7);
+        QCOMPARE(host.actions.size(), 1);
         QCOMPARE(host.editors.size(), 2);
         auto device = host.type.createDevice();
         QCOMPARE(device->state(), SerialDevice::State::Closed);
@@ -245,7 +164,7 @@ private slots:
         QVERIFY(!plugin.shutdown(&error));
         QCOMPARE(plugin.state(), Plugin::State::Failed);
         QCOMPARE(error, "Synthetic persistence failure");
-        QCOMPARE(host.actions.size(), 7);
+        QCOMPARE(host.actions.size(), 1);
         QCOMPARE(host.editors.size(), 2);
         QVERIFY(!plugin.startup());
         host.removalAllowed = true;
@@ -260,12 +179,12 @@ private slots:
     }
     void registrationFailuresReleaseOnlyOwnedEntries()
     {
-        for (const auto& failure : {QString("editor"), QString("type"), QString("Serial.Disconnect")})
+        for (const auto& failure : {QString("editor"), QString("type"), QString("Serial.New")})
         {
             FakeHost host;
             host.failRegistration = failure;
             PluginHost::Action existing;
-            existing.id    = "Serial.Disconnect";
+            existing.id    = "Serial.New";
             existing.title = "Existing command";
             host.actions.insert(existing.id, existing);
             SerialPlugin plugin;
@@ -339,33 +258,13 @@ private slots:
         next.reset();
         QVERIFY(plugin.shutdown());
     }
-    void desiredConnectionKeepsStopAvailable()
-    {
-        FakeHost     host;
-        SerialPlugin plugin;
-        plugin.setHost(&host);
-        QVERIFY(plugin.startup());
-        auto device   = host.type.createDevice();
-        host.device   = device.get();
-        host.selected = true;
-        QVERIFY(host.actions.value("Serial.Connect").enabled());
-        host.wanted = true;
-        QVERIFY(!host.actions.value("Serial.Connect").enabled());
-        QVERIFY(host.actions.value("Serial.Disconnect").enabled());
-        host.actions.value("Serial.Disconnect").trigger();
-        QCOMPARE(host.stopped, 1);
-        device.reset();
-        host.device = nullptr;
-        QVERIFY(plugin.shutdown());
-    }
-    void actionsResolveCurrentTarget()
+    void creationRevalidatesSession()
     {
         FakeHost     host;
         SerialPlugin plugin;
         plugin.setHost(&host);
         QVERIFY(plugin.startup());
         const auto create = host.actions.value("Serial.New");
-        const auto clear  = host.actions.value("Serial.Clear");
         QVERIFY(create.visible());
         QVERIFY(!create.enabled());
         create.trigger();
@@ -374,17 +273,10 @@ private slots:
         QVERIFY(create.enabled());
         create.trigger();
         QCOMPARE(host.created, 1);
-        QVERIFY(!clear.visible());
-        clear.trigger();
-        QCOMPARE(host.cleared, 0);
-        host.selected = true;
-        QVERIFY(clear.visible());
-        clear.trigger();
-        QCOMPARE(host.cleared, 1);
-        host.selected = false;
-        clear.trigger();
-        QCOMPARE(host.cleared, 1);
         QVERIFY(plugin.shutdown());
+        QVERIFY(!create.enabled());
+        create.trigger();
+        QCOMPARE(host.created, 1);
     }
 };
 QTEST_MAIN(SerialPluginTests)

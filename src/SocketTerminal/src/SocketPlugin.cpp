@@ -112,120 +112,20 @@ Plugin::State SocketPlugin::state() const
 }
 void SocketPlugin::_registerActions()
 {
-    using Role = PluginHost::Action::Role;
-
-    struct Description
-    {
-        QString id;
-        QString title;
-        QString group;
-        QString icon;
-        Role    role;
+    PluginHost::Action action;
+    action.terminalType = "socket";
+    action.id           = "Socket.New";
+    action.title        = QStringLiteral("New socket terminal...");
+    action.iconName     = "network";
+    action.group        = "create";
+    action.role         = PluginHost::Action::Role::Create;
+    action.visible      = [this] { return _host != nullptr; };
+    action.enabled      = [this] { return _host && _state == State::Running && _host->canCreateTerminal(); };
+    action.trigger      = [this] {
+        if (_host && _state == State::Running && _host->canCreateTerminal())
+        {
+            _host->showCreateTerminal("socket");
+        }
     };
-    const QList<Description> descriptions {
-        {       "Socket.New",   "New socket",     "create",            "network",     Role::Create},
-        {   "Socket.Connect",      "Connect", "connection",               "play",    Role::Connect},
-        {"Socket.Disconnect",   "Disconnect", "connection",             "square", Role::Disconnect},
-        { "Socket.Reconnect",    "Reconnect", "connection",          "rotate-cw",    Role::Restart},
-        {     "Socket.Close",   "Close view", "management",                  "x",      Role::Close},
-        {     "Socket.Clear", "Clear screen",     "output",             "eraser",      Role::Clear},
-        {  "Socket.Settings",  "Settings...",   "settings", "sliders-horizontal",   Role::Settings}
-    };
-    for (const auto& item : descriptions)
-    {
-        PluginHost::Action action;
-        action.terminalType = "socket";
-        action.role         = item.role;
-        action.id           = item.id;
-        action.title        = item.title;
-        action.group        = item.group;
-        action.iconName     = item.icon;
-        action.visible      = [this, id = item.id] {
-            return _host && (id == "Socket.New" ? true : _host->hasSelectedTerminal("socket"));
-        };
-        action.enabled = [this, id = item.id] {
-            if (!_host || _state != State::Running)
-            {
-                return false;
-            }
-            if (id == "Socket.New")
-            {
-                return _host->canCreateTerminal();
-            }
-            if (!_host->hasSelectedTerminal("socket"))
-            {
-                return false;
-            }
-            auto* device = _host->selectedDevice("socket");
-            if (id == "Socket.Connect")
-            {
-                return device && !_host->connectionRequested("socket")
-                    && (device->state() == SerialDevice::State::Closed
-                        || device->state() == SerialDevice::State::Failed);
-            }
-            if (id == "Socket.Reconnect")
-            {
-                return device && device->state() != SerialDevice::State::Closing
-                    && (_host->connectionRequested("socket") || device->state() == SerialDevice::State::Open
-                        || device->state() == SerialDevice::State::Opening);
-            }
-            if (id == "Socket.Disconnect")
-            {
-                return device
-                    && (_host->connectionRequested("socket") || device->state() == SerialDevice::State::Open
-                        || device->state() == SerialDevice::State::Opening);
-            }
-            return true;
-        };
-        action.trigger = [this, id = item.id] {
-            if (!_host || _state != State::Running)
-            {
-                return;
-            }
-            if (id == "Socket.New")
-            {
-                if (_host->canCreateTerminal())
-                {
-                    _host->showCreateTerminal("socket");
-                }
-                return;
-            }
-            if (!_host->hasSelectedTerminal("socket"))
-            {
-                return;
-            }
-            auto* device = _host->selectedDevice("socket");
-            if (id == "Socket.Connect" && device && !_host->connectionRequested("socket")
-                && (device->state() == SerialDevice::State::Closed || device->state() == SerialDevice::State::Failed))
-            {
-                _host->connectSelectedTerminal();
-            }
-            else if (id == "Socket.Disconnect" && device
-                     && (_host->connectionRequested("socket") || device->state() == SerialDevice::State::Open
-                         || device->state() == SerialDevice::State::Opening))
-            {
-                _host->disconnectSelectedTerminal();
-            }
-            else if (id == "Socket.Reconnect" && device && device->state() != SerialDevice::State::Closing
-                     && (_host->connectionRequested("socket") || device->state() == SerialDevice::State::Open
-                         || device->state() == SerialDevice::State::Opening))
-            {
-                _host->disconnectSelectedTerminal();
-                _host->connectSelectedTerminal();
-            }
-            else if (id == "Socket.Close")
-            {
-                _host->closeSelectedTerminal();
-            }
-            else if (id == "Socket.Clear")
-            {
-                _host->clearSelectedTerminal();
-            }
-            else if (id == "Socket.Settings")
-            {
-                _host->showSelectedTerminalSettings();
-            }
-        };
-        _registration.addAction(*_host, std::move(action));
-    }
+    _registration.addAction(*_host, std::move(action));
 }

@@ -160,7 +160,7 @@ private slots:
         QCOMPARE(host.type.id, "console");
         QCOMPARE(host.type.plugin, "ConsoleTerminal");
         QVERIFY(host.type.settingsSchema.contains("x-widget: consoleEnvironment"));
-        QCOMPARE(host.actions.size(), 9);
+        QCOMPARE(host.actions.size(), 3);
         QCOMPARE(host.editors.size(), 1);
         auto device = host.type.createDevice();
         QCOMPARE(device->state(), SerialDevice::State::Closed);
@@ -170,7 +170,7 @@ private slots:
         QVERIFY(!plugin.shutdown(&error));
         QCOMPARE(plugin.state(), Plugin::State::Failed);
         QCOMPARE(error, "Synthetic persistence failure");
-        QCOMPARE(host.actions.size(), 9);
+        QCOMPARE(host.actions.size(), 3);
         QCOMPARE(host.editors.size(), 1);
         QVERIFY(!plugin.startup());
         host.removalAllowed = true;
@@ -186,12 +186,12 @@ private slots:
 
     void registrationFailureRollsBackOnlyOwnedContributions()
     {
-        for (const auto& failure : {QString("editor"), QString("type"), QString("Console.Stop")})
+        for (const auto& failure : {QString("editor"), QString("type"), QString("Console.New")})
         {
             FakeHost host;
             host.failRegistration = failure;
             PluginHost::Action existing;
-            existing.id    = "Console.Stop";
+            existing.id    = "Console.New";
             existing.title = "Existing command";
             host.actions.insert(existing.id, existing);
             ConsolePlugin plugin;
@@ -275,35 +275,26 @@ private slots:
         QVERIFY(plugin.shutdown());
     }
 
-    void actionsRevalidateSelectionAndIntent()
+    void creationRevalidatesSession()
     {
         FakeHost      host;
         ConsolePlugin plugin;
         plugin.setHost(&host);
         QVERIFY(plugin.startup());
         const auto create = host.actions.value("Console.New");
+        QVERIFY(create.visible());
+        QVERIFY(!create.enabled());
         create.trigger();
         QCOMPARE(host.created, 0);
         host.canCreate = true;
+        QVERIFY(create.enabled());
         create.trigger();
         QCOMPARE(host.created, 1);
-        auto device   = host.type.createDevice();
-        host.device   = device.get();
-        host.selected = true;
-        QVERIFY(host.actions.value("Console.Start").enabled());
-        host.wanted = true;
-        QVERIFY(!host.actions.value("Console.Start").enabled());
-        QVERIFY(host.actions.value("Console.Stop").enabled());
-        host.actions.value("Console.Stop").trigger();
-        QCOMPARE(host.stopped, 1);
-        host.selected = false;
-        host.actions.value("Console.Stop").trigger();
-        QCOMPARE(host.stopped, 1);
-        device.reset();
-        host.device = nullptr;
         QVERIFY(plugin.shutdown());
+        QVERIFY(!create.enabled());
+        create.trigger();
+        QCOMPARE(host.created, 1);
     }
 };
-
 QTEST_MAIN(ConsolePluginTests)
 #include "ConsolePluginTests.moc"

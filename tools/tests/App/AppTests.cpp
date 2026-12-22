@@ -4976,7 +4976,8 @@ content:
                     visible.append(action->text());
                 }
             }
-            QCOMPARE(visible, QStringList({"New console", "New serial", "New socket"}));
+            QCOMPARE(visible,
+                     QStringList({"New local console...", "New serial terminal...", "New socket terminal..."}));
             auto* group = static_cast<TerminalController&>(_app.pluginHost()).terminalGroup(_app.selectedTerminal());
             QVERIFY(group);
             QStringList local;
@@ -5014,12 +5015,19 @@ content:
                 static_cast<TerminalController&>(_app.pluginHost()).applySettings();
             }
             QCOMPARE(local,
-                     QStringList({console ? "Start" : "Connect",
-                                  console ? "Stop" : "Disconnect",
-                                  console ? "Restart" : "Reconnect",
+                     QStringList({"Start terminal",
+                                  "Stop terminal",
+                                  "Restart terminal",
                                   "Local echo",
                                   "Wrap lines",
-                                  "Settings..."}));
+                                  "Terminal settings..."}));
+            const auto* start   = _app.commands().find("Terminal.Start");
+            const auto* stop    = _app.commands().find("Terminal.Stop");
+            const auto* restart = _app.commands().find("Terminal.Restart");
+            QVERIFY(start && stop && restart);
+            QVERIFY(start->actions().first()->isEnabled());
+            QVERIFY(!stop->actions().first()->isEnabled());
+            QCOMPARE(restart->actions().first()->isEnabled(), console);
             QVERIFY(!visible.contains("Close view"));
             QTRY_COMPARE(_app.pluginHost().selectedDevice(type)->state(), SerialDevice::State::Closed);
             const auto capture = qEnvironmentVariable("TERMASTER_CONTROLS_CAPTURE");
@@ -5092,9 +5100,9 @@ content:
         auto* menu = openMenu(0); // Right-click an inactive serial tab.
         QVERIFY(menu);
         QCOMPARE(_app.selectedTerminal(), terminalIds.at(0));
-        QVERIFY(_menuAction(menu, "Serial.Close"));
-        QVERIFY(_menuAction(menu, "Serial.Close")->text().startsWith("Close view"));
-        QVERIFY(_menuAction(menu, "Serial.Close")->toolTip().contains("reopens disconnected"));
+        QVERIFY(_menuAction(menu, "Terminal.CloseView"));
+        QVERIFY(_menuAction(menu, "Terminal.CloseView")->text().startsWith("Close view"));
+        QVERIFY(_menuAction(menu, "Terminal.CloseView")->toolTip().contains("reopens disconnected"));
         QVERIFY(!_menuAction(menu, "Serial.New"));
         QVERIFY(!_menuAction(menu, "Console.Environment.Refresh"));
         QVERIFY(menu->actions().indexOf(_menuAction(menu, "Terminal.Start"))
@@ -5116,7 +5124,7 @@ content:
         }
         // Moving tabs must not redirect an already offered command to another terminal.
         bar->moveTab(0, 2);
-        _menuAction(menu, "Serial.Clear")->trigger();
+        _menuAction(menu, "Terminal.ClearScreen")->trigger();
         QVERIFY(tabs->currentWidget()->findChild<TerminalDisplay*>()->text().trimmed().isEmpty());
         QVERIFY(tabs->widget(0)->findChild<TerminalDisplay*>()->text().contains("KEEP socket"));
         menu->close();
@@ -5124,7 +5132,7 @@ content:
 
         menu = openMenu(2);
         QVERIFY(menu);
-        QPointer<QAction> close = _menuAction(menu, "Serial.Close");
+        QPointer<QAction> close = _menuAction(menu, "Terminal.CloseView");
         QVERIFY(close);
         _app.pluginHost().closeSelectedTerminal();
         close->trigger(); // A stale menu cannot close the newly selected terminal.
@@ -5133,7 +5141,7 @@ content:
         QCoreApplication::sendPostedEvents(nullptr, QEvent::DeferredDelete);
         menu = openMenu(0);
         QVERIFY(menu);
-        QPointer<QAction> stale = _menuAction(menu, "Socket.Close");
+        QPointer<QAction> stale = _menuAction(menu, "Terminal.CloseView");
         QVERIFY(stale);
         QVERIFY(_app.plugins().setEnabled("SocketTerminal", false, &error));
         QVERIFY(!stale->isEnabled());
@@ -5149,7 +5157,7 @@ content:
         QCOMPARE(_app.mainWindow().findChildren<QMenu*>("terminalTabMenu").size(), count);
         menu = openMenu(0);
         QVERIFY(menu);
-        auto* closeConsole = _menuAction(menu, "Console.Close");
+        auto* closeConsole = _menuAction(menu, "Terminal.CloseView");
         QVERIFY(closeConsole && closeConsole->isEnabled());
         closeConsole->trigger();
         QCOMPARE(tabs->count(), 0);
@@ -5357,12 +5365,12 @@ content:
         auto* terminalMenu = _app.mainMenu().findMenu("/terminal");
         QVERIFY(terminalMenu);
         const QMap<QString, QString> groups {
-            {       "Serial.New",     "create"},
-            {   "Serial.Connect", "connection"},
-            {"Serial.Disconnect", "connection"},
-            {     "Serial.Close", "management"},
-            {     "Serial.Clear",     "output"},
-            {  "Serial.Settings",   "settings"}
+            {          "Serial.New",     "create"},
+            {      "Terminal.Start", "connection"},
+            {       "Terminal.Stop", "connection"},
+            {  "Terminal.CloseView", "management"},
+            {"Terminal.ClearScreen",     "output"},
+            {   "Terminal.Settings",   "settings"}
         };
         QList<QPointer<QAction>> actions;
         for (auto it = groups.cbegin(); it != groups.cend(); ++it)
@@ -5370,10 +5378,13 @@ content:
             auto* command = _app.commands().find(it.key());
             QVERIFY(command);
             auto* action = command->actions().first();
-            actions.append(action);
+            if (it.key() == "Serial.New")
+            {
+                actions.append(action);
+            }
             QVERIFY(!action->icon().isNull());
             QVERIFY(!action->toolTip().isEmpty());
-            QCOMPARE(terminalMenu->actions(it.value()).contains(action), it.value() != "connection");
+            QVERIFY(terminalMenu->actions(it.value()).contains(action));
             QCOMPARE(_app.toolbar().toolbar()->actions().contains(action), it.value() == "create");
         }
         QVERIFY(!_app.commands().find("Serial.New")->actions().first()->isEnabled());
@@ -5403,8 +5414,8 @@ content:
         QPointer<TerminalDisplay> display(_app.mainWindow().findChild<TerminalDisplay*>("terminalDisplay"));
         QVERIFY(display);
         QCOMPARE(display->font().pointSizeF(), 17.0);
-        QVERIFY(_app.commands().find("Serial.Connect")->actions().first()->isEnabled());
-        QVERIFY(!_app.commands().find("Serial.Disconnect")->actions().first()->isEnabled());
+        QVERIFY(_app.commands().find("Terminal.Start")->actions().first()->isEnabled());
+        QVERIFY(!_app.commands().find("Terminal.Stop")->actions().first()->isEnabled());
         display->receive("synthetic output");
         QVERIFY(display->text().contains("synthetic output"));
         display->setFocus();
@@ -5452,7 +5463,7 @@ content:
         QVERIFY(!editAction("Edit.Paste")->isEnabled());
         display->setFocus();
         QTRY_VERIFY(editAction("Edit.Copy")->isEnabled());
-        _app.commands().find("Serial.Clear")->actions().first()->trigger();
+        _app.commands().find("Terminal.ClearScreen")->actions().first()->trigger();
         QVERIFY(!display->text().contains("synthetic output"));
         QTRY_VERIFY(!editAction("Edit.Copy")->isEnabled());
         QVERIFY(!editAction("Edit.SelectAll")->isEnabled());
@@ -5482,7 +5493,7 @@ content:
         QVERIFY(!defaultPort);
         QCOMPARE(_app.settings().value("settings/transport/portName", QString()).toString(), QString());
         delete applicationDialog;
-        _app.commands().find("Serial.Settings")->actions().first()->trigger();
+        _app.commands().find("Terminal.Settings")->actions().first()->trigger();
         QPointer<SettingsDialog> settings(_app.mainWindow().findChild<SettingsDialog*>("settingsDialog"));
         QVERIFY(settings);
         QVERIFY(!settings->pageModel("connections.serial", "connections/serial/suggestions"));
@@ -5597,7 +5608,7 @@ content:
         }
         for (auto it = groups.cbegin(); it != groups.cend(); ++it)
         {
-            QVERIFY(!_app.commands().find(it.key()));
+            QCOMPARE(_app.commands().find(it.key()) == nullptr, it.key() == "Serial.New");
         }
         SettingsSchema::Field field;
         field.widget = "serialPortSelector";
@@ -7471,16 +7482,19 @@ content:
         {
             QCOMPARE(_app.commands().find(it.key())->defaultShortcut(), QKeySequence(it.value().toString()));
         }
-        for (const auto* id : {"Serial.Connect",
-                               "Serial.Disconnect",
-                               "Serial.Reconnect",
-                               "Console.Connect",
-                               "Console.Disconnect",
-                               "Console.Restart"})
+        for (const auto& prefix : QStringList {"Serial.", "Socket.", "Console."})
         {
-            if (const auto* command = _app.commands().find(id))
+            for (const auto& suffix : QStringList {"Connect",
+                                                   "Disconnect",
+                                                   "Reconnect",
+                                                   "Start",
+                                                   "Stop",
+                                                   "Restart",
+                                                   "Close",
+                                                   "Clear",
+                                                   "Settings"})
             {
-                QVERIFY(command->defaultShortcut().isEmpty());
+                QVERIFY(!_app.commands().find(prefix + suffix));
             }
         }
 
@@ -7499,10 +7513,6 @@ content:
                 delete dialog;
             }
             _closeTemporaryWorkspace();
-            for (const auto* id : {"ShortcutFixture.Connect", "ShortcutFixture.Disconnect", "ShortcutFixture.Restart"})
-            {
-                host.unregisterAction(id);
-            }
             host.unregisterTerminalType("shortcutFixture");
             _app.commands().find("Application.Settings")->actions().first()->trigger();
             auto* restore = _app.mainWindow().findChild<SettingsDialog*>("settingsDialog");
@@ -7532,36 +7542,6 @@ content:
             return std::make_unique<ReconnectDevice>(probe);
         };
         host.registerTerminalType(std::move(type));
-        using Role = PluginHost::Action::Role;
-        for (const auto role : {Role::Connect, Role::Disconnect, Role::Restart})
-        {
-            PluginHost::Action action;
-            action.role         = role;
-            action.terminalType = "shortcutFixture";
-            action.id           = role == Role::Connect    ? "ShortcutFixture.Connect" :
-                                  role == Role::Disconnect ? "ShortcutFixture.Disconnect" :
-                                                             "ShortcutFixture.Restart";
-            action.title        = action.id;
-            action.group        = "connection";
-            action.iconName     = "play";
-            action.visible      = [&] { return host.hasSelectedTerminal("shortcutFixture"); };
-            action.enabled      = [&, role] {
-                return host.hasSelectedTerminal("shortcutFixture")
-                    && (role == Role::Connect ? !host.connectionRequested("shortcutFixture") :
-                                                host.connectionRequested("shortcutFixture"));
-            };
-            action.trigger = [&, role] {
-                if (role != Role::Connect)
-                {
-                    host.disconnectSelectedTerminal();
-                }
-                if (role != Role::Disconnect)
-                {
-                    host.connectSelectedTerminal();
-                }
-            };
-            host.registerAction(std::move(action));
-        }
         QStringList             ids;
         QList<TerminalDisplay*> displays;
         for (int index = 0; index < 2; ++index)

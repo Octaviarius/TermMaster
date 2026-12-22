@@ -190,7 +190,7 @@ TerminalController::TerminalController(MainWindow&                 window,
     {
         Action action;
         action.id       = requested ? "Terminal.StartAll" : "Terminal.StopAll";
-        action.title    = requested ? tr("Connect all terminals") : tr("Disconnect all terminals");
+        action.title    = requested ? tr("Start all terminals") : tr("Stop all terminals");
         action.iconName = requested ? "play" : "square";
         action.group    = "allConnections";
         action.shortcut = QKeySequence(Qt::CTRL | Qt::ALT | Qt::SHIFT | (requested ? Qt::Key_S : Qt::Key_X));
@@ -199,44 +199,84 @@ TerminalController::TerminalController(MainWindow&                 window,
         registerAction(std::move(action));
     }
 
-    struct ConnectionShortcut
-    {
-        const char*  id;
-        const char*  title;
-        const char*  icon;
-        Action::Role role;
-        Qt::Key      key;
-    };
-    for (const auto& definition : std::array {
-             ConnectionShortcut {  "Terminal.Start",QT_TR_NOOP("Connect"),"play",    Action::Role::Connect,Qt::Key_S                                },
-             ConnectionShortcut {   "Terminal.Stop",
-                                 QT_TR_NOOP("Disconnect"),
-                                 "square", Action::Role::Disconnect,
-                                 Qt::Key_X},
-             ConnectionShortcut {"Terminal.Restart",
-                                 QT_TR_NOOP("Reconnect"),
-                                 "rotate-cw",    Action::Role::Restart,
-                                 Qt::Key_R}
-    })
-    {
+    using Role             = Action::Role;
+    const auto selected    = [this] { return _current() != nullptr; };
+    const auto addSelected = [this, selected](Role                  role,
+                                              const QString&        id,
+                                              const QString&        title,
+                                              const QString&        icon,
+                                              const QString&        group,
+                                              std::function<void()> trigger,
+                                              QKeySequence          shortcut = {}) {
         Action action;
-        action.id       = definition.id;
-        action.title    = tr(definition.title);
-        action.iconName = definition.icon;
-        action.group    = "connection";
-        action.shortcut = QKeySequence(Qt::CTRL | Qt::SHIFT | definition.key);
-        action.visible  = [this] { return _current() != nullptr; };
-        action.enabled  = [this, role = definition.role] { return !_connectionAction(role).isEmpty(); };
-        action.trigger  = [this, role = definition.role] {
-            const auto command = _connectionAction(role);
-            if (!command.isEmpty())
+        action.role     = role;
+        action.id       = id;
+        action.title    = title;
+        action.iconName = icon;
+        action.group    = group;
+        action.shortcut = shortcut;
+        action.visible  = selected;
+        action.enabled  = [this, role] {
+            const auto* current = _current();
+            if (!current)
             {
-                _triggerAction(command, selectedTerminal(), selectedWindow());
+                return false;
             }
+            if (role == Role::Connect || role == Role::Disconnect)
+            {
+                return current->canChangeConnection(role == Role::Connect);
+            }
+            if (role == Role::Restart)
+            {
+                return current->device->state() != SerialDevice::State::Closing
+                    && (current->type == "console" || current->canChangeConnection(false));
+            }
+            return true;
         };
-        // The menu owns the shared binding; backend actions provide local controls.
+        action.trigger = std::move(trigger);
         registerAction(std::move(action));
-    }
+    };
+    addSelected(
+        Role::Connect,
+        "Terminal.Start",
+        tr("Start terminal"),
+        "play",
+        "connection",
+        [this] { connectSelectedTerminal(); },
+        QKeySequence(Qt::CTRL | Qt::SHIFT | Qt::Key_S));
+    addSelected(
+        Role::Disconnect,
+        "Terminal.Stop",
+        tr("Stop terminal"),
+        "square",
+        "connection",
+        [this] { disconnectSelectedTerminal(); },
+        QKeySequence(Qt::CTRL | Qt::SHIFT | Qt::Key_X));
+    addSelected(
+        Role::Restart,
+        "Terminal.Restart",
+        tr("Restart terminal"),
+        "rotate-cw",
+        "connection",
+        [this] {
+            const QPointer<TerminalController> self(this);
+            const QPointer<QWidget>            panel = _current()->panel;
+            disconnectSelectedTerminal();
+            if (self && panel && _current() && _current()->panel == panel)
+            {
+                connectSelectedTerminal();
+            }
+        },
+        QKeySequence(Qt::CTRL | Qt::SHIFT | Qt::Key_R));
+    addSelected(Role::Clear, "Terminal.ClearScreen", tr("Clear screen"), "eraser", "output", [this] {
+        clearSelectedTerminal();
+    });
+    addSelected(Role::Settings,
+                "Terminal.Settings",
+                tr("Terminal settings..."),
+                "sliders-horizontal",
+                "settings",
+                [this] { showSelectedTerminalSettings(); });
 
     Action echo;
     echo.id       = "Terminal.LocalEcho";
@@ -398,26 +438,9 @@ TerminalController::TerminalController(MainWindow&                 window,
     };
     registerAction(std::move(attach));
 
-    Action close;
-    close.id       = "Terminal.CloseView";
-    close.title    = tr("Close view");
-    close.iconName = "x";
-    close.group    = "management";
-    close.role     = Action::Role::Additional;
-    close.visible  = [this] {
-        const auto* current = _current();
-        if (!current)
-        {
-            return false;
-        }
-        return std::none_of(_actions.cbegin(), _actions.cend(), [current](const auto& item) {
-            return item.second.registration.role == Action::Role::Close
-                && item.second.registration.terminalType == current->type;
-        });
-    };
-    close.enabled = close.visible;
-    close.trigger = [this] { closeSelectedTerminal(); };
-    registerAction(std::move(close));
+    addSelected(Role::Close, "Terminal.CloseView", tr("Close view"), "x", "management", [this] {
+        closeSelectedTerminal();
+    });
 }
 void TerminalController::setSaveQueue(SaveQueue& queue)
 {
@@ -759,61 +782,6 @@ bool TerminalController::eventFilter(QObject* watched, QEvent* event)
     return QObject::eventFilter(watched, event);
 }
 
-QString TerminalController::_connectionAction(Action::Role role) const
-{
-    const auto* terminal = _current();
-    if (!terminal)
-    {
-        return {};
-    }
-    const auto                               id = terminal->id;
-    const QPointer<QWidget>                  panel(terminal->panel);
-    const QPointer<const TerminalController> self(this);
-    QStringList                              candidates;
-    for (const auto& [command, item] : _actions)
-    {
-        if (item.registration.role == role
-            && (item.registration.terminalType.isEmpty() || item.registration.terminalType == terminal->type))
-        {
-            candidates.append(command);
-        }
-    }
-    for (const auto& command : candidates)
-    {
-        const auto found = _actions.find(command);
-        if (found == _actions.end())
-        {
-            continue;
-        }
-        const auto item     = found->second;
-        bool       eligible = false;
-        try
-        {
-            eligible = (!item.registration.visible || item.registration.visible())
-                    && (!item.registration.enabled || item.registration.enabled());
-        }
-        catch (const std::exception&)
-        {
-            eligible = false;
-        }
-        if (!self || !panel)
-        {
-            return {};
-        }
-        const auto live       = _terminals.find(id);
-        const auto registered = _actions.find(command);
-        if (live == _terminals.end() || live->second->panel != panel || _current() != live->second.get())
-        {
-            return {};
-        }
-        if (eligible && registered != _actions.end() && registered->second.action == item.action)
-        {
-            return command;
-        }
-    }
-    return {};
-}
-
 void TerminalController::registerTerminalType(TerminalType type)
 {
     if (type.id.isEmpty() || type.plugin.isEmpty() || !type.createDevice || _types.contains(type.id))
@@ -918,12 +886,6 @@ void TerminalController::_registerAction(Action action, ActionContainer* menu)
     {
         throw std::invalid_argument("Unknown action group");
     }
-    if (action.role == Action::Role::Connect || action.role == Action::Role::Disconnect
-        || action.role == Action::Role::Restart)
-    {
-        menu = nullptr;
-    }
-
     action.terminalType     = owned(action.terminalType);
     action.id               = owned(action.id);
     action.title            = owned(action.title);
@@ -935,7 +897,7 @@ void TerminalController::_registerAction(Action action, ActionContainer* menu)
     {
         presentation = command->newAction(&_window);
         presentation->setToolTip(
-            action.role == Action::Role::Close || id == "Terminal.CloseView" ?
+            action.role == Action::Role::Close ?
                 tr("Close view and disconnect. The terminal reopens disconnected with the session.") :
                 action.title);
         if (menu)
@@ -3691,7 +3653,9 @@ void TerminalController::_showGroupMenu(const QString& id, const QPoint& positio
             menu->close();
         }
     };
-    connect(this, &TerminalController::selectionChanged, menu, invalidate);
+    // Moving a tab can report a transient focus change while Qt reparents its page.
+    // Check focus after the move. Tab changes and dispatch still validate synchronously.
+    connect(this, &TerminalController::selectionChanged, menu, invalidate, Qt::QueuedConnection);
     connect(&group->tabs(), &QTabWidget::currentChanged, menu, invalidate);
     QStringList ordered;
     for (const auto& path : {"/terminal", "/view"})
@@ -3704,6 +3668,10 @@ void TerminalController::_showGroupMenu(const QString& id, const QPoint& positio
                 ordered.append(action->objectName());
             }
         }
+    }
+    if (ordered.removeAll("Terminal.CloseView"))
+    {
+        ordered.append("Terminal.CloseView");
     }
     QString lastSection;
     for (const auto& command : ordered)
@@ -4784,8 +4752,7 @@ int TerminalController::_connectionTargetCount(bool requested) const
 QString TerminalController::_bulkLabel(const QString& id) const
 {
     const bool start = id == "Terminal.StartAll";
-    return (start ? tr("Connect all terminals (%1)") : tr("Disconnect all terminals (%1)"))
-        .arg(_connectionTargetCount(start));
+    return (start ? tr("Start all terminals (%1)") : tr("Stop all terminals (%1)")).arg(_connectionTargetCount(start));
 }
 
 void TerminalController::_setAllConnections(bool requested)
