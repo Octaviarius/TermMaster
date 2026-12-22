@@ -56,6 +56,7 @@
 #include <Termaster/Core/Gui/Settings/SettingsFormModel.h>
 #include <Termaster/Core/Gui/Settings/SettingsWidgetRegistry.h>
 #include <Termaster/Core/Gui/Terminal/TerminalDisplay.h>
+#include <Termaster/Core/Gui/ToolbarStyle.h>
 #include <Termaster/Core/NumberedName.h>
 #include <Termaster/Core/Plugin/PluginManager.h>
 #include <Termaster/Core/Processing/LineflowEndpoint.h>
@@ -3589,6 +3590,7 @@ void TerminalController::_refreshGroupControls(TerminalTabGroup* group)
             if (!bar)
             {
                 bar = new QToolBar(group);
+                ToolbarStyle::install(bar);
                 bar->setObjectName("terminalStatusControls");
                 bar->setIconSize(QSize(16, 16));
                 bar->setToolButtonStyle(Qt::ToolButtonIconOnly);

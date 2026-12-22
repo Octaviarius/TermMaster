@@ -29,6 +29,7 @@
 #include <Termaster/Core/Gui/Action/MenuActionContainer.h>
 #include <Termaster/Core/Gui/Action/ToolbarActionContainer.h>
 #include <Termaster/Core/Gui/Icons.h>
+#include <Termaster/Core/Gui/ToolbarStyle.h>
 
 namespace
 {
@@ -253,6 +254,7 @@ ActionLayoutEditor::ActionLayoutEditor(CommandRegistry& commands,
     _preview->setMinimumHeight(44);
     _preview->setStyleSheet(
         "QToolBar { border: 1px solid palette(midlight); border-radius: 3px; padding: 5px; background: palette(base); }");
+    ToolbarStyle::install(_preview);
     const int size = target == "toolbar/main" ? 24 : 16;
     _preview->setIconSize(QSize(size, size));
     _preview->setToolButtonStyle(Qt::ToolButtonIconOnly);

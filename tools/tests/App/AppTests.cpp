@@ -4503,26 +4503,37 @@ content:
                     wrap->trigger();
                 }
                 QTRY_VERIFY(button->isChecked());
-                const auto checked     = button->grab().toImage();
-                int        fillPixels  = 0;
-                int        glyphPixels = 0;
-                for (int y = 0; y < checked.height(); ++y)
+                auto* statusControls = group->statusBar().findChild<QToolBar*>("terminalStatusControls");
+                QVERIFY(statusControls);
+                auto* processing = group->action("Terminal.Processing");
+                QVERIFY(processing);
+                auto* statusButton = qobject_cast<QToolButton*>(statusControls->widgetForAction(processing));
+                QVERIFY(statusButton);
+                QTRY_VERIFY(statusButton->isChecked());
+                for (auto* control : {button, statusButton, toggle})
                 {
-                    for (int x = 0; x < checked.width(); ++x)
+                    QVERIFY(control->isChecked());
+                    const auto checked     = control->grab().toImage();
+                    int        fillPixels  = 0;
+                    int        glyphPixels = 0;
+                    for (int y = 0; y < checked.height(); ++y)
                     {
-                        const auto pixel = checked.pixelColor(x, y);
-                        if (pixel == palette.color(QPalette::Highlight))
+                        for (int x = 0; x < checked.width(); ++x)
                         {
-                            ++fillPixels;
-                        }
-                        if (pixel == palette.color(QPalette::ButtonText))
-                        {
-                            ++glyphPixels;
+                            const auto pixel = checked.pixelColor(x, y);
+                            if (pixel == palette.color(QPalette::Highlight))
+                            {
+                                ++fillPixels;
+                            }
+                            if (pixel == palette.color(QPalette::ButtonText))
+                            {
+                                ++glyphPixels;
+                            }
                         }
                     }
+                    QVERIFY(fillPixels > checked.width() * checked.height() / 4);
+                    QVERIFY(glyphPixels > 0);
                 }
-                QVERIFY(fillPixels > checked.width() * checked.height() / 4);
-                QVERIFY(glyphPixels > 0);
                 auto*      bar = static_cast<MainWindow&>(_app.mainWindow()).terminalTabs().tabBar();
                 const auto tab = bar->tabRect(bar->currentIndex());
                 QVERIFY(tab.isValid());
@@ -4533,6 +4544,8 @@ content:
                 {
                     QVERIFY(image.save(path + "-" + id + "-tab.png"));
                     QVERIFY(group->toolbar().grab().save(path + "-" + id + "-toolbar.png"));
+                    QVERIFY(group->statusBar().grab().save(path + "-" + id + "-status.png"));
+                    QVERIFY(panel->grab().save(path + "-" + id + "-processing.png"));
                 }
             }
             if (id == "kimbie-dark" || id == "dark-modern")

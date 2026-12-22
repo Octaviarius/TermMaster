@@ -37,6 +37,8 @@ qt_add_library(${PROJECT_NAME} STATIC
     src/Gui/Path/PathInput.cpp
     inc/Termaster/Core/Gui/Icons.h
     src/Gui/Icons.cpp
+    inc/Termaster/Core/Gui/ToolbarStyle.h
+    src/Gui/ToolbarStyle.cpp
     inc/Termaster/Core/ApplicationPaths.h
     src/ApplicationPaths.cpp
     inc/Termaster/Core/Version.h

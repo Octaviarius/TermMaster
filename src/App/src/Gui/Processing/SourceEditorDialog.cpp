@@ -36,6 +36,7 @@
 #include <Termaster/Core/Gui/Icons.h>
 #include <Termaster/Core/Gui/Path/PathInput.h>
 #include <Termaster/Core/Gui/Settings/SettingsFormWidget.h>
+#include <Termaster/Core/Gui/ToolbarStyle.h>
 #include <Termaster/Core/Processing/ProcessorFixture.h>
 #include <atomic>
 #include <stdexcept>
@@ -483,7 +484,8 @@ SourceEditorDialog::SourceEditorDialog(QVariantMap                              
     resize(1180, 800);
     auto* layout  = new QVBoxLayout(this);
     auto* toolbar = new QToolBar(this);
-    d.toolbar     = toolbar;
+    ToolbarStyle::install(toolbar);
+    d.toolbar = toolbar;
     toolbar->setToolButtonStyle(Qt::ToolButtonIconOnly);
     layout->setSpacing(6);
     layout->setContentsMargins(10, 10, 10, 10);

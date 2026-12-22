@@ -7,7 +7,8 @@ during CMake configuration. Qt Svg renders the vectors.
 
 ## Presentation
 
-Terminal toolbar toggles retain ButtonText on a checked fill of 76% Base
+Toolbar and status bar toggles, including detached windows, previews,
+editor, command and help controls, retain ButtonText on a checked fill of 76% Base
 and 24% Accent, with a one-pixel Accent outline. This keeps the glyph
 independent of the saturation of the native checked background.
 

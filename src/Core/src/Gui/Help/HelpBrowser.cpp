@@ -54,6 +54,7 @@
 #include <Termaster/Core/Gui/Settings/SettingsFormModel.h>
 #include <Termaster/Core/Gui/Settings/SettingsFormWidget.h>
 #include <Termaster/Core/Gui/Settings/SettingsWidgetRegistry.h>
+#include <Termaster/Core/Gui/ToolbarStyle.h>
 #include <Termaster/Core/Help/NodeReference.h>
 #include <functional>
 #include <stdexcept>
@@ -402,6 +403,7 @@ HelpBrowser::HelpBrowser(QWidget* parent) : QWidget(parent), _data(std::make_uni
         button->setIcon(Icons::icon(icon));
         button->setToolTip(label);
         button->setCheckable(true);
+        ToolbarStyle::install(button);
         button->setChecked(true);
         return button;
     };
@@ -554,6 +556,10 @@ HelpBrowser::HelpBrowser(QWidget* parent) : QWidget(parent), _data(std::make_uni
     larger->setToolTip(tr("Zoom in"));
     reset->setText("100%");
     reset->setToolTip(tr("Reset text size"));
+    for (auto* button : {smaller, reset, larger})
+    {
+        ToolbarStyle::install(button);
+    }
     toolbar->addWidget(smaller);
     toolbar->addWidget(reset);
     toolbar->addWidget(larger);

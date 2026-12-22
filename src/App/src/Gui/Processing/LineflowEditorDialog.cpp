@@ -35,6 +35,7 @@
 #include <QVBoxLayout>
 #include <Termaster/Core/Gui/Icons.h>
 #include <Termaster/Core/Gui/Settings/SettingsFormWidget.h>
+#include <Termaster/Core/Gui/ToolbarStyle.h>
 #include <Termaster/Core/Help/NodeReference.h>
 #include <Termaster/Core/Processing/LineflowEndpoint.h>
 #include <algorithm>
@@ -91,6 +92,7 @@ LineflowEditorDialog::LineflowEditorDialog(QVariantMap             definitions,
     heading->setFont(font);
     layout->addWidget(heading);
     auto* blockBar = new QToolBar(this);
+    ToolbarStyle::install(blockBar);
     blockBar->setToolButtonStyle(Qt::ToolButtonIconOnly);
     _blocks = new QComboBox(this);
     _blocks->setObjectName("blockSelector");
@@ -188,6 +190,7 @@ LineflowEditorDialog::LineflowEditorDialog(QVariantMap             definitions,
     auto* leftLayout = new QVBoxLayout(left);
     leftLayout->setContentsMargins(6, 6, 6, 6);
     auto* operations = new QToolBar(center);
+    ToolbarStyle::install(operations);
     operations->setToolButtonStyle(Qt::ToolButtonIconOnly);
     auto* add    = tool(operations, "arrow-right", tr("Insert selected processor"), "addOperation");
     auto* remove = tool(operations, "trash", tr("Remove selected operation"), "removeOperation");

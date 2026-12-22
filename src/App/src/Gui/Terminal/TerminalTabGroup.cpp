@@ -31,6 +31,7 @@
 #include <QtWidgets/qdrawutil.h>
 #include <Termaster/Core/Gui/Icons.h>
 #include <Termaster/Core/Gui/Terminal/TerminalDisplay.h>
+#include <Termaster/Core/Gui/ToolbarStyle.h>
 #include <algorithm>
 
 #ifdef Q_OS_WIN
@@ -159,7 +160,8 @@ TerminalTabGroup::TerminalTabGroup(QString id, QWidget* parent) :
     _toolbar->setFloatable(false);
     _toolbar->setIconSize(QSize(16, 16));
     _toolbar->setToolButtonStyle(Qt::ToolButtonIconOnly);
-    _refreshToolbarStyle();
+    _toolbar->setStyleSheet("QToolBar#terminalGroupToolbar { spacing: 1px; padding: 0px; border: 0px; }");
+    ToolbarStyle::install(_toolbar);
     _hiddenTabsButton = new HiddenTabsButton(_tabs);
     _hiddenTabsButton->setObjectName("terminalHiddenTabsButton");
     _hiddenTabsButton->setAutoRaise(true);
@@ -605,22 +607,6 @@ bool TerminalTabGroup::eventFilter(QObject* watched, QEvent* event)
     return QFrame::eventFilter(watched, event);
 }
 
-void TerminalTabGroup::_refreshToolbarStyle()
-{
-    const auto colors = QApplication::palette();
-    const auto accent = colors.color(QPalette::Accent);
-    const auto base   = colors.color(QPalette::Base);
-    // Keep ButtonText legible even when the native checked fill is a saturated accent.
-    const QColor fill((76 * base.red() + 24 * accent.red()) / 100,
-                      (76 * base.green() + 24 * accent.green()) / 100,
-                      (76 * base.blue() + 24 * accent.blue()) / 100);
-    _toolbar->setStyleSheet(
-        QString(
-            "QToolBar#terminalGroupToolbar { spacing: 1px; padding: 0px; border: 0px; } "
-            "QToolBar#terminalGroupToolbar QToolButton:checked { background: %1; border: 1px solid %2; border-radius: 4px; }")
-            .arg(fill.name(), accent.name()));
-}
-
 void TerminalTabGroup::changeEvent(QEvent* event)
 {
     QFrame::changeEvent(event);
@@ -629,10 +615,6 @@ void TerminalTabGroup::changeEvent(QEvent* event)
     if (_tabs && event->type() == QEvent::PaletteChange)
     {
         _tabs->setPalette(QApplication::palette());
-        if (_toolbar)
-        {
-            _refreshToolbarStyle();
-        }
     }
 }
 
