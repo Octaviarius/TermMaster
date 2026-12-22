@@ -370,6 +370,7 @@ and window-specific positions come from the layout above.
 | environment | environment.shortcuts | Keyboard Shortcuts | keyboard | 10 | A |
 | environment | environment.plugins | Plugins | puzzle | 20 | A |
 | environment | environment.logging | Logging | scan-text | 30 | A |
+| interface | interface.appearance | Appearance | app-window | 5 | AW |
 | interface | interface.toolbars | Toolbars | panel-top | 10 | A |
 | interface | interface.menus | Menus | sliders-horizontal | 20 | A |
 | interface | interface.statusBars | Status Bars | panel-bottom | 30 | A |
@@ -571,3 +572,23 @@ optional visuals, a native drag gesture, catalog timing and unavailable
 symlink creation. Offline help source and browser tests passed.
 See [PERF-52](settings-performance.md#perf-52-registered-settings) for the
 initial regression runs and latency measurements.
+
+## Interface theme and widget style
+
+Application and workspace settings share the optional field `ui/theme`. Its default
+is system. Light and dark request a Qt color scheme. System releases the override.
+Workspace reset removes its local value. The effective scheme follows the active
+workspace on open, switch and close. Session and terminal settings never override
+window colors. Terminal foreground and background remain independent.
+
+The independent `ui/style` field stores a lowercase Qt style key or default.
+SettingsPages enumerates QStyleFactory keys during registration. Default restores
+the style captured at application startup. Unavailable styles fall back to that
+style without rewriting the saved preference. Both fields apply to the entire
+Widgets application after Apply, including secondary windows.
+
+Windows tests exercised Fusion and the startup style, independent workspace
+overrides, reopening and reset. Native captures verified both light and dark
+settings pages, including the selected page and navigation icons. Qt reported
+warnings when requesting a light native window border. The checks cover
+the client area, not the operating system frame.

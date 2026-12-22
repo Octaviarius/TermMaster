@@ -1,5 +1,7 @@
 #include "ActionLayoutEditor.h"
 
+#include "SettingsTreeDelegate.h"
+
 #include <QApplication>
 #include <QDrag>
 #include <QDragEnterEvent>
@@ -166,7 +168,7 @@ ActionLayoutEditor::ActionLayoutEditor(CommandRegistry& commands,
     _catalog->setColumnWidth(1, 24);
     _catalog->setMinimumWidth(120);
     _catalog->setIndentation(16);
-    _catalog->setStyleSheet("QTreeView::item { padding: 5px 3px; }");
+    _catalog->setItemDelegate(new SettingsTreeDelegate(_catalog));
     _catalog->setDragEnabled(true);
     _catalog->setAccessibleName(tr("Available actions"));
     left->addWidget(_catalog);
@@ -231,7 +233,7 @@ ActionLayoutEditor::ActionLayoutEditor(CommandRegistry& commands,
     _tree->setColumnWidth(1, 24);
     _tree->setMinimumWidth(140);
     _tree->setIndentation(18);
-    _tree->setStyleSheet("QTreeView::item { padding: 5px 3px; }");
+    _tree->setItemDelegate(new SettingsTreeDelegate(_tree));
     _tree->setAccessibleName(tr("Groups and actions"));
     right->addWidget(_tree);
     auto* controls = new QHBoxLayout;
@@ -552,8 +554,8 @@ void ActionLayoutEditor::_refresh()
         auto font = root->font(0);
         font.setBold(true);
         root->setFont(0, font);
-        root->setBackground(0, palette().brush(QPalette::AlternateBase));
-        root->setBackground(1, palette().brush(QPalette::AlternateBase));
+        root->setData(0, SettingsTreeDelegate::GroupRole, true);
+        root->setData(1, SettingsTreeDelegate::GroupRole, true);
         _adapter->addGroup(id);
         if (_menuPreview)
         {
@@ -689,7 +691,7 @@ void ActionLayoutEditor::_refresh()
         if (assigned.contains(id))
         {
             item->setText(1, QString::fromUtf8("✓"));
-            item->setForeground(0, palette().color(QPalette::Disabled, QPalette::Text));
+            item->setData(0, SettingsTreeDelegate::AssignedRole, true);
             item->setFlags(Qt::ItemIsEnabled | Qt::ItemIsSelectable);
         }
     }

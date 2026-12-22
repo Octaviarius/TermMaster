@@ -44,6 +44,7 @@
 #include <QSignalBlocker>
 #include <QSlider>
 #include <QStyle>
+#include <QStyleHints>
 #include <QTimer>
 #include <QUuid>
 #include <Termaster/App/App.h>
@@ -279,6 +280,7 @@ Q_LOGGING_CATEGORY(appSessionTrace, "termaster.app.session.trace", QtInfoMsg)
 
 struct App::Data
 {
+    const QString                                         defaultStyle = QApplication::style()->name();
     SaveQueue                                             saves;
     SessionLabels                                         labels {512};
     ApplicationPaths                                      paths;
@@ -1875,6 +1877,22 @@ void App::_configureLogging(bool allowUnloadedSettings)
 void App::_applyConfiguration()
 {
     qCDebug(appSettingsTrace) << "Applying application configuration";
+    const auto appearance = _data->workspace ? _data->workspace->settings() : _data->applicationSettings();
+    const auto requested  = appearance.value("ui/style", "default").toString();
+    const auto styleName  = requested == "default" ? _data->defaultStyle : requested;
+    if (style()->name().compare(styleName, Qt::CaseInsensitive) != 0 && !QApplication::setStyle(styleName))
+    {
+        qCWarning(appSettingsTrace) << "Unavailable widget style" << styleName;
+        if (style()->name() != _data->defaultStyle)
+        {
+            QApplication::setStyle(_data->defaultStyle);
+        }
+    }
+    const auto theme = appearance.value("ui/theme", "system").toString();
+    QGuiApplication::styleHints()->setColorScheme(theme == "light" ? Qt::ColorScheme::Light :
+                                                  theme == "dark"  ? Qt::ColorScheme::Dark :
+                                                                     Qt::ColorScheme::Unknown);
+
     _configureLogging();
     const QScopedValueRollback guard(_data->applyingConfiguration, true);
     for (const auto& target : ActionLayoutPage::targets())

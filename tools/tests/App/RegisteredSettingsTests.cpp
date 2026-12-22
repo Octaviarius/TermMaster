@@ -375,7 +375,7 @@ content:
         const auto tree = catalog.project({SettingsLayout::Scope::Application});
         QCOMPARE(tree.selectedPage, "interface.toolbars");
         QCOMPARE(tree.categories.at(0).pages.size(), 3);
-        QCOMPARE(tree.categories.at(1).pages.size(), 3);
+        QCOMPARE(tree.categories.at(1).pages.size(), 4);
         QCOMPARE(tree.categories.at(1).pages.last().groups.first().rows.first().key, "embeddedStatus");
         QVERIFY(!catalog.project({SettingsLayout::Scope::Workspace}).searchText.contains("environment.logging"));
     }
