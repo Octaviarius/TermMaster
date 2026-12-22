@@ -82,6 +82,7 @@ private:
     Qt::Edge                          _dropEdge  = Qt::Edge(0);
     int                               _dropIndex = -1;
 
+    void              _refreshToolbarStyle();
     void              _refreshMetrics();
     void              _scheduleMetrics();
     void              _refreshHiddenTabs();
