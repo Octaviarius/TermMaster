@@ -108,7 +108,7 @@ qt_add_resources(App "appIcons"
     PREFIX "/Termaster/App"
     BASE "${CMAKE_CURRENT_SOURCE_DIR}/../../assets"
     FILES
-        "${CMAKE_CURRENT_SOURCE_DIR}/../../assets/IconOrange.png"
+        "${CMAKE_CURRENT_SOURCE_DIR}/../../assets/ApplicationIcon.png"
 )
 
 add_custom_target(termasterThemes

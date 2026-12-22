@@ -409,7 +409,7 @@ App::App(int& argc, char** argv, const Options& options) : QApplication(argc, ar
     Q_INIT_RESOURCE(connectionStatusIcons);
     Q_INIT_RESOURCE(appSettingsSchema);
     Q_INIT_RESOURCE(thirdPartyNotices);
-    setWindowIcon(QIcon(":/Termaster/App/IconOrange.png"));
+    setWindowIcon(QIcon(":/Termaster/App/ApplicationIcon.png"));
 
     _data = std::make_unique<Data>(options);
     _data->saves.setErrorHandler([this](const QString& error) {
