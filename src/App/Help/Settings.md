@@ -32,9 +32,11 @@ The label beside a field identifies the source of its value. Editing creates an 
 
 ## Choose a theme and widget style
 
-Open **Interface → Appearance** in Application or Workspace settings. Choose **Follow system**, **Light** or **Dark** and press **Apply**. The workspace inherits the application theme until you override it. Use the reset arrow beside **Theme** to resume inheritance. **Follow system** explicitly tracks the operating system even when the application uses a fixed theme.
+Open **Interface → Appearance** in Application or Workspace settings. Choose **Follow system**, **Light** or **Dark**. The workspace inherits the application theme until you override it. Use the reset arrow beside **Theme** to resume inheritance. **Follow system** explicitly tracks the operating system even when the application uses a fixed theme.
 
 **Widget style** controls the shape and spacing of buttons, tabs and other controls. Select **Platform default** or an available Qt style such as **Fusion**. The workspace inherits each choice independently, so changing only the theme keeps the application style.
+
+Preview both choices across all open windows as you edit. Switching pages temporarily restores the saved appearance. Return to **Appearance** to preview your draft again. Choose **Apply** or **OK** to save, or **Cancel** to discard changes since the last apply. Workspace overrides take precedence again when the preview ends.
 
 Closing the workspace restores the application theme and style. **Terminal → Font & Colors** controls terminal text and background independently.
 

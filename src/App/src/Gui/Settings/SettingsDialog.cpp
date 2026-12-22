@@ -390,6 +390,7 @@ void SettingsDialog::setVisible(bool visible)
         _initialGeometrySet = true;
     }
     QDialog::setVisible(visible);
+    emit currentDraftChanged();
     if (initialize)
     {
         // Some platforms provide the complete frame margins only after showing.
@@ -636,6 +637,12 @@ SettingsFormModel* SettingsDialog::_ensureModel(Page& page, Variant& variant)
                     }
                 });
     }
+    connect(model, &SettingsFormModel::fieldChanged, this, [this, id = page.id] {
+        if (currentPage() == id)
+        {
+            emit currentDraftChanged();
+        }
+    });
     connect(model, &SettingsFormModel::dirtyChanged, this, &SettingsDialog::_updateButtons);
     return model;
 }
@@ -768,6 +775,7 @@ void SettingsDialog::_showSelection()
         _stack->setCurrentWidget(_empty);
     }
     _updateButtons();
+    emit currentDraftChanged();
 }
 
 bool SettingsDialog::Page::dirty() const
