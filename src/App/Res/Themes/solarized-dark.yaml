@@ -1,0 +1,14 @@
+version: 1
+type: termaster.theme
+description: Solarized Dark interface palette
+content:
+  name: Solarized Dark
+  scheme: dark
+  colors:
+    window: "#002b36"
+    base: "#00212b"
+    button: "#073642"
+    text: "#b0c2c2"
+    link: "#42a5dc"
+    accent: "#b58900"
+    border: "#586e75"

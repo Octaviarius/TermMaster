@@ -1,0 +1,14 @@
+version: 1
+type: termaster.theme
+description: Catppuccin Latte interface palette
+content:
+  name: Catppuccin Latte
+  scheme: light
+  colors:
+    window: "#eff1f5"
+    base: "#e6e9ef"
+    button: "#e1e4eb"
+    text: "#4c4f69"
+    link: "#1e66f5"
+    accent: "#8839ef"
+    border: "#bcc0cc"

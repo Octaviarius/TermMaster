@@ -1,5 +1,7 @@
 #include "SettingsPages.h"
 
+#include "InterfaceTheme.h"
+
 #include <QFile>
 #include <QHBoxLayout>
 #include <QPushButton>
@@ -177,10 +179,24 @@ void SettingsPages::install(SettingsRegistry& registry)
     const auto add = [&](const QString& name, const QString& node) {
         registry.registerSchema("@app", std::make_shared<const SettingsSchema>(resource(name)), {"@app", node});
     };
-    auto         appearance = SettingsSchema::parseValue(resource("InterfaceAppearance")).toMap();
-    auto         content    = appearance.value("content").toMap();
-    auto         properties = content.value("properties").toMap();
-    auto         style      = properties.value("style").toMap();
+    auto appearance = SettingsSchema::parseValue(resource("InterfaceAppearance")).toMap();
+    auto content    = appearance.value("content").toMap();
+    auto properties = content.value("properties").toMap();
+    auto theme      = properties.value("theme").toMap();
+    auto ids        = theme.value("enum").toList();
+    auto options    = theme.value("x-widget-options").toMap();
+    auto names      = options.value("variantTitles").toMap();
+    for (const auto& [id, preset] : InterfaceTheme::catalog().asKeyValueRange())
+    {
+        ids.append(id);
+        names.insert(id, preset.name);
+    }
+    options.insert("variantTitles", names);
+    theme.insert("enum", ids);
+    theme.insert("x-widget-options", options);
+    properties.insert("theme", theme);
+
+    auto         style = properties.value("style").toMap();
     QVariantList choices {"default"};
     QVariantMap  titles {
         {"default", QObject::tr("Platform default")}

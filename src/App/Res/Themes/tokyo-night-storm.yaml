@@ -1,0 +1,14 @@
+version: 1
+type: termaster.theme
+description: Tokyo Night Storm interface palette
+content:
+  name: Tokyo Night Storm
+  scheme: dark
+  colors:
+    window: "#24283b"
+    base: "#1f2335"
+    button: "#292e42"
+    text: "#c0caf5"
+    link: "#7aa2f7"
+    accent: "#bb9af7"
+    border: "#565f89"

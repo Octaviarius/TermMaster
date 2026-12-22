@@ -1,0 +1,14 @@
+version: 1
+type: termaster.theme
+description: Ayu Dark interface palette
+content:
+  name: Ayu Dark
+  scheme: dark
+  colors:
+    window: "#0b0e14"
+    base: "#0f131a"
+    button: "#171c24"
+    text: "#bfbdb6"
+    link: "#39bae6"
+    accent: "#e6b450"
+    border: "#343f50"

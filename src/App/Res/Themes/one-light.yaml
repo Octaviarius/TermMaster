@@ -1,0 +1,14 @@
+version: 1
+type: termaster.theme
+description: One Light interface palette
+content:
+  name: One Light
+  scheme: light
+  colors:
+    window: "#fafafa"
+    base: "#ffffff"
+    button: "#eaeaeb"
+    text: "#383a42"
+    link: "#4078f2"
+    accent: "#a626a4"
+    border: "#c4c7cd"

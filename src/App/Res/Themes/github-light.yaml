@@ -1,0 +1,14 @@
+version: 1
+type: termaster.theme
+description: GitHub Light interface palette
+content:
+  name: GitHub Light
+  scheme: light
+  colors:
+    window: "#f6f8fa"
+    base: "#ffffff"
+    button: "#eaeef2"
+    text: "#1f2328"
+    link: "#0969da"
+    accent: "#1a7f37"
+    border: "#b7c0ca"

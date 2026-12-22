@@ -1,0 +1,14 @@
+version: 1
+type: termaster.theme
+description: Ayu Mirage interface palette
+content:
+  name: Ayu Mirage
+  scheme: dark
+  colors:
+    window: "#1f2430"
+    base: "#191e2a"
+    button: "#292f3e"
+    text: "#cccac2"
+    link: "#73d0ff"
+    accent: "#ffd173"
+    border: "#424b60"

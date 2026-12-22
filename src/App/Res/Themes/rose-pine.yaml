@@ -1,0 +1,14 @@
+version: 1
+type: termaster.theme
+description: Rosé Pine interface palette
+content:
+  name: Rosé Pine
+  scheme: dark
+  colors:
+    window: "#191724"
+    base: "#1f1d2e"
+    button: "#26233a"
+    text: "#e0def4"
+    link: "#9ccfd8"
+    accent: "#eb6f92"
+    border: "#524f67"

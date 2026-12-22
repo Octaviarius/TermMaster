@@ -1,0 +1,14 @@
+version: 1
+type: termaster.theme
+description: Ayu Light interface palette
+content:
+  name: Ayu Light
+  scheme: light
+  colors:
+    window: "#f3f4f5"
+    base: "#fafafa"
+    button: "#e7eaed"
+    text: "#505b66"
+    link: "#006da6"
+    accent: "#a65f00"
+    border: "#c4cbd0"

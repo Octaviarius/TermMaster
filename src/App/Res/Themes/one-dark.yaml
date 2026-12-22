@@ -1,0 +1,14 @@
+version: 1
+type: termaster.theme
+description: One Dark interface palette
+content:
+  name: One Dark
+  scheme: dark
+  colors:
+    window: "#282c34"
+    base: "#21252b"
+    button: "#323842"
+    text: "#abb2bf"
+    link: "#61afef"
+    accent: "#c678dd"
+    border: "#535d70"

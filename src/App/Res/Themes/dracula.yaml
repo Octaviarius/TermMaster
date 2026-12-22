@@ -1,0 +1,14 @@
+version: 1
+type: termaster.theme
+description: Dracula interface palette
+content:
+  name: Dracula
+  scheme: dark
+  colors:
+    window: "#282a36"
+    base: "#21222c"
+    button: "#343746"
+    text: "#f8f8f2"
+    link: "#8be9fd"
+    accent: "#ff79c6"
+    border: "#6272a4"

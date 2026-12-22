@@ -584,6 +584,21 @@ Workspace reset removes its local value. The effective scheme follows the active
 workspace on open, switch and close. Session and terminal settings never override
 window colors. Terminal foreground and background remain independent.
 
+Each named palette is a version 1 `termaster.theme` document in
+`src/App/Res/Themes`, listed in the appSettingsSchema resource collection.
+The filename stem is the persisted theme ID. The catalog reads the display
+name, light or dark scheme and seven opaque colors. It derives selection,
+placeholder and disabled colors from the same palette. Returning to a Qt
+scheme releases the custom palette. No external files or editor are needed.
+
+The palettes adapt the colors of [Ayu](https://github.com/ayu-theme/vscode-ayu),
+[Catppuccin](https://catppuccin.com/palette/), [Dracula](https://draculatheme.com/contribute),
+[GitHub](https://github.com/primer/github-vscode-theme), [Gruvbox](https://github.com/morhetz/gruvbox),
+[Nord](https://www.nordtheme.com/docs/colors-and-palettes), [One Dark](https://github.com/one-dark/vscode-one-dark-theme),
+[One Light](https://github.com/akamud/vscode-theme-onelight), [Rosé Pine](https://rosepinetheme.com/palette/),
+[Solarized](https://ethanschoonover.com/solarized/) and [Tokyo Night](https://github.com/tokyo-night/tokyo-night-vscode-theme)
+to Qt widget roles.
+
 The independent `ui/style` field stores a lowercase Qt style key or default.
 SettingsPages enumerates QStyleFactory keys during registration. Default restores
 the style captured at application startup. Unavailable styles fall back to that
