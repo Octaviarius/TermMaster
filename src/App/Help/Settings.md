@@ -2,6 +2,8 @@
 
 Open the window for the values you want to change.
 
+Hold **Ctrl** and turn the mouse wheel over a number field, slider or closed drop-down to change its value without clicking. Release **Ctrl** to scroll the page.
+
 ## Choose a settings window
 
 - **Tools → Settings** sets application defaults. Environment contains shortcuts, plugins and logging. Interface controls the theme, toolbars, menus and status bars.

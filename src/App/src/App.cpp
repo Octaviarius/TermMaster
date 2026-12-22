@@ -48,6 +48,7 @@
 #include <QStyleHints>
 #include <QTimer>
 #include <QUuid>
+#include <QWheelEvent>
 #include <Termaster/App/App.h>
 #include <Termaster/Core/ActionLayouts.h>
 #include <Termaster/Core/ApplicationPaths.h>
@@ -957,6 +958,17 @@ bool App::eventFilter(QObject* watched, QEvent* event)
         if ((combo && !combo->view()->isVisible()) || qobject_cast<QAbstractSpinBox*>(control)
             || qobject_cast<QSlider*>(control))
         {
+            auto* wheel = static_cast<QWheelEvent*>(event);
+            if (wheel->modifiers() == Qt::ControlModifier && wheel->angleDelta().y() != 0)
+            {
+                // Keep Ctrl during propagation from a child editor. Consume it at the
+                // control so Qt uses normal steps instead of accelerated Ctrl steps.
+                if (control == widget)
+                {
+                    wheel->setModifiers(Qt::NoModifier);
+                }
+                return false;
+            }
             // Leave wheel navigation to the enclosing scroll view, including when focused.
             event->ignore();
             return true;
