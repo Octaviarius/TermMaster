@@ -1673,9 +1673,19 @@ coverage. Both priorities are required for milestone completion.
   Expose searchable labels, icons, shortcuts and target eligibility for built-in and plugin
   actions. Keep browsing categories separate from layout items.
 
+- [ ] **LAYOUT-3.1 Define plugin placement registration** (P0)
+  Specify and implement [contribute()](interface-designer.md#plugin-default-placement)
+  for existing surfaces only. Validate ownership, target capabilities, containers,
+  anchors and duplicates. Track registration handles and roll back failed startup.
+
 - [ ] **LAYOUT-4 Define factory layouts and storage** (P0)
   Specify all eight target paths, explicit defaults and empty arrays. Test round trips,
   unavailable IDs and malformed input in isolated fixtures.
+
+- [ ] **LAYOUT-4.1 Compose provider defaults** (P0)
+  Resolve anchor chains, stable ordering, missing anchors and cycles before filtering.
+  Share composition across preview, runtime and reset. Preserve explicit overrides,
+  empty lists and in-progress edits independently per target.
 
 ### Phase 2 — Shared rendering and live routing
 
@@ -1745,6 +1755,10 @@ coverage. Both priorities are required for milestone completion.
   Test unload during editing, late registration, missing IDs, persistent positions and
   provider resource release.
 
+- [ ] **LAYOUT-19.1 Verify contributed placements across provider changes** (P0)
+  Cover reversed load order, rollback, unload during popup tracking, re-registration,
+  manual removal, restart and page reset. Verify no plugin-owned surfaces are created.
+
 - [ ] **LAYOUT-20 Retire selector editing** (P0)
   Remove raw group and command selector entry, old expansion logic and obsolete tests after
   all callers use typed layouts. Preserve unrelated settings.
@@ -1760,5 +1774,5 @@ coverage. Both priorities are required for milestone completion.
   windows and overflow.
 
 - [ ] **LAYOUT-23 Publish Help and release evidence** (P1)
-  Document customization and plugin integration with screenshots. Build Debug and Release, run
+  Document customization and contribute() examples with screenshots. Build Debug and Release, run
   configured Release CTest and record limitations.

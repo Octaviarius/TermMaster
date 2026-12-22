@@ -48,6 +48,87 @@ Allow repeated structural elements. Reject duplicate command IDs within the same
 
 Keep every user-placed separator in the stored draft. Runtime first resolves eligibility and removes invisible commands and empty containers, then hides leading, trailing and consecutive separators. Spacers alone do not count as content. Disabled visible commands do count. For example, Start | hidden | Stop renders as Start | Stop. Hiding Stop leaves Start alone. A later visibility change restores the intended layout. Never generate separators from catalog categories.
 
+## Plugin default placement
+
+Proposed SDK contract for `PluginHost::contribute()`. Registration makes a command
+available in the catalog. A separate contribution requests a position in a factory
+layout. Plugins can target only existing application-owned surfaces and menu
+containers. Creating plugin-owned toolbars, status bars or menus is out of scope.
+
+Example after registering the command with both target capabilities
+
+```cpp
+host->contribute({
+    .target = Target::TerminalToolbar,
+    .command = "Console.Environment.Refresh",
+    .after = "Terminal.Restart",
+    .order = 10
+});
+
+host->contribute({
+    .target = Target::MainMenu,
+    .menu = "terminal",
+    .command = "Console.Environment.Refresh",
+    .before = "Terminal.Settings"
+});
+```
+
+### Registration and validation
+
+- Register on the GUI thread during provider startup. The host derives provider
+  identity from the registration context and copies placement data. Return an
+  owned registration handle tracked by the plugin registration owner. Failure
+  reports the offending command, target and reason without partial insertion.
+- Declare one placement per call. Target values are MainToolbar, TerminalToolbar,
+  DetachedTerminalToolbar, TerminalStatusBar, DetachedTerminalStatusBar,
+  MainMenu, TerminalTabMenu and TerminalDisplayMenu. TerminalToolbar and
+  TerminalStatusBar refer to embedded groups. Detached targets opt in separately.
+  A placement never changes surface visibility or grants command capabilities.
+- Require an existing command owned by the caller and eligible for the target.
+  MainMenu requires a stable built-in menu ID. Context menus default to their
+  root and may name an existing submenu. Reject menu IDs on strips, unknown
+  containers, structural items, duplicate placements in the same container and
+  conflicts with an existing factory entry. Different containers may reuse a command.
+- Accept at most one of `before` and `after`. Anchors are stable command IDs in
+  the same factory container. Reject self-reference and known cross-container
+  references. An anchor may belong to another provider. Omit both for the
+  container's default insertion point. Signed integer `order` defaults to zero.
+
+### Resolution and user control
+
+1. Compose each default from its built-in template and active contributions.
+   Resolve anchors before visibility filtering. Preserve built-in order and
+   explicit separators. The tab menu insertion point precedes the final Close
+   section. Other containers append by default. Keep reserved status regions intact.
+2. Resolve anchored chains recursively. Sort siblings on the same side of an
+   anchor by ascending order, provider ID and command ID using case-sensitive
+   ordinal comparison. Emit before siblings, the anchor, then after siblings.
+   Order is independent of plugin load order and translated labels.
+3. For an absent anchor, use the default insertion point and retry on catalog
+   changes. For a cycle, ignore anchor edges within that cycle and place its
+   members at the default insertion point in the same deterministic order.
+   Report unresolved anchors and cycles once per affected composition.
+   Use identical composition for preview, runtime and Restore defaults.
+4. Only targets without an override follow changes to defaults. The first
+   manual edit snapshots the composed item list for that target in the draft.
+   Explicitly empty lists remain empty. Opening the designer, editing a different
+   target or applying unrelated settings must not freeze inherited defaults.
+   Never inject a new command into an edited draft or customized layout.
+5. On unload or startup rollback, revoke placements before releasing commands.
+   Recompose inherited targets and preserve unavailable references in custom
+   layouts and drafts. Reload restores those references in place. A manually
+   removed item stays removed. Page reset restores inheritance on Apply using
+   the current providers. Cancel leaves the previous override intact.
+
+### Acceptance cases
+
+Exercise reversed load order, equal priorities, chained and missing anchors,
+cycles, invalid targets, foreign commands, failed registration rollback and
+unload while a popup is open. Verify distinct embedded and detached layouts,
+catalog-only commands, an explicitly empty toolbar, manual deletion, restart,
+page reset, undo and Cancel. Check that layout changes never add shortcut
+bindings or run plugin commands.
+
 ## Ownership and persistence
 
 - Core retains CommandRegistry, CommandShortcuts and provider lifetime contracts. Register stable IDs and presentation metadata once. Keep translated titles, shortcuts, icons, enablement and checked state out of persisted command references.
