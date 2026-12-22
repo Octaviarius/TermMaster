@@ -192,7 +192,6 @@ private:
     QStringList               _surfaceCommands(const QString& surface, bool secondary) const;
     void                      _showGroupMenu(const QString& id, const QPoint& position);
 
-    QString                           _connectionAction(Action::Role role) const;
     Runtime*                          _current() const;
     QString                           _mainTerminalId() const;
     void                              _focusChanged();

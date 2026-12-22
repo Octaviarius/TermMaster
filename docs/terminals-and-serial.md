@@ -58,10 +58,9 @@ Settings pages use the approved two-level navigation and search. Existing previe
 pages remain isolated and explicitly identified as previews.
 
 The Terminal menu provides create, connection, management, output and settings
-groups. Serial actions are New, Connect, Disconnect, Reconnect, Close, Clear and Settings.
-Creation labels name only the type: New console, New serial and New socket.
-Selected-object labels use Connect/Disconnect or Start/Stop/Restart, Close,
-Clear screen and Settings without repeating the surrounding Terminal menu name.
+groups. The controller owns Start terminal, Stop terminal, Restart terminal, Close view,
+Clear screen and Terminal settings for all types. Plugins own creation and
+transport-specific commands.
 The toolbar contains exactly two ordered groups: terminalCreation, then terminal.
 Explicit action roles order connection, disconnection, restart/reconnect, clear
 and settings consistently. Close and additional backend commands are menu-only.

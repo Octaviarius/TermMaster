@@ -16,14 +16,23 @@ The toolbar exposes exactly two ordered extension groups:
 | terminalCreation | New console, serial and socket connections | Requires a workspace/session capable of creating a terminal |
 | terminal | Operations on the selected terminal | Requires a matching target, capability and state |
 
-Plugin action roles explicitly define toolbar eligibility and ordering:
-Create actions use terminalCreation, ordered by stable action ID; Connect,
-Disconnect, Restart, Clear and Settings use terminal in that order. Close and
-Additional actions remain menu-only. Matching operations share play, square,
-rotate-cw, eraser and sliders icons across terminal backends. Backend-specific
-verbs remain Start/Stop/Restart for consoles and Connect/Disconnect/Reconnect
-for serial/socket connections. Groups are placement slots, not owners of domain
-state or command eligibility. Empty groups add no buttons.
+The controller registers each selected-terminal command once. Menus, tab controls,
+detached windows and shortcut settings share the same command IDs and bindings.
+
+| Command | Label | Target |
+| --- | --- | --- |
+| `Terminal.Start` | Start terminal | Open a stopped connection or launch a console |
+| `Terminal.Stop` | Stop terminal | Stop the connection, including pending retries |
+| `Terminal.Restart` | Restart terminal | Reopen a connection or relaunch a console |
+| `Terminal.ClearScreen` | Clear screen | Clear the selected display |
+| `Terminal.Settings` | Terminal settings... | Edit the selected terminal |
+| `Terminal.CloseView` | Close view | Disconnect and close the selected view |
+
+Serial, socket and console creation commands remain separate because each opens
+a different form. Console environment refresh actions have no equivalent for other
+transports. Start all and Stop all target the session. Workspace and session
+commands with similar verbs operate on different documents. The global Edit
+commands already route to the focused editor. Recent entries target distinct files.
 
 Right-clicking a terminal tab selects it and opens its applicable connection,
 output, settings and additional commands, followed by a separated Close action.
@@ -32,8 +41,7 @@ registered terminalType filters tab commands independently of global menu visibi
 the terminal UUID rather than a tab index and revalidate the original registered
 QAction before execution. Changing selection dismisses the popup; removed plugin
 actions disable their popup counterparts. Close remains available in the Terminal
-menu, the tab context menu and existing tab close buttons. If a backend does not
-register its own Close action, the controller supplies a tab-menu fallback.
+menu, the tab context menu and existing tab close buttons. The controller owns Close even when no backend contributes actions.
 
 The Terminal menu has an allConnections group after creation, containing
 Start all and Stop all. These application-owned commands apply to every open

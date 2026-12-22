@@ -2,11 +2,17 @@
 
 Use the default bindings below or configure your own application shortcuts.
 
+The same terminal shortcuts work in serial, socket and local console tabs,
+including detached windows. Start and Stop connect and disconnect a device or
+launch and stop a shell. Search for `Terminal.` to assign a shortcut to Clear
+screen, Close view or Terminal settings. Creation commands are specific to
+the terminal type.
+
 ## Default shortcuts
 
 | Operation | Default |
 | --- | --- |
-| Connect / disconnect / reconnect | Ctrl+Shift+S / X / R |
+| Start / stop / restart terminal | Ctrl+Shift+S / X / R |
 | Start / stop all | Ctrl+Alt+Shift+S / X |
 | Buffered input | Ctrl+Shift+B |
 | Local echo | Ctrl+Shift+E |

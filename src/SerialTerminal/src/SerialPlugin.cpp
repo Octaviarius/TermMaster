@@ -126,120 +126,20 @@ Plugin::State SerialPlugin::state() const
 }
 void SerialPlugin::_registerActions()
 {
-    using Role = PluginHost::Action::Role;
-
-    struct Description
-    {
-        QString id;
-        QString title;
-        QString group;
-        QString icon;
-        Role    role;
+    PluginHost::Action action;
+    action.terminalType = "serial";
+    action.id           = "Serial.New";
+    action.title        = QStringLiteral("New serial terminal...");
+    action.iconName     = "cable";
+    action.group        = "create";
+    action.role         = PluginHost::Action::Role::Create;
+    action.visible      = [this] { return _host != nullptr; };
+    action.enabled      = [this] { return _host && _state == State::Running && _host->canCreateTerminal(); };
+    action.trigger      = [this] {
+        if (_host && _state == State::Running && _host->canCreateTerminal())
+        {
+            _host->showCreateTerminal("serial");
+        }
     };
-    const QList<Description> descriptions {
-        {       "Serial.New",   "New serial",     "create",              "cable",     Role::Create},
-        {   "Serial.Connect",      "Connect", "connection",               "play",    Role::Connect},
-        {"Serial.Disconnect",   "Disconnect", "connection",             "square", Role::Disconnect},
-        { "Serial.Reconnect",    "Reconnect", "connection",          "rotate-cw",    Role::Restart},
-        {     "Serial.Close",   "Close view", "management",                  "x",      Role::Close},
-        {     "Serial.Clear", "Clear screen",     "output",             "eraser",      Role::Clear},
-        {  "Serial.Settings",  "Settings...",   "settings", "sliders-horizontal",   Role::Settings}
-    };
-    for (const auto& item : descriptions)
-    {
-        PluginHost::Action action;
-        action.terminalType = "serial";
-        action.role         = item.role;
-        action.id           = item.id;
-        action.title        = item.title;
-        action.group        = item.group;
-        action.iconName     = item.icon;
-        action.visible      = [this, id = item.id] {
-            return _host && (id == "Serial.New" ? true : _host->hasSelectedTerminal("serial"));
-        };
-        action.enabled = [this, id = item.id] {
-            if (!_host || _state != State::Running)
-            {
-                return false;
-            }
-            if (id == "Serial.New")
-            {
-                return _host->canCreateTerminal();
-            }
-            if (!_host->hasSelectedTerminal("serial"))
-            {
-                return false;
-            }
-            auto* device = _host->selectedDevice("serial");
-            if (id == "Serial.Connect")
-            {
-                return device && !_host->connectionRequested("serial")
-                    && (device->state() == SerialDevice::State::Closed
-                        || device->state() == SerialDevice::State::Failed);
-            }
-            if (id == "Serial.Reconnect")
-            {
-                return device && device->state() != SerialDevice::State::Closing
-                    && (_host->connectionRequested("serial") || device->state() == SerialDevice::State::Open
-                        || device->state() == SerialDevice::State::Opening);
-            }
-            if (id == "Serial.Disconnect")
-            {
-                return device
-                    && (_host->connectionRequested("serial") || device->state() == SerialDevice::State::Open
-                        || device->state() == SerialDevice::State::Opening);
-            }
-            return true;
-        };
-        action.trigger = [this, id = item.id] {
-            if (!_host || _state != State::Running)
-            {
-                return;
-            }
-            if (id == "Serial.New")
-            {
-                if (_host->canCreateTerminal())
-                {
-                    _host->showCreateTerminal("serial");
-                }
-                return;
-            }
-            if (!_host->hasSelectedTerminal("serial"))
-            {
-                return;
-            }
-            auto* device = _host->selectedDevice("serial");
-            if (id == "Serial.Connect" && device && !_host->connectionRequested("serial")
-                && (device->state() == SerialDevice::State::Closed || device->state() == SerialDevice::State::Failed))
-            {
-                _host->connectSelectedTerminal();
-            }
-            else if (id == "Serial.Disconnect" && device
-                     && (_host->connectionRequested("serial") || device->state() == SerialDevice::State::Open
-                         || device->state() == SerialDevice::State::Opening))
-            {
-                _host->disconnectSelectedTerminal();
-            }
-            else if (id == "Serial.Reconnect" && device && device->state() != SerialDevice::State::Closing
-                     && (_host->connectionRequested("serial") || device->state() == SerialDevice::State::Open
-                         || device->state() == SerialDevice::State::Opening))
-            {
-                _host->disconnectSelectedTerminal();
-                _host->connectSelectedTerminal();
-            }
-            else if (id == "Serial.Close")
-            {
-                _host->closeSelectedTerminal();
-            }
-            else if (id == "Serial.Clear")
-            {
-                _host->clearSelectedTerminal();
-            }
-            else if (id == "Serial.Settings")
-            {
-                _host->showSelectedTerminalSettings();
-            }
-        };
-        _registration.addAction(*_host, std::move(action));
-    }
+    _registration.addAction(*_host, std::move(action));
 }
