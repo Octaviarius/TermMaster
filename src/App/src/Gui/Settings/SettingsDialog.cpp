@@ -1,6 +1,7 @@
 #include "SettingsDialog.h"
 
 #include "ActionLayoutPage.h"
+#include "SettingsTreeDelegate.h"
 
 #include <QDialogButtonBox>
 #include <QHBoxLayout>
@@ -53,8 +54,7 @@ SettingsDialog::SettingsDialog(SettingsWidgetRegistry&       registry,
     _tree->setIconSize(QSize(SettingsWidgetRegistry::iconSize, SettingsWidgetRegistry::iconSize));
     _tree->setUniformRowHeights(true);
     _tree->setIndentation(18);
-    _tree->setStyleSheet(
-        "QTreeView::item { padding: 5px 3px; } QTreeView::item:selected { background: palette(highlight); color: palette(highlighted-text); }");
+    _tree->setItemDelegate(new SettingsTreeDelegate(_tree));
     _tree->setEditTriggers(QAbstractItemView::NoEditTriggers);
     _treeModel = new QStandardItemModel(this);
     _filter    = new QSortFilterProxyModel(this);

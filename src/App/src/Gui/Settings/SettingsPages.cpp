@@ -3,6 +3,7 @@
 #include <QFile>
 #include <QHBoxLayout>
 #include <QPushButton>
+#include <QStyleFactory>
 #include <stdexcept>
 
 namespace
@@ -176,6 +177,36 @@ void SettingsPages::install(SettingsRegistry& registry)
     const auto add = [&](const QString& name, const QString& node) {
         registry.registerSchema("@app", std::make_shared<const SettingsSchema>(resource(name)), {"@app", node});
     };
+    auto         appearance = SettingsSchema::parseValue(resource("InterfaceAppearance")).toMap();
+    auto         content    = appearance.value("content").toMap();
+    auto         properties = content.value("properties").toMap();
+    auto         style      = properties.value("style").toMap();
+    QVariantList choices {"default"};
+    QVariantMap  titles {
+        {"default", QObject::tr("Platform default")}
+    };
+    for (const auto& key : QStyleFactory::keys())
+    {
+        const auto id = key.toLower();
+        if (titles.contains(id))
+        {
+            continue;
+        }
+        choices.append(id);
+        titles.insert(id, key);
+    }
+    style.insert("enum", choices);
+    style.insert("x-widget-options",
+                 QVariantMap {
+                     {"variantTitles", titles}
+    });
+    properties.insert("style", style);
+    content.insert("properties", properties);
+    appearance.insert("content", content);
+    registry.registerSchema("@app",
+                            std::make_shared<const SettingsSchema>(SettingsSchema::serializeValue(appearance)),
+                            {"@app", "settings"});
+
     add("Shortcuts", "settings");
     add("Logging", "settings/logging");
     add("Plugins", "actions");

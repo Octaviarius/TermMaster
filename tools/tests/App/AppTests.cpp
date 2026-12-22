@@ -4220,10 +4220,10 @@ content:
                 }
             }
         }
-        QCOMPARE(fields, 59);
+        QCOMPARE(fields, 61);
         for (const auto& [command, count] : QList<QPair<QString, int>> {
-                 {"Application.Settings", 14},
-                 {  "Workspace.Settings", 10},
+                 {"Application.Settings", 15},
+                 {  "Workspace.Settings", 11},
                  {    "Session.Settings",  8}
         })
         {
@@ -4329,6 +4329,114 @@ content:
         }
     }
 
+    Q_SLOT void interfaceTheme()
+    {
+        QTemporaryDir directory;
+        QString       error;
+        const Path    file(directory.filePath("theme.termaster"));
+        const auto    open = [this](const QString& command) {
+            _app.commands().find(command)->actions().first()->trigger();
+            auto* dialog = _app.mainWindow().findChild<SettingsDialog*>("settingsDialog");
+            return dialog && dialog->selectPage("interface.appearance") ? dialog : nullptr;
+        };
+        const auto apply = [](SettingsDialog* dialog) {
+            dialog->findChild<QDialogButtonBox*>()->button(QDialogButtonBox::Apply)->click();
+            QCoreApplication::processEvents();
+        };
+        const bool native       = QGuiApplication::platformName() == "windows";
+        const auto dark         = [] { return QApplication::palette().color(QPalette::Window).lightness() < 128; };
+        const auto startupStyle = QApplication::style()->name();
+        auto*      app          = open("Application.Settings");
+        QVERIFY(app);
+        auto* model = app->pageModel("interface.appearance");
+        model->setValue("theme", "light");
+        model->setValue("style", "fusion");
+        apply(app);
+        QCOMPARE(_app.settings().value("settings/ui/theme").toString(), "light");
+        QCOMPARE(QApplication::style()->name().toLower(), "fusion");
+        if (native)
+        {
+            QTRY_VERIFY(!dark());
+        }
+        delete app;
+        QVERIFY(_app.createWorkspace(file, "Theme", &error));
+        auto* workspace = open("Workspace.Settings");
+        QVERIFY(workspace);
+        auto* local = workspace->pageModel("interface.appearance");
+        QCOMPARE(local->value("theme").toString(), "light");
+        QCOMPARE(local->value("style").toString(), "fusion");
+        local->setValue("theme", "dark");
+        QVERIFY(!_app.workspace()->settings().containsOverride("ui/theme"));
+        apply(workspace);
+        QCOMPARE(_app.workspace()->settings().value("ui/theme").toString(), "dark");
+        if (native)
+        {
+            QTRY_VERIFY(dark());
+        }
+        auto treeDark = [](SettingsDialog* dialog) {
+            auto*      view           = dialog->findChild<QTreeView*>("settingsTree")->viewport();
+            const auto pixels         = view->grab().toImage();
+            const bool backgroundDark = pixels.pixelColor(pixels.width() / 2, pixels.height() - 4).lightness() < 128;
+            const bool textDark       = view->palette().color(QPalette::Text).lightness() < 128;
+            return backgroundDark != textDark && backgroundDark;
+        };
+        if (native)
+        {
+            QTRY_VERIFY(treeDark(workspace));
+        }
+        const auto capture = qEnvironmentVariable("TERMASTER_THEME_CAPTURE");
+        if (!capture.isEmpty())
+        {
+            QVERIFY(workspace->grab().save(capture + "-dark.png"));
+        }
+        local->setValue("style", "default");
+        apply(workspace);
+        QCOMPARE(QApplication::style()->name(), startupStyle);
+        QCOMPARE(_app.workspace()->settings().value("ui/theme").toString(), "dark");
+        delete workspace;
+        QVERIFY(_app.closeWorkspace(&error));
+        QCOMPARE(QApplication::style()->name().toLower(), "fusion");
+        if (native)
+        {
+            QTRY_VERIFY(!dark());
+        }
+        QVERIFY(_app.openWorkspace(file, &error));
+        QCOMPARE(QApplication::style()->name(), startupStyle);
+        if (native)
+        {
+            QTRY_VERIFY(dark());
+        }
+        workspace = open("Workspace.Settings");
+        QVERIFY(workspace);
+        workspace->pageModel("interface.appearance")->restoreDefaults();
+        apply(workspace);
+        QVERIFY(!_app.workspace()->settings().containsOverride("ui/theme"));
+        QVERIFY(!_app.workspace()->settings().containsOverride("ui/style"));
+        QCOMPARE(QApplication::style()->name().toLower(), "fusion");
+        if (native)
+        {
+            QTRY_VERIFY(!dark());
+        }
+        if (!capture.isEmpty())
+        {
+            QVERIFY(workspace->grab().save(capture + "-light.png"));
+        }
+        if (native)
+        {
+            QTRY_VERIFY(!treeDark(workspace));
+            QVERIFY(workspace->findChild<QTreeView*>("settingsTree")->palette().color(QPalette::Text).lightness()
+                    < 128);
+        }
+        delete workspace;
+        QVERIFY(_app.closeWorkspace(&error));
+        app = open("Application.Settings");
+        QVERIFY(app);
+        app->pageModel("interface.appearance")->restoreDefaults();
+        apply(app);
+        QCOMPARE(QApplication::style()->name(), startupStyle);
+        delete app;
+    }
+
     Q_SLOT void generatedSettingsDialog()
     {
         QTemporaryDir temporary;
@@ -4389,6 +4497,7 @@ content:
         }
         QVERIFY(dialog->pageModel("terminal.fontColors"));
         QVERIFY(!dialog->pageModel("interface.toolbars"));
+        QVERIFY(!dialog->pageModel("interface.appearance"));
         QVERIFY(!dialog->pageModel("processing.favorites"));
         auto*      font      = dialog->pageModel("terminal.fontColors");
         const auto inherited = font->value("fontSize");
@@ -5633,6 +5742,7 @@ content:
         QVERIFY(settings);
         QVERIFY(!settings->pageModel("connections.serial", "connections/serial/suggestions"));
         QVERIFY(!settings->pageModel("interface.toolbars"));
+        QVERIFY(!settings->pageModel("interface.appearance"));
         SettingsFormWidget* workspaceForm  = nullptr;
         SettingsFormWidget* connectionForm = nullptr;
         for (auto* form : settings->findChildren<SettingsFormWidget*>())

@@ -47,6 +47,7 @@ qt_add_library(App STATIC
     src/Gui/Settings/ProcessorFavoritesEditor.cpp
     src/Gui/Settings/SettingsPages.h
     src/Gui/Settings/SettingsPages.cpp
+    src/Gui/Settings/SettingsTreeDelegate.h
     src/Gui/Settings/SettingsDialog.h
     src/Gui/Settings/SettingsDialog.cpp
     src/Gui/Settings/LoggingTagsEditor.h
@@ -114,6 +115,7 @@ qt_add_resources(App "appSettingsSchema"
     FILES
         "${CMAKE_CURRENT_SOURCE_DIR}/Res/SettingsSchema.yaml"
         "${CMAKE_CURRENT_SOURCE_DIR}/Res/SettingsLayout.yaml"
+        "${CMAKE_CURRENT_SOURCE_DIR}/Res/InterfaceAppearance.yaml"
         "${CMAKE_CURRENT_SOURCE_DIR}/Res/Lineflow.yaml"
         "${CMAKE_CURRENT_SOURCE_DIR}/Res/Processors.yaml"
         "${CMAKE_CURRENT_SOURCE_DIR}/Res/ProcessorFavorites.yaml"

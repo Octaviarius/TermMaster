@@ -1,0 +1,31 @@
+version: 1
+type: termaster.settings-schema
+description: Application and workspace interface appearance
+content:
+  $schema: http://json-schema.org/draft-07/schema#
+  title: Appearance
+  x-page: {id: interface.appearance, category: interface, icon: app-window, order: 5, scopes: [application, workspace]}
+  x-groups: [{id: colors, title: Interface}]
+  type: object
+  properties:
+    theme:
+      type: string
+      title: Theme
+      description: Choose the window color scheme. Terminal colors are configured separately.
+      enum: [system, light, dark]
+      default: system
+      x-widget: enumCombo
+      x-widget-options:
+        variantTitles: {system: Follow system, light: Light, dark: Dark}
+      x-settings-path: ui/theme
+      x-group: colors
+      x-order: 10
+    style:
+      type: string
+      title: Widget style
+      description: Choose how Qt draws controls. Available styles depend on the platform and installed Qt plugins.
+      default: default
+      x-widget: enumCombo
+      x-settings-path: ui/style
+      x-group: colors
+      x-order: 20
