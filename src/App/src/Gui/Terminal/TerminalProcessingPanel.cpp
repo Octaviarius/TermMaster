@@ -21,6 +21,7 @@
 #include <Termaster/Core/Gui/Settings/SettingsFieldEditor.h>
 #include <Termaster/Core/Gui/Settings/SettingsFormModel.h>
 #include <Termaster/Core/Gui/Settings/SettingsWidgetRegistry.h>
+#include <Termaster/Core/Gui/ToolbarStyle.h>
 #include <Termaster/Core/Processing/ProcessorRefactoring.h>
 #include <Termaster/Core/Processing/ProcessorRegistry.h>
 #include <Termaster/Core/Settings.h>
@@ -158,6 +159,7 @@ TerminalProcessingPanel::TerminalProcessingPanel(ProcessorRegistry&      registr
     toggle->setIcon(Icons::icon("sliders-horizontal"));
     toggle->setToolTip(tr("Processing properties"));
     toggle->setCheckable(true);
+    ToolbarStyle::install(toggle);
     bar->addWidget(toggle);
     bar->addStretch();
 

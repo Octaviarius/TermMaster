@@ -13,6 +13,7 @@
 #include <QTabWidget>
 #include <QToolBar>
 #include <Termaster/Core/Gui/Action/MenuActionContainer.h>
+#include <Termaster/Core/Gui/ToolbarStyle.h>
 #include <memory>
 
 MainWindow::MainWindow(QWidget* parent) :
@@ -41,6 +42,7 @@ MainWindow::MainWindow(QWidget* parent) :
     _toolbar.toolbar()->setIconSize(QSize(24, 24));
     _toolbar.toolbar()->setToolButtonStyle(Qt::ToolButtonIconOnly);
     addToolBar(_toolbar.toolbar());
+    ToolbarStyle::install(_toolbar.toolbar());
     _toolbar.toolbar()->setVisible(false);
     _toolbar.toolbar()->toggleViewAction()->setVisible(MainToolbarEnabled);
     _toolbar.toolbar()->toggleViewAction()->setEnabled(MainToolbarEnabled);

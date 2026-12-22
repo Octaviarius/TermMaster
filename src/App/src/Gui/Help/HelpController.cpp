@@ -28,6 +28,7 @@
 #include <Termaster/Core/CommandRegistry.h>
 #include <Termaster/Core/Gui/Help/HelpBrowser.h>
 #include <Termaster/Core/Gui/Icons.h>
+#include <Termaster/Core/Gui/ToolbarStyle.h>
 #include <Termaster/Core/Help/HelpSource.h>
 #include <Termaster/Core/Plugin/PluginManager.h>
 
@@ -211,6 +212,7 @@ void HelpController::_ensureWindow()
     auto* buttons          = new QDialogButtonBox(QDialogButtonBox::Close, _dialog);
     auto* footer           = new QHBoxLayout;
     auto* fullscreenButton = new QToolButton(_dialog);
+    ToolbarStyle::install(fullscreenButton);
     fullscreenButton->setObjectName("helpFullScreenButton");
     fullscreenButton->setDefaultAction(fullscreen);
     footer->addWidget(fullscreenButton);

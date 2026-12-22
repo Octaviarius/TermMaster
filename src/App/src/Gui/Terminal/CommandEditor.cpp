@@ -23,6 +23,7 @@
 #include <QToolButton>
 #include <QVBoxLayout>
 #include <Termaster/Core/Gui/Icons.h>
+#include <Termaster/Core/Gui/ToolbarStyle.h>
 #include <Termaster/Core/Terminal/CommandInput.h>
 
 namespace
@@ -79,6 +80,7 @@ CommandEditor::CommandEditor(QWidget* parent) : QWidget(parent)
         button->setToolTip(text);
         button->setAccessibleName(text);
         button->setCheckable(true);
+        ToolbarStyle::install(button);
         options->addWidget(button);
         return button;
     };

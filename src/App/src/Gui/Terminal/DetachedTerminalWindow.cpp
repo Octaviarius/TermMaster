@@ -17,6 +17,7 @@
 #include <Termaster/Core/CommandRegistry.h>
 #include <Termaster/Core/Gui/Action/MenuActionContainer.h>
 #include <Termaster/Core/Gui/Icons.h>
+#include <Termaster/Core/Gui/ToolbarStyle.h>
 #include <memory>
 
 DetachedTerminalWindow::DetachedTerminalWindow(CommandRegistry& commands, QWidget* parent) :
@@ -31,6 +32,7 @@ DetachedTerminalWindow::DetachedTerminalWindow(CommandRegistry& commands, QWidge
     _createMenus();
 
     auto* toolbar = new QToolBar(tr("Window"), this);
+    ToolbarStyle::install(toolbar);
     toolbar->setObjectName("detachedWindowToolbar");
     toolbar->setIconSize(QSize(16, 16));
     toolbar->setToolButtonStyle(Qt::ToolButtonIconOnly);
