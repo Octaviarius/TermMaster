@@ -329,8 +329,9 @@ App routes enabled window commands before terminal encoding, including Alt-based
 editing bindings, while plain Ctrl control bytes continue to reach terminal input.
 
 Editing defaults are Alt+C (copy), Alt+V (paste), Alt+X (cut), Ctrl+Shift+A
-(select all), Ctrl+Shift+Z (undo) and Ctrl+Shift+Y (redo). Workspace commands use
-Ctrl+Shift+N/O/W for new/open/close and Ctrl+Shift+F2 for save. The save key avoids
+(select all), Ctrl+Shift+Z (undo) and Ctrl+Shift+Y (redo). Creation shortcuts share Ctrl+Shift+N as their first stroke. Keep Ctrl+Shift held
+and press S for serial, C for console, T for socket or W for workspace.
+Open and close workspace use Ctrl+Shift+O/W. Save uses Ctrl+Shift+F2. The save key avoids
 the active-terminal start and session-wide start-all bindings. Exit uses Ctrl+Shift+Q;
 application settings use Ctrl+Shift+Comma. Explicit saved assignments remain unchanged.
 

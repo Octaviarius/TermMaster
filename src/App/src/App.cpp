@@ -890,7 +890,7 @@ void App::_setupActions()
     auto* create = _addAction("Workspace.New",
                               tr("&New workspace…"),
                               Icons::icon("folder-plus"),
-                              QKeySequence(Qt::CTRL | Qt::SHIFT | Qt::Key_N),
+                              QKeySequence("Ctrl+Shift+N, Ctrl+Shift+W"),
                               "file",
                               "workspace");
     create->setToolTip(tr("Create a workspace"));
