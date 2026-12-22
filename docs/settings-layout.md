@@ -595,7 +595,9 @@ placeholder and disabled colors from the same palette. Returning to a Qt
 scheme releases the custom palette.
 
 Terminal tab groups forward palette changes to open pages, including hidden
-processing panels. Scope and diagnostic labels use WindowText. The property
+processing panels. The active terminal tab uses Accent for its three-pixel
+underline and a blend of Window and Highlight for its background.
+Scope and diagnostic labels use WindowText. The property
 table uses Base and Text, expandable headers use Button and ButtonText, and
 subheadings use AlternateBase and Text. Fault messages pair Highlight with
 HighlightedText. Changes preserve field values and section expansion.

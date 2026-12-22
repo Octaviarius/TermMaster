@@ -4490,6 +4490,19 @@ content:
             const auto palette = QApplication::palette();
             QCOMPARE(palette.color(QPalette::Base), QColor(colors.value("base").toString()));
             QCOMPARE(palette.color(QPalette::Accent), QColor(colors.value("accent").toString()));
+            if (id == "solarized-light" || id == "nord")
+            {
+                auto*      bar = static_cast<MainWindow&>(_app.mainWindow()).terminalTabs().tabBar();
+                const auto tab = bar->tabRect(bar->currentIndex());
+                QVERIFY(tab.isValid());
+                const auto image = bar->grab(tab).toImage();
+                QCOMPARE(image.pixelColor(image.width() / 2, image.height() - 2), palette.color(QPalette::Accent));
+                const auto path = qEnvironmentVariable("TERMASTER_THEME_CAPTURE");
+                if (!path.isEmpty())
+                {
+                    QVERIFY(image.save(path + "-" + id + "-tab.png"));
+                }
+            }
             if (id == "kimbie-dark" || id == "dark-modern")
             {
                 const auto path = qEnvironmentVariable("TERMASTER_THEME_CAPTURE");
@@ -5061,7 +5074,7 @@ content:
                 const auto ratio  = image.devicePixelRatio();
                 const auto stripe = tabs->tabBar()->tabRect(selected).bottomLeft() + QPoint(8, -1);
                 QCOMPARE(image.pixelColor(qRound(stripe.x() * ratio), qRound(stripe.y() * ratio)),
-                         tabs->tabBar()->palette().color(QPalette::Highlight));
+                         QApplication::palette().color(QPalette::Accent));
                 const auto selectedBackground = tabs->tabBar()->tabRect(selected).bottomLeft() + QPoint(3, -5);
                 const auto inactiveBackground = tabs->tabBar()->tabRect(1 - selected).bottomLeft() + QPoint(3, -5);
                 QCOMPARE(image.pixelColor(qRound(inactiveBackground.x() * ratio),
@@ -5071,7 +5084,7 @@ content:
                         != QApplication::palette().color(QPalette::Window));
                 const auto inactiveStripe = tabs->tabBar()->tabRect(1 - selected).bottomLeft() + QPoint(8, -1);
                 QVERIFY(image.pixelColor(qRound(inactiveStripe.x() * ratio), qRound(inactiveStripe.y() * ratio))
-                        != tabs->tabBar()->palette().color(QPalette::Highlight));
+                        != QApplication::palette().color(QPalette::Accent));
             }
             if (!capture.isEmpty())
             {
