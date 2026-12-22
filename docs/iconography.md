@@ -34,8 +34,8 @@ their separate state presentation. The application logo remains unchanged.
 Workspace, session, editing and plugin-management commands use the same icon
 family. Command IDs, shortcuts, order, eligibility and execution are unchanged.
 
-The compact reset button keeps an orange background and an explicit dark icon
-tint for contrast in both themes; disabled tinted icons use the same 40% opacity.
+The compact reset button uses the active widget style and the shared icon
+palette for normal and disabled states.
 
 ## Plugin boundary
 

@@ -293,7 +293,7 @@ endpoint or elevation was used; protocol nodes in captures remain synthetic fixt
 
 ## FLOW-28 port triangle verification
 
-Node port markers use pastel-blue (`#B8D8F0`) fill, a one-logical-pixel black
+Node port markers use the palette Accent fill, a one-logical-pixel Text
 outline and 13 by 9 logical-pixel marker bounds. Their existing centers,
 directions and 180-degree orientation mapping are preserved. Device/terminal endpoint chevrons
 remain wire-colored and unchanged.

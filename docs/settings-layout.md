@@ -600,6 +600,12 @@ table uses Base and Text, expandable headers use Button and ButtonText, and
 subheadings use AlternateBase and Text. Fault messages pair Highlight with
 HighlightedText. Changes preserve field values and section expansion.
 
+Settings validation uses Highlight and HighlightedText. Reset actions use
+the current button style and icon palette. Timestamp samples follow Base
+and Text. Lineflow ports use Accent and Text, and bracket matching uses
+the selection colors. Python syntax uses Link, LinkVisited, Accent, Text
+and PlaceholderText. Terminal output retains its independent appearance.
+
 The palettes adapt the colors of [Ayu](https://github.com/ayu-theme/vscode-ayu),
 [Catppuccin](https://catppuccin.com/palette/), [Dracula](https://draculatheme.com/contribute),
 [GitHub](https://github.com/primer/github-vscode-theme), [Gruvbox](https://github.com/morhetz/gruvbox),

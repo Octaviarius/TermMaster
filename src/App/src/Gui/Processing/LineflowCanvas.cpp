@@ -654,8 +654,8 @@ void LineflowCanvas::_paintBody(QPainter& painter, const QRect& rect, bool selec
 
 void LineflowCanvas::_paintPort(QPainter& painter, const Port& port) const
 {
-    painter.setPen(QPen(Qt::black, 1));
-    painter.setBrush(QColor("#B8D8F0"));
+    painter.setPen(QPen(palette().color(QPalette::Text), 1));
+    painter.setBrush(palette().brush(QPalette::Accent));
     const int direction = (port.top ? port.input : !port.input) ? 1 : -1;
     painter.drawPolygon(QPolygonF {QPointF(port.point.x() - 6, port.point.y() - direction * 4),
                                    QPointF(port.point.x(), port.point.y() + direction * 4),

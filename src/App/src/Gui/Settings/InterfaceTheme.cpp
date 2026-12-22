@@ -60,7 +60,7 @@ InterfaceTheme loadTheme(const QString& path)
     palette.setColor(QPalette::ToolTipBase, button);
     palette.setColor(QPalette::Accent, accent);
     palette.setColor(QPalette::Link, color("link"));
-    palette.setColor(QPalette::LinkVisited, accent);
+    palette.setColor(QPalette::LinkVisited, mix(accent, text, 40));
     palette.setColor(QPalette::Highlight, mix(base, accent, 24));
     palette.setColor(QPalette::PlaceholderText, mix(base, text, 68));
     palette.setColor(QPalette::Light, button.lighter(115));
@@ -68,7 +68,7 @@ InterfaceTheme loadTheme(const QString& path)
     palette.setColor(QPalette::Mid, border);
     palette.setColor(QPalette::Dark, border.darker(115));
     palette.setColor(QPalette::Shadow, border.darker(150));
-    palette.setColor(QPalette::BrightText, Qt::white);
+    palette.setColor(QPalette::BrightText, text);
     for (const auto role :
          {QPalette::Text, QPalette::WindowText, QPalette::ButtonText, QPalette::ToolTipText, QPalette::HighlightedText})
     {

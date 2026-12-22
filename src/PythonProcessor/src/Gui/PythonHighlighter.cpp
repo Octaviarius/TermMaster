@@ -1,6 +1,8 @@
 #include "PythonHighlighter.h"
 
 #include <QColor>
+#include <QGuiApplication>
+#include <QPalette>
 #include <QRegularExpression>
 #include <QSyntaxHighlighter>
 #include <QTextDocument>
@@ -16,7 +18,8 @@ public:
 protected:
     void highlightBlock(const QString& text) override
     {
-        const auto mark = [this, &text](const QString& expression, QColor color) {
+        const auto colors = QGuiApplication::palette();
+        const auto mark   = [this, &text](const QString& expression, QColor color) {
             auto matches = QRegularExpression(expression).globalMatch(text);
             while (matches.hasNext())
             {
@@ -26,10 +29,10 @@ protected:
         };
         mark(
             "\\b(False|None|True|and|as|assert|async|await|break|class|continue|def|del|elif|else|except|finally|for|from|global|if|import|in|is|lambda|nonlocal|not|or|pass|raise|return|try|while|with|yield|match|case)\\b",
-            QColor("#7961b8"));
+            colors.color(QPalette::Link));
         mark("\\b(?:0[xX][0-9a-fA-F_]+|0[bB][01_]+|[0-9][0-9_]*(?:\\.[0-9_]*)?(?:[eE][+-]?[0-9_]+)?)\\b",
-             QColor("#397cb3"));
-        mark("@[A-Za-z_][A-Za-z_0-9.]*", QColor("#b77b29"));
+             colors.color(QPalette::LinkVisited));
+        mark("@[A-Za-z_][A-Za-z_0-9.]*", colors.color(QPalette::Accent));
         int state = previousBlockState();
         int i     = 0;
         setCurrentBlockState(0);
@@ -42,18 +45,18 @@ protected:
                 const int     end       = text.indexOf(delimiter, i);
                 if (end < 0)
                 {
-                    setFormat(i, text.size() - i, QColor("#44854a"));
+                    setFormat(i, text.size() - i, colors.color(QPalette::Text));
                     setCurrentBlockState(state);
                     return;
                 }
                 i     = end + 3;
                 state = 0;
-                setFormat(start, i - start, QColor("#44854a"));
+                setFormat(start, i - start, colors.color(QPalette::Text));
                 continue;
             }
             if (text[i] == '#')
             {
-                setFormat(i, text.size() - i, QColor("#879187"));
+                setFormat(i, text.size() - i, colors.color(QPalette::PlaceholderText));
                 break;
             }
             if (text[i] != '\'' && text[i] != '"')
@@ -68,7 +71,7 @@ protected:
                 const int end  = text.indexOf(QString(3, quote), i);
                 if (end < 0)
                 {
-                    setFormat(start, text.size() - start, QColor("#44854a"));
+                    setFormat(start, text.size() - start, colors.color(QPalette::Text));
                     setCurrentBlockState(quote == '\'' ? 1 : 2);
                     return;
                 }
@@ -90,7 +93,7 @@ protected:
                     }
                 }
             }
-            setFormat(start, i - start, QColor("#44854a"));
+            setFormat(start, i - start, colors.color(QPalette::Text));
         }
     }
 };

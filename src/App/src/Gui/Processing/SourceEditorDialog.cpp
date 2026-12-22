@@ -85,52 +85,7 @@ public:
             zoomIn();
             margins();
         });
-        connect(this, &QPlainTextEdit::cursorPositionChanged, this, [this] {
-            QList<QTextEdit::ExtraSelection> highlights;
-            const QString                    source   = toPlainText();
-            const QString                    pairs    = "()[]{}";
-            int                              position = textCursor().position();
-            if (position > 0 && pairs.contains(source[position - 1]))
-            {
-                --position;
-            }
-            if (position < source.size())
-            {
-                const int kind = pairs.indexOf(source[position]);
-                if (kind >= 0)
-                {
-                    const int step  = kind % 2 == 0 ? 1 : -1;
-                    int       depth = 1;
-                    for (int index = position + step;
-                         index >= 0 && index < source.size() && qAbs(index - position) < 100000;
-                         index += step)
-                    {
-                        if (source[index] == source[position])
-                        {
-                            ++depth;
-                        }
-                        if (source[index] == pairs[kind + step])
-                        {
-                            --depth;
-                        }
-                        if (!depth)
-                        {
-                            for (const int match : {position, index})
-                            {
-                                QTextEdit::ExtraSelection item;
-                                item.cursor = textCursor();
-                                item.cursor.setPosition(match);
-                                item.cursor.movePosition(QTextCursor::Right, QTextCursor::KeepAnchor);
-                                item.format.setBackground(QColor("#b9d6e5"));
-                                highlights.append(item);
-                            }
-                            break;
-                        }
-                    }
-                }
-            }
-            setExtraSelections(highlights);
-        });
+        connect(this, &QPlainTextEdit::cursorPositionChanged, this, &CodeEditor::highlightBrackets);
         auto* minus = new QShortcut(QKeySequence("Ctrl+-"), this);
         connect(minus, &QShortcut::activated, this, [this] {
             zoomOut();
@@ -138,6 +93,68 @@ public:
         });
         margins();
     }
+    void changeEvent(QEvent* event) override
+    {
+        QPlainTextEdit::changeEvent(event);
+        if (event->type() == QEvent::PaletteChange)
+        {
+            highlightBrackets();
+            if (auto* highlighter = document()->findChild<QSyntaxHighlighter*>())
+            {
+                highlighter->rehighlight();
+            }
+        }
+    }
+
+    void highlightBrackets()
+    {
+        QList<QTextEdit::ExtraSelection> highlights;
+        const QString                    source   = toPlainText();
+        const QString                    pairs    = "()[]{}";
+        int                              position = textCursor().position();
+        if (position > 0 && pairs.contains(source[position - 1]))
+        {
+            --position;
+        }
+        if (position < source.size())
+        {
+            const int kind = pairs.indexOf(source[position]);
+            if (kind >= 0)
+            {
+                const int step  = kind % 2 == 0 ? 1 : -1;
+                int       depth = 1;
+                for (int index = position + step;
+                     index >= 0 && index < source.size() && qAbs(index - position) < 100000;
+                     index += step)
+                {
+                    if (source[index] == source[position])
+                    {
+                        ++depth;
+                    }
+                    if (source[index] == pairs[kind + step])
+                    {
+                        --depth;
+                    }
+                    if (!depth)
+                    {
+                        for (const int match : {position, index})
+                        {
+                            QTextEdit::ExtraSelection item;
+                            item.cursor = textCursor();
+                            item.cursor.setPosition(match);
+                            item.cursor.movePosition(QTextCursor::Right, QTextCursor::KeepAnchor);
+                            item.format.setBackground(palette().highlight());
+                            item.format.setForeground(palette().highlightedText());
+                            highlights.append(item);
+                        }
+                        break;
+                    }
+                }
+            }
+        }
+        setExtraSelections(highlights);
+    }
+
     void margins()
     {
         setViewportMargins(16 + fontMetrics().horizontalAdvance('9') * QString::number(blockCount()).size(), 0, 0, 0);

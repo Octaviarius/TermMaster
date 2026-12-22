@@ -64,11 +64,10 @@ void NodeDiagram::paintEvent(QPaintEvent*)
     const qreal         margin     = qMax(6.0, line * .45);
     const qreal         blockWidth = qMax(1.0, qMin(qreal(width()) - margin * 2, 390.0 * line / 17.0));
     const QRectF        block((width() - blockWidth) / 2, line * 2, blockWidth, line * 4);
-    const bool          dark = palette().color(QPalette::Base).lightnessF() < .5;
-    const QColor        ink(dark ? "#dde8f5" : "#263b52");
-    const QColor        accent(dark ? "#8cc9ff" : "#235d99");
-    painter.setPen(QPen(QColor("#71869c"), 1));
-    painter.setBrush(QColor(dark ? "#243449" : "#edf4fc"));
+    const auto          ink    = palette().color(QPalette::Text);
+    const auto          accent = palette().color(QPalette::Link);
+    painter.setPen(QPen(palette().color(QPalette::Mid), 1));
+    painter.setBrush(palette().alternateBase());
     painter.drawRoundedRect(block, 6, 6);
     auto text = [&](const QRectF& rect, const QString& value, bool bold = false) {
         auto textFont = font();

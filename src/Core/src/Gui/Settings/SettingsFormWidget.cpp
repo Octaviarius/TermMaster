@@ -513,7 +513,7 @@ QToolButton* SettingsFormWidget::_createReset(const Row& row, SettingsFieldEdito
     reset->setObjectName(QStringLiteral("reset_") + field.key);
     if (_resetIcon.isNull())
     {
-        _resetIcon = Icons::icon("undo-2", _composed ? palette().color(QPalette::Link) : QColor("#33200c"));
+        _resetIcon = Icons::icon("undo-2");
     }
     reset->setIcon(_resetIcon);
     reset->setFocusPolicy(Qt::TabFocus);
@@ -527,13 +527,6 @@ QToolButton* SettingsFormWidget::_createReset(const Row& row, SettingsFieldEdito
     if (_composed)
     {
         reset->setAutoRaise(true);
-    }
-    else
-    {
-        reset->setStyleSheet("QToolButton { background: #f0a13b; border: 1px solid #b87522; border-radius: 4px; }"
-                             "QToolButton:hover { background: #ffbd66; }"
-                             "QToolButton:pressed { background: #d98a24; }"
-                             "QToolButton:disabled { background: #d8c6ad; border-color: #b8aa98; }");
     }
     auto resetPolicy = reset->sizePolicy();
     resetPolicy.setRetainSizeWhenHidden(true);
@@ -668,7 +661,10 @@ void SettingsFormWidget::_refreshErrors()
             label = new QLabel(summary ? _body->parentWidget() : row->container);
             label->setTextFormat(Qt::PlainText);
             label->setWordWrap(true);
-            label->setStyleSheet("color: #c43c35;");
+            label->setBackgroundRole(QPalette::Highlight);
+            label->setForegroundRole(QPalette::HighlightedText);
+            label->setAutoFillBackground(true);
+            label->setMargin(3);
             label->setAccessibleName(summary ? tr("Form validation errors") : tr("Validation error"));
             if (summary)
             {
