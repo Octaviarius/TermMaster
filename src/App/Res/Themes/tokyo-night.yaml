@@ -1,0 +1,14 @@
+version: 1
+type: termaster.theme
+description: Tokyo Night interface palette
+content:
+  name: Tokyo Night
+  scheme: dark
+  colors:
+    window: "#1a1b26"
+    base: "#16161e"
+    button: "#24283b"
+    text: "#c0caf5"
+    link: "#7dcfff"
+    accent: "#7aa2f7"
+    border: "#414868"

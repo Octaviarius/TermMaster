@@ -1,0 +1,14 @@
+version: 1
+type: termaster.theme
+description: Solarized Light interface palette
+content:
+  name: Solarized Light
+  scheme: light
+  colors:
+    window: "#fdf6e3"
+    base: "#fffaf0"
+    button: "#eee8d5"
+    text: "#455d66"
+    link: "#006fa6"
+    accent: "#08786f"
+    border: "#b9b5a7"

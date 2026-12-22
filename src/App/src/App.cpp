@@ -10,6 +10,7 @@
 #include "Gui/Session/SessionPicker.h"
 #include "Gui/Settings/ActionLayoutPage.h"
 #include "Gui/Settings/FavoritesEditor.h"
+#include "Gui/Settings/InterfaceTheme.h"
 #include "Gui/Settings/LoggingTagsEditor.h"
 #include "Gui/Settings/ProcessorFavoritesEditor.h"
 #include "Gui/Settings/SettingsDialog.h"
@@ -281,7 +282,8 @@ Q_LOGGING_CATEGORY(appSessionTrace, "termaster.app.session.trace", QtInfoMsg)
 
 struct App::Data
 {
-    const QString                                         defaultStyle = QApplication::style()->name();
+    bool                                                  customPalette = false;
+    const QString                                         defaultStyle  = QApplication::style()->name();
     SaveQueue                                             saves;
     SessionLabels                                         labels {512};
     ApplicationPaths                                      paths;
@@ -1891,7 +1893,24 @@ void App::_applyAppearance()
             QApplication::setStyle(_data->defaultStyle);
         }
     }
-    const auto theme = draft ? draft->value("theme").toString() : appearance.value("ui/theme", "system").toString();
+    const auto  theme  = draft ? draft->value("theme").toString() : appearance.value("ui/theme", "system").toString();
+    const auto& themes = InterfaceTheme::catalog();
+    const auto  preset = themes.constFind(theme);
+    if (preset != themes.cend())
+    {
+        QGuiApplication::styleHints()->setColorScheme(preset->scheme);
+        QApplication::setPalette(preset->palette);
+        _data->customPalette = true;
+        return;
+    }
+
+    if (_data->customPalette)
+    {
+        QPalette platform;
+        platform.setResolveMask(0);
+        QApplication::setPalette(platform);
+        _data->customPalette = false;
+    }
     QGuiApplication::styleHints()->setColorScheme(theme == "light" ? Qt::ColorScheme::Light :
                                                   theme == "dark"  ? Qt::ColorScheme::Dark :
                                                                      Qt::ColorScheme::Unknown);

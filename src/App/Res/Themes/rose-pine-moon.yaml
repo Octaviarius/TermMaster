@@ -1,0 +1,14 @@
+version: 1
+type: termaster.theme
+description: Rosé Pine Moon interface palette
+content:
+  name: Rosé Pine Moon
+  scheme: dark
+  colors:
+    window: "#232136"
+    base: "#2a273f"
+    button: "#393552"
+    text: "#e0def4"
+    link: "#9ccfd8"
+    accent: "#c4a7e7"
+    border: "#56526e"

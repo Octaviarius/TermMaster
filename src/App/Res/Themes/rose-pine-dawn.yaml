@@ -1,0 +1,14 @@
+version: 1
+type: termaster.theme
+description: Rosé Pine Dawn interface palette
+content:
+  name: Rosé Pine Dawn
+  scheme: light
+  colors:
+    window: "#faf4ed"
+    base: "#fffaf3"
+    button: "#f2e9e1"
+    text: "#575279"
+    link: "#286983"
+    accent: "#907aa9"
+    border: "#cecacd"

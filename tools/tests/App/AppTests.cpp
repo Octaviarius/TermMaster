@@ -4377,6 +4377,49 @@ content:
             const bool textDark       = view->palette().color(QPalette::Text).lightness() < 128;
             return backgroundDark != textDark && backgroundDark;
         };
+        QComboBox* themes = nullptr;
+        for (auto* combo : workspace->findChildren<QComboBox*>())
+        {
+            if (combo->findData("tokyo-night") >= 0)
+            {
+                themes = combo;
+                break;
+            }
+        }
+        QVERIFY(themes);
+        const auto lightPalette = QApplication::palette();
+        QSet<QRgb> backgrounds;
+        for (int i = 0; i < themes->count(); ++i)
+        {
+            const auto id = themes->itemData(i).toString();
+            if (id == "light" || id == "dark" || id == "system")
+            {
+                continue;
+            }
+            const auto previous = QApplication::palette().color(QPalette::Window);
+            themes->setCurrentIndex(i);
+            QTRY_VERIFY(QApplication::palette().color(QPalette::Window) != previous);
+            QCoreApplication::processEvents();
+            const auto palette = QApplication::palette();
+            backgrounds.insert(palette.color(QPalette::Window).rgb());
+            QVERIFY(local->isValid());
+            QVERIFY(!_app.workspace()->settings().containsOverride("ui/theme"));
+            QVERIFY(qAbs(palette.color(QPalette::Text).lightness() - palette.color(QPalette::Base).lightness()) > 75);
+            if (id == "tokyo-night" || id == "catppuccin-latte")
+            {
+                QTRY_COMPARE(treeDark(workspace), id == "tokyo-night");
+                if (const auto path = qEnvironmentVariable("TERMASTER_THEME_CAPTURE"); !path.isEmpty())
+                {
+                    QVERIFY(workspace->grab().save(path + "-" + id + ".png"));
+                }
+            }
+        }
+        QVERIFY(backgrounds.size() >= 20);
+        QVERIFY(workspace->selectPage("terminal.screen"));
+        QTRY_COMPARE(QApplication::palette().color(QPalette::Window), lightPalette.color(QPalette::Window));
+        QTRY_COMPARE(QApplication::palette().color(QPalette::Highlight), lightPalette.color(QPalette::Highlight));
+        QVERIFY(workspace->selectPage("interface.appearance"));
+        QTRY_COMPARE(QApplication::palette().color(QPalette::Window), QColor("#24283b"));
         local->setValue("theme", "dark");
         if (native)
         {

@@ -1,0 +1,14 @@
+version: 1
+type: termaster.theme
+description: Catppuccin Mocha interface palette
+content:
+  name: Catppuccin Mocha
+  scheme: dark
+  colors:
+    window: "#1e1e2e"
+    base: "#181825"
+    button: "#313244"
+    text: "#cdd6f4"
+    link: "#89b4fa"
+    accent: "#cba6f7"
+    border: "#585b70"

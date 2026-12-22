@@ -1,0 +1,14 @@
+version: 1
+type: termaster.theme
+description: Gruvbox Light interface palette
+content:
+  name: Gruvbox Light
+  scheme: light
+  colors:
+    window: "#fbf1c7"
+    base: "#fff7d4"
+    button: "#ebdbb2"
+    text: "#3c3836"
+    link: "#076678"
+    accent: "#af3a03"
+    border: "#bdae93"
