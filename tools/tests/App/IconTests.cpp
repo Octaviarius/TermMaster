@@ -153,15 +153,29 @@ private:
         }
     }
 
-    Q_SLOT void settingsSelectionFollowsHighlightedText()
+    Q_SLOT void settingsSelectionPreservesIconColor()
     {
-        const auto original = QApplication::palette();
-        const auto restore  = qScopeGuard([&] { QApplication::setPalette(original); });
-        const auto icon     = Icons::navigationIcon("square-terminal");
+        const auto             original = QApplication::palette();
+        const auto             restore  = qScopeGuard([&] { QApplication::setPalette(original); });
+        SettingsWidgetRegistry widgets;
+        const auto             icon = widgets.navigationIcon("probe",
+                                                             "id",
+                                                             "square-terminal",
+                                                             SettingsWidgetRegistry::IconRole::Page);
+        QIcon                  plugin;
+        plugin.addPixmap(Icons::icon("star", Qt::red).pixmap(20), QIcon::Normal);
+        plugin.addPixmap(Icons::icon("star", Qt::green).pixmap(20), QIcon::Selected);
+        widgets.registerIcon("probe", "probe.star", plugin);
+        const auto star = widgets.navigationIcon("probe",
+                                                 "id",
+                                                 "probe.star",
+                                                 SettingsWidgetRegistry::IconRole::Category);
+        QCOMPARE(star.pixmap(20, QIcon::Selected).toImage(), plugin.pixmap(20).toImage());
         for (const auto color : {QColor(Qt::white), QColor(Qt::black)})
         {
             auto palette = original;
-            palette.setColor(QPalette::Active, QPalette::HighlightedText, color);
+            palette.setColor(QPalette::Active, QPalette::ButtonText, color);
+            palette.setColor(QPalette::Active, QPalette::HighlightedText, Qt::magenta);
             QApplication::setPalette(palette);
             QCOMPARE(icon.pixmap(24, 24, QIcon::Selected).toImage(),
                      Icons::icon("square-terminal", color).pixmap(24, 24).toImage());

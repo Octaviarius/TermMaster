@@ -575,6 +575,9 @@ initial regression runs and latency measurements.
 
 ## Interface theme and widget style
 
+Selection keeps the normal icon color for settings categories and pages,
+including plugin icons. The active style draws the row highlight and label.
+
 Application and workspace settings share the optional field `ui/theme`. Its default
 is system. Light and dark request a Qt color scheme. System releases the override.
 Workspace reset removes its local value. The effective scheme follows the active
