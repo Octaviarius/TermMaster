@@ -615,7 +615,7 @@ private:
         }
     }
 
-    Q_SLOT void valueControlsIgnoreWheelAndKeepKeyboardEditing()
+    Q_SLOT void valueControlsRequireCtrlForWheelEditing()
     {
         QScrollArea area;
         area.resize(350, 220);
@@ -650,6 +650,37 @@ private:
         QCOMPARE(spin->value(), 50);
         QCOMPARE(decimal->value(), 50.0);
         QCOMPARE(slider->value(), 50);
+
+        area.verticalScrollBar()->setValue(0);
+        const auto turn = [&](QWidget* target, int delta) {
+            QTest::wheelEvent(area.windowHandle(),
+                              target->mapTo(&area, target->rect().center()),
+                              QPoint(0, delta),
+                              {},
+                              Qt::ControlModifier);
+        };
+        for (auto* control : QList<QWidget*> {combo, spin, decimal, slider})
+        {
+            control->clearFocus();
+            turn(control, -120);
+        }
+        QCOMPARE(combo->currentIndex(), 2);
+        QCOMPARE(spin->value(), 49);
+        QCOMPARE(decimal->value(), 49.0);
+        QVERIFY(slider->value() < 50);
+        QCOMPARE(area.verticalScrollBar()->value(), 0);
+        for (auto* control : QList<QWidget*> {combo, spin, decimal, slider})
+        {
+            turn(control, 120);
+        }
+        QCOMPARE(combo->currentIndex(), 1);
+        QCOMPARE(spin->value(), 50);
+        QCOMPARE(decimal->value(), 50.0);
+        QCOMPARE(slider->value(), 50);
+        spin->setReadOnly(true);
+        turn(spin, 120);
+        QCOMPARE(spin->value(), 50);
+        spin->setReadOnly(false);
         QTest::keyClick(spin, Qt::Key_Up);
         QCOMPARE(spin->value(), 51);
         QTest::keyClick(combo, Qt::Key_Down);
