@@ -6,6 +6,7 @@
 #include "Gui/Processing/ProcessorFavorites.h"
 #include "Gui/Processing/ProcessorSelector.h"
 #include "Gui/Processing/SourceEditorDialog.h"
+#include "Gui/Settings/InterfaceTheme.h"
 #include "Gui/Terminal/TerminalProcessingPanel.h"
 #include "Processing/TerminalProcessing.h"
 #include "Terminal/ProcessingRouter.h"
@@ -23,9 +24,11 @@
 #include <QMenu>
 #include <QPlainTextEdit>
 #include <QPushButton>
+#include <QScopeGuard>
 #include <QScrollBar>
 #include <QSignalSpy>
 #include <QSplitter>
+#include <QStyleHints>
 #include <QTableWidget>
 #include <QTemporaryDir>
 #include <QTest>
@@ -819,6 +822,78 @@ private:
         panel.findChild<QToolButton*>("processingPropertiesToggle")->setChecked(false);
         panel.findChild<QToolButton*>("processingPropertiesToggle")->setChecked(true);
         QTRY_VERIFY(control->height() >= control->minimumSizeHint().height());
+    }
+
+    Q_SLOT void processingPalette()
+    {
+        ProcessorRegistry registry;
+        registerNativeProcessors(registry, "native");
+        SettingsWidgetRegistry  editors;
+        ProcessingRouter        router;
+        TerminalProcessingPanel panel(registry,
+                                      editors,
+                                      router,
+                                      {
+                                          {    "mode",                                    "lineflow"},
+                                          {"lineflow", QVariantMap {{"type", "native.base64-codec"}}}
+        },
+                                      [](const QVariantMap&, const QVariantMap&, QString*) { return true; });
+        auto*                   properties = panel.propertiesWidget();
+        const int               labelWidth = properties->fontMetrics().horizontalAdvance("Ignore ASCII whitespace");
+        properties->resize(qMax(306, labelWidth + 160), 540);
+        properties->show();
+        paintProperties(properties);
+        auto* table = properties->findChild<QTableWidget*>("processingPropertyTable");
+        QVERIFY(table);
+
+        auto* scope  = panel.findChild<QLabel*>("processingScope");
+        auto* status = properties->findChild<QLabel*>("processingDiagnostics");
+        QVERIFY(scope && status);
+        panel.show();
+        const auto initial = QApplication::palette();
+        const auto restore = qScopeGuard([&] {
+            QApplication::styleHints()->setColorScheme(Qt::ColorScheme::Unknown);
+            QApplication::setPalette(initial);
+        });
+        const auto themes  = InterfaceTheme::catalog();
+        for (const auto& id : {"dark-modern", "light-modern", "kimbie-dark"})
+        {
+            QVERIFY(themes.contains(id));
+            const auto colors = themes.value(id).palette;
+            QApplication::styleHints()->setColorScheme(themes.value(id).scheme);
+            QApplication::setPalette(colors);
+            paintProperties(properties);
+            const auto capture = qEnvironmentVariable("TERMASTER_PROPERTY_TREE_CAPTURE");
+            if (!capture.isEmpty())
+            {
+                QVERIFY(QDir().mkpath(capture));
+                QVERIFY(properties->grab().save(QDir(capture).filePath(QString(id) + ".png")));
+                QVERIFY(panel.grab().save(QDir(capture).filePath(QString(id) + "-scope.png")));
+            }
+            QCOMPARE(scope->palette().color(scope->foregroundRole()), colors.color(QPalette::WindowText));
+            QCOMPARE(status->palette().color(status->foregroundRole()), colors.color(QPalette::WindowText));
+            QCOMPARE(table->viewport()->palette().color(QPalette::Base), colors.color(QPalette::Base));
+            QCOMPARE(table->palette().color(QPalette::Text), colors.color(QPalette::Text));
+            int sections = 0;
+            for (int row = 0; row < table->rowCount(); ++row)
+            {
+                if (!table->item(row, 0)->data(Qt::UserRole).isValid())
+                {
+                    continue;
+                }
+                auto* cell = table->cellWidget(row, 0);
+                QVERIFY(cell);
+                auto*    toggle  = cell->findChild<QToolButton*>();
+                QWidget* caption = toggle ? static_cast<QWidget*>(toggle) : cell;
+                QCOMPARE(caption->palette().color(caption->foregroundRole()),
+                         colors.color(toggle ? QPalette::ButtonText : QPalette::Text));
+                const auto pixels = cell->grab().toImage();
+                QCOMPARE(pixels.pixelColor(pixels.width() - 3, pixels.height() / 2),
+                         colors.color(toggle ? QPalette::Button : QPalette::AlternateBase));
+                ++sections;
+            }
+            QCOMPARE(sections, 4);
+        }
     }
 
     Q_SLOT void compactCodecProperties()

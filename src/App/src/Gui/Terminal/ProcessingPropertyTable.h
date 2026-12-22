@@ -26,6 +26,9 @@ public:
     QHash<QString, bool> sectionStates() const;
     void                 clearRows();
 
+protected:
+    void changeEvent(QEvent* event) override;
+
 private:
     struct Entry
     {

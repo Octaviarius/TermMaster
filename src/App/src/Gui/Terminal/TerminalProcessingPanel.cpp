@@ -170,7 +170,10 @@ TerminalProcessingPanel::TerminalProcessingPanel(ProcessorRegistry&      registr
     _table->setObjectName("processingPropertyTable");
     auto* folds   = new QHBoxLayout;
     auto* heading = new QLabel(tr("Draft properties"), _properties);
-    heading->setStyleSheet("font-weight: 600; padding-left: 6px;");
+    heading->setContentsMargins(6, 0, 0, 0);
+    auto headingFont = heading->font();
+    headingFont.setWeight(QFont::DemiBold);
+    heading->setFont(headingFont);
     folds->addWidget(heading);
     folds->addStretch();
     for (const bool expand : {false, true})
@@ -201,8 +204,6 @@ TerminalProcessingPanel::TerminalProcessingPanel(ProcessorRegistry&      registr
     revert->setObjectName("revertProcessing");
     _applyButton = new QPushButton(tr("Apply"), _properties);
     _applyButton->setObjectName("applyProcessing");
-    _applyButton->setStyleSheet(
-        "QPushButton:enabled { background: #066bb9; color: white; border-radius: 4px; padding: 5px 16px; } QPushButton:hover:enabled { background: #005ba4; } QPushButton:pressed:enabled { background: #004a87; }");
     buttons->addStretch();
     buttons->addWidget(revert);
     buttons->addWidget(_applyButton);
@@ -851,13 +852,11 @@ void TerminalProcessingPanel::_showProperties()
                 editor->setEnabled(!field.readOnly);
                 auto* reset = new QToolButton(cell);
                 reset->setObjectName("reset_" + property.path + "/" + field.key);
-                reset->setIcon(Icons::icon("undo-2", QColor("#33200c")));
+                reset->setIcon(Icons::icon("undo-2"));
                 reset->setToolTip(tr("Remove only this terminal override on Apply. Inherited value: %1")
                                       .arg(model->inheritedValue(field.key).toString()));
                 reset->setAccessibleName(tr("Reset terminal override"));
                 reset->setAccessibleDescription(reset->toolTip());
-                reset->setStyleSheet(
-                    "QToolButton { background: #f0a13b; border: 1px solid #b87522; border-radius: 3px; }");
                 auto*      control       = editor->primaryControl();
                 const auto controlHeight = SettingsFieldEditor::controlVisualHeight(control,
                                                                                     control->sizeHint().height());
@@ -1104,7 +1103,10 @@ void TerminalProcessingPanel::_diagnostics()
     if (_status->property("fault").toBool() != failed)
     {
         _status->setProperty("fault", failed);
-        _status->setStyleSheet(failed ? "background: #fff2ef; color: #a52e28; padding: 6px; border-radius: 4px;" : "");
+        _status->setBackgroundRole(failed ? QPalette::Highlight : QPalette::Window);
+        _status->setForegroundRole(failed ? QPalette::HighlightedText : QPalette::WindowText);
+        _status->setAutoFillBackground(failed);
+        _status->setMargin(failed ? 6 : 0);
     }
     _status->setText(sharedFailure ? tr("%1 · Rx and Tx failed").arg(failedNode) :
                                      text.join(QStringLiteral("  \u00b7  ")));

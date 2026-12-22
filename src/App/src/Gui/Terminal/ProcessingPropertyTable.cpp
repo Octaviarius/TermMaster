@@ -1,11 +1,25 @@
 #include "ProcessingPropertyTable.h"
 
+#include <QEvent>
 #include <QHBoxLayout>
 #include <QHeaderView>
 #include <QLabel>
 #include <QToolButton>
 #include <algorithm>
 #include <stdexcept>
+
+namespace
+{
+// The Windows style otherwise substitutes its own text color on auto-raised buttons.
+void styleSection(QToolButton& button, const QPalette& colors)
+{
+    button.setStyleSheet(QString("QToolButton { color: %1; background: transparent; border: none; padding: 2px; } "
+                                 "QToolButton:hover { background: %2; color: %3; }")
+                             .arg(colors.color(QPalette::ButtonText).name(),
+                                  colors.color(QPalette::Highlight).name(),
+                                  colors.color(QPalette::HighlightedText).name()));
+}
+} // namespace
 
 ProcessingPropertyTable::ProcessingPropertyTable(QWidget* parent) : QTableWidget(parent)
 {
@@ -25,6 +39,21 @@ ProcessingPropertyTable::ProcessingPropertyTable(QWidget* parent) : QTableWidget
 ProcessingPropertyTable::~ProcessingPropertyTable()
 {
     clearRows();
+}
+
+void ProcessingPropertyTable::changeEvent(QEvent* event)
+{
+    QTableWidget::changeEvent(event);
+    if (event->type() == QEvent::PaletteChange)
+    {
+        for (const auto& entry : _entries)
+        {
+            if (entry.button)
+            {
+                styleSection(*entry.button, palette());
+            }
+        }
+    }
 }
 
 int ProcessingPropertyTable::addSection(int            parent,
@@ -63,18 +92,24 @@ int ProcessingPropertyTable::addSection(int            parent,
         label->setAccessibleName(entry.caption);
         label->setToolTip(entry.caption);
         label->setContentsMargins(12, 3, 6, 3);
-        label->setStyleSheet("background-color: #e8f2fc; color: #175582; font-weight: 600; border: none;");
+        label->setBackgroundRole(QPalette::AlternateBase);
+        label->setForegroundRole(QPalette::Text);
+        label->setAutoFillBackground(true);
+        auto font = label->font();
+        font.setWeight(QFont::DemiBold);
+        label->setFont(font);
         entry.widgets[0] = label;
     }
     else
     {
-        auto* cell   = new QWidget(this);
+        auto* cell = new QWidget(this);
+        cell->setBackgroundRole(QPalette::Button);
+        cell->setAutoFillBackground(true);
         auto* layout = new QHBoxLayout(cell);
         layout->setContentsMargins(5 + std::min(depth, 5) * 10, 3, 6, 3);
         auto* button = new QToolButton(cell);
         button->setAutoRaise(true);
-        button->setStyleSheet(
-            "QToolButton { color: #1e2938; background: transparent; border: none; padding: 2px; } QToolButton:hover { background: #c9d7e7; }");
+        styleSection(*button, palette());
         button->setToolButtonStyle(Qt::ToolButtonTextBesideIcon);
         button->setSizePolicy(QSizePolicy::Maximum, QSizePolicy::Fixed);
         button->setText(title);
@@ -180,7 +215,6 @@ void ProcessingPropertyTable::populate()
         }
         if (entry.section)
         {
-            label->setBackground(entry.button ? QColor("#dce3eb") : QColor("#e8f2fc"));
             label->setData(Qt::AccessibleTextRole, entry.caption);
             label->setData(Qt::UserRole, entry.key);
         }
