@@ -1,166 +1,193 @@
-# WYSIWYG interface designer
+# Grouped interface layout editor
 
-Status — proposed implementation contract. Track delivery in the [roadmap](roadmap.md#interface-designer). The existing [action layout editor](terminal-windows.md#shortcut-and-action-layout-usability-app-29) still edits selector lists. The [command registry and routing rules](contextual-actions.md) remain authoritative.
+Proposed contract. Delivery is tracked in the [roadmap](roadmap.md#interface-designer).
+The current [selector editor](terminal-windows.md#shortcut-and-action-layout-usability-app-29)
+and [command routing](contextual-actions.md) are the implementation baseline.
 
 ## Scope and entry points
 
-Application Settings owns all layouts. Keep the two-level settings tree. Under Interface, show Toolbars, Status Bars and Menus as pages. A target picker on each page selects a surface. Switching targets, pages or search results keeps every pending edit. Keyboard Shortcuts remains a separate editor for the same command IDs.
+Application Settings keeps two navigation levels. Interface contains Toolbars,
+Menus and Status Bars. The picker above the editor selects a target on the page.
+Each target is an application-owned ActionContainer with named groups.
 
-| Page | Targets | Layout |
+| Page | Target | Stable container ID |
 | --- | --- | --- |
-| Toolbars | Main window, embedded terminal group, detached terminal group | Horizontal action strip |
-| Status Bars | Embedded terminal group, detached terminal group | Horizontal controls beside reserved live status regions |
-| Menus | Main menu, terminal tab menu, terminal display menu | Menu bar and cascading menus, or a context popup |
+| Toolbars | Terminal toolbar | `toolbar/terminal` |
+| Toolbars | Detached terminal toolbar | `toolbar/detached` |
+| Toolbars | Main window toolbar | `toolbar/main` |
+| Menus | Main menu and existing submenus | `menu/<path>`, e.g. `menu/terminal` |
+| Menus | Terminal tab context menu | `context/terminal-tab` |
+| Menus | Terminal display context menu | `context/terminal-display` |
+| Status Bars | Terminal status bar | `status/terminal` |
+| Status Bars | Detached terminal status bar | `status/detached` |
 
-Use the same embedded or detached template for every corresponding group. Main menu customization applies to the main window. Secondary windows keep their supported menu subset and the existing window-specific routing. The currently disabled main toolbar becomes available through View and the designer, initially hidden. Editing its layout alone must not show it. Preserve its visibility setting separately. Offer Customize… from each surface even when empty via a host-owned hit area. For popups, expose customization from the owning context or Settings without intercepting terminal mouse reporting. Always retain a route to Settings and Restore defaults outside editable content.
+Keep the existing menu hierarchy. The menu picker exposes individual menu paths.
+Edit the groups within the selected menu. Preserve child menu references and
+dynamic recent entries as host-owned items. Secondary windows project the
+supported menu subset. Unrelated context menus and plugin-created surfaces are
+outside this milestone. Keep the main toolbar initially hidden and control its
+visibility separately. Customize… opens the corresponding settings target.
+Settings and reset must remain reachable even with empty layouts.
 
 ## Editing contract
 
-Show the selected target and a live-size preview above a searchable action catalog. Use the actual application icons, icon size, padding, palette, font, checked state, overflow controls and menu geometry. Support horizontal scrolling or overflow in narrow windows. Show an empty drop target for an intentionally blank layout. Preview states can simulate no terminal, serial, socket and local console without opening devices. The default edit view shows all assigned items, including dimmed unavailable ones. A runtime preview mode applies actual visibility and separator rules. Switching modes does not alter the draft.
+![Reference for the grouped toolbar editor](images/proposals/ToolbarGroups.png)
 
-The catalog groups commands by meaning for browsing only. Insert individual commands, including Start terminal, Stop terminal, Restart terminal, Clear screen, Terminal settings and Close view. Provide separate creation commands and console-only actions. Search title, command ID and shortcut. Show the label, icon, shortcut, availability reason and an already-placed indication. Catalog categories, raw selectors and transport-specific duplicates of shared commands cannot be inserted. The same command may appear on different surfaces.
+The reference defines the arrangement and interaction model. Its sample commands
+illustrate an edited toolbar. Factory defaults preserve the shipped commands.
 
-| Gesture | Result |
-| --- | --- |
-| Drag from catalog or double-click | Insert at the marked gap or after the selected item, otherwise append |
-| Drag within preview | Move the same item, with a live insertion marker and automatic scrolling |
-| Drag over a menu | Open the destination after a short hover and show permitted insertion gaps |
-| Drag out | Remove only on release over the marked removal zone. Releasing elsewhere cancels |
-| Delete or context menu | Remove the selection. Removing a submenu is one undoable edit |
-| Escape or invalid drop | Cancel the active gesture without changing the draft |
-| Keyboard | Tab changes panes, arrows navigate, Enter inserts or opens, Alt+arrows reorder, context commands move between menus |
-| Ctrl+Z / Ctrl+Y | Undo or redo a completed edit within the designer, preserving focus and selection |
+- **Available actions** on the left shows searchable categories, real icons and
+  labels. Search by label, command ID or shortcut. Check and dim actions already
+  assigned anywhere in the target. Categories organize browsing only.
+- **Groups and actions** on the right shows group rows with child commands and
+  an action count. Groups are peers. A group cannot contain another group.
+  Collapsing a row in the editor has no effect on runtime visibility.
+- **Add and remove** between the panes act on one command. Add to the end of a
+  selected group or immediately following the selected action. Double-clicking a
+  catalog entry does the same. Disable insertion without a valid destination.
+  Removing a placement leaves its registry command and shortcut intact.
+- **Drag and drop** from the catalog into a group, reorder items within a group,
+  move them across groups, and move entire groups by their grips. Mark the
+  insertion gap. Reject duplicates, external data and invalid targets without
+  changing the draft. Escape cancels a drag. Dropping outside cancels it too.
+- **Group controls** below the tree add, rename and delete custom groups.
+  Up and Down move a selected group or command among peers. Provide Move to
+  group, Hide and Show through the context menu and keyboard. Confirm deletion
+  of a populated custom group and list the affected placements. Never delete
+  commands from the catalog. Keep selection and focus on a surviving neighbor.
+- **Preview** below both panes reflects edits immediately at actual icon size.
+  Use an inert toolbar, sample status strip or navigable popup with shortcut
+  labels. Preview is read-only. No dragging onto the preview, live shortcuts,
+  command dispatch, plugin execution or transport operations. Unavailable
+  assignments stay visible in the tree with an explanation. The preview follows
+  runtime visibility for the selected context. Show an empty-state hint if needed.
+- Support keyboard-only editing, accessible names for icon controls, search,
+  high DPI and narrow windows. Switching pages, filtering and changing targets
+  preserve drafts. Undo and redo operate on completed edits and restore selection.
 
-Provide visible Add, Remove and Move alternatives and accessible names for icons, gaps and structural elements. Announce placement and errors. Ignore external drag data. The preview must never invoke real commands, change shortcuts, open sessions or execute plugin code through an action. Opening a preview menu is a local editing operation. Preview shortcuts stay local to the designer.
+## Groups and separators
 
-## Items and constraints
+A system group has a stable, container-local ID and a translated default caption.
+Users may move, hide and relabel it. Its ID remains intact even when hidden or
+empty. Renaming changes only the display title. Never call `renameGroup()` to
+apply a display label. A custom group has a generated stable ID in a reserved
+user namespace. It may also be deleted. Group titles must be nonblank and
+distinguishable in the editor. Plugins target system groups only.
 
-| Item | Allowed locations | Rules |
-| --- | --- | --- |
-| Command | Toolbars, status controls, popup menus | Reference a registered command ID. Only eligible targets are offered |
-| Separator | Toolbars, status controls, popup menus | Vertical on strips, horizontal in menus. Give it a wider grip in edit mode |
-| Fixed space | Toolbars and status controls | Width in logical pixels, 1–256, default 8 |
-| Flexible space | Toolbars and status controls | Share remaining width equally. Never displace required indicators |
-| Dropdown | Toolbar and status controls | Titled button with an icon and a child popup |
-| Menu or submenu | Menu bar or popup | Menu bar accepts only named menus. Popup children may contain submenus |
+Group titles appear only in the editor. The action sequence and group sequence
+determine placement. A command may occur once per container, including hidden
+groups, and may be reused on other surfaces. To split a run of buttons, create
+another group and move the relevant actions into it.
 
-Allow repeated structural elements. Reject duplicate command IDs within the same immediate container. Allow deliberate reuse across distinct menus. Reject empty titles, cycles, moving a parent into its descendant, illegal children and unsupported targets. Limit each target to 256 total items and four popup levels, counting the first popup as level one. A dropdown opens level one. Empty containers are allowed during editing and hidden in runtime. Provide a reason when insertion is rejected.
-
-Keep every user-placed separator in the stored draft. Runtime first resolves eligibility and removes invisible commands and empty containers, then hides leading, trailing and consecutive separators. Spacers alone do not count as content. Disabled visible commands do count. For example, Start | hidden | Stop renders as Start | Stop. Hiding Stop leaves Start alone. A later visibility change restores the intended layout. Never generate separators from catalog categories.
+Resolve each visible group against the live registry and context. Omit missing
+or hidden actions and empty submenus. Disabled visible actions still count.
+Render exactly one native separator between consecutive nonempty groups, none
+at either edge. A hidden middle group leaves one separator between its visible
+neighbors. Recompute on state changes without mutating the draft. Separators
+are vertical on strips and horizontal in menus. No independent separator rows,
+spacers or arbitrary dropdown construction are required.
 
 ## Plugin default placement
 
-Proposed SDK contract for `PluginHost::contribute()`. Registration makes a command
-available in the catalog. A separate contribution requests a position in a factory
-layout. Plugins can target only existing application-owned surfaces and menu
-containers. Creating plugin-owned toolbars, status bars or menus is out of scope.
-
-Example after registering the command with both target capabilities
+Proposed C++ calls on the existing plugin host
 
 ```cpp
-host->contribute({
-    .target = Target::TerminalToolbar,
-    .command = "Console.Environment.Refresh",
-    .after = "Terminal.Restart",
-    .order = 10
-});
+host->contribute("toolbar/terminal", "settings", "Console.Environment.Refresh");
 
-host->contribute({
-    .target = Target::MainMenu,
-    .menu = "terminal",
-    .command = "Console.Environment.Refresh",
-    .before = "Terminal.Settings"
+host->contribute("menu/terminal", "settings", {
+    "Console.Environment.Refresh",
+    "Console.Environment.RefreshRestart"
 });
 ```
 
-### Registration and validation
+Registration in CommandRegistry exposes an eligible command in the catalog.
+Contribution requests factory placement only. The API accepts a container ID,
+a system group ID and one command ID or a nonempty list. No positioning
+parameters are accepted. Submit each destination separately.
 
-- Register on the GUI thread during provider startup. The host derives provider
-  identity from the registration context and copies placement data. Return an
-  owned registration handle tracked by the plugin registration owner. Failure
-  reports the offending command, target and reason without partial insertion.
-- Declare one placement per call. Target values are MainToolbar, TerminalToolbar,
-  DetachedTerminalToolbar, TerminalStatusBar, DetachedTerminalStatusBar,
-  MainMenu, TerminalTabMenu and TerminalDisplayMenu. TerminalToolbar and
-  TerminalStatusBar refer to embedded groups. Detached targets opt in separately.
-  A placement never changes surface visibility or grants command capabilities.
-- Require an existing command owned by the caller and eligible for the target.
-  MainMenu requires a stable built-in menu ID. Context menus default to their
-  root and may name an existing submenu. Reject menu IDs on strips, unknown
-  containers, structural items, duplicate placements in the same container and
-  conflicts with an existing factory entry. Different containers may reuse a command.
-- Accept at most one of `before` and `after`. Anchors are stable command IDs in
-  the same factory container. Reject self-reference and known cross-container
-  references. An anchor may belong to another provider. Omit both for the
-  container's default insertion point. Signed integer `order` defaults to zero.
-
-### Resolution and user control
-
-1. Compose each default from its built-in template and active contributions.
-   Resolve anchors before visibility filtering. Preserve built-in order and
-   explicit separators. The tab menu insertion point precedes the final Close
-   section. Other containers append by default. Keep reserved status regions intact.
-2. Resolve anchored chains recursively. Sort siblings on the same side of an
-   anchor by ascending order, provider ID and command ID using case-sensitive
-   ordinal comparison. Emit before siblings, the anchor, then after siblings.
-   Order is independent of plugin load order and translated labels.
-3. For an absent anchor, use the default insertion point and retry on catalog
-   changes. For a cycle, ignore anchor edges within that cycle and place its
-   members at the default insertion point in the same deterministic order.
-   Report unresolved anchors and cycles once per affected composition.
-   Use identical composition for preview, runtime and Restore defaults.
-4. Only targets without an override follow changes to defaults. The first
-   manual edit snapshots the composed item list for that target in the draft.
-   Explicitly empty lists remain empty. Opening the designer, editing a different
-   target or applying unrelated settings must not freeze inherited defaults.
-   Never inject a new command into an edited draft or customized layout.
-5. On unload or startup rollback, revoke placements before releasing commands.
-   Recompose inherited targets and preserve unavailable references in custom
-   layouts and drafts. Reload restores those references in place. A manually
-   removed item stays removed. Page reset restores inheritance on Apply using
-   the current providers. Cancel leaves the previous override intact.
-
-### Acceptance cases
-
-Exercise reversed load order, equal priorities, chained and missing anchors,
-cycles, invalid targets, foreign commands, failed registration rollback and
-unload while a popup is open. Verify distinct embedded and detached layouts,
-catalog-only commands, an explicitly empty toolbar, manual deletion, restart,
-page reset, undo and Cancel. Check that layout changes never add shortcut
-bindings or run plugin commands.
+1. Publish host containers and system groups independently of open windows.
+   Register commands first. Validate on the GUI thread against the factory
+   catalog, even for customized or currently hidden surfaces.
+2. Check provider ownership, destination capability, container and group IDs,
+   command existence and uniqueness within the target and batch. On failure,
+   report the offending IDs and reason. Reject the entire call without mutation.
+   Never create a missing group implicitly.
+3. Append to the end of the declared group in registration sequence. Preserve
+   list sequence. The host supplies built-ins first and processes providers in
+   stable plugin ID sequence at startup. A late provider appends on registration.
+   Resolve against logical containers even when no corresponding widget exists.
+4. The plugin registration owner retains a revocable placement handle. Copy IDs,
+   never borrow provider strings or embed provider callbacks in a saved layout.
+   Revoke placements on failed startup or unload prior to command teardown.
+   Remove only that provider's contributions. Unload must release active plugin
+   UI safely, including during drag or popup tracking.
+5. Inherited layouts follow factory changes. A customized target keeps its
+   recorded groups and commands. New actions appear only in its catalog.
+   Missing assigned IDs retain their positions and resolve in place on reload.
+   Manual removal survives reload. Restore defaults returns to the current
+   contributed factory layout. A contribution cannot unhide a surface.
 
 ## Ownership and persistence
 
-- Core retains CommandRegistry, CommandShortcuts and provider lifetime contracts. Register stable IDs and presentation metadata once. Keep translated titles, shortcuts, icons, enablement and checked state out of persisted command references.
-- App owns the surface catalog, layout model, editing controller, validation, defaults and Qt adapters. Extend the existing settings editor registration and App CMake target. Use Qt item models, undo commands and native toolbars, menus and status bars. Keep Core independent of App.
-- Resolve the same ordered model for preview and runtime. Use inert preview actions and existing host-bound actions at runtime. One shortcut binding per command and window. Do not copy accelerators onto menu proxies. Preserve terminal UUID, active group, plugin lifetime and window checks at dispatch.
-- Keep retry, processing fault, connection information and transient messages in reserved status regions. They remain visible and usable with empty control layouts. Preserve standard terminal selection, clipboard, mouse reporting and tab close behavior.
-- Keep recent workspaces and sessions dynamic through the existing registered slot IDs. Preserve provider order and runtime labels. Do not store paths or snapshots of menu contents. Plugin registration updates the catalog without silently appending items to customized layouts. Preserve unavailable IDs, positions and nested children across unload, Apply and restart. Restore them on re-registration. Release provider-owned UI before unloading.
-- Replace the four selector arrays at ui/terminalGroups/{embedded,secondary}/{toolbar,status} with ordered item arrays. Add ui/mainToolbar and ui/menus/{main,terminalTab,terminalDisplay}. Keep all paths relative to application settings. Use the existing versioned YAML settings envelope and atomic settings owner. Do not introduce a separate layout file, legacy selector parser or migration. Prepare disposable development fixtures separately.
-- Missing target means factory defaults. An explicit empty list means no user items. Restore defaults removes overrides only for the current page, is undoable before Apply and leaves other pages untouched. Show the affected targets. Factory layouts expand the existing command order explicitly, with separators stored as items. Keep Close view at the end of the default tab menu.
-- Apply validates all affected drafts, checks concurrent changes, prepares candidate layouts and commits through the existing settings transaction. Failed validation or write keeps the live layout and pending draft intact. Reject invalid saved targets with a diagnostic and safe defaults without rewriting unrelated settings. Defer replacing open popups until they close. Successful Apply refreshes existing and future windows and resets the undo baseline. OK applies and closes on success. Cancel discards only edits since the last Apply.
+- Core CommandRegistry and CommandShortcuts own command identity and bindings.
+  App owns factory declarations, settings drafts and target resolution. Reuse
+  ActionContainer and its Qt adapters for both preview and live presentations.
+  Use addGroup, addAction and move operations with stable IDs. Retain the
+  existing borrowed QAction and owned child-menu lifetime contracts.
+- Use MenubarActionContainer, MenuActionContainer and ToolbarActionContainer.
+  Reuse the strip adapter for status controls where possible. Keep retry,
+  processing fault and transient messages in reserved regions. Preserve menu
+  mnemonics, clipboard and terminal mouse handling. Revalidate terminal UUID,
+  active window, capabilities and provider lifetime on every invocation.
+  Keep a single shortcut binding per command per window.
+- Use the existing schema-selected settings editor and atomic App settings
+  owner. Store target overrides under application settings in the existing
+  versioned YAML envelope. Keep ui/terminalGroups/{embedded,secondary}/{toolbar,status},
+  ui/mainToolbar and ui/menus/{main,terminalTab,terminalDisplay}. Key main menu
+  overrides by stable menu path. No separate file or legacy selector reader.
+  Prepare disposable development fixtures for the new format.
+- Persist ordered groups and ordered command IDs. Infer system membership from
+  factory IDs. Store title overrides, custom titles and hidden state only as
+  needed. Never persist translated defaults, shortcuts, separators, visibility
+  computed from context or dynamic recent file paths. Limit each target to
+  256 groups and 256 total command placements. Reject duplicate IDs, malformed
+  values and unsupported targets. Preserve references to missing providers.
 
-Example of a toolbar field value inside settings content
+Example customized toolbar inside settings content
 
 ```yaml
 toolbar:
-  - {kind: command, id: Terminal.Start}
-  - {kind: command, id: Terminal.Stop}
-  - {kind: command, id: Terminal.Restart}
-  - {kind: separator}
-  - {kind: command, id: Terminal.LocalEcho}
-  - {kind: space, width: 8}
-  - {kind: stretch}
-  - kind: dropdown
-    title: Tools
-    icon: sliders-horizontal
-    children:
-      - {kind: command, id: Terminal.Settings}
-      - {kind: command, id: Terminal.ClearScreen}
+  groups:
+    - id: connection
+      actions: [Terminal.Start, Terminal.Stop, Terminal.Restart]
+    - id: input
+      actions: [Terminal.BufferedInput, Terminal.LocalEcho]
+    - id: output
+      actions: [View.WrapLines]
+    - id: settings
+      actions: [Terminal.Settings]
 ```
 
-Menu containers use kind: menu, title and children. Built-in menu titles resolve through stable menu IDs and translated defaults. User-defined titles are plain text. Internal draft identity is independent of row position, title and command ID.
+A missing override inherits defaults. An explicitly empty layout stays empty.
+Keep system groups available in the editor even when no commands are assigned.
+The first actual edit snapshots the composed target. Opening settings or editing
+another target never freezes inherited defaults. Preserve pending drafts during
+registry refresh. Restore defaults lists the affected targets on the current
+page and clears their overrides on Apply. Cancel discards unapplied edits only.
+
+Validate all changed targets and concurrent changes together. Prepare candidate
+layouts, commit atomically, then refresh open and future windows. Failed writes
+preserve drafts and the live UI. Defer replacing open popups until closed.
+Invalid stored layouts receive a diagnostic and safe fallback without rewriting
+unrelated settings. Apply resets the undo baseline. OK closes only on success.
 
 ## Acceptance
 
-Use synthetic commands and terminal fixtures. Compare the preview against the applied surface in main, split and detached windows at 100%, 150% and 200% Windows scaling, light and dark palettes, narrow widths and long Unicode titles. Check focus, keyboard navigation, one-shot shortcut dispatch, drag cancellation, separator normalization, empty layouts, stale targets, plugin unload during drag, missing providers, late registration, malformed input, failed writes, reopening and page-local reset. Verify that preview interaction triggers zero live actions. Record outcomes and limitations here before closing the milestone.
+Verify the reference workflow with keyboard and mouse, group reordering,
+renaming and hiding, moving actions, duplicate prevention, automatic separators,
+explicitly empty targets, missing providers, batch rollback, unload and reload,
+late registration and page reset. Compare preview and runtime at 100%, 150%
+and 200% Windows scaling, light and dark palettes, narrow widths and long Unicode
+labels. Exercise split and detached windows, stale targets, failed writes,
+single shortcut activation and zero command dispatch from preview. Record
+evidence and limitations here when implementation is complete.

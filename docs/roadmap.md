@@ -1655,124 +1655,120 @@ shared, directional and conditional properties for each applicable shape.
 
 ## Interface designer
 
-[WYSIWYG specification](interface-designer.md). Planned work in dependency order.
-P0 covers safe integration and core workflows. P1 completes editing and release
-coverage. Both priorities are required for milestone completion.
+[Grouped layout specification](interface-designer.md) and
+[approved editor mockup](images/proposals/ToolbarGroups.png).
+Tasks are listed in dependency sequence. P0 covers core workflows and safety.
+P1 completes editing, integration and release coverage. Both are required.
 
-### Phase 1 — Command inventory and layout contract
+### Phase 1 — Containers, commands and factory groups
 
-- [ ] **LAYOUT-1 Inventory surfaces and defaults** (P0)
-  Map every menu, toolbar and status control to command IDs, owners and allowed targets.
-  Capture existing layouts and reserved regions.
+- [ ] **LAYOUT-1 Inventory application surfaces** (P0)
+  Map existing menus, toolbar and status targets to ActionContainer IDs. Record defaults,
+  protected entries and routing rules.
 
-- [ ] **LAYOUT-2 Define the layout model** (P0)
-  Implement typed command, separator, space, stretch, dropdown and menu items. Validate
-  bounds, placement, duplicates and cycles.
+- [ ] **LAYOUT-2 Define grouped layouts** (P0)
+  Model stable system and custom group IDs, editable captions, hidden state and command lists.
+  Enforce uniqueness and bounds.
 
-- [ ] **LAYOUT-3 Register the action catalog** (P0)
-  Expose searchable labels, icons, shortcuts and target eligibility for built-in and plugin
-  actions. Keep browsing categories separate from layout items.
+- [ ] **LAYOUT-3 Build the command catalog** (P0)
+  Read eligible commands, icons and bindings from CommandRegistry. Separate browsing
+  categories from placement groups.
 
-- [ ] **LAYOUT-3.1 Define plugin placement registration** (P0)
-  Specify and implement [contribute()](interface-designer.md#plugin-default-placement)
-  for existing surfaces only. Validate ownership, target capabilities, containers,
-  anchors and duplicates. Track registration handles and roll back failed startup.
+- [ ] **LAYOUT-3.1 Register contributions by group** (P0)
+  Implement [contribute()](interface-designer.md#plugin-default-placement) for single commands
+  and batches. Check ownership, destination and duplicates atomically.
 
-- [ ] **LAYOUT-4 Define factory layouts and storage** (P0)
-  Specify all eight target paths, explicit defaults and empty arrays. Test round trips,
-  unavailable IDs and malformed input in isolated fixtures.
+- [ ] **LAYOUT-4 Store grouped overrides** (P0)
+  Describe all target paths, menu keys and factory groups. Test round trips, empty targets and
+  unavailable references.
 
-- [ ] **LAYOUT-4.1 Compose provider defaults** (P0)
-  Resolve anchor chains, stable ordering, missing anchors and cycles before filtering.
-  Share composition across preview, runtime and reset. Preserve explicit overrides,
-  empty lists and in-progress edits independently per target.
+- [ ] **LAYOUT-4.1 Compose plugin defaults** (P0)
+  Append contributions to named system groups in registration sequence. Preserve batch
+  sequence, edited drafts and customized targets.
 
-### Phase 2 — Shared rendering and live routing
+### Phase 2 — ActionContainer integration
 
-- [ ] **LAYOUT-5 Resolve visible items** (P0)
-  Share ordered resolution across preview and runtime. Test hidden commands, empty menus,
-  repeatable separators and spacer behavior.
+- [ ] **LAYOUT-5 Resolve groups and separators** (P0)
+  Filter hidden and unavailable items. Verify one automatic separator between nonempty groups,
+  including changes during use.
 
-- [ ] **LAYOUT-6 Build the Qt surface adapters** (P0)
-  Render menus, toolbars and status controls from the model with native geometry, overflow and
-  palette-aware icons.
+- [ ] **LAYOUT-6 Reuse native adapters** (P0)
+  Project layouts through existing ActionContainer adapters for menus, toolbars and status
+  controls. Keep reserved host widgets.
 
-- [ ] **LAYOUT-7 Isolate preview and runtime actions** (P0)
-  Use inert preview bindings. Verify live window and terminal identity, shortcut uniqueness
-  and safe handling of stale targets.
+- [ ] **LAYOUT-7 Separate preview from execution** (P0)
+  Share layout resolution with inert preview actions. Verify window routing, stale targets and
+  single shortcut dispatch.
 
-### Phase 3 — Visual editing
+### Phase 3 — Group editor
 
-- [ ] **LAYOUT-8 Build the designer pages** (P0)
-  Add Interface pages, target selection, actual-size preview, searchable catalog and separate
-  structural elements. Preserve drafts when browsing.
+- [ ] **LAYOUT-8 Build the two-pane editor** (P0)
+  Implement the target picker, searchable catalog, assigned markers, group tree, action count
+  and read-only preview from the mockup.
 
-- [ ] **LAYOUT-9 Implement placement and removal** (P0)
-  Support insertion markers, reordering, auto-scroll, removal zone, double-click, Escape,
-  Delete and rejected drops.
+- [ ] **LAYOUT-9 Move individual commands** (P0)
+  Implement add, remove, double-click, dragging within and across groups, insertion feedback
+  and cancellation.
 
-- [ ] **LAYOUT-10 Edit separators and spacing** (P1)
-  Implement wide drag grips, fixed width and flexible spacing with distinct editing and
-  runtime presentation.
+- [ ] **LAYOUT-10 Manage groups** (P0)
+  Support custom group creation and deletion, relabeling, moving and hiding. Preserve system
+  IDs and derive separators automatically.
 
-- [ ] **LAYOUT-11 Edit menus and dropdowns** (P1)
-  Support nested navigation, moving between containers, naming, icons and safe subtree
-  removal.
+- [ ] **LAYOUT-11 Preview each surface** (P0)
+  Show live-size strip and popup previews below the editor. Verify overflow, empty states and
+  changes in visibility.
 
-- [ ] **LAYOUT-12 Add undo and accessible controls** (P1)
-  Provide undo, redo, keyboard alternatives, focus recovery and screen reader feedback for
-  every edit.
+- [ ] **LAYOUT-12 Complete keyboard editing** (P1)
+  Provide arrow buttons, Move to group, focus recovery, accessible names, undo and redo.
 
 ### Phase 4 — Settings and live surfaces
 
-- [ ] **LAYOUT-13 Integrate settings transactions** (P0)
-  Bind the designer through settings descriptors. Verify Apply, OK, Cancel, page reset,
-  concurrent changes and failed persistence.
+- [ ] **LAYOUT-13 Commit layout drafts** (P0)
+  Integrate schema-selected editors with atomic Apply, OK, Cancel, page reset, concurrent
+  edits and recovery from failed writes.
 
 - [ ] **LAYOUT-14 Connect terminal toolbars** (P0)
-  Replace group selectors with individual commands for embedded and detached groups. Verify
-  split views, moves and new windows.
+  Apply grouped controls to embedded and detached groups. Verify split views, transfers and
+  new windows.
 
-- [ ] **LAYOUT-15 Connect status bars** (P0)
-  Apply both status layouts while protecting connection messages, retries and processing
-  faults.
+- [ ] **LAYOUT-15 Connect status controls** (P0)
+  Keep retries, faults and connection messages usable with any custom group layout.
 
 - [ ] **LAYOUT-16 Connect the main toolbar** (P1)
-  Enable the main toolbar through View, initially hidden. Keep visibility independent of
-  layout edits.
+  Expose the initially hidden toolbar through View. Keep layout edits independent of
+  visibility.
 
-- [ ] **LAYOUT-17 Connect menus** (P0)
-  Apply main menu, tab and terminal display layouts. Preserve dynamic entries, mouse
-  reporting, keyboard routing and safe popup replacement.
+- [ ] **LAYOUT-17 Connect menu containers** (P0)
+  Edit existing menu paths and tab and display context menus. Preserve dynamic entries,
+  shortcuts, mouse handling and popup lifetime.
 
-- [ ] **LAYOUT-18 Add Customize entry points** (P1)
-  Open the correct page and target from each host. Verify recovery with empty layouts and
-  hidden toolbars.
+- [ ] **LAYOUT-18 Open Customize from each host** (P1)
+  Select the matching settings target. Keep a recovery route for empty and hidden surfaces.
 
-### Phase 5 — Plugin lifecycle and cleanup
+### Phase 5 — Provider lifecycle and cleanup
 
-- [ ] **LAYOUT-19 Handle live provider changes** (P0)
-  Test unload during editing, late registration, missing IDs, persistent positions and
-  provider resource release.
+- [ ] **LAYOUT-19 Track provider changes** (P0)
+  Refresh inherited targets and catalog entries safely. Preserve placeholders, manual removals
+  and drafts across reload.
 
-- [ ] **LAYOUT-19.1 Verify contributed placements across provider changes** (P0)
-  Cover reversed load order, rollback, unload during popup tracking, re-registration,
-  manual removal, restart and page reset. Verify no plugin-owned surfaces are created.
+- [ ] **LAYOUT-19.1 Verify group contributions** (P0)
+  Test missing and renamed groups, hidden groups, duplicate batches, startup rollback, late
+  loading, unload during editing and reset.
 
-- [ ] **LAYOUT-20 Retire selector editing** (P0)
-  Remove raw group and command selector entry, old expansion logic and obsolete tests after
-  all callers use typed layouts. Preserve unrelated settings.
+- [ ] **LAYOUT-20 Retire selector lists** (P0)
+  Remove raw selector editing and obsolete expansion logic once all callers use grouped
+  layouts. Retain ActionContainer and unrelated preferences.
 
 ### Phase 6 — Acceptance and documentation
 
 - [ ] **LAYOUT-21 Verify behavior and persistence** (P0)
-  Run model, command, settings, plugin and GUI suites. Exercise invalid layouts, reset,
-  interrupted edits and shortcut conflicts.
+  Exercise group and command edits, explicit empty layouts, malformed data, shortcut conflicts
+  and persistence in integration suites.
 
-- [ ] **LAYOUT-22 Compare preview and applied UI** (P0)
-  Capture all targets at multiple scales and palettes. Verify keyboard-only workflows, narrow
-  windows and overflow.
+- [ ] **LAYOUT-22 Compare editor and live surfaces** (P0)
+  Check the mockup and applied targets at multiple scales and palettes, including narrow
+  windows, keyboard use and detached sessions.
 
-- [ ] **LAYOUT-23 Publish Help and release evidence** (P1)
-  Document customization and contribute() examples with screenshots. Build Debug and Release, run
-  configured Release CTest and record limitations.
+- [ ] **LAYOUT-23 Publish guides and verification** (P1)
+  Document the editor and group contributions with screenshots and SDK examples. Build Debug
+  and Release, run configured Release CTest and record limitations.
