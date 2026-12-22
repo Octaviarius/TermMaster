@@ -20,7 +20,7 @@ set_target_properties(${PROJECT_NAME} PROPERTIES
 )
 
 if(WIN32)
-    set(TERMASTER_APP_ICON "${CMAKE_CURRENT_SOURCE_DIR}/../assets/IconOrange.ico")
+    set(TERMASTER_APP_ICON "${CMAKE_CURRENT_SOURCE_DIR}/../assets/ApplicationIcon.ico")
     configure_file(App/Res/AppIcon.rc.in
         "${CMAKE_CURRENT_BINARY_DIR}/AppIcon.rc"
         @ONLY

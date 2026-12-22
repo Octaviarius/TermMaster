@@ -179,18 +179,16 @@ predate the workspace lifecycle and standard-menu changes and do not verify them
 
 ## Application icon
 
-App uses the approved orange asset from assets/IconOrange.png as its global Qt
-window icon through `:/Termaster/App/IconOrange.png`. The App static module owns
-the resource; main and child windows inherit the application icon. On Windows,
-the executable additionally embeds assets/IconOrange.ico through the configured
-AppIcon.rc resource template under src/App/Res. Both original assets are used
-unchanged; the ICO supplies seven native sizes from 16 through 256 pixels.
+App embeds [ApplicationIcon.png](../assets/ApplicationIcon.png) as
+`:/Termaster/App/ApplicationIcon.png` and sets it as the global Qt window icon.
+The main window and child windows inherit the white jellyfish on a charcoal
+tile. Both Termaster and ConsoleHost embed [ApplicationIcon.ico](../assets/ApplicationIcon.ico)
+through their Windows resource templates. The [asset notes](../assets/README.md)
+describe the vector source and export settings.
 
-Verified on 2026-11-08 in the Desktop Qt MSVC Debug build: all seven CTest suites
-passed, native AppTests passed at scale factors 1 and 2, and the Qt-rendered icon
-was visually inspected. The compiled executable's icon group contains all seven
-images matching the approved ICO bytes exactly. The extracted native icon was
-also visually inspected. The blue asset remains unassigned.
+The Qt 6.12 MSVC Release check compared all seven embedded icon frames in
+each executable with the source ICO and inspected the 64 px application icon
+captured by AppTests. Windows shell cache behavior was not tested.
 
 ## Workspace verification
 

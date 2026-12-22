@@ -45,7 +45,7 @@ if(WIN32)
 endif()
 
 if(WIN32)
-    set(TERMASTER_CONSOLE_HOST_ICON "${CMAKE_SOURCE_DIR}/assets/IconOrange.ico")
+    set(TERMASTER_CONSOLE_HOST_ICON "${CMAKE_SOURCE_DIR}/assets/ApplicationIcon.ico")
     configure_file(Resources/ConsoleHost.rc.in
         "${CMAKE_CURRENT_BINARY_DIR}/ConsoleHost.rc"
         @ONLY
