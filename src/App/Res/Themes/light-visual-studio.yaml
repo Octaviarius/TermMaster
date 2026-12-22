@@ -1,0 +1,14 @@
+version: 1
+type: termaster.theme
+description: Light (Visual Studio) interface palette
+content:
+  name: Light (Visual Studio)
+  scheme: light
+  colors:
+    window: "#efeff2"
+    base: "#ffffff"
+    button: "#e3e3e8"
+    text: "#000000"
+    link: "#005a9e"
+    accent: "#007acc"
+    border: "#b4b4bf"

@@ -1,0 +1,14 @@
+version: 1
+type: termaster.theme
+description: Monokai Dimmed interface palette
+content:
+  name: Monokai Dimmed
+  scheme: dark
+  colors:
+    window: "#272727"
+    base: "#1e1e1e"
+    button: "#343434"
+    text: "#c5c8c6"
+    link: "#87b5db"
+    accent: "#d084eb"
+    border: "#585858"

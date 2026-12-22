@@ -1,0 +1,14 @@
+version: 1
+type: termaster.theme
+description: Dark+ interface palette
+content:
+  name: Dark+
+  scheme: dark
+  colors:
+    window: "#252526"
+    base: "#1e1e1e"
+    button: "#333333"
+    text: "#d4d4d4"
+    link: "#3794ff"
+    accent: "#569cd6"
+    border: "#555555"

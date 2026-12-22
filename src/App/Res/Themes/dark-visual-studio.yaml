@@ -1,0 +1,14 @@
+version: 1
+type: termaster.theme
+description: Dark (Visual Studio) interface palette
+content:
+  name: Dark (Visual Studio)
+  scheme: dark
+  colors:
+    window: "#2d2d30"
+    base: "#1e1e1e"
+    button: "#3e3e42"
+    text: "#d4d4d4"
+    link: "#56b6ff"
+    accent: "#007acc"
+    border: "#616165"

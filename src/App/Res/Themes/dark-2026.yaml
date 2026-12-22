@@ -1,0 +1,14 @@
+version: 1
+type: termaster.theme
+description: Dark 2026 interface palette
+content:
+  name: Dark 2026
+  scheme: dark
+  colors:
+    window: "#191a1b"
+    base: "#121314"
+    button: "#252627"
+    text: "#bbbebf"
+    link: "#48a0c7"
+    accent: "#48a0c7"
+    border: "#424548"

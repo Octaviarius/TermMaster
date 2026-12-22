@@ -1,0 +1,14 @@
+version: 1
+type: termaster.theme
+description: Light 2026 interface palette
+content:
+  name: Light 2026
+  scheme: light
+  colors:
+    window: "#fafafd"
+    base: "#ffffff"
+    button: "#eff0f3"
+    text: "#202020"
+    link: "#0069cc"
+    accent: "#0069cc"
+    border: "#c9cbd0"

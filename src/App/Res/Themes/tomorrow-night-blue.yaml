@@ -1,0 +1,14 @@
+version: 1
+type: termaster.theme
+description: Tomorrow Night Blue interface palette
+content:
+  name: Tomorrow Night Blue
+  scheme: dark
+  colors:
+    window: "#001c40"
+    base: "#002451"
+    button: "#103662"
+    text: "#ffffff"
+    link: "#bbdaff"
+    accent: "#99ffff"
+    border: "#49678d"

@@ -1,0 +1,14 @@
+version: 1
+type: termaster.theme
+description: Kimbie Dark interface palette
+content:
+  name: Kimbie Dark
+  scheme: dark
+  colors:
+    window: "#362712"
+    base: "#221a0f"
+    button: "#493923"
+    text: "#e1bf99"
+    link: "#8ab1c6"
+    accent: "#f79a32"
+    border: "#806345"
