@@ -1652,3 +1652,113 @@ shared, directional and conditional properties for each applicable shape.
   CTest. Verify exported SDK, packaged QCH and both Python modes in a clean
   installation fixture. Record coverage and any unverified cases in
   [Help verification](help-system.md) before closing the milestone.
+
+## Interface designer
+
+[WYSIWYG specification](interface-designer.md). Planned work in dependency order.
+P0 covers safe integration and core workflows. P1 completes editing and release
+coverage. Both priorities are required for milestone completion.
+
+### Phase 1 — Command inventory and layout contract
+
+- [ ] **LAYOUT-1 Inventory surfaces and defaults** (P0)
+  Map every menu, toolbar and status control to command IDs, owners and allowed targets.
+  Capture existing layouts and reserved regions.
+
+- [ ] **LAYOUT-2 Define the layout model** (P0)
+  Implement typed command, separator, space, stretch, dropdown and menu items. Validate
+  bounds, placement, duplicates and cycles.
+
+- [ ] **LAYOUT-3 Register the action catalog** (P0)
+  Expose searchable labels, icons, shortcuts and target eligibility for built-in and plugin
+  actions. Keep browsing categories separate from layout items.
+
+- [ ] **LAYOUT-4 Define factory layouts and storage** (P0)
+  Specify all eight target paths, explicit defaults and empty arrays. Test round trips,
+  unavailable IDs and malformed input in isolated fixtures.
+
+### Phase 2 — Shared rendering and live routing
+
+- [ ] **LAYOUT-5 Resolve visible items** (P0)
+  Share ordered resolution across preview and runtime. Test hidden commands, empty menus,
+  repeatable separators and spacer behavior.
+
+- [ ] **LAYOUT-6 Build the Qt surface adapters** (P0)
+  Render menus, toolbars and status controls from the model with native geometry, overflow and
+  palette-aware icons.
+
+- [ ] **LAYOUT-7 Isolate preview and runtime actions** (P0)
+  Use inert preview bindings. Verify live window and terminal identity, shortcut uniqueness
+  and safe handling of stale targets.
+
+### Phase 3 — Visual editing
+
+- [ ] **LAYOUT-8 Build the designer pages** (P0)
+  Add Interface pages, target selection, actual-size preview, searchable catalog and separate
+  structural elements. Preserve drafts when browsing.
+
+- [ ] **LAYOUT-9 Implement placement and removal** (P0)
+  Support insertion markers, reordering, auto-scroll, removal zone, double-click, Escape,
+  Delete and rejected drops.
+
+- [ ] **LAYOUT-10 Edit separators and spacing** (P1)
+  Implement wide drag grips, fixed width and flexible spacing with distinct editing and
+  runtime presentation.
+
+- [ ] **LAYOUT-11 Edit menus and dropdowns** (P1)
+  Support nested navigation, moving between containers, naming, icons and safe subtree
+  removal.
+
+- [ ] **LAYOUT-12 Add undo and accessible controls** (P1)
+  Provide undo, redo, keyboard alternatives, focus recovery and screen reader feedback for
+  every edit.
+
+### Phase 4 — Settings and live surfaces
+
+- [ ] **LAYOUT-13 Integrate settings transactions** (P0)
+  Bind the designer through settings descriptors. Verify Apply, OK, Cancel, page reset,
+  concurrent changes and failed persistence.
+
+- [ ] **LAYOUT-14 Connect terminal toolbars** (P0)
+  Replace group selectors with individual commands for embedded and detached groups. Verify
+  split views, moves and new windows.
+
+- [ ] **LAYOUT-15 Connect status bars** (P0)
+  Apply both status layouts while protecting connection messages, retries and processing
+  faults.
+
+- [ ] **LAYOUT-16 Connect the main toolbar** (P1)
+  Enable the main toolbar through View, initially hidden. Keep visibility independent of
+  layout edits.
+
+- [ ] **LAYOUT-17 Connect menus** (P0)
+  Apply main menu, tab and terminal display layouts. Preserve dynamic entries, mouse
+  reporting, keyboard routing and safe popup replacement.
+
+- [ ] **LAYOUT-18 Add Customize entry points** (P1)
+  Open the correct page and target from each host. Verify recovery with empty layouts and
+  hidden toolbars.
+
+### Phase 5 — Plugin lifecycle and cleanup
+
+- [ ] **LAYOUT-19 Handle live provider changes** (P0)
+  Test unload during editing, late registration, missing IDs, persistent positions and
+  provider resource release.
+
+- [ ] **LAYOUT-20 Retire selector editing** (P0)
+  Remove raw group and command selector entry, old expansion logic and obsolete tests after
+  all callers use typed layouts. Preserve unrelated settings.
+
+### Phase 6 — Acceptance and documentation
+
+- [ ] **LAYOUT-21 Verify behavior and persistence** (P0)
+  Run model, command, settings, plugin and GUI suites. Exercise invalid layouts, reset,
+  interrupted edits and shortcut conflicts.
+
+- [ ] **LAYOUT-22 Compare preview and applied UI** (P0)
+  Capture all targets at multiple scales and palettes. Verify keyboard-only workflows, narrow
+  windows and overflow.
+
+- [ ] **LAYOUT-23 Publish Help and release evidence** (P1)
+  Document customization and plugin integration with screenshots. Build Debug and Release, run
+  configured Release CTest and record limitations.
