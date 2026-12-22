@@ -1444,6 +1444,12 @@ void SettingsWidgetRegistry::registerWidget(const QString& name, Factory factory
     _factories.insert(name, std::move(factory));
 }
 
+void SettingsWidgetRegistry::registerPageBody(const QString& name, Factory factory)
+{
+    registerWidget(name, std::move(factory));
+    _bodies.insert(name);
+}
+
 void SettingsWidgetRegistry::registerPluginWidget(const QString&             name,
                                                   PluginHost::EditorFactory  factory,
                                                   PluginHost::SettingsWidget kind)

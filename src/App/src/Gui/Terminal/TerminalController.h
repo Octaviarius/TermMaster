@@ -1,9 +1,9 @@
 #pragma once
-
 #include <QHash>
 #include <QObject>
 #include <QPointer>
 #include <QSet>
+#include <Termaster/Core/ActionLayouts.h>
 #include <Termaster/Core/Plugin/PluginHost.h>
 #include <Termaster/Core/Processing/Processor.h>
 #include <Termaster/Core/SettingsOverlay.h>
@@ -40,13 +40,15 @@ class TerminalController final : public QObject, public PluginHost
 {
     Q_OBJECT
 public:
-    TerminalController(MainWindow&                 window,
-                       CommandRegistry&            commands,
-                       SettingsWidgetRegistry&     editors,
-                       std::function<Workspace*()> workspace,
-                       std::function<void()>       closeSettings,
-                       std::function<void()>       showSettings,
-                       QObject*                    parent = nullptr);
+    TerminalController(MainWindow&                             window,
+                       CommandRegistry&                        commands,
+                       ActionLayouts&                          layouts,
+                       std::function<QVariant(const QString&)> layoutValue,
+                       SettingsWidgetRegistry&                 editors,
+                       std::function<Workspace*()>             workspace,
+                       std::function<void()>                   closeSettings,
+                       std::function<void()>                   showSettings,
+                       QObject*                                parent = nullptr);
     ~TerminalController() override;
     Q_DISABLE_COPY_MOVE(TerminalController)
 
@@ -87,6 +89,9 @@ public:
     void                    observeSettings(SettingsDialog& dialog, PluginManager& manager);
     bool                    saveSettings(SettingsDialog& dialog, QString* error);
     void                    applySettings();
+    Q_SIGNAL void           secondaryMenuCreated(ActionContainer& root);
+    Q_SIGNAL void           customizeRequested(const QString& target);
+    void                    refreshMainToolbar();
     bool                    controlProcessing(const QString& definition, bool restart, QString* error = nullptr);
 
     QVariantMap   workspaceSettings() const override;
@@ -146,6 +151,10 @@ private:
     QPointer<SaveQueue>                           _saveQueue;
     MainWindow&                                   _window;
     CommandRegistry&                              _commands;
+    ActionLayouts&                                _layouts;
+    std::function<QVariant(const QString&)>       _layoutValue;
+    mutable QMap<QString, QVariantList>           _resolvedLayouts;
+    bool                                          _layoutRefreshPending = false;
     SettingsWidgetRegistry&                       _editors;
     std::function<Workspace*()>                   _workspace;
     std::function<bool(const QString&, QString*)> _administratorLaunch;
@@ -189,8 +198,16 @@ private:
     void                      _cleanupGroups();
     TerminalTabGroup*         _findGroup(const QString& id) const;
     QList<TerminalWorkspace*> _workspaces() const;
-    QStringList               _surfaceCommands(const QString& surface, bool secondary) const;
-    void                      _showGroupMenu(const QString& id, const QPoint& position);
+    QVariantList              _surfaceGroups(const QString& target) const;
+    void                      _setupLayouts();
+    std::shared_ptr<void>     _placeActions(const QString&     owner,
+                                            const QString&     target,
+                                            const QString&     group,
+                                            const QStringList& ids) override;
+    void                      _customizeOn(QWidget* widget, const QString& target);
+    void                      _showGroupMenu(const QString& id,
+                                             const QPoint&  position,
+                                             const QString& target = QStringLiteral("context/terminal-tab"));
 
     Runtime*                          _current() const;
     QString                           _mainTerminalId() const;

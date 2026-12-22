@@ -93,6 +93,11 @@ TerminalWorkspace& DetachedTerminalWindow::terminalWorkspace()
     return *_terminalWorkspace;
 }
 
+ActionContainer& DetachedTerminalWindow::menuRoot()
+{
+    return _mainMenu;
+}
+
 ActionContainer& DetachedTerminalWindow::terminalMenu()
 {
     return *_terminalMenu;

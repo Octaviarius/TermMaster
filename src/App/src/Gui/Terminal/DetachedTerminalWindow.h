@@ -22,6 +22,7 @@ public:
     ~DetachedTerminalWindow() override;
 
     TerminalWorkspace& terminalWorkspace();
+    ActionContainer&   menuRoot();
     ActionContainer&   terminalMenu();
     ActionContainer&   editMenu();
     ActionContainer&   viewMenu();

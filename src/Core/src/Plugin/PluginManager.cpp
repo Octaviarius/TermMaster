@@ -991,6 +991,10 @@ bool PluginManager::_startRecord(Record& record)
     }
 
     _registry.removeOwner(entry.info.id);
+    if (_host)
+    {
+        _host->revokeContributions(entry.info.id);
+    }
     // Error strings may refer to QStringLiteral storage inside the library.
     cause = QString(cause.constData(), cause.size());
     if (record.loader->isLoaded())
@@ -1060,13 +1064,17 @@ bool PluginManager::_stopRecord(Record& record)
     {
         _host->setProcessorCatalog(&_processors, entry.info.id);
     }
-    const auto scope    = qScopeGuard([this] {
+    const auto scope = qScopeGuard([this] {
         if (_host)
         {
             _host->setProcessorCatalog(nullptr);
         }
     });
-    bool       complete = record.shutdownComplete || !record.instance;
+    if (_host)
+    {
+        _host->revokeContributions(entry.info.id);
+    }
+    bool complete = record.shutdownComplete || !record.instance;
     try
     {
         if (!complete)

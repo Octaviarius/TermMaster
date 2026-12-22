@@ -4,7 +4,7 @@ Open the window for the values you want to change.
 
 ## Choose a settings window
 
-- **Tools → Settings** sets application defaults. Environment contains shortcuts, plugins and logging. Interface controls toolbars and status bars.
+- **Tools → Settings** sets application defaults. Environment contains shortcuts, plugins and logging. Interface controls toolbars, menus and status bars.
 - **File → Workspace settings** overrides defaults for the current workspace. Processing opens the processor catalog and the shared favorites list.
 - **Session → Session settings** changes the defaults for terminals in this session.
 - **Terminal → Settings** edits the selected terminal. Connections → General changes its name or type. Only the chosen type has a connection page. Processing → Lineflow edits the selected terminal's processing configuration.
@@ -29,7 +29,16 @@ The label beside a field identifies the source of its value. Editing creates an 
 - In Workspace settings, open **Connections → Serial Port**. Enter a custom baud rate and choose **Add**. Use × to remove a suggestion. The serial editor also accepts valid rates outside the list.
 - In Terminal settings, switching the connection type keeps the other types' drafts until you finish editing. Only the selected type is applied. Start the new connection explicitly after changing type.
 - In Lineflow, **Use changes** transfers edits to the terminal settings draft. Apply the window to save them. Bypass retains the diagram.
-- In Interface, add and reorder controls for embedded or secondary windows. Empty lists hide the configured buttons. Unavailable plugin selectors remain stored.
+
+## Customize the interface
+
+1. Open **Tools → Settings → Interface**. Choose **Toolbars**, **Menus** or **Status Bars**, then choose the target above the editor. Right-click a strip and choose **Customize…** to open its settings directly.
+2. Select a group on the right. Search on the left by name, command ID or shortcut. Double-click an action to add it. A check mark means the action is already assigned.
+3. Drag an action to another group or reorder it with **Alt+Up** and **Alt+Down**. Use **Add group** to separate a run of buttons. A separator appears automatically between visible groups.
+4. Use **F2** to rename a group or **Alt+H** to hide or show it. Removing an action leaves the command and its shortcut available. Missing plugin actions keep their positions.
+5. Check the preview and choose **Apply**. The preview never runs a command. **Restore defaults** resets the layouts on this page to the current plugin defaults.
+
+The main toolbar starts hidden. Enable it with **View → Toolbar**. Embedded and detached terminals have independent toolbar and status layouts. Hiding buttons leaves connection messages and error details available.
 
 ## Related topics
 

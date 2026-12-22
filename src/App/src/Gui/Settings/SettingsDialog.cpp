@@ -1,5 +1,7 @@
 #include "SettingsDialog.h"
 
+#include "ActionLayoutPage.h"
+
 #include <QDialogButtonBox>
 #include <QHBoxLayout>
 #include <QHeaderView>
@@ -241,6 +243,13 @@ void SettingsDialog::setTree(const SettingsRegistry::Tree& tree, const Bind& bin
             if (index < 0)
             {
                 return;
+            }
+            for (auto* page : findChildren<ActionLayoutPage*>())
+            {
+                if (page->isVisible() && !page->confirmReset())
+                {
+                    return;
+                }
             }
             for (const auto& part : _pages.at(index).variants)
             {

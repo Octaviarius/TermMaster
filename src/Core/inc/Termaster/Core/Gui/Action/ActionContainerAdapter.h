@@ -39,6 +39,7 @@ private:
     bool                             _dirty       = false;
     bool                             _tearingDown = false;
 
+    void                     _updateSeparators();
     void                     _synchronize();
     QList<QPointer<QAction>> _desiredActions();
     void                     _clearProjection();

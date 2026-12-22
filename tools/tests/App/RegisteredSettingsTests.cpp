@@ -1,6 +1,6 @@
 #include "ApplicationElevation.h"
 #include "Gui/Processing/ProcessorFavorites.h"
-#include "Gui/Settings/ActionLayoutEditor.h"
+#include "Gui/Settings/ActionLayoutPage.h"
 #include "Gui/Settings/FavoritesEditor.h"
 #include "Gui/Settings/LineflowSettingsEditor.h"
 #include "Gui/Settings/ProcessorFavoritesEditor.h"
@@ -17,6 +17,8 @@
 #include <QToolButton>
 #include <QTreeView>
 #include <QtTest>
+#include <Termaster/Core/ActionLayouts.h>
+#include <Termaster/Core/CommandRegistry.h>
 #include <Termaster/Core/Gui/Settings/SettingsFormWidget.h>
 #include <Termaster/Core/Plugin/PluginManager.h>
 #include <Termaster/Core/Processing/NativeProcessors.h>
@@ -343,8 +345,11 @@ content:
             SettingsWidgetRegistry widgets;
             widgets.registerWidget("commandFavorites",
                                    [](const auto&, QWidget* parent) { return new FavoritesEditor(parent); });
-            widgets.registerWidget("actionLayout",
-                                   [](const auto&, QWidget* parent) { return new ActionLayoutEditor(parent); });
+            CommandRegistry commands;
+            ActionLayouts   layouts(commands);
+            widgets.registerPageBody("actionLayoutPage", [&](const auto& field, QWidget* parent) {
+                return new ActionLayoutPage(commands, layouts, field, parent);
+            });
             SettingsDialog dialog(widgets, {});
             dialog.setTree(tree, [&](const auto&) { return SettingsOverlay(base.node(""), local.node("")); });
             QVERIFY(dialog.selectPage("terminal.fontColors"));
@@ -370,7 +375,7 @@ content:
         const auto tree = catalog.project({SettingsLayout::Scope::Application});
         QCOMPARE(tree.selectedPage, "interface.toolbars");
         QCOMPARE(tree.categories.at(0).pages.size(), 3);
-        QCOMPARE(tree.categories.at(1).pages.size(), 2);
+        QCOMPARE(tree.categories.at(1).pages.size(), 3);
         QCOMPARE(tree.categories.at(1).pages.last().groups.first().rows.first().key, "embeddedStatus");
         QVERIFY(!catalog.project({SettingsLayout::Scope::Workspace}).searchText.contains("environment.logging"));
     }

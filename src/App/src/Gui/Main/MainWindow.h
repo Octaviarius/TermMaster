@@ -19,7 +19,7 @@ class MainWindow final : public QMainWindow
     Q_OBJECT
 
 public:
-    static constexpr bool MainToolbarEnabled = false;
+    static constexpr bool MainToolbarEnabled = true;
 
     explicit MainWindow(QWidget* parent = nullptr);
     ~MainWindow() override;

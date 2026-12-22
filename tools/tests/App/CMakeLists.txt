@@ -56,6 +56,9 @@ qt_add_executable(AppTests
     AppTests.cpp
 )
 target_compile_features(AppTests PRIVATE cxx_std_20)
+if(MSVC)
+    target_compile_options(AppTests PRIVATE /bigobj)
+endif()
 target_link_libraries(AppTests PRIVATE
     App
     Qt6::Network

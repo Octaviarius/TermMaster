@@ -371,7 +371,8 @@ and window-specific positions come from the layout above.
 | environment | environment.plugins | Plugins | puzzle | 20 | A |
 | environment | environment.logging | Logging | scan-text | 30 | A |
 | interface | interface.toolbars | Toolbars | panel-top | 10 | A |
-| interface | interface.statusBars | Status Bars | panel-bottom | 20 | A |
+| interface | interface.menus | Menus | sliders-horizontal | 20 | A |
+| interface | interface.statusBars | Status Bars | panel-bottom | 30 | A |
 | terminal | terminal.fontColors | Font & Colors | text-cursor | 10 | AWST |
 | terminal | terminal.screen | Screen | app-window | 20 | AWST |
 | terminal | terminal.input | Input | keyboard | 30 | AWST |

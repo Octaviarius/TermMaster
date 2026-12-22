@@ -2,6 +2,7 @@
 #include <QSignalSpy>
 #include <QTest>
 #include <QWidget>
+#include <Termaster/Core/ActionLayouts.h>
 #include <Termaster/Core/CommandRegistry.h>
 #include <Termaster/Core/CommandShortcuts.h>
 #include <stdexcept>
@@ -10,6 +11,92 @@ class CommandTests final : public QObject
 {
     Q_OBJECT
 private:
+    Q_SLOT void groupedLayouts()
+    {
+        CommandRegistry registry;
+        ActionLayouts   layouts(registry);
+        layouts.define("toolbar/terminal",
+                       {
+                           QVariantMap {{"id", "settings"}, {"actions", QVariantList {}}}
+        });
+        registry.create("plugin.first");
+        layouts.claim("plugin.first", "plugin");
+        layouts.allow("toolbar/terminal", "plugin.first");
+        auto handle = layouts.contribute("toolbar/terminal", "settings", {"plugin.first"});
+        layouts.define("toolbar/terminal",
+                       {
+                           QVariantMap {{"id", "settings"}, {"actions", QVariantList {}}}
+        });
+        QCOMPARE(layouts.owner("plugin.first"), QString("plugin"));
+        const auto snapshot = QVariantMap {
+            {"groups", layouts.defaults("toolbar/terminal")}
+        };
+        QVERIFY(layouts.validate("toolbar/terminal", snapshot).isEmpty());
+        QVERIFY_EXCEPTION_THROWN(layouts.contribute("toolbar/terminal", "settings", {"plugin.first"}),
+                                 std::invalid_argument);
+        handle.reset();
+        QVERIFY(layouts.defaults("toolbar/terminal")[0].toMap().value("actions").toList().isEmpty());
+        QCOMPARE(layouts.resolve("toolbar/terminal", snapshot).first().toMap().value("actions").toList().size(), 1);
+        QVERIFY(layouts
+                    .resolve("toolbar/terminal",
+                             QVariantMap {
+                                 {"groups", QVariantList {}}
+        })
+                    .isEmpty());
+        QVERIFY(!layouts.resolve("toolbar/terminal", QVariantMap {}).isEmpty());
+    }
+
+    Q_SLOT void contributionBatchLifecycle()
+    {
+        CommandRegistry    registry;
+        ActionLayouts      layouts(registry);
+        const QString      target = "toolbar/terminal";
+        const QVariantList factory {
+            QVariantMap {{"id", "settings"}, {"title", "Settings"}, {"actions", QVariantList {}}}
+        };
+        layouts.define(target, factory);
+        for (const auto* id : {"p.one", "p.two", "other.command"})
+        {
+            registry.create(id);
+            layouts.allow(target, id);
+            layouts.claim(id, QString(id).startsWith("p.") ? "provider" : "other");
+        }
+        QVERIFY_EXCEPTION_THROWN(layouts.contribute(target, "missing", {"p.one"}), std::invalid_argument);
+        QVERIFY_EXCEPTION_THROWN(layouts.contribute(target, "settings", {"p.one", "p.one"}), std::invalid_argument);
+        QVERIFY_EXCEPTION_THROWN(layouts.contribute(target, "settings", {"p.one", "other.command"}),
+                                 std::invalid_argument);
+        QCOMPARE(layouts.defaults(target), factory);
+        const QVariantMap customized {
+            {"groups",
+             QVariantList {QVariantMap {{"id", "settings"},
+                                        {"title", "Preferences"},
+                                        {"actions", QVariantList {"p.two"}},
+                                        {"hidden", true}}}}
+        };
+        auto handle = layouts.contribute(target, "settings", {"p.two", "p.one"});
+        QCOMPARE(layouts.resolve(target, customized), customized.value("groups").toList());
+        const auto ids = [&] { return layouts.defaults(target).first().toMap().value("actions").toStringList(); };
+        QCOMPARE(ids(), QStringList({"p.two", "p.one"}));
+        registry.remove("p.two");
+        QCOMPARE(ids(), QStringList({"p.one"}));
+        layouts.define(target, factory);
+        QCOMPARE(ids(), QStringList({"p.one"}));
+        handle.reset();
+        QCOMPARE(layouts.defaults(target), factory);
+        registry.create("p.two");
+        layouts.claim("p.two", "provider");
+        auto reload = layouts.contribute(target, "settings", {"p.two"});
+        QCOMPARE(ids(), QStringList({"p.two"}));
+        QCOMPARE(layouts.resolve(target, customized), customized.value("groups").toList());
+        QVERIFY(!layouts.validate(target, QVariantList {}).isEmpty());
+        QVERIFY(!layouts
+                     .validate(target,
+                               QVariantMap {
+                                   {"groups", factory + factory}
+        })
+                     .isEmpty());
+    }
+
     Q_SLOT void persistentAssignmentsAndRegistration()
     {
         auto*            registry = new CommandRegistry;

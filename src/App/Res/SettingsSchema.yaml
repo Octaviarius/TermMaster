@@ -1,81 +1,98 @@
 version: 1
 type: termaster.settings-schema
-description: Application display and terminal group controls
+description: Grouped interface layout drafts
 content:
   $schema: http://json-schema.org/draft-07/schema#
-  title: Display
+  title: Interface
   type: object
   additionalProperties: false
-  x-groups:
-    - id: terminalGroups
-      title: Terminal group controls
-      order: 1
   properties:
     embeddedToolbar:
-      type: array
-      title: Embedded group toolbar
-      description: >-
-        Ordered action selectors. A group selector includes its registered action group;
-        a command selector selects an exact registered command. An empty list hides all buttons.
-      default: [group:connection, command:Terminal.LocalEcho, command:View.WrapLines, group:settings]
-      items:
-        type: string
-        maxLength: 128
-        pattern: '^(group|command):[A-Za-z0-9_.-]+$'
-      maxItems: 64
-      uniqueItems: true
+      title: toolbar/terminal
+      type: object
+      default: {}
       x-settings-path: ui/terminalGroups/embedded/toolbar
-      x-widget: actionLayout
-      x-group: terminalGroups
-      x-order: 0
-    embeddedStatus:
-      type: array
-      title: Embedded group status bar
-      description: >-
-        Ordered action selectors. A group selector includes its registered action group;
-        a command selector selects an exact registered command. An empty list hides all buttons.
-      default: [command:Terminal.BufferedInput, command:Terminal.SendFile, command:Terminal.Processing]
-      items:
-        type: string
-        maxLength: 128
-        pattern: '^(group|command):[A-Za-z0-9_.-]+$'
-      maxItems: 64
-      uniqueItems: true
-      x-settings-path: ui/terminalGroups/embedded/status
-      x-widget: actionLayout
-      x-group: terminalGroups
-      x-order: 1
+
     secondaryToolbar:
-      type: array
-      title: Secondary window group toolbar
-      description: >-
-        Ordered action selectors. A group selector includes its registered action group;
-        a command selector selects an exact registered command. An empty list hides all buttons.
-      default: [group:connection, command:Terminal.LocalEcho, command:View.WrapLines, group:settings]
-      items:
-        type: string
-        maxLength: 128
-        pattern: '^(group|command):[A-Za-z0-9_.-]+$'
-      maxItems: 64
-      uniqueItems: true
+      title: toolbar/detached
+      type: object
+      default: {}
       x-settings-path: ui/terminalGroups/secondary/toolbar
-      x-widget: actionLayout
-      x-group: terminalGroups
-      x-order: 2
+
+    mainToolbar:
+      title: toolbar/main
+      type: object
+      default: {}
+      x-settings-path: ui/mainToolbar
+
+    embeddedStatus:
+      title: status/terminal
+      type: object
+      default: {}
+      x-settings-path: ui/terminalGroups/embedded/status
+
     secondaryStatus:
-      type: array
-      title: Secondary window group status bar
-      description: >-
-        Ordered action selectors. A group selector includes its registered action group;
-        a command selector selects an exact registered command. An empty list hides all buttons.
-      default: [command:Terminal.BufferedInput, command:Terminal.SendFile, command:Terminal.Processing]
-      items:
-        type: string
-        maxLength: 128
-        pattern: '^(group|command):[A-Za-z0-9_.-]+$'
-      maxItems: 64
-      uniqueItems: true
+      title: status/detached
+      type: object
+      default: {}
       x-settings-path: ui/terminalGroups/secondary/status
-      x-widget: actionLayout
-      x-group: terminalGroups
-      x-order: 3
+
+    fileMenu:
+      title: menu/file
+      type: object
+      default: {}
+      x-settings-path: ui/menus/main/file
+
+    editMenu:
+      title: menu/edit
+      type: object
+      default: {}
+      x-settings-path: ui/menus/main/edit
+
+    viewMenu:
+      title: menu/view
+      type: object
+      default: {}
+      x-settings-path: ui/menus/main/view
+
+    sessionMenu:
+      title: menu/session
+      type: object
+      default: {}
+      x-settings-path: ui/menus/main/session
+
+    terminalMenu:
+      title: menu/terminal
+      type: object
+      default: {}
+      x-settings-path: ui/menus/main/terminal
+
+    toolsMenu:
+      title: menu/tools
+      type: object
+      default: {}
+      x-settings-path: ui/menus/main/tools
+
+    helpMenu:
+      title: menu/help
+      type: object
+      default: {}
+      x-settings-path: ui/menus/main/help
+
+    terminalTabMenu:
+      title: context/terminal-tab
+      type: object
+      default: {}
+      x-settings-path: ui/menus/terminalTab
+
+    terminalDisplayMenu:
+      title: context/terminal-display
+      type: object
+      default: {}
+      x-settings-path: ui/menus/terminalDisplay
+
+    mainToolbarVisible:
+      title: Show main window toolbar
+      type: boolean
+      default: false
+      x-settings-path: ui/toolbarVisible

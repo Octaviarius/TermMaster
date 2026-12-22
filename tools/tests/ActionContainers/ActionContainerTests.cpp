@@ -67,6 +67,43 @@ private:
         return result;
     }
 
+    Q_SLOT void visibleGroupBoundaries()
+    {
+        QToolBar               widget;
+        ToolbarActionContainer bar(&widget);
+        QAction                first;
+        QAction                middle;
+        QAction                last;
+        bar.addGroup("one");
+        bar.addGroup("two");
+        bar.addGroup("three");
+        bar.addAction(&first, "one");
+        bar.addAction(&middle, "two");
+        bar.addAction(&last, "three");
+        const auto boundaries = [&] {
+            int count = 0;
+            for (auto* item : widget.actions())
+            {
+                if (item->isSeparator() && item->isVisible())
+                {
+                    ++count;
+                }
+            }
+            return count;
+        };
+        QCOMPARE(boundaries(), 2);
+        middle.setVisible(false);
+        QCOMPARE(boundaries(), 1);
+        last.setEnabled(false);
+        QCOMPARE(boundaries(), 1);
+        first.setVisible(false);
+        QCOMPARE(boundaries(), 0);
+        middle.setVisible(true);
+        QCOMPARE(boundaries(), 1);
+        last.setVisible(false);
+        QCOMPARE(boundaries(), 0);
+    }
+
     Q_SLOT void orderedGroups()
     {
         FakeContainer root("root");

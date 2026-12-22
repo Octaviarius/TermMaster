@@ -177,6 +177,23 @@ public:
         _settingsLayout(descriptor);
     }
 
+    /** Request default placement during startup, after registering each command. */
+    void contribute(const QString& target, const QString& group, const QString& id)
+    {
+        contribute(target, group, QStringList {id});
+    }
+    void contribute(const QString& target, const QString& group, const QStringList& ids)
+    {
+        if (_processorOwner.isEmpty())
+        {
+            throw std::logic_error("Contribution requires plugin startup");
+        }
+        _contributions[_processorOwner].append(_placeActions(_processorOwner, target, group, ids));
+    }
+    void revokeContributions(const QString& owner)
+    {
+        _contributions.remove(owner);
+    }
     virtual ~PluginHost()                                                                       = default;
     /** Snapshot of effective workspace settings; no borrowed storage crosses the plugin ABI. */
     virtual QVariantMap workspaceSettings() const                                               = 0;
@@ -202,9 +219,20 @@ public:
     virtual void showSelectedTerminalSettings()                                                 = 0;
     virtual void refreshTerminalActions()                                                       = 0;
 
+protected:
+    QString registrationOwner() const
+    {
+        return _processorOwner;
+    }
+    virtual std::shared_ptr<void> _placeActions(const QString&, const QString&, const QString&, const QStringList&)
+    {
+        throw std::logic_error("Action layouts unavailable");
+    }
+
 private:
-    ProcessorCatalog* _processorCatalog = nullptr;
-    QString           _processorOwner;
+    QMap<QString, QList<std::shared_ptr<void>>> _contributions;
+    ProcessorCatalog*                           _processorCatalog = nullptr;
+    QString                                     _processorOwner;
     friend class PluginManager;
     std::function<void(const QString&, const QIcon&)>                  _settingsIcon;
     std::function<void(const QString&, SettingsWidget, EditorFactory)> _settingsWidget;
