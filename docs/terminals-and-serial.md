@@ -255,7 +255,7 @@ the upper line. The state indicator is a pointer-transparent native tab child
 that paints its vector QIcon at the current device scale; it does not rasterize
 the glyph at a fixed resolution. A native left-side close button, if present, is
 relocated to the right before reserving the indicator slot.
-Selected tabs use a 3-logical-pixel Highlight-colored bottom stripe and a 20%
+Selected tabs use a 3-logical-pixel Accent-colored bottom stripe and a 20%
 Highlight/Window background blend. Inactive tabs retain Window/WindowText colors
 and subtle separators. Palette changes refresh this tab-local styling.
 

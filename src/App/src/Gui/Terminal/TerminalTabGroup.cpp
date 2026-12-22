@@ -67,10 +67,10 @@ private:
     {
         const auto   colors     = QApplication::palette();
         const auto   background = colors.color(QPalette::Window);
-        const auto   accent     = colors.color(QPalette::Highlight);
-        const QColor selected((4 * background.red() + accent.red()) / 5,
-                              (4 * background.green() + accent.green()) / 5,
-                              (4 * background.blue() + accent.blue()) / 5);
+        const auto   highlight  = colors.color(QPalette::Highlight);
+        const QColor selected((4 * background.red() + highlight.red()) / 5,
+                              (4 * background.green() + highlight.green()) / 5,
+                              (4 * background.blue() + highlight.blue()) / 5);
         const auto   sheet = QString("QTabBar::tab { background-color: %1; color: %2; "
                                      "border-right: 1px solid %5; border-bottom: 3px solid transparent; } "
                                      "QTabBar::tab:selected { background-color: %3; border-bottom-color: %4; } "
@@ -80,7 +80,7 @@ private:
                                  .arg(background.name(),
                                       colors.color(QPalette::WindowText).name(),
                                       selected.name(),
-                                      accent.name(),
+                                      colors.color(QPalette::Accent).name(),
                                       colors.color(QPalette::Mid).name());
         if (styleSheet() != sheet)
         {
