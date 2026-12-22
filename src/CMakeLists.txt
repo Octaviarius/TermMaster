@@ -25,6 +25,9 @@ if(WIN32)
         "${CMAKE_CURRENT_BINARY_DIR}/AppIcon.rc"
         @ONLY
     )
+    set_property(SOURCE "${CMAKE_CURRENT_BINARY_DIR}/AppIcon.rc"
+        APPEND PROPERTY OBJECT_DEPENDS "${TERMASTER_APP_ICON}"
+    )
     target_sources(${PROJECT_NAME} PRIVATE
         "${CMAKE_CURRENT_BINARY_DIR}/AppIcon.rc"
     )

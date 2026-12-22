@@ -50,6 +50,9 @@ if(WIN32)
         "${CMAKE_CURRENT_BINARY_DIR}/ConsoleHost.rc"
         @ONLY
     )
+    set_property(SOURCE "${CMAKE_CURRENT_BINARY_DIR}/ConsoleHost.rc"
+        APPEND PROPERTY OBJECT_DEPENDS "${TERMASTER_CONSOLE_HOST_ICON}"
+    )
     qt_add_executable(ConsoleHost WIN32
         src/Elevation/ConsoleHost.cpp
         src/Elevation/ElevationProtocol.cpp

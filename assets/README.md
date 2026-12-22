@@ -3,7 +3,8 @@
 ## Application icon
 
 The [vector mark](Logo.svg) depicts a jellyfish wearing a tilted sombrero.
-The bell flows into exactly three tapered tentacles. The narrow gap between
+The bell flows into three identical tapered waves, spaced 36 units horizontally
+and 41 vertically. The mark fills 97% of the tile width. The narrow gap between
 the brim and bell separates the two shapes at small sizes.
 
 The [Qt icon](ApplicationIcon.png) uses the white mark on a charcoal rounded square.
@@ -12,10 +13,11 @@ ConsoleHost. The offline help image is a byte-for-byte copy of the Qt icon.
 See [application integration](../docs/application.md#application-icon).
 
 To reproduce the tile, render the paths in white with the SVG view box
-`67 661 390 390` over a matching rectangle filled with `#222326` and corner
-radius 68. Export at 1024 × 1024 with transparent corners using Qt SVG.
+`84 678 355 355` over a matching rectangle filled with `#222326` and corner
+radius 62. Export at 1024 × 1024 with transparent corners using Qt SVG.
 Encode the PNG with Pillow as an ICO with 16, 24, 32, 48, 64, 128 and 256 px
-frames.
+frames. Both Windows resource objects depend explicitly on the ICO so that
+incremental Ninja builds pick up changes to the artwork.
 
 ## Earlier concepts
 
