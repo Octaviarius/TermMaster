@@ -181,7 +181,7 @@ predate the workspace lifecycle and standard-menu changes and do not verify them
 
 App embeds [ApplicationIcon.png](../assets/ApplicationIcon.png) as
 `:/Termaster/App/ApplicationIcon.png` and sets it as the global Qt window icon.
-The main window and child windows inherit the white jellyfish on a charcoal
+The main window and child windows inherit the pale blue jellyfish in a straw sombrero on a charcoal
 tile. Both Termaster and ConsoleHost embed [ApplicationIcon.ico](../assets/ApplicationIcon.ico)
 through their Windows resource templates. The [asset notes](../assets/README.md)
 describe the vector source and export settings.

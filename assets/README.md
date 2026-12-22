@@ -3,19 +3,16 @@
 ## Application icon
 
 The [vector mark](Logo.svg) depicts a jellyfish wearing a tilted sombrero.
-The bell is scaled to 85% about (217, 150). A narrow gap separates its
-scalloped edge from three identical tentacles. The outer two rotate outward
-by 10 degrees to keep the tips separated at small sizes.
-The mark fills 95% of the tile width.
+The pale blue jellyfish (`#DFEFF5`) has three separate tentacles with a longer
+center tentacle. The straw hat (`#F4C368`) has a terracotta band (`#C54630`).
+The charcoal tile (`#303237`) has rounded corners and transparent margins.
 
-The [Qt icon](ApplicationIcon.png) uses the white mark on a charcoal rounded square.
+The [Qt icon](ApplicationIcon.png) uses the complete SVG artwork.
 The [Windows icon](ApplicationIcon.ico) supplies the same artwork to Termaster and
 ConsoleHost. The offline help image is a byte-for-byte copy of the Qt icon.
 See [application integration](../docs/application.md#application-icon).
 
-To reproduce the tile, render the paths in white with the SVG view box
-`0 0 355 355` over a matching rectangle filled with `#222326` and corner
-radius 62. Export at 1024 × 1024 with transparent corners using Qt SVG.
+Render the complete SVG at 1024 × 1024 with Qt SVG.
 Encode the PNG with Pillow as an ICO with 16, 24, 32, 48, 64, 128 and 256 px
 frames. Both Windows resource objects depend explicitly on the ICO so that
 incremental Ninja builds pick up changes to the artwork.
