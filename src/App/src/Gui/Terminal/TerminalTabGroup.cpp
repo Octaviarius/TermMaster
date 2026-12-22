@@ -605,6 +605,17 @@ bool TerminalTabGroup::eventFilter(QObject* watched, QEvent* event)
     return QFrame::eventFilter(watched, event);
 }
 
+void TerminalTabGroup::changeEvent(QEvent* event)
+{
+    QFrame::changeEvent(event);
+    // Qt can mark the tab widget as styled when polishing its tab bar.
+    // Forward palette changes across that boundary to all terminal pages.
+    if (_tabs && event->type() == QEvent::PaletteChange)
+    {
+        _tabs->setPalette(QApplication::palette());
+    }
+}
+
 void TerminalTabGroup::paintEvent(QPaintEvent*)
 {
     // Qt's frame helper respects the explicit color even when the Windows style

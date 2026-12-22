@@ -4415,6 +4415,38 @@ content:
         }
         delete app;
         QVERIFY(_app.createWorkspace(file, "Theme", &error));
+        QVERIFY(_app.createSession("Theme", &error));
+        auto&                    host = _app.pluginHost();
+        PluginHost::TerminalType type;
+        type.id             = "themeFixture";
+        type.title          = "Theme fixture";
+        type.plugin         = "Synthetic";
+        type.settingsSchema = R"(version: 1
+type: termaster.settings-schema
+description: Synthetic theme fixture
+content:
+  type: object
+  properties: {}
+)";
+        type.createDevice   = [] {
+            return std::make_unique<ReconnectDevice>(std::make_shared<ReconnectDevice::Probe>());
+        };
+        host.registerTerminalType(type);
+        const auto cleanup = qScopeGuard([&] {
+            _closeTemporaryWorkspace();
+            host.unregisterTerminalType(type.id);
+        });
+        QVERIFY2(_app.createTerminal(type.id, {}, "Theme", &error), qPrintable(error));
+        auto* panel = _app.mainWindow().findChild<TerminalProcessingPanel*>();
+        QVERIFY(panel);
+        auto* scope  = panel->findChild<QLabel*>("processingScope");
+        auto* status = panel->propertiesWidget()->findChild<QLabel*>("processingDiagnostics");
+        auto* table  = panel->propertiesWidget()->findChild<QTableView*>("processingPropertyTable");
+        QVERIFY(scope && status && table);
+        panel->show();
+        auto* toggle = panel->findChild<QToolButton*>("processingPropertiesToggle");
+        QVERIFY(toggle);
+        toggle->setChecked(true);
         auto* workspace = open("Workspace.Settings");
         QVERIFY(workspace);
         auto* local = workspace->pageModel("interface.appearance");
@@ -4458,6 +4490,17 @@ content:
             const auto palette = QApplication::palette();
             QCOMPARE(palette.color(QPalette::Base), QColor(colors.value("base").toString()));
             QCOMPARE(palette.color(QPalette::Accent), QColor(colors.value("accent").toString()));
+            if (id == "kimbie-dark" || id == "dark-modern")
+            {
+                const auto path = qEnvironmentVariable("TERMASTER_THEME_CAPTURE");
+                if (!path.isEmpty())
+                {
+                    QVERIFY(_app.mainWindow().grab().save(path + "-" + id + ".png"));
+                }
+            }
+            QCOMPARE(scope->palette().color(scope->foregroundRole()), palette.color(QPalette::WindowText));
+            QCOMPARE(status->palette().color(status->foregroundRole()), palette.color(QPalette::WindowText));
+            QCOMPARE(table->viewport()->palette().color(QPalette::Base), palette.color(QPalette::Base));
             QVERIFY(!presets.contains(id));
             presets.insert(id);
             QVERIFY(local->isValid());

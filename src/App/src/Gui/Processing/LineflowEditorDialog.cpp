@@ -988,10 +988,8 @@ void LineflowEditorDialog::_showProperties(const QModelIndex& index)
     _name->setText(name);
     const bool linked = index.data(LineflowEditorModel::LinkedRole).toBool();
     _name->setEnabled(!linked);
-    auto* info    = new QLabel(target, _properties);
-    auto  subdued = info->palette();
-    subdued.setColor(QPalette::WindowText, subdued.color(QPalette::PlaceholderText));
-    info->setPalette(subdued);
+    auto* info = new QLabel(target, _properties);
+    info->setForegroundRole(QPalette::PlaceholderText);
     info->setTextInteractionFlags(Qt::TextSelectableByMouse);
     info->setWordWrap(true);
     _propertyLayout->addWidget(info);

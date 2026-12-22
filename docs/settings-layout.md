@@ -594,6 +594,12 @@ name, light or dark scheme and seven opaque colors. It derives selection,
 placeholder and disabled colors from the same palette. Returning to a Qt
 scheme releases the custom palette.
 
+Terminal tab groups forward palette changes to open pages, including hidden
+processing panels. Scope and diagnostic labels use WindowText. The property
+table uses Base and Text, expandable headers use Button and ButtonText, and
+subheadings use AlternateBase and Text. Fault messages pair Highlight with
+HighlightedText. Changes preserve field values and section expansion.
+
 The palettes adapt the colors of [Ayu](https://github.com/ayu-theme/vscode-ayu),
 [Catppuccin](https://catppuccin.com/palette/), [Dracula](https://draculatheme.com/contribute),
 [GitHub](https://github.com/primer/github-vscode-theme), [Gruvbox](https://github.com/morhetz/gruvbox),

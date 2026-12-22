@@ -107,10 +107,8 @@ ThirdPartyDialog::ThirdPartyDialog(QWidget* parent) : QDialog(parent)
     splitter->setSizes({380, 580});
     layout->addWidget(splitter, 1);
 
-    _count            = new QLabel(this);
-    auto countPalette = _count->palette();
-    countPalette.setColor(QPalette::WindowText, palette().color(QPalette::PlaceholderText));
-    _count->setPalette(countPalette);
+    _count = new QLabel(this);
+    _count->setForegroundRole(QPalette::PlaceholderText);
     layout->addWidget(_count);
     auto* buttons = new QDialogButtonBox(QDialogButtonBox::Close, this);
     connect(buttons, &QDialogButtonBox::rejected, this, &QDialog::close);
