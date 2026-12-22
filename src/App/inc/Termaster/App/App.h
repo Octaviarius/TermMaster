@@ -106,6 +106,7 @@ private:
     bool     _prepareWorkspaceProcessors(Workspace& workspace, QString* error);
     void     _bindWorkspaceProcessors();
     void     _configureLogging(bool allowUnloadedSettings = false);
+    void     _applyAppearance();
     void     _applyConfiguration();
     void     _updateRecent();
     void     _updateSessionPresentation();

@@ -4351,6 +4351,11 @@ content:
         auto* model = app->pageModel("interface.appearance");
         model->setValue("theme", "light");
         model->setValue("style", "fusion");
+        QTRY_COMPARE(QApplication::style()->name().toLower(), "fusion");
+        QVERIFY(app->selectPage("interface.toolbars"));
+        QTRY_COMPARE(QApplication::style()->name(), startupStyle);
+        QVERIFY(app->selectPage("interface.appearance"));
+        QTRY_COMPARE(QApplication::style()->name().toLower(), "fusion");
         apply(app);
         QCOMPARE(_app.settings().value("settings/ui/theme").toString(), "light");
         QCOMPARE(QApplication::style()->name().toLower(), "fusion");
@@ -4365,14 +4370,6 @@ content:
         auto* local = workspace->pageModel("interface.appearance");
         QCOMPARE(local->value("theme").toString(), "light");
         QCOMPARE(local->value("style").toString(), "fusion");
-        local->setValue("theme", "dark");
-        QVERIFY(!_app.workspace()->settings().containsOverride("ui/theme"));
-        apply(workspace);
-        QCOMPARE(_app.workspace()->settings().value("ui/theme").toString(), "dark");
-        if (native)
-        {
-            QTRY_VERIFY(dark());
-        }
         auto treeDark = [](SettingsDialog* dialog) {
             auto*      view           = dialog->findChild<QTreeView*>("settingsTree")->viewport();
             const auto pixels         = view->grab().toImage();
@@ -4380,6 +4377,27 @@ content:
             const bool textDark       = view->palette().color(QPalette::Text).lightness() < 128;
             return backgroundDark != textDark && backgroundDark;
         };
+        local->setValue("theme", "dark");
+        if (native)
+        {
+            QTRY_VERIFY(dark());
+            QVERIFY(workspace->selectPage("terminal.screen"));
+            QTRY_VERIFY(!dark());
+            QVERIFY(workspace->selectPage("interface.appearance"));
+            QTRY_VERIFY(dark());
+            QTRY_VERIFY(treeDark(workspace));
+            if (const auto path = qEnvironmentVariable("TERMASTER_THEME_CAPTURE"); !path.isEmpty())
+            {
+                QVERIFY(workspace->grab().save(path + "-preview.png"));
+            }
+        }
+        QVERIFY(!_app.workspace()->settings().containsOverride("ui/theme"));
+        apply(workspace);
+        QCOMPARE(_app.workspace()->settings().value("ui/theme").toString(), "dark");
+        if (native)
+        {
+            QTRY_VERIFY(dark());
+        }
         if (native)
         {
             QTRY_VERIFY(treeDark(workspace));
@@ -4393,7 +4411,10 @@ content:
         apply(workspace);
         QCOMPARE(QApplication::style()->name(), startupStyle);
         QCOMPARE(_app.workspace()->settings().value("ui/theme").toString(), "dark");
-        delete workspace;
+        local->setValue("style", "fusion");
+        QTRY_COMPARE(QApplication::style()->name().toLower(), "fusion");
+        workspace->reject();
+        QTRY_COMPARE(QApplication::style()->name(), startupStyle);
         QVERIFY(_app.closeWorkspace(&error));
         QCOMPARE(QApplication::style()->name().toLower(), "fusion");
         if (native)

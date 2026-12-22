@@ -55,6 +55,7 @@
 #include <Termaster/Core/Gui/Action/MenuActionContainer.h>
 #include <Termaster/Core/Gui/Icons.h>
 #include <Termaster/Core/Gui/Plugin/PluginManagerGui.h>
+#include <Termaster/Core/Gui/Settings/SettingsFormModel.h>
 #include <Termaster/Core/Gui/Settings/SettingsWidgetRegistry.h>
 #include <Termaster/Core/Logging/Logging.h>
 #include <Termaster/Core/NumberedName.h>
@@ -310,6 +311,7 @@ struct App::Data
     QMap<QString, QPointer<QAction>>                      sourceActions;
     QMap<QString, QPointer<SourceEditorDialog>>           sourceWindows;
     QPointer<SettingsDialog>                              settingsWindow;
+    QPointer<SettingsDialog>                              appearancePreview;
     QMap<SettingsContext, QPointer<SettingsDialog>>       settingsWindows;
     QPointer<QAction>                                     createSessionAction;
     QPointer<QAction>                                     openSessionAction;
@@ -1874,11 +1876,12 @@ void App::_configureLogging(bool allowUnloadedSettings)
     }
 }
 
-void App::_applyConfiguration()
+void App::_applyAppearance()
 {
-    qCDebug(appSettingsTrace) << "Applying application configuration";
+    auto*      draft = _data->appearancePreview ? _data->appearancePreview->pageModel("interface.appearance") : nullptr;
     const auto appearance = _data->workspace ? _data->workspace->settings() : _data->applicationSettings();
-    const auto requested  = appearance.value("ui/style", "default").toString();
+    const auto requested  = draft ? draft->value("style").toString() :
+                                    appearance.value("ui/style", "default").toString();
     const auto styleName  = requested == "default" ? _data->defaultStyle : requested;
     if (style()->name().compare(styleName, Qt::CaseInsensitive) != 0 && !QApplication::setStyle(styleName))
     {
@@ -1888,11 +1891,16 @@ void App::_applyConfiguration()
             QApplication::setStyle(_data->defaultStyle);
         }
     }
-    const auto theme = appearance.value("ui/theme", "system").toString();
+    const auto theme = draft ? draft->value("theme").toString() : appearance.value("ui/theme", "system").toString();
     QGuiApplication::styleHints()->setColorScheme(theme == "light" ? Qt::ColorScheme::Light :
                                                   theme == "dark"  ? Qt::ColorScheme::Dark :
                                                                      Qt::ColorScheme::Unknown);
+}
 
+void App::_applyConfiguration()
+{
+    qCDebug(appSettingsTrace) << "Applying application configuration";
+    _applyAppearance();
     _configureLogging();
     const QScopedValueRollback guard(_data->applyingConfiguration, true);
     for (const auto& target : ActionLayoutPage::targets())
@@ -2486,6 +2494,11 @@ void App::_showSettings(SettingsContext context)
         _data->settingsWindow = dialog;
         _data->settingsWindows.insert(context, dialog);
         connect(dialog, &SettingsDialog::closing, this, [this, context, dialog] {
+            if (_data->appearancePreview == dialog)
+            {
+                _data->appearancePreview.clear();
+                _applyAppearance();
+            }
             if (_data->settingsWindows.value(context) == dialog)
             {
                 _data->settingsWindows.remove(context);
@@ -2561,6 +2574,39 @@ void App::_showSettings(SettingsContext context)
                     }
                     return target;
                 });
+        }
+        if (context == SettingsContext::Application || context == SettingsContext::Workspace)
+        {
+            // Let the editor finish handling input before replacing the style of every widget.
+            connect(
+                dialog,
+                &SettingsDialog::currentDraftChanged,
+                dialog,
+                [this, dialog] {
+                    auto* draft = dialog->isVisible() && dialog->currentPage() == "interface.appearance" ?
+                                      dialog->pageModel("interface.appearance") :
+                                      nullptr;
+                    if (draft && draft->isDirty() && draft->isValid())
+                    {
+                        _data->appearancePreview = dialog;
+                    }
+                    else if (_data->appearancePreview == dialog)
+                    {
+                        _data->appearancePreview.clear();
+                    }
+                    else
+                    {
+                        return;
+                    }
+                    _applyAppearance();
+                },
+                Qt::QueuedConnection);
+            connect(dialog, &SettingsDialog::applied, this, [this, dialog] {
+                if (_data->appearancePreview == dialog)
+                {
+                    _data->appearancePreview.clear();
+                }
+            });
         }
         connect(dialog, &SettingsDialog::applied, this, &App::_applyConfiguration);
         connect(dialog, &SettingsDialog::applied, this, [this, dialog] {

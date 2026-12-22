@@ -59,6 +59,7 @@ public:
     SettingsFormModel* pageModel(const QString& id, const QString& node = {});
     void               refreshInheritedValues();
     Q_SIGNAL void      closing();
+    Q_SIGNAL void      currentDraftChanged();
     Q_SIGNAL void      applied();
     Q_SIGNAL void      helpRequested();
 

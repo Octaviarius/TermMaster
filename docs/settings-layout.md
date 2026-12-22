@@ -584,8 +584,12 @@ window colors. Terminal foreground and background remain independent.
 The independent `ui/style` field stores a lowercase Qt style key or default.
 SettingsPages enumerates QStyleFactory keys during registration. Default restores
 the style captured at application startup. Unavailable styles fall back to that
-style without rewriting the saved preference. Both fields apply to the entire
-Widgets application after Apply, including secondary windows.
+style without rewriting the saved preference. A valid, modified Appearance page previews both
+fields across all windows, including application choices masked by workspace
+overrides. Queued updates allow editors to finish handling input before a style
+change. Leaving the page or closing its dialog restores the effective saved
+appearance. Returning to the page resumes its draft. Apply and OK commit through
+the regular settings transaction and restore workspace precedence.
 
 Windows tests exercised Fusion and the startup style, independent workspace
 overrides, reopening and reset. Native captures verified both light and dark
