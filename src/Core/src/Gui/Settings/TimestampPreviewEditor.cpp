@@ -35,19 +35,16 @@ TimestampPreviewEditor::TimestampPreviewEditor(QWidget* parent) : SettingsFieldE
     _display->setHorizontalScrollBarPolicy(Qt::ScrollBarAlwaysOff);
     _display->setVerticalScrollBarPolicy(Qt::ScrollBarAlwaysOff);
     _display->setFixedHeight(100);
-    _display->setAppearance({
-        {     "fontFamily", QFontDatabase::systemFont(QFontDatabase::FixedFont).family()},
-        {       "fontSize",                                                           10},
-        {     "foreground",                                                    "#e5e7eb"},
-        {     "background",                                                    "#15191f"},
-        {"scrollbackLines",                                                            0}
-    });
+    _applyPalette();
     contents->addWidget(_display);
     _error = new QLabel(box);
     _error->setObjectName("timestampPreviewError");
     _error->setTextFormat(Qt::PlainText);
     _error->setWordWrap(true);
-    _error->setStyleSheet("color: #c43c35;");
+    _error->setBackgroundRole(QPalette::Highlight);
+    _error->setForegroundRole(QPalette::HighlightedText);
+    _error->setAutoFillBackground(true);
+    _error->setMargin(3);
     _error->hide();
     contents->addWidget(_error);
     layout->addWidget(box);
@@ -89,6 +86,26 @@ void TimestampPreviewEditor::setContext(const QVariantMap& context)
     _processor.reset();
     _render();
     _schedule();
+}
+
+void TimestampPreviewEditor::changeEvent(QEvent* event)
+{
+    SettingsFieldEditor::changeEvent(event);
+    if (event->type() == QEvent::PaletteChange && _display)
+    {
+        _applyPalette();
+    }
+}
+
+void TimestampPreviewEditor::_applyPalette()
+{
+    _display->setAppearance({
+        {     "fontFamily", QFontDatabase::systemFont(QFontDatabase::FixedFont).family()},
+        {       "fontSize",                                                           10},
+        {     "foreground",                       palette().color(QPalette::Text).name()},
+        {     "background",                       palette().color(QPalette::Base).name()},
+        {"scrollbackLines",                                                            0}
+    });
 }
 
 void TimestampPreviewEditor::showEvent(QShowEvent* event)

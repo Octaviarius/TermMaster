@@ -20,6 +20,7 @@ public:
     void     setContext(const QVariantMap& context) override;
 
 protected:
+    void changeEvent(QEvent* event) override;
     void showEvent(QShowEvent* event) override;
     void hideEvent(QHideEvent* event) override;
 
@@ -31,6 +32,7 @@ private:
     std::unique_ptr<Processor> _processor;
     QTimer                     _timer;
 
+    void _applyPalette();
     void _render();
     void _schedule();
 };

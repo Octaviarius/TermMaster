@@ -4,6 +4,7 @@
 #include <QBuffer>
 #include <QClipboard>
 #include <QDir>
+#include <QEvent>
 #include <QFile>
 #include <QFileInfo>
 #include <QFontDatabase>
@@ -29,6 +30,7 @@
 #include <QRegularExpression>
 #include <QResizeEvent>
 #include <QSaveFile>
+#include <QScrollBar>
 #include <QSet>
 #include <QShortcut>
 #include <QSignalBlocker>
@@ -90,17 +92,22 @@ public:
 
     QJsonObject generatedNode(const QUrl& url) const
     {
-        return QJsonDocument::fromJson(_nodeData.value(url)).object();
+        return QJsonDocument::fromJson(_metadata.value(url)).object().value("node").toObject();
     }
 
-    void putGenerated(const QUrl& url, const QByteArray& html, const QJsonObject& node)
+    QJsonArray generatedBlocks(const QUrl& url) const
+    {
+        return QJsonDocument::fromJson(_metadata.value(url)).object().value("blocks").toArray();
+    }
+
+    void putGenerated(const QUrl& url, const QByteArray& html, const QJsonObject& node, const QJsonArray& blocks)
     {
         _generated.remove(url);
-        _nodeData.remove(url);
-        if (!node.isEmpty())
-        {
-            _nodeData.insert(url, QJsonDocument(node).toJson(QJsonDocument::Compact));
-        }
+        const QJsonObject data {
+            {  "node",   node},
+            {"blocks", blocks}
+        };
+        _metadata.insert(url, QJsonDocument(data).toJson(QJsonDocument::Compact));
         _order.removeAll(url);
         _generated.insert(url, QByteArray(html.constData(), html.size()));
         _order.append(url);
@@ -110,7 +117,7 @@ public:
         {
             total += bytes.size();
         }
-        for (const auto& bytes : _nodeData)
+        for (const auto& bytes : _metadata)
         {
             total += bytes.size();
         }
@@ -118,7 +125,7 @@ public:
         {
             const auto oldest  = _order.takeFirst();
             total             -= _generated.value(oldest).size();
-            total             -= _nodeData.take(oldest).size();
+            total             -= _metadata.take(oldest).size();
             _generated.remove(oldest);
         }
     }
@@ -174,7 +181,7 @@ private:
     bool                   _fittingImages = false;
     QHelpEngine&           _engine;
     QMap<QUrl, QByteArray> _generated;
-    QMap<QUrl, QByteArray> _nodeData;
+    QMap<QUrl, QByteArray> _metadata;
     QList<QUrl>            _order;
 
     void _fitImages()
@@ -342,9 +349,7 @@ struct HelpBrowser::Data
             return;
         }
         code->setPlainText(languages->tabData(index).toString());
-        HelpCodeFormatter::example(*code->document(),
-                                   languages->tabText(index).toLower(),
-                                   code->palette().color(QPalette::Base).lightnessF() < 0.5);
+        HelpCodeFormatter::example(*code->document(), languages->tabText(index).toLower(), code->palette());
     }
 
     void _cleanupRetiredSnapshots()
@@ -491,37 +496,9 @@ HelpBrowser::HelpBrowser(QWidget* parent) : QWidget(parent), _data(std::make_uni
     articleFont.setPointSizeF(qMax(10.5, articleFont.pointSizeF()));
     _data->text->setFont(articleFont);
     _data->text->document()->setDocumentMargin(28);
-    const bool dark           = palette().color(QPalette::Base).lightnessF() < 0.5;
-    const auto paper          = dark ? "#18212d" : "#ffffff";
-    const auto ink            = dark ? "#dde8f5" : "#263b52";
-    const auto accent         = dark ? "#8cc9ff" : "#235d99";
-    const auto secondary      = dark ? "#79d5cf" : "#53677e";
-    const auto codeBackground = dark ? "#243449" : "#edf4fc";
-    _data->text->setStyleSheet(QString("QTextBrowser#helpText { background: %1; color: %2; border: 1px solid %3; }")
-                                   .arg(paper, ink, dark ? "#37485d" : "#d6e2ef"));
-    _data->text->document()->setDefaultStyleSheet(
-        QStringLiteral(
-            "body { line-height: 140%; color: %1; } "
-            "h1 { color: %1; font-size: 185%; margin-top: 12px; margin-bottom: 22px; } "
-            "h2 { color: %1; font-size: 140%; margin-top: 24px; margin-bottom: 12px; } "
-            "h3 { color: %2; margin-top: 20px; } p, li { margin-top: 8px; margin-bottom: 10px; } "
-            "pre { background-color: %4; color: %1; margin-top: 12px; margin-bottom: 12px; white-space: pre-wrap; } "
-            "code { background-color: %4; color: %2; font-family: Consolas; } "
-            "th { background-color: %4; color: %2; } td, th { padding: 8px; } "
-            "a { color: %2; text-decoration: none; } hr { background-color: %3; height: 1px; } ")
-            .arg(ink, accent, secondary, codeBackground));
-    _data->contents->setStyleSheet(
-        QString("QTreeWidget#helpContents { background: %1; border: 1px solid %2; padding: 6px; } "
-                "QTreeWidget#helpContents::item { padding: 6px 2px; } "
-                "QTreeWidget#helpContents::item:selected { background: %3; color: %4; }")
-            .arg(dark ? "#1d2937" : "#f8f9fb", dark ? "#37485d" : "#d6e2ef", codeBackground, accent));
-    _data->location->setStyleSheet(QString("background: %1; color: %2; padding-left: 18px;").arg(paper, secondary));
     _data->inspector = new QWidget(splitter);
     _data->inspector->setObjectName(QStringLiteral("helpInspector"));
     _data->inspector->setMinimumWidth(280);
-    _data->inspector->setStyleSheet(
-        QString("QWidget#helpInspector { background: %1; border: 1px solid %2; color: %3; }")
-            .arg(paper, dark ? "#37485d" : "#d6e2ef", ink));
     auto* inspectorLayout = new QVBoxLayout(_data->inspector);
     inspectorLayout->setContentsMargins(12, 12, 12, 12);
     auto* exampleHeading = new QHBoxLayout;
@@ -542,9 +519,7 @@ HelpBrowser::HelpBrowser(QWidget* parent) : QWidget(parent), _data(std::make_uni
     _data->code = new QPlainTextEdit(_data->inspector);
     _data->code->setObjectName(QStringLiteral("helpExample"));
     _data->code->setReadOnly(true);
-    _data->code->setStyleSheet(
-        QString("QPlainTextEdit { background: %1; color: %2; border: 1px solid %3; border-radius: 5px; padding: 8px; }")
-            .arg(codeBackground, ink, dark ? "#37485d" : "#d6e2ef"));
+    _applyPalette();
     _data->code->setFont(HelpCodeFormatter::font());
     _data->code->setTabStopDistance(QFontMetricsF(_data->code->font()).horizontalAdvance(QLatin1Char(' ')) * 4);
     _data->code->setLineWrapMode(QPlainTextEdit::WidgetWidth);
@@ -671,6 +646,72 @@ HelpBrowser::HelpBrowser(QWidget* parent) : QWidget(parent), _data(std::make_uni
     });
     connect(_data->engine->contentModel(), &QHelpContentModel::contentsCreated, this, &HelpBrowser::_rebuildNavigation);
     _updateStatus();
+}
+
+void HelpBrowser::_applyPalette()
+{
+    const auto colors         = palette();
+    const auto paper          = colors.base().color().name();
+    const auto ink            = colors.text().color().name();
+    const auto accent         = colors.link().color().name();
+    const auto codeBackground = colors.alternateBase().color().name();
+    const auto border         = colors.mid().color().name();
+    _data->text->setStyleSheet(
+        QString("QTextBrowser#helpText { background: %1; color: %2; border: 1px solid %3; }").arg(paper, ink, border));
+    _data->text->document()->setDefaultStyleSheet(
+        QStringLiteral(
+            "body { line-height: 140%; color: %1; } "
+            "h1 { color: %1; font-size: 185%; margin-top: 12px; margin-bottom: 22px; } "
+            "h2 { color: %1; font-size: 140%; margin-top: 24px; margin-bottom: 12px; } "
+            "h3 { color: %2; margin-top: 20px; } p, li { margin-top: 8px; margin-bottom: 10px; } "
+            "pre { background-color: %4; color: %1; margin-top: 12px; margin-bottom: 12px; white-space: pre-wrap; } "
+            "code { background-color: %4; color: %2; font-family: Consolas; } "
+            "th { background-color: %4; color: %2; } td, th { padding: 8px; } "
+            "a { color: %2; text-decoration: none; } hr { background-color: %3; height: 1px; } ")
+            .arg(ink, accent, border, codeBackground));
+    _data->contents->setStyleSheet(
+        QString("QTreeWidget#helpContents { background: %1; border: 1px solid %2; padding: 6px; } "
+                "QTreeWidget#helpContents::item { padding: 6px 2px; } "
+                "QTreeWidget#helpContents::item:selected { background: %3; color: %4; }")
+            .arg(codeBackground, border, colors.highlight().color().name(), colors.highlightedText().color().name()));
+    _data->location->setStyleSheet(QString("background: %1; color: %2; padding-left: 18px;").arg(paper, ink));
+    _data->inspector->setStyleSheet(
+        QString("QWidget#helpInspector { background: %1; border: 1px solid %2; color: %3; }").arg(paper, border, ink));
+    _data->code->setStyleSheet(
+        QString("QPlainTextEdit { background: %1; color: %2; border: 1px solid %3; border-radius: 5px; padding: 8px; }")
+            .arg(codeBackground, ink, border));
+}
+
+void HelpBrowser::changeEvent(QEvent* event)
+{
+    QWidget::changeEvent(event);
+    if (event->type() != QEvent::PaletteChange || !_data->code)
+    {
+        return;
+    }
+    _applyPalette();
+    auto* text = _data->text;
+    if (!text->source().isEmpty())
+    {
+        // Reparse article CSS without recreating the interactive example.
+        const QSignalBlocker blocker(text);
+        const int            position       = text->verticalScrollBar()->value();
+        const int            anchor         = text->textCursor().anchor();
+        const int            cursorPosition = text->textCursor().position();
+        text->reload();
+        _formatArticle(documentUrl(text->source()));
+        QTextCursor cursor(text->document());
+        const int   last = text->document()->characterCount() - 1;
+        cursor.setPosition(qMin(anchor, last));
+        cursor.setPosition(qMin(cursorPosition, last), QTextCursor::KeepAnchor);
+        text->setTextCursor(cursor);
+        text->verticalScrollBar()->setValue(position);
+    }
+    const int index = _data->languages->currentIndex();
+    if (index >= 0)
+    {
+        HelpCodeFormatter::example(*_data->code->document(), _data->languages->tabText(index).toLower(), palette());
+    }
 }
 
 HelpBrowser::~HelpBrowser()
@@ -861,11 +902,9 @@ void HelpBrowser::openGenerated(const QString&     id,
                              | QTextDocument::MarkdownNoHTML);
     document.setMetaInformation(QTextDocument::DocumentTitle, title.left(1024));
     document.setDefaultFont(_data->text->font());
-    HelpCodeFormatter::article(document,
-                               HelpCodeFormatter::codeBlocks(document),
-                               palette().color(QPalette::Base).lightnessF() < 0.5);
-    const auto url = generatedUrl(id.left(256));
-    _data->text->putGenerated(url, document.toHtml().toUtf8(), node);
+    const auto blocks = HelpCodeFormatter::codeBlocks(document);
+    const auto url    = generatedUrl(id.left(256));
+    _data->text->putGenerated(url, document.toHtml().toUtf8(), node, blocks);
     _data->topicIds.insert(documentUrl(url), QString(id.constData(), id.size()));
     while (_data->topicIds.size() > 256)
     {
@@ -965,14 +1004,19 @@ void HelpBrowser::_clearPreview()
     _data->inspector->hide();
 }
 
+void HelpBrowser::_formatArticle(const QUrl& url)
+{
+    const auto blocks = url.scheme() == "help-generated" ? _data->text->generatedBlocks(url) :
+                                                           _data->topics.value(url).codeBlocks;
+    HelpCodeFormatter::article(*_data->text->document(), blocks, palette());
+}
+
 void HelpBrowser::_updatePreview(const QUrl& source)
 {
     _clearPreview();
     const auto url   = documentUrl(source.isEmpty() ? _data->text->source() : source);
     const auto topic = _data->topics.value(url);
-    HelpCodeFormatter::article(*_data->text->document(),
-                               topic.codeBlocks,
-                               palette().color(QPalette::Base).lightnessF() < 0.5);
+    _formatArticle(url);
     if (!topic.id.isEmpty())
     {
         _data->currentTopic = topic.id;

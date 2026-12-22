@@ -20,25 +20,25 @@ enum class Token
     Name
 };
 
-QColor color(Token token, bool dark)
+QColor color(Token token, const QPalette& palette)
 {
     switch (token)
     {
         case Token::Keyword:
-            return QColor(dark ? "#c5a0ff" : "#7942a6");
+            return palette.color(QPalette::Link);
         case Token::String:
-            return QColor(dark ? "#a2d59a" : "#326c39");
+            return palette.color(QPalette::Text);
         case Token::Number:
-            return QColor(dark ? "#f4c488" : "#a24d13");
+            return palette.color(QPalette::LinkVisited);
         case Token::Comment:
-            return QColor(dark ? "#9caebf" : "#667782");
+            return palette.color(QPalette::PlaceholderText);
         case Token::Name:
-            return QColor(dark ? "#75cddd" : "#136c8b");
+            return palette.color(QPalette::Accent);
     }
     return {};
 }
 
-void highlight(QTextDocument& document, int offset, const QString& source, QString language, bool dark)
+void highlight(QTextDocument& document, int offset, const QString& source, QString language, const QPalette& palette)
 {
     language          = language.toLower();
     const bool python = language == "python" || language == "py";
@@ -62,7 +62,7 @@ void highlight(QTextDocument& document, int offset, const QString& source, QStri
         cursor.setPosition(offset + start);
         cursor.setPosition(offset + start + count, QTextCursor::KeepAnchor);
         QTextCharFormat format;
-        format.setForeground(color(token, dark));
+        format.setForeground(color(token, palette));
         if (token == Token::Keyword || token == Token::Name)
         {
             format.setFontWeight(QFont::DemiBold);
@@ -233,7 +233,11 @@ void highlight(QTextDocument& document, int offset, const QString& source, QStri
     }
 }
 
-void formatRange(QTextDocument& document, int start, const QString& text, const QString& language, bool dark)
+void formatRange(QTextDocument&  document,
+                 int             start,
+                 const QString&  text,
+                 const QString&  language,
+                 const QPalette& palette)
 {
     QTextCursor cursor(&document);
     cursor.setPosition(start);
@@ -243,9 +247,9 @@ void formatRange(QTextDocument& document, int start, const QString& text, const 
                    QTextCharFormat::FontPropertiesSpecifiedOnly);
     format.setFontWeight(QFont::Normal);
     format.setFontItalic(false);
-    format.setForeground(QColor(dark ? "#dde8f5" : "#263b52"));
+    format.setForeground(palette.color(QPalette::Text));
     cursor.mergeCharFormat(format);
-    highlight(document, start, text, language, dark);
+    highlight(document, start, text, language, palette);
 }
 } // namespace
 
@@ -313,7 +317,7 @@ QFont HelpCodeFormatter::font(qreal pointSize)
     return result;
 }
 
-void HelpCodeFormatter::article(QTextDocument& document, const QJsonArray& blocks, bool dark)
+void HelpCodeFormatter::article(QTextDocument& document, const QJsonArray& blocks, const QPalette& palette)
 {
     QTextCursor edit(&document);
     edit.beginEditBlock();
@@ -354,17 +358,17 @@ void HelpCodeFormatter::article(QTextDocument& document, const QJsonArray& block
         {
             continue;
         }
-        formatRange(document, start, text, object.value("language").toString(), dark);
+        formatRange(document, start, text, object.value("language").toString(), palette);
         after = start + text.size();
     }
     edit.endEditBlock();
 }
 
-void HelpCodeFormatter::example(QTextDocument& document, const QString& language, bool dark)
+void HelpCodeFormatter::example(QTextDocument& document, const QString& language, const QPalette& palette)
 {
     document.setDefaultFont(font());
     QTextCursor edit(&document);
     edit.beginEditBlock();
-    formatRange(document, 0, document.toPlainText(), language, dark);
+    formatRange(document, 0, document.toPlainText(), language, palette);
     edit.endEditBlock();
 }

@@ -1435,7 +1435,14 @@ private:
         auto* valueControl = form.editor("fontSize")->findChild<QAbstractSpinBox*>();
         QVERIFY(valueControl);
         QCOMPARE(reset->height(), SettingsFieldEditor::controlVisualHeight(valueControl));
-        QVERIFY(reset->styleSheet().contains("#f0a13b"));
+        const auto initialPalette = form.palette();
+        auto       colors         = initialPalette;
+        colors.setColor(QPalette::Button, Qt::darkBlue);
+        colors.setColor(QPalette::ButtonText, Qt::yellow);
+        form.setPalette(colors);
+        QCOMPARE(reset->palette().button(), colors.button());
+        QCOMPARE(reset->palette().buttonText(), colors.buttonText());
+        form.setPalette(initialPalette);
         const int originalHeight = reset->height();
         QFont     largerFont     = form.font();
         largerFont.setPointSize(largerFont.pointSize() + 6);

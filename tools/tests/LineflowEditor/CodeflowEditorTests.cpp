@@ -15,6 +15,7 @@
 #include <QMessageBox>
 #include <QPlainTextEdit>
 #include <QPointer>
+#include <QScopeGuard>
 #include <QSignalSpy>
 #include <QSpinBox>
 #include <QSyntaxHighlighter>
@@ -800,6 +801,36 @@ private slots:
         editor->document()->setModified(false);
     }
 
+    void liveSyntaxPalette()
+    {
+        SettingsWidgetRegistry widgets;
+        ProcessorRegistry      registry;
+        registerNativeProcessors(registry, "native");
+        Codeflow::registerProvider(registry);
+        SourceEditorDialog dialog(fixture(Codeflow::templateSource(2)),
+                                  registry.sourceTools("codeflow"),
+                                  registry,
+                                  widgets,
+                                  {});
+        auto*              editor = sourceEditor(dialog);
+        QVERIFY(editor);
+        dialog.show();
+        const auto original = QApplication::palette();
+        const auto restore  = qScopeGuard([&] { QApplication::setPalette(original); });
+        const auto source   = editor->toPlainText();
+        for (auto color : {Qt::darkCyan, Qt::darkMagenta})
+        {
+            auto palette = original;
+            palette.setColor(QPalette::Link, color);
+            QApplication::setPalette(palette);
+            const auto first = [&] {
+                return editor->document()->firstBlock().layout()->formats().value(0).format.foreground().color();
+            };
+            QTRY_COMPARE(first(), QColor(color));
+            QCOMPARE(editor->toPlainText(), source);
+        }
+    }
+
     void nativeCapture()
     {
         const QString destination = qEnvironmentVariable("TERMASTER_CODEFLOW_CAPTURE");
@@ -812,11 +843,7 @@ private slots:
         ProcessorRegistry      registry;
         registerNativeProcessors(registry, "native");
         Codeflow::registerProvider(registry);
-        SourceEditorDialog dialog(fixture(Codeflow::templateSource(2)),
-                                  registry.sourceTools("codeflow"),
-                                  registry,
-                                  widgets,
-                                  {});
+        SourceEditorDialog dialog(fixture(), registry.sourceTools("codeflow"), registry, widgets, {});
         dialog.show();
         QVERIFY(QTest::qWaitForWindowExposed(&dialog));
         if (hasPython())

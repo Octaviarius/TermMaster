@@ -30,10 +30,15 @@ public:
 signals:
     void externalLinkRequested(const QUrl& url);
 
+protected:
+    void changeEvent(QEvent* event) override;
+
 private:
     struct Data;
     std::unique_ptr<Data> _data;
 
+    void _applyPalette();
+    void _formatArticle(const QUrl& url);
     void _openUrl(const QUrl& url);
     void _updateStatus();
     void _rebuildNavigation();

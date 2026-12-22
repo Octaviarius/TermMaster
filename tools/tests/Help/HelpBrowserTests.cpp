@@ -93,6 +93,7 @@ private slots:
     void authoredNodeSections();
     void fencedCodeExtractionAndLexing();
     void compiledAndExampleCodeFormatting();
+    void livePalette();
     void allCompiledCodeBlocksRetainText();
     void groupedSingleClickNavigation();
     void isolatedNativePreview();
@@ -159,16 +160,25 @@ void HelpBrowserTests::fencedCodeExtractionAndLexing()
     QVERIFY(blocks.first().toObject().value("text").toString().contains("\n# comment"));
     for (bool dark : {false, true})
     {
+        QPalette colors;
+        colors.setColor(QPalette::Text, dark ? Qt::white : Qt::black);
+        colors.setColor(QPalette::Link, dark ? Qt::cyan : Qt::blue);
+        colors.setColor(QPalette::LinkVisited, dark ? Qt::yellow : Qt::darkYellow);
+        colors.setColor(QPalette::Accent, dark ? Qt::green : Qt::darkGreen);
+        colors.setColor(QPalette::PlaceholderText, Qt::gray);
         QTextDocument python;
         const QString pythonText
             = "from pathlib import Path\nvalue = \"# string\"\n# comment\ntext = \"\"\"multi\n# still string\n\"\"\"\ncount = 123\n";
         python.setPlainText(pythonText);
-        HelpCodeFormatter::example(python, "python", dark);
+        HelpCodeFormatter::example(python, "python", colors);
         QCOMPARE(python.toPlainText(), pythonText);
         verifyMonospace(characterFormat(python, "from"));
         const auto keyword = characterFormat(python, "from").foreground().color();
         const auto comment = characterFormat(python, "# comment").foreground().color();
         const auto quoted  = characterFormat(python, "# string").foreground().color();
+        QCOMPARE(keyword, colors.color(QPalette::Link));
+        QCOMPARE(comment, colors.color(QPalette::PlaceholderText));
+        QCOMPARE(quoted, colors.color(QPalette::Text));
         QVERIFY(keyword != comment);
         QVERIFY(quoted != comment);
         QCOMPARE(characterFormat(python, "# still string").foreground().color(), quoted);
@@ -178,7 +188,7 @@ void HelpBrowserTests::fencedCodeExtractionAndLexing()
         const QString yamlText
             = "enabled: true\ncount: 123\nquoted: \"# string\"\nnote: |\n  # scalar text\n# comment\nnext: false\n";
         yaml.setPlainText(yamlText);
-        HelpCodeFormatter::example(yaml, "yaml", dark);
+        HelpCodeFormatter::example(yaml, "yaml", colors);
         QCOMPARE(yaml.toPlainText(), yamlText);
         verifyMonospace(characterFormat(yaml, "enabled"));
         QVERIFY(characterFormat(yaml, "enabled").foreground().color()
@@ -224,6 +234,33 @@ void HelpBrowserTests::compiledAndExampleCodeFormatting()
     verifyMonospace(characterFormat(*article, "return"));
     QVERIFY(characterFormat(*article, "return").foreground().color()
             != characterFormat(*article, "42").foreground().color());
+}
+
+void HelpBrowserTests::livePalette()
+{
+    HelpBrowser browser;
+    QVERIFY(browser.addDocumentation(mainDocumentation()));
+    QVERIFY(browser.openTopic("widget.hexInteger"));
+    auto* text    = reader(browser);
+    auto* example = browser.findChild<QPlainTextEdit*>("helpExample");
+    QVERIFY(text && example);
+    const auto source = example->toPlainText();
+    text->setTextCursor(text->document()->find("from pathlib"));
+    auto colors = browser.palette();
+    colors.setColor(QPalette::Link, Qt::darkMagenta);
+    colors.setColor(QPalette::Base, Qt::lightGray);
+    browser.setPalette(colors);
+    QCOMPARE(text->textCursor().selectedText(), QString("from pathlib"));
+    QCOMPARE(example->toPlainText(), source);
+    QCOMPARE(characterFormat(*text->document(), "from pathlib").foreground().color(), colors.color(QPalette::Link));
+    QCOMPARE(characterFormat(*example->document(), "from pathlib").foreground().color(), colors.color(QPalette::Link));
+    browser.openGenerated("palette", "Palette", "```python\nreturn 42\n```");
+    colors.setColor(QPalette::Link, Qt::darkCyan);
+    browser.setPalette(colors);
+    QCOMPARE(characterFormat(*text->document(), "return").foreground().color(), colors.color(QPalette::Link));
+    text->backward();
+    QCOMPARE(browser.currentTopic(), QString("widget.hexInteger"));
+    QCOMPARE(example->toPlainText(), source);
 }
 
 void HelpBrowserTests::allCompiledCodeBlocksRetainText()
@@ -525,6 +562,12 @@ void HelpBrowserTests::captureReferencePages()
         {
             palette.setColor(role, QColor("#eeeeee"));
         }
+        palette.setColor(QPalette::Link, QColor("#8bc5ed"));
+        palette.setColor(QPalette::LinkVisited, QColor("#d7ace8"));
+        palette.setColor(QPalette::Accent, QColor("#e6bc76"));
+        palette.setColor(QPalette::PlaceholderText, QColor("#b1b8c0"));
+        palette.setColor(QPalette::AlternateBase, QColor("#323943"));
+        palette.setColor(QPalette::Button, QColor("#404854"));
         QApplication::setPalette(palette);
     }
     HelpBrowser browser;

@@ -269,8 +269,10 @@ languages still use the code font without Python/YAML token coloring.
 Both views prefer an installed scalable fixed-pitch font (Cascadia Mono,
 Consolas, DejaVu Sans Mono or Menlo), with Qt's system fixed font as fallback.
 Inline code uses the same family. Article zoom, text selection, links, clipboard
-copying and example source remain intact. Light and dark token palettes are
-selected with the help palette. Article formatting is batched into one document
+copying and example source remain intact. The active Qt palette supplies article, tree, example, diagram and token colors.
+A live palette change reloads article styles while preserving the selection,
+scroll position and interactive example. Generated pages retain code block
+metadata within the existing cache budget for recoloring. Article formatting is batched into one document
 edit operation; bounded navigation metadata is revalidated on package loading.
 
 

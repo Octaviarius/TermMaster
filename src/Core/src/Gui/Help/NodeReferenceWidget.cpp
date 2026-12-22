@@ -151,7 +151,8 @@ NodeReferenceWidget::NodeReferenceWidget(QWidget* parent) : QWidget(parent)
     layout->setContentsMargins(0, 0, 0, 0);
     _scroll = new QScrollArea(this);
     _scroll->setWidgetResizable(true);
-    auto* page    = new QWidget;
+    auto* page = new QWidget;
+    page->setObjectName("helpNodePage");
     auto* article = new QVBoxLayout(page);
     _article      = article;
     article->setContentsMargins(28, 22, 28, 28);
@@ -192,16 +193,44 @@ NodeReferenceWidget::NodeReferenceWidget(QWidget* parent) : QWidget(parent)
     article->addWidget(_split, 1);
     _scroll->setWidget(page);
     layout->addWidget(_scroll);
-    const bool dark  = palette().color(QPalette::Base).lightnessF() < .5;
-    const auto paper = dark ? "#18212d" : "#ffffff";
-    const auto ink   = dark ? "#dde8f5" : "#263b52";
-    const auto soft  = dark ? "#243449" : "#edf4fc";
-    page->setStyleSheet(
-        QString(
-            "QWidget { background:%1; color:%2; } QTreeWidget::item { padding:6px 3px; } QTreeWidget::item:selected { background:%3; color:%2; } QHeaderView::section {background:%3; padding:6px; border:none; } QTreeWidget,QTextBrowser#helpNodeDetails {border:1px solid %4;} QTextBrowser#helpNodeProse {border:none;}")
-            .arg(paper, ink, soft, dark ? "#37485d" : "#d6e2ef"));
+    _applyPalette();
     connect(_parameters, &QTreeWidget::currentItemChanged, this, [this](QTreeWidgetItem* item) { _select(item); });
     setArticleFont(font());
+}
+
+void NodeReferenceWidget::changeEvent(QEvent* event)
+{
+    QWidget::changeEvent(event);
+    if (event->type() == QEvent::PaletteChange && _scroll->widget())
+    {
+        _applyPalette();
+    }
+}
+
+void NodeReferenceWidget::_applyPalette()
+{
+    const auto colors = palette();
+    _scroll->widget()->setStyleSheet(
+        QString(
+            "QWidget#helpNodePage, QLabel, QTextBrowser, QTreeWidget { background:%1; color:%2; } QTreeWidget::item { padding:6px 3px; } QTreeWidget::item:selected { background:%5; color:%6; } QHeaderView::section {background:%3; color:%7; padding:6px; border:none; } QTreeWidget,QTextBrowser#helpNodeDetails {border:1px solid %4;} QTextBrowser#helpNodeProse {border:none;}")
+            .arg(colors.base().color().name(),
+                 colors.text().color().name(),
+                 colors.button().color().name(),
+                 colors.mid().color().name(),
+                 colors.highlight().color().name(),
+                 colors.highlightedText().color().name(),
+                 colors.buttonText().color().name()));
+
+    for (int row = 0; row < _parameters->topLevelItemCount(); ++row)
+    {
+        auto* group = _parameters->topLevelItem(row);
+        group->setBackground(0, colors.alternateBase());
+        for (int child = 0; child < group->childCount(); ++child)
+        {
+            group->child(child)->setForeground(1, colors.link());
+        }
+    }
+    _select(_parameters->currentItem());
 }
 
 void NodeReferenceWidget::setNode(const QJsonObject& node)
@@ -236,7 +265,7 @@ void NodeReferenceWidget::setNode(const QJsonObject& node)
             auto font = item->font(0);
             font.setBold(true);
             item->setFont(0, font);
-            item->setBackground(0, QColor(palette().color(QPalette::Base).lightnessF() < 0.5 ? "#233042" : "#f4f6f9"));
+            item->setBackground(0, palette().alternateBase());
             item->setFirstColumnSpanned(true);
             item->setExpanded(true);
             groups.insert(group, item);
@@ -245,7 +274,7 @@ void NodeReferenceWidget::setNode(const QJsonObject& node)
                                          {field.value("title").toString(field.value("key").toString()),
                                           field.value("defaultLabel").toString(jsonText(field.value("default")))});
         item->setData(0, Qt::UserRole, int(i));
-        item->setForeground(1, QColor(palette().color(QPalette::Base).lightnessF() < 0.5 ? "#8cc9ff" : "#095da2"));
+        item->setForeground(1, palette().link());
         item->setToolTip(0, safe(item->text(0)));
         item->setToolTip(1, safe(item->text(1)));
     }
@@ -269,9 +298,8 @@ void NodeReferenceWidget::_select(QTreeWidgetItem* item)
         return;
     }
     const auto field  = _node.value("fields").toArray().at(item->data(0, Qt::UserRole).toInt()).toObject();
-    const bool dark   = palette().color(QPalette::Base).lightnessF() < 0.5;
-    const auto accent = dark ? "#8cc9ff" : "#095da2";
-    const auto soft   = dark ? "#243449" : "#edf4fc";
+    const auto accent = palette().color(QPalette::Link).name();
+    const auto soft   = palette().color(QPalette::AlternateBase).name();
     QString    html
         = QString(
               "<style>code{color:%1;font-family:Consolas;} pre{background:%2;white-space:pre-wrap;font-family:Consolas;} h2{margin-bottom:4px;} td{padding:5px 2px;}</style>")

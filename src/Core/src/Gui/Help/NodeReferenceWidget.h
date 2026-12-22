@@ -22,6 +22,7 @@ signals:
     void linkRequested(const QUrl& url);
 
 protected:
+    void changeEvent(QEvent* event) override;
     void resizeEvent(QResizeEvent* event) override;
 
 private:
@@ -36,6 +37,7 @@ private:
     QTreeWidget*         _parameters;
     QTextBrowser*        _details;
     QScrollArea*         _scroll;
+    void                 _applyPalette();
     void                 _compose();
     void                 _select(QTreeWidgetItem* item);
 };
